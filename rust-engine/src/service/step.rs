@@ -1,0 +1,1 @@
+open("/tmp/gitfile_rust-engine__src__service__step.rs", encoding="utf-8").read()
