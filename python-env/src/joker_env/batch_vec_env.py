@@ -48,7 +48,7 @@ def _stack_obs(obs_list: List[Dict[str, np.ndarray]]) -> Dict[str, np.ndarray]:
 class JokerBatchVecEnv(VecEnv):
     """單一進程的 batch VecEnv，使用 StepBatch 降低 gRPC round-trip."""
 
-    def __init__(self, address: str, n_envs: int, track_metrics: bool = True):
+    def __init__(self, address: str, n_envs: int, track_metrics: bool = True, seed: Optional[int] = None):
         self.n_envs = n_envs
         self._client = JokerEnvClient(address)
 
@@ -108,6 +108,10 @@ class JokerBatchVecEnv(VecEnv):
 
         self._session_ids = [0] * n_envs
         self._actions = None
+        self._rngs: List[Optional[np.random.Generator]] = [
+            np.random.default_rng(seed + i) if (seed is not None and seed != 0) else None
+            for i in range(n_envs)
+        ]
 
         if os.environ.get("JOKER_PROFILE_DISABLE") == "1":
             self._py_profile_every = 0
@@ -117,10 +121,16 @@ class JokerBatchVecEnv(VecEnv):
 
         super().__init__(n_envs, self.observation_space, self.action_space)
 
+    def _next_seed(self, env_idx: int) -> int:
+        rng = self._rngs[env_idx]
+        if rng is not None:
+            return int(rng.integers(1, (1 << 63) - 1))
+        return 0
+
     def reset(self) -> Dict[str, np.ndarray]:
         obs_list = []
         for i in range(self.n_envs):
-            resp = self._client.reset_with_session(self._session_ids[i], seed=0)
+            resp = self._client.reset_with_session(self._session_ids[i], seed=self._next_seed(i))
             self._session_ids[i] = resp.session_id
             flat = _tensor_to_numpy(resp.observation.features)
             action_mask = _tensor_to_numpy(resp.observation.action_mask) if resp.observation else None
@@ -175,6 +185,7 @@ class JokerBatchVecEnv(VecEnv):
                     info, scalars, info.get("last_action_type", -1), reward, terminated
                 )
                 if terminated:
+                    self._aggregated_metrics[i].update(self._episode_metrics[i])
                     episode_info = self._episode_metrics[i].to_dict()
                     info.update(episode_info)
                     agg_info = self._aggregated_metrics[i].to_dict()
@@ -183,7 +194,7 @@ class JokerBatchVecEnv(VecEnv):
             if terminated:
                 info["terminal_observation"] = obs
                 # Auto-reset this env
-                resp_reset = self._client.reset_with_session(self._session_ids[i], seed=0)
+                resp_reset = self._client.reset_with_session(self._session_ids[i], seed=self._next_seed(i))
                 self._session_ids[i] = resp_reset.session_id
                 flat_reset = _tensor_to_numpy(resp_reset.observation.features)
                 mask_reset = (
@@ -237,4 +248,9 @@ class JokerBatchVecEnv(VecEnv):
         return [False for _ in indices]
 
     def seed(self, seed: Optional[int] = None) -> List[Optional[int]]:
-        return [seed for _ in range(self.n_envs)]
+        if seed is None or seed == 0:
+            self._rngs = [None for _ in range(self.n_envs)]
+            return [None for _ in range(self.n_envs)]
+        seeds = [seed + i for i in range(self.n_envs)]
+        self._rngs = [np.random.default_rng(s) for s in seeds]
+        return seeds
