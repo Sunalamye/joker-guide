@@ -1,1 +1,1915 @@
-open("/tmp/gitfile_rust-engine__src__service__step.rs", encoding="utf-8").read()
+//! 遊戲核心狀態機（Step 執行引擎）
+//!
+//! 從 `main.rs` 抽離為獨立公開模組，負責單步狀態轉換、Boss 規則約束、
+//! 牌庫守恆抽牌、小丑事件觸發與自毀清理，並支援單元測試與異變測試直接驗證。
+
+use rand::Rng;
+
+use super::action_mask::{consumable_usable_in_blind, consumable_usable_in_shop};
+use super::scoring::{build_held_hand, build_selected_hand, calculate_play_score_with_held};
+use super::state::EnvState;
+use crate::game::{
+    joker_def::JokerState, score_hand, score_hand_with_rules, trigger_joker_slot_events, BlindType,
+    BossBlind, Card, Consumable, DeckType, Edition, Enhancement, GameEnd, GameEvent, JokerId,
+    JokerRules, JokerSlot, PackContents, PackItem, PlanetId, Seal, SpectralId, Stage, Tag, TagId,
+    TarotId, TriggerContext, VoucherId, ACTION_TYPE_BUY_JOKER, ACTION_TYPE_BUY_PACK,
+    ACTION_TYPE_BUY_VOUCHER, ACTION_TYPE_CASH_OUT, ACTION_TYPE_DISCARD, ACTION_TYPE_NEXT_ROUND,
+    ACTION_TYPE_PLAY, ACTION_TYPE_REROLL, ACTION_TYPE_SELECT, ACTION_TYPE_SELECT_BLIND,
+    ACTION_TYPE_SELL_JOKER, ACTION_TYPE_SKIP_BLIND, ACTION_TYPE_USE_CONSUMABLE, HAND_SIZE,
+    MAX_SELECTED, MAX_STEPS,
+};
+
+/// 計算手牌的潛力指標（用於棄牌獎勵）
+/// 返回 (flush_potential, straight_potential, pairs_potential)
+pub fn calculate_hand_potential(hand: &[Card]) -> (f32, f32, f32) {
+    if hand.is_empty() {
+        return (0.0, 0.0, 0.0);
+    }
+
+    let mut suit_counts = [0u8; 4];
+    for card in hand {
+        if (card.suit as usize) < 4 {
+            suit_counts[card.suit as usize] += 1;
+        }
+    }
+    let max_suit = *suit_counts.iter().max().unwrap_or(&0) as f32;
+    let flush_potential = (max_suit / 5.0).min(1.0);
+
+    let mut ranks: Vec<u8> = hand.iter().map(|c| c.rank).collect();
+    ranks.sort_unstable();
+    ranks.dedup();
+
+    let mut max_consecutive = 1u8;
+    let mut current = 1u8;
+    for i in 1..ranks.len() {
+        if ranks[i] == ranks[i - 1] + 1 {
+            current += 1;
+            max_consecutive = max_consecutive.max(current);
+        } else {
+            current = 1;
+        }
+    }
+    if ranks.contains(&1) && ranks.contains(&13) {
+        let mut high_run = 1u8; // Ace high
+        for r in (10u8..=13).rev() {
+            if ranks.contains(&r) {
+                high_run += 1;
+            } else {
+                break;
+            }
+        }
+        max_consecutive = max_consecutive.max(high_run);
+    }
+    let straight_potential = (max_consecutive as f32 / 5.0).min(1.0);
+
+    let mut rank_counts = [0u8; 14];
+    for card in hand {
+        if (card.rank as usize) < 14 {
+            rank_counts[card.rank as usize] += 1;
+        }
+    }
+    let max_rank = *rank_counts.iter().max().unwrap_or(&0) as f32;
+    let pairs_potential = (max_rank / 4.0).min(1.0);
+
+    (flush_potential, straight_potential, pairs_potential)
+}
+
+/// 計算當前手牌／已選牌在規則下的牌型 ID（供 SELECT 與 DISCARD 回報給 Python hand_setup_reward）
+pub fn evaluate_active_hand_type(state: &EnvState) -> i32 {
+    if state.hand.is_empty() {
+        return -1;
+    }
+    let rules = JokerRules::from_jokers(&state.jokers);
+    let selected = build_selected_hand(&state.hand, state.selected_mask);
+    if !selected.is_empty() {
+        return score_hand_with_rules(&selected, &rules).id.to_index() as i32;
+    }
+    if state.hand.len() <= 5 {
+        return score_hand_with_rules(&state.hand, &rules).id.to_index() as i32;
+    }
+    let n = state.hand.len().min(HAND_SIZE);
+    let mut best_idx = 0usize;
+    let mut buf = Vec::with_capacity(5);
+    for mask in 1u32..(1u32 << n) {
+        let ones = mask.count_ones();
+        if ones > MAX_SELECTED as u32 {
+            continue;
+        }
+        buf.clear();
+        for i in 0..n {
+            if ((mask >> i) & 1) == 1 {
+                buf.push(state.hand[i]);
+            }
+        }
+        let idx = score_hand_with_rules(&buf, &rules).id.to_index();
+        if idx > best_idx {
+            best_idx = idx;
+        }
+    }
+    best_idx as i32
+}
+
+/// 清除所有已自毀或被摧毀（`enabled == false`）的小丑，防止殭屍槽位佔位與屍體賣錢
+pub fn purge_destroyed_jokers(state: &mut EnvState) {
+    state.jokers.retain(|j| j.enabled);
+}
+
+/// Step 邏輯執行結果
+#[derive(Clone, Debug)]
+pub struct StepResult {
+    pub done: bool,
+    pub action_cost: i64,
+    pub blind_cleared: bool,
+    pub cards_played: i32,
+    pub cards_discarded: i32,
+    pub hand_type_id: i32,
+    pub joker_chip_contrib: f32,
+    pub joker_mult_contrib: f32,
+    pub joker_xmult_contrib: f32,
+    pub score_delta: i64,
+    pub money_delta: i64,
+}
+
+impl Default for StepResult {
+    fn default() -> Self {
+        Self {
+            done: false,
+            action_cost: 0,
+            blind_cleared: false,
+            cards_played: 0,
+            cards_discarded: 0,
+            hand_type_id: -1,
+            joker_chip_contrib: 0.0,
+            joker_mult_contrib: 0.0,
+            joker_xmult_contrib: 0.0,
+            score_delta: 0,
+            money_delta: 0,
+        }
+    }
+}
+
+/// 執行完整的 Step 狀態轉移邏輯
+pub fn execute_step_logic(
+    state: &mut EnvState,
+    action_type: i32,
+    action_id: u32,
+    _params: &[i32],
+) -> StepResult {
+    let mut result = StepResult::default();
+
+    // HSM-2: 每步開頭重置單步事件閂鎖，防止跨步黏滯污染 EnvInfo
+    state.clear_step_latches();
+    state.sync_consumable_capacity();
+
+    let score_before = state.score;
+    let money_before = state.money;
+
+    match state.stage {
+        Stage::PreBlind => match action_type {
+            ACTION_TYPE_SELECT_BLIND => {
+                execute_select_blind_logic(state);
+            }
+            ACTION_TYPE_SKIP_BLIND => {
+                if state.skip_blind().is_some() {
+                    state.blinds_skipped += 1;
+
+                    let trigger_ctx = TriggerContext {
+                        rng_value: state.rng.gen(),
+                        ..Default::default()
+                    };
+                    let trigger_result = trigger_joker_slot_events(
+                        GameEvent::BlindSkipped,
+                        &mut state.jokers,
+                        &trigger_ctx,
+                    );
+
+                    for _ in 0..trigger_result.tarot_to_create {
+                        if !state.consumables.is_full() {
+                            let all_tarots = TarotId::all();
+                            let idx = state.rng.gen_range(0..all_tarots.len());
+                            state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+                        }
+                    }
+
+                    for _ in 0..trigger_result.planet_to_create {
+                        if !state.consumables.is_full() {
+                            let all_planets = PlanetId::all();
+                            let idx = state.rng.gen_range(0..all_planets.len());
+                            state.consumables.add(Consumable::Planet(all_planets[idx]));
+                        }
+                    }
+                    purge_destroyed_jokers(state);
+                }
+            }
+            _ => {}
+        },
+
+        Stage::Blind => {
+            execute_blind_stage_logic(state, action_type, action_id, &mut result);
+        }
+
+        Stage::PostBlind => {
+            execute_post_blind_logic(state, action_type, &mut result);
+        }
+
+        Stage::Shop => {
+            execute_shop_logic(state, action_type, action_id, &mut result);
+        }
+
+        Stage::End(_) => {
+            result.done = true;
+        }
+    }
+
+    purge_destroyed_jokers(state);
+    state.sanitize_selection_mask();
+
+    state.episode_step += 1;
+    if !result.done && state.episode_step >= MAX_STEPS {
+        state.stage = Stage::End(GameEnd::Lose);
+        result.done = true;
+    }
+
+    result.score_delta = state.score - score_before;
+    result.money_delta = state.money - money_before;
+
+    result
+}
+
+fn execute_select_blind_logic(state: &mut EnvState) {
+    let next_blind = state.next_blind();
+    state.blind_type = Some(next_blind);
+    state.stage = Stage::Blind;
+
+    if next_blind == BlindType::Boss {
+        if state.boss_blind.is_none() {
+            state.select_random_boss();
+        }
+    } else {
+        state.boss_blind = None;
+    }
+
+    let deck_cfg = crate::game::DeckConfig::from_deck_type(state.deck_type);
+    let stake_cfg = crate::game::StakeConfig::from_stake(state.stake);
+    let base_plays = (deck_cfg.plays_per_blind
+        + stake_cfg.hand_modifier
+        + state.voucher_effects.extra_hands)
+        .max(1);
+    let mut plays = match state.boss_blind {
+        Some(BossBlind::TheNeedle) => 1,
+        Some(BossBlind::Crimson) => (base_plays - 1).max(1),
+        _ => base_plays,
+    };
+    let mut discards = (deck_cfg.discards_per_blind
+        + stake_cfg.discard_modifier
+        + state.voucher_effects.extra_discards)
+        .max(0);
+
+    let drunkard_count = state
+        .jokers
+        .iter()
+        .filter(|j| j.enabled && j.id == JokerId::Drunkard)
+        .count() as i32;
+    discards += drunkard_count;
+
+    let troubadour_count = state
+        .jokers
+        .iter()
+        .filter(|j| j.enabled && j.id == JokerId::Troubadour)
+        .count() as i32;
+    plays = (plays - troubadour_count).max(1);
+
+    let burglar_count = state
+        .jokers
+        .iter()
+        .filter(|j| j.enabled && j.id == JokerId::Burglar)
+        .count() as i32;
+    if burglar_count > 0 {
+        plays += 3 * burglar_count;
+        discards = 0;
+    }
+
+    state.plays_left = plays;
+    state.discards_left = discards;
+    state.score = 0;
+    state.played_hand_types.clear();
+    state.first_hand_type = None;
+    state.discards_used_this_blind = 0;
+    state.hands_played_this_blind = 0;
+    state.pillar_played_cards.clear();
+
+    for joker in &mut state.jokers {
+        if joker.enabled && joker.id == JokerId::Hit_The_Road {
+            if let JokerState::Accumulator { x_mult, .. } = &mut joker.state {
+                *x_mult = 1.0;
+            }
+        }
+    }
+
+    let marble_joker_count = state
+        .jokers
+        .iter()
+        .filter(|j| j.enabled && j.id == JokerId::MarbleJoker)
+        .count();
+    if marble_joker_count > 0 {
+        let stones: Vec<Card> = (0..marble_joker_count)
+            .map(|_| Card {
+                rank: 1,
+                suit: 0,
+                enhancement: Enhancement::Stone,
+                seal: Seal::None,
+                edition: Edition::Base,
+                face_down: false,
+                bonus_chips: 0,
+            })
+            .collect();
+        state.add_cards_to_deck(stones);
+    }
+
+    let riff_raff_count = state
+        .jokers
+        .iter()
+        .filter(|j| j.enabled && j.id == JokerId::RiffRaff)
+        .count();
+    if riff_raff_count > 0 {
+        let common_jokers: Vec<JokerId> = JokerId::all_shop_eligible()
+            .into_iter()
+            .filter(|j| j.rarity() == 1)
+            .collect();
+        let effective_slots = state.effective_joker_slot_limit();
+        for _ in 0..riff_raff_count {
+            for _ in 0..2 {
+                if state.jokers.len() < effective_slots && !common_jokers.is_empty() {
+                    let idx = state.rng.gen_range(0..common_jokers.len());
+                    state.jokers.push(JokerSlot::new(common_jokers[idx]));
+                }
+            }
+        }
+    }
+
+    let ancient_suit: u8 = state.rng.gen_range(0..4);
+    state.update_jokers(JokerId::AncientJoker, |j| j.set_ancient_suit(ancient_suit));
+
+    let castle_suit: u8 = state.rng.gen_range(0..4);
+    state.update_jokers(JokerId::Castle, |j| j.set_castle_suit(castle_suit));
+
+    let idol_rank: u8 = state.rng.gen_range(1..=13);
+    let idol_suit: u8 = state.rng.gen_range(0..4);
+    state.update_jokers(JokerId::TheIdol, |j| j.set_idol_target(idol_rank, idol_suit));
+
+    state.update_jokers(JokerId::ChaosTheClown, |j| j.reset_chaos_free_reroll());
+    state.update_jokers(JokerId::GreenJoker, |j| j.reset_green_joker());
+
+    // Ceremonial: 銷毀緊鄰右側非 Eternal 小丑，2x sell_value 寫入統一 JokerState::Accumulator.mult
+    let mut ceremonial_idx = 0usize;
+    while ceremonial_idx < state.jokers.len() {
+        if state.jokers[ceremonial_idx].enabled
+            && state.jokers[ceremonial_idx].id == JokerId::Ceremonial
+            && ceremonial_idx + 1 < state.jokers.len()
+            && !state.jokers[ceremonial_idx + 1].is_eternal
+        {
+            let victim = state.jokers.remove(ceremonial_idx + 1);
+            state.jokers[ceremonial_idx]
+                .state
+                .add_mult((victim.sell_value * 2) as i32);
+        }
+        ceremonial_idx += 1;
+    }
+
+    let is_small_or_big_blind = next_blind == BlindType::Small || next_blind == BlindType::Big;
+    let is_boss_blind = next_blind == BlindType::Boss;
+    let trigger_ctx = TriggerContext {
+        rng_value: state.rng.gen(),
+        is_boss_blind,
+        is_small_or_big_blind,
+        ..Default::default()
+    };
+    let trigger_result =
+        trigger_joker_slot_events(GameEvent::BlindSelected, &mut state.jokers, &trigger_ctx);
+
+    if trigger_result.disable_boss_blind {
+        state.boss_blind = None;
+        state.plays_left = (base_plays - troubadour_count + 3 * burglar_count).max(1);
+    }
+
+    let mut jokers_destroyed_by_madness = 0i32;
+    for _ in 0..trigger_result.madness_destroys {
+        let targets: Vec<usize> = state
+            .jokers
+            .iter()
+            .enumerate()
+            .filter(|(_, j)| j.enabled && !j.is_eternal && j.id != JokerId::Madness)
+            .map(|(i, _)| i)
+            .collect();
+        if !targets.is_empty() {
+            let target_idx = targets[state.rng.gen_range(0..targets.len())];
+            state.jokers.remove(target_idx);
+            jokers_destroyed_by_madness += 1;
+        }
+    }
+    let total_madness_stacks = trigger_result.madness_destroys.max(jokers_destroyed_by_madness);
+    if total_madness_stacks > 0 {
+        state.update_jokers(JokerId::Madness, |j| {
+            j.update_madness_on_joker_destroyed(total_madness_stacks);
+        });
+    }
+
+    state.deal();
+
+    let certificate_count = state
+        .jokers
+        .iter()
+        .filter(|j| j.enabled && j.id == JokerId::Certificate)
+        .count();
+    for _ in 0..certificate_count {
+        let rank = state.rng.gen_range(1..=13) as u8;
+        let suit = state.rng.gen_range(0..4) as u8;
+        let seal = match state.rng.gen_range(0..4) {
+            0 => Seal::Gold,
+            1 => Seal::Red,
+            2 => Seal::Blue,
+            _ => Seal::Purple,
+        };
+        let mut card = Card::new(rank, suit);
+        card.seal = seal;
+        state.hand.push(card);
+        state.update_jokers(JokerId::Hologram, |j| j.update_hologram_on_card_added(1));
+    }
+
+    apply_boss_blind_start_effects(state);
+}
+
+pub fn apply_boss_blind_start_effects(state: &mut EnvState) {
+    if state.boss_blind == Some(BossBlind::TheHook) {
+        state.apply_hook_discard();
+    }
+
+    if state.boss_blind == Some(BossBlind::TheWheel) {
+        let hand_len = state.hand.len();
+        let face_down_flags: Vec<bool> = (0..hand_len)
+            .map(|_| state.rng.gen_range(0..7) == 0)
+            .collect();
+        for (card, face_down) in state.hand.iter_mut().zip(face_down_flags.iter()) {
+            if *face_down {
+                card.face_down = true;
+            }
+        }
+    }
+
+    if state.boss_blind == Some(BossBlind::TheHouse)
+        || state.boss_blind == Some(BossBlind::Verdant)
+    {
+        for card in &mut state.hand {
+            card.face_down = true;
+        }
+    }
+
+    if state.boss_blind == Some(BossBlind::Cerulean) {
+        if !state.consumables.items.is_empty() {
+            execute_use_consumable(state, 0, true);
+        }
+    }
+
+    if state.boss_blind == Some(BossBlind::TheMark) {
+        for card in &mut state.hand {
+            if card.is_face() {
+                card.face_down = true;
+            }
+        }
+    }
+
+    if state.boss_blind == Some(BossBlind::TheFish) {
+        let face_down_indices: Vec<usize> = state
+            .hand
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.face_down)
+            .map(|(i, _)| i)
+            .collect();
+
+        if face_down_indices.len() > 1 {
+            let mut shuffled = face_down_indices.clone();
+            let shuffle_indices: Vec<usize> = (1..shuffled.len())
+                .rev()
+                .map(|i| state.rng.gen_range(0..=i))
+                .collect();
+            for (idx, j) in (1..shuffled.len()).rev().zip(shuffle_indices.iter()) {
+                shuffled.swap(idx, *j);
+            }
+            for (old_idx, new_idx) in face_down_indices.iter().zip(shuffled.iter()) {
+                if old_idx != new_idx {
+                    state.hand.swap(*old_idx, *new_idx);
+                }
+            }
+        }
+    }
+}
+
+fn execute_blind_stage_logic(
+    state: &mut EnvState,
+    action_type: i32,
+    action_id: u32,
+    result: &mut StepResult,
+) {
+    state.sanitize_selection_mask();
+
+    match action_type {
+        ACTION_TYPE_SELECT => {
+            let valid_hand_bits = if state.hand.is_empty() {
+                0
+            } else {
+                (1u32 << state.hand.len().min(HAND_SIZE)) - 1
+            };
+            let mask = action_id & valid_hand_bits;
+            let count = mask.count_ones() as usize;
+            if count > 0 && count <= MAX_SELECTED {
+                state.selected_mask = mask;
+            }
+            result.hand_type_id = evaluate_active_hand_type(state);
+        }
+
+        ACTION_TYPE_PLAY => {
+            if state.plays_left > 0 && state.selected_mask > 0 {
+                let play_mask = state.selected_mask;
+                let mut selected = build_selected_hand(&state.hand, play_mask);
+                if selected.is_empty() {
+                    state.selected_mask = 0;
+                    return;
+                }
+                let held_hand = build_held_hand(&state.hand, play_mask);
+                let selected_count = selected.len();
+                result.cards_played = selected_count as i32;
+
+                if state.boss_blind == Some(BossBlind::ThePillar) {
+                    for card in &mut selected {
+                        let key = (card.rank, card.suit);
+                        if state.pillar_played_cards.contains(&key) {
+                            card.face_down = true;
+                        }
+                    }
+                }
+
+                let rules = JokerRules::from_jokers(&state.jokers);
+                let preview_hand_id = score_hand_with_rules(&selected, &rules).id;
+                let hand_type_idx = preview_hand_id.to_index();
+                result.hand_type_id = hand_type_idx as i32;
+
+                let psychic_violated = state
+                    .boss_blind
+                    .map(|b| b.requires_five_cards() && selected_count != 5)
+                    .unwrap_or(false);
+                let eye_violated = state
+                    .boss_blind
+                    .map(|b| {
+                        matches!(b, BossBlind::TheEye)
+                            && state.played_hand_types.contains(&hand_type_idx)
+                    })
+                    .unwrap_or(false);
+                let mouth_violated = state
+                    .boss_blind
+                    .map(|b| {
+                        matches!(b, BossBlind::TheMouth)
+                            && state.first_hand_type.is_some()
+                            && state.first_hand_type != Some(hand_type_idx)
+                    })
+                    .unwrap_or(false);
+                let violated_boss_rule = psychic_violated || eye_violated || mouth_violated;
+
+                let enhanced_cards_in_deck = state
+                    .deck
+                    .iter()
+                    .chain(state.hand.iter())
+                    .chain(state.discarded.iter())
+                    .filter(|c| c.enhancement != Enhancement::None)
+                    .count() as i32;
+                let is_first_hand = state.hands_played_this_blind == 0;
+                let is_final_hand = state.plays_left == 1;
+                let selzer_charges = state
+                    .jokers
+                    .iter()
+                    .find(|j| j.enabled && j.id == JokerId::Selzer)
+                    .map(|j| j.get_selzer_charges())
+                    .unwrap_or(0);
+
+                let score_result = if violated_boss_rule {
+                    let matador_money = state
+                        .jokers
+                        .iter()
+                        .filter(|j| j.enabled && j.id == JokerId::Matador)
+                        .count() as i64
+                        * 8;
+                    super::scoring::CardScoreResult {
+                        score: 0,
+                        hand_id: preview_hand_id,
+                        money_gained: matador_money,
+                        glass_to_break: Vec::new(),
+                        selzer_charges_used: 0,
+                        lucky_triggers: 0,
+                        joker_chip_contrib: 0.0,
+                        joker_mult_contrib: 0.0,
+                        joker_xmult_contrib: 0.0,
+                    }
+                } else {
+                    let jokers_clone = state.jokers.clone();
+                    let hand_levels_clone = state.hand_levels.clone();
+                    calculate_play_score_with_held(
+                        &selected,
+                        &held_hand,
+                        &jokers_clone,
+                        state.boss_blind,
+                        state.discards_left,
+                        state.rerolls_this_run,
+                        state.blinds_skipped,
+                        state.effective_joker_slot_limit(),
+                        enhanced_cards_in_deck,
+                        is_first_hand,
+                        is_final_hand,
+                        selzer_charges,
+                        &hand_levels_clone,
+                        state.deck_type.uses_plasma_scoring(),
+                        state.voucher_effects.observatory_x_mult,
+                        state.planet_used_hand_types,
+                        &mut state.rng,
+                    )
+                };
+
+                result.joker_chip_contrib = score_result.joker_chip_contrib;
+                result.joker_mult_contrib = score_result.joker_mult_contrib;
+                result.joker_xmult_contrib = score_result.joker_xmult_contrib;
+
+                state.played_hand_types.push(hand_type_idx);
+                if state.first_hand_type.is_none() && !psychic_violated {
+                    state.first_hand_type = Some(hand_type_idx);
+                }
+
+                state.hand_type_counts[hand_type_idx] += 1;
+                let max_count = *state.hand_type_counts.iter().max().unwrap_or(&0);
+                let is_most_played =
+                    max_count > 0 && state.hand_type_counts[hand_type_idx] == max_count;
+
+                state.score += score_result.score;
+                state.plays_left -= 1;
+                state.hands_played_this_blind += 1;
+                state.money += score_result.money_gained;
+
+                if !violated_boss_rule {
+                    if score_result.selzer_charges_used > 0 {
+                        for joker in &mut state.jokers {
+                            if joker.enabled && joker.id == JokerId::Selzer {
+                                if joker.use_selzer_charges(score_result.selzer_charges_used) {
+                                    joker.enabled = false;
+                                }
+                                break;
+                            }
+                        }
+                    }
+
+                    if score_result.lucky_triggers > 0 {
+                        state.update_jokers(JokerId::Lucky_Cat, |j| {
+                            j.update_lucky_cat_on_trigger(score_result.lucky_triggers);
+                        });
+                    }
+
+                    let space_joker_count = state
+                        .jokers
+                        .iter()
+                        .filter(|j| j.enabled && j.id == JokerId::SpaceJoker)
+                        .count();
+                    for _ in 0..space_joker_count {
+                        if state.rng.gen_range(0..4) == 0 {
+                            state.hand_levels.upgrade(hand_type_idx);
+                        }
+                    }
+
+                    if state.boss_blind == Some(BossBlind::TheArm) {
+                        state.hand_levels.downgrade(hand_type_idx);
+                    }
+
+                    if state.boss_blind == Some(BossBlind::TheOx) {
+                        let ante_hand_idx = (state.ante.to_int() - 1) as usize;
+                        if hand_type_idx == ante_hand_idx {
+                            state.money = (state.money - 1).max(0);
+                        }
+                    }
+
+                    if state.boss_blind == Some(BossBlind::ThePillar) {
+                        for card in &selected {
+                            if !card.face_down {
+                                state.pillar_played_cards.insert((card.rank, card.suit));
+                            }
+                        }
+                    }
+
+                    if selected_count <= 4 && state.money <= 4 {
+                        let vagabond_count = state
+                            .jokers
+                            .iter()
+                            .filter(|j| j.enabled && j.id == JokerId::Vagabond)
+                            .count();
+                        for _ in 0..vagabond_count {
+                            if !state.consumables.is_full() {
+                                let all_tarots = TarotId::all();
+                                let idx = state.rng.gen_range(0..all_tarots.len());
+                                state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+                            }
+                        }
+                    }
+
+                    if selected.iter().any(|c| c.rank == 8) {
+                        let eight_ball_count = state
+                            .jokers
+                            .iter()
+                            .filter(|j| j.enabled && j.id == JokerId::EightBall)
+                            .count();
+                        for _ in 0..eight_ball_count {
+                            if state.rng.gen_range(0..4) == 0 && !state.consumables.is_full() {
+                                let all_tarots = TarotId::all();
+                                let idx = state.rng.gen_range(0..all_tarots.len());
+                                state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+                            }
+                        }
+                    }
+
+                    if state.has_joker(JokerId::MidasMask) {
+                        for (idx, card) in state.hand.iter_mut().enumerate() {
+                            if ((play_mask >> idx) & 1) == 1 && card.is_face() {
+                                card.enhancement = Enhancement::Gold;
+                            }
+                        }
+                    }
+
+                    if let Some(v_idx) = state
+                        .jokers
+                        .iter()
+                        .position(|j| j.enabled && j.id == JokerId::Vampire)
+                    {
+                        let mut enhancements_absorbed = 0;
+                        for (idx, card) in state.hand.iter_mut().enumerate() {
+                            if ((play_mask >> idx) & 1) == 1
+                                && card.enhancement != Enhancement::None
+                            {
+                                enhancements_absorbed += 1;
+                                card.enhancement = Enhancement::None;
+                            }
+                        }
+                        if enhancements_absorbed > 0 {
+                            state.jokers[v_idx]
+                                .update_vampire_on_enhancement(enhancements_absorbed);
+                        }
+                    }
+
+                    let hiker_count = state
+                        .jokers
+                        .iter()
+                        .filter(|j| j.enabled && j.id == JokerId::Hiker)
+                        .count() as i64;
+                    if hiker_count > 0 {
+                        for (idx, card) in state.hand.iter_mut().enumerate() {
+                            if ((play_mask >> idx) & 1) == 1 {
+                                card.bonus_chips += 5 * hiker_count;
+                            }
+                        }
+                    }
+
+                    let todo_matches: Vec<usize> = state
+                        .jokers
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, j)| {
+                            j.enabled
+                                && j.id == JokerId::ToDoList
+                                && hand_type_idx == j.get_todo_hand_type() as usize
+                        })
+                        .map(|(i, _)| i)
+                        .collect();
+                    for idx in todo_matches {
+                        let new_type = state.rng.gen_range(0..13) as u8;
+                        state.jokers[idx].set_todo_hand_type(new_type);
+                    }
+
+                    if hand_type_idx == 8 || hand_type_idx == 9 {
+                        let seance_count = state
+                            .jokers
+                            .iter()
+                            .filter(|j| j.enabled && j.id == JokerId::Seance)
+                            .count();
+                        for _ in 0..seance_count {
+                            if !state.consumables.is_full() {
+                                let all_spectrals = SpectralId::all();
+                                let idx = state.rng.gen_range(0..all_spectrals.len());
+                                state
+                                    .consumables
+                                    .add(Consumable::Spectral(all_spectrals[idx]));
+                            }
+                        }
+                    }
+                }
+
+                let trigger_ctx = TriggerContext {
+                    rng_value: state.rng.gen(),
+                    has_face_card: selected.iter().any(|c| c.is_face()),
+                    has_rank_2: selected.iter().any(|c| c.rank == 2),
+                    has_rank_13: selected.iter().any(|c| c.rank == 13),
+                    played_hand_type: hand_type_idx,
+                    is_most_played_hand: is_most_played,
+                    ..Default::default()
+                };
+                let play_trig = trigger_joker_slot_events(
+                    GameEvent::HandPlayed,
+                    &mut state.jokers,
+                    &trigger_ctx,
+                );
+                for &idx in &play_trig.jokers_to_destroy {
+                    if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
+                        state.jokers[idx].enabled = false;
+                    }
+                }
+
+                for joker in &mut state.jokers {
+                    if joker.enabled && joker.id == JokerId::IceCream && joker.state.get_chips() <= 0 {
+                        joker.enabled = false;
+                    }
+                }
+
+                let glass_broken_count = score_result.glass_to_break.len() as i32;
+                let mut face_cards_destroyed = 0;
+                let mut surviving_play_mask = play_mask;
+                if glass_broken_count > 0 {
+                    let mut selected_idx = 0usize;
+                    let mut hand_indices_to_break = Vec::new();
+                    for (idx, card) in state.hand.iter().enumerate() {
+                        if ((play_mask >> idx) & 1) == 1 {
+                            if score_result.glass_to_break.contains(&selected_idx) {
+                                if card.is_face() {
+                                    face_cards_destroyed += 1;
+                                }
+                                hand_indices_to_break.push(idx);
+                            }
+                            selected_idx += 1;
+                        }
+                    }
+                    let mut remaining_cards = Vec::with_capacity(state.hand.len());
+                    let mut new_play_mask = 0u32;
+                    for (idx, card) in state.hand.drain(..).enumerate() {
+                        if hand_indices_to_break.contains(&idx) {
+                            continue;
+                        }
+                        let new_idx = remaining_cards.len();
+                        if ((play_mask >> idx) & 1) == 1 {
+                            new_play_mask |= 1u32 << new_idx;
+                        }
+                        remaining_cards.push(card);
+                    }
+                    state.hand = remaining_cards;
+                    surviving_play_mask = new_play_mask;
+
+                    for joker in &mut state.jokers {
+                        if joker.enabled {
+                            joker.update_glass_on_break(glass_broken_count);
+                            if face_cards_destroyed > 0 {
+                                joker.update_canio_on_face_destroyed(face_cards_destroyed);
+                            }
+                        }
+                    }
+                }
+
+                purge_destroyed_jokers(state);
+
+                let required = state.required_score();
+                if state.score >= required {
+                    let mut held_after = Vec::new();
+                    for (idx, card) in state.hand.drain(..).enumerate() {
+                        if ((surviving_play_mask >> idx) & 1) == 1 {
+                            state.discarded.push(card);
+                        } else {
+                            held_after.push(card);
+                        }
+                    }
+                    state.hand = held_after;
+                    state.selected_mask = 0;
+
+                    result.blind_cleared = true;
+                    state.reward = state.calc_reward();
+                    state.stage = Stage::PostBlind;
+                } else if state.plays_left == 0 {
+                    if state.score * 4 >= required {
+                        if let Some(bones_idx) = state
+                            .jokers
+                            .iter()
+                            .position(|j| j.enabled && j.id == JokerId::MrBones)
+                        {
+                            state.jokers.remove(bones_idx);
+                            state.selected_mask = 0;
+                            result.blind_cleared = true;
+                            state.reward = state.calc_reward();
+                            state.stage = Stage::PostBlind;
+                            return;
+                        }
+                    }
+                    state.selected_mask = 0;
+                    state.stage = Stage::End(GameEnd::Lose);
+                    result.done = true;
+                } else {
+                    if state.boss_blind == Some(BossBlind::TheSerpent) {
+                        let mut remaining_hand = Vec::new();
+                        for (idx, card) in state.hand.drain(..).enumerate() {
+                            if ((surviving_play_mask >> idx) & 1) == 1 {
+                                state.discarded.push(card);
+                            } else {
+                                remaining_hand.push(card);
+                            }
+                        }
+                        for _ in 0..3 {
+                            if let Some(card) = state.deck.pop() {
+                                remaining_hand.push(card);
+                            }
+                        }
+                        state.hand = remaining_hand;
+                        state.selected_mask = 0;
+                    } else {
+                        state.consume_played_and_draw(surviving_play_mask);
+                    }
+
+                    if state.boss_blind == Some(BossBlind::TheHook) {
+                        state.apply_hook_discard();
+                    }
+                    if state.boss_blind == Some(BossBlind::TheMark) {
+                        for card in &mut state.hand {
+                            if card.is_face() {
+                                card.face_down = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ACTION_TYPE_DISCARD => {
+            if state.discards_left > 0 && state.selected_mask > 0 {
+                let mask = state.selected_mask;
+                let selected_cards: Vec<Card> = state
+                    .hand
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| ((mask >> i) & 1) == 1)
+                    .map(|(_, c)| *c)
+                    .collect();
+                if selected_cards.is_empty() {
+                    state.selected_mask = 0;
+                    return;
+                }
+
+                result.cards_discarded = selected_cards.len() as i32;
+                let purple_count = state.discard_with_seals(mask);
+                for _ in 0..purple_count {
+                    if !state.consumables.is_full() {
+                        let all_tarots = TarotId::all();
+                        let idx = state.rng.gen_range(0..all_tarots.len());
+                        state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+                    }
+                }
+                state.discards_left -= 1;
+                state.discards_used_this_blind += 1;
+                state.selected_mask = 0;
+
+                let face_count = selected_cards.iter().filter(|c| c.is_face()).count() as i32;
+                let jack_count = selected_cards.iter().filter(|c| c.rank == 11).count() as i32;
+                let king_count = selected_cards.iter().filter(|c| c.rank == 13).count() as i32;
+                let mut suit_count = [0i32; 4];
+                for card in &selected_cards {
+                    if (card.suit as usize) < 4 {
+                        suit_count[card.suit as usize] += 1;
+                    }
+                }
+
+                let discarded_hand_type = score_hand(&selected_cards).id.to_index();
+                let trigger_ctx = TriggerContext {
+                    discarded_face_count: face_count,
+                    discarded_jack_count: jack_count,
+                    discarded_king_count: king_count,
+                    discarded_suit_count: suit_count,
+                    discarded_count: result.cards_discarded,
+                    discarded_hand_type,
+                    ..Default::default()
+                };
+
+                let trigger_result = trigger_joker_slot_events(
+                    GameEvent::CardDiscarded,
+                    &mut state.jokers,
+                    &trigger_ctx,
+                );
+
+                state.money += trigger_result.money_delta;
+
+                for _ in 0..trigger_result.tarot_to_create {
+                    if !state.consumables.is_full() {
+                        let all_tarots = TarotId::all();
+                        let idx = state.rng.gen_range(0..all_tarots.len());
+                        state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+                    }
+                }
+
+                for _ in 0..trigger_result.spectral_to_create {
+                    if !state.consumables.is_full() {
+                        let all_spectrals = SpectralId::all();
+                        let idx = state.rng.gen_range(0..all_spectrals.len());
+                        state.consumables.add(Consumable::Spectral(all_spectrals[idx]));
+                    }
+                }
+
+                for hand_idx in &trigger_result.hand_levels_to_upgrade {
+                    state.hand_levels.upgrade(*hand_idx);
+                }
+
+                for &idx in &trigger_result.jokers_to_destroy {
+                    if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
+                        state.jokers[idx].enabled = false;
+                    }
+                }
+                purge_destroyed_jokers(state);
+
+                result.hand_type_id = evaluate_active_hand_type(state);
+            }
+        }
+
+        ACTION_TYPE_USE_CONSUMABLE => {
+            if state.boss_blind != Some(BossBlind::Amber) {
+                execute_use_consumable(state, action_id as usize, true);
+                result.hand_type_id = evaluate_active_hand_type(state);
+            }
+        }
+
+        _ => {}
+    }
+}
+
+pub fn execute_use_consumable(state: &mut EnvState, index: usize, in_blind: bool) {
+    let Some(preview) = state.consumables.items.get(index) else {
+        return;
+    };
+    let usable = if in_blind {
+        consumable_usable_in_blind(preview, state)
+    } else {
+        consumable_usable_in_shop(preview, state)
+    };
+    if !usable {
+        return;
+    }
+
+    let Some(consumable) = state.consumables.use_item(index) else {
+        return;
+    };
+    state.last_consumable_id = consumable.to_global_index() as i32;
+
+    match &consumable {
+        Consumable::Planet(planet_id) => {
+            let hand_type_idx = planet_id.hand_type_index();
+            state.hand_levels.upgrade(hand_type_idx);
+            state.planet_used_hand_types |= 1 << hand_type_idx;
+
+            let trigger_ctx = TriggerContext::default();
+            let _ = trigger_joker_slot_events(
+                GameEvent::PlanetUsed,
+                &mut state.jokers,
+                &trigger_ctx,
+            );
+            state.planets_used_this_run += 1;
+            state.last_used_consumable = Some(consumable);
+        }
+        Consumable::Tarot(tarot_id) => {
+            state.tarots_used_this_run += 1;
+            execute_tarot_effect(state, *tarot_id, &consumable);
+        }
+        Consumable::Spectral(spectral_id) => {
+            execute_spectral_effect(state, *spectral_id, &consumable);
+        }
+    }
+
+    purge_destroyed_jokers(state);
+    state.sanitize_selection_mask();
+}
+
+fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Consumable) {
+    let selected_indices: Vec<usize> = (0..state.hand.len())
+        .filter(|&i| ((state.selected_mask >> i) & 1) == 1)
+        .collect();
+
+    match tarot_id {
+        TarotId::TheMagician => state.enhance_cards(&selected_indices[..selected_indices.len().min(2)], Enhancement::Lucky),
+        TarotId::TheEmpress => state.enhance_cards(&selected_indices[..selected_indices.len().min(2)], Enhancement::Mult),
+        TarotId::TheHierophant => state.enhance_cards(&selected_indices[..selected_indices.len().min(2)], Enhancement::Bonus),
+        TarotId::TheLovers => state.enhance_cards(&selected_indices[..selected_indices.len().min(1)], Enhancement::Wild),
+        TarotId::TheChariot => state.enhance_cards(&selected_indices[..selected_indices.len().min(1)], Enhancement::Steel),
+        TarotId::Justice => state.enhance_cards(&selected_indices[..selected_indices.len().min(1)], Enhancement::Glass),
+        TarotId::TheDevil => state.enhance_cards(&selected_indices[..selected_indices.len().min(1)], Enhancement::Gold),
+        TarotId::TheTower => state.enhance_cards(&selected_indices[..selected_indices.len().min(1)], Enhancement::Stone),
+        TarotId::TheHermit => {
+            let gain = state.money.max(0).min(20);
+            state.money += gain;
+        }
+        TarotId::Strength => {
+            for &idx in selected_indices.iter().take(2) {
+                if idx < state.hand.len() {
+                    state.hand[idx].rank = if state.hand[idx].rank >= 13 {
+                        1
+                    } else {
+                        state.hand[idx].rank + 1
+                    };
+                }
+            }
+        }
+        TarotId::TheHighPriestess => {
+            let all_planets = PlanetId::all();
+            for _ in 0..2 {
+                if !state.consumables.is_full() {
+                    let idx = state.rng.gen_range(0..all_planets.len());
+                    state.consumables.add(Consumable::Planet(all_planets[idx]));
+                }
+            }
+        }
+        TarotId::TheEmperor => {
+            let all_tarots = TarotId::all();
+            for _ in 0..2 {
+                if !state.consumables.is_full() {
+                    let idx = state.rng.gen_range(0..all_tarots.len());
+                    state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+                }
+            }
+        }
+        TarotId::Temperance => {
+            let total_sell_value: i64 = state
+                .jokers
+                .iter()
+                .filter(|j| j.enabled)
+                .map(|j| j.sell_value)
+                .sum();
+            state.money += total_sell_value.min(50);
+        }
+        TarotId::TheStar => state.change_card_suits(&selected_indices[..selected_indices.len().min(3)], 1),
+        TarotId::TheMoon => state.change_card_suits(&selected_indices[..selected_indices.len().min(3)], 3),
+        TarotId::TheSun => state.change_card_suits(&selected_indices[..selected_indices.len().min(3)], 2),
+        TarotId::TheWorld => state.change_card_suits(&selected_indices[..selected_indices.len().min(3)], 0),
+        TarotId::TheHangedMan => {
+            let to_destroy: Vec<usize> = selected_indices.iter().take(2).copied().collect();
+            state.destroy_cards_from_hand(&to_destroy);
+            state.selected_mask = 0;
+        }
+        TarotId::Death => {
+            if selected_indices.len() >= 2 {
+                let left = selected_indices[0];
+                let right = selected_indices[1];
+                state.hand[left] = state.hand[right];
+            }
+        }
+        TarotId::Judgement => {
+            if state.jokers.len() < state.effective_joker_slot_limit() {
+                let eligible = JokerId::all_shop_eligible();
+                if !eligible.is_empty() {
+                    let joker_id = eligible[state.rng.gen_range(0..eligible.len())];
+                    state.jokers.push(JokerSlot::new(joker_id));
+                }
+            }
+        }
+        TarotId::TheWheelOfFortune => {
+            let eligible_indices: Vec<usize> = state
+                .jokers
+                .iter()
+                .enumerate()
+                .filter(|(_, j)| j.enabled && j.edition == Edition::Base)
+                .map(|(i, _)| i)
+                .collect();
+            if !eligible_indices.is_empty() && state.rng.gen_range(0..4) == 0 {
+                let idx = eligible_indices[state.rng.gen_range(0..eligible_indices.len())];
+                let edition = match state.rng.gen_range(0..3) {
+                    0 => Edition::Foil,
+                    1 => Edition::Holographic,
+                    _ => Edition::Polychrome,
+                };
+                state.jokers[idx].edition = edition;
+            }
+        }
+        TarotId::TheFool => {
+            if let Some(last) = state.last_used_consumable.clone() {
+                if !state.consumables.is_full() {
+                    state.consumables.add(last);
+                }
+            }
+        }
+    }
+
+    if tarot_id != TarotId::TheFool {
+        state.last_used_consumable = Some(consumable.clone());
+    }
+}
+
+fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consumable: &Consumable) {
+    let selected_indices: Vec<usize> = (0..state.hand.len())
+        .filter(|&i| ((state.selected_mask >> i) & 1) == 1)
+        .collect();
+
+    match spectral_id {
+        SpectralId::BlackHole => {
+            state.hand_levels.upgrade_all();
+        }
+        SpectralId::Familiar => {
+            if let Some(&idx) = selected_indices.first() {
+                state.familiar_effect(idx, 3);
+                state.selected_mask = 0;
+            }
+        }
+        SpectralId::Grim => {
+            if let Some(&idx) = selected_indices.first() {
+                state.grim_effect(idx, 2);
+                state.selected_mask = 0;
+            }
+        }
+        SpectralId::Incantation => {
+            if let Some(&idx) = selected_indices.first() {
+                state.incantation_effect(idx, 4);
+                state.selected_mask = 0;
+            }
+        }
+        SpectralId::Talisman => {
+            if let Some(&idx) = selected_indices.first() {
+                state.add_seals_to_cards(&[idx], Seal::Gold);
+            }
+        }
+        SpectralId::Aura => {
+            if let Some(&idx) = selected_indices.first() {
+                if idx < state.hand.len() {
+                    let editions = Edition::all_common();
+                    let edition = editions[state.rng.gen_range(0..editions.len())];
+                    state.hand[idx].edition = edition;
+                }
+            }
+        }
+        SpectralId::Wraith => {
+            if state.jokers.len() < state.effective_joker_slot_limit() {
+                let joker_id = JokerId::random_rare(&mut state.rng);
+                state.jokers.push(JokerSlot::new(joker_id));
+            }
+            state.money = 0;
+        }
+        SpectralId::Sigil => {
+            let suit = state.rng.gen_range(0..4);
+            state.convert_all_hand_to_suit(suit);
+        }
+        SpectralId::Ouija => {
+            let rank = state.rng.gen_range(1..=13);
+            state.convert_all_hand_to_rank(rank);
+            state.hand_size_modifier -= 1;
+        }
+        SpectralId::Ectoplasm => {
+            let non_negative_jokers: Vec<usize> = state
+                .jokers
+                .iter()
+                .enumerate()
+                .filter(|(_, j)| j.enabled && !j.is_negative)
+                .map(|(i, _)| i)
+                .collect();
+            if !non_negative_jokers.is_empty() {
+                let idx = non_negative_jokers[state.rng.gen_range(0..non_negative_jokers.len())];
+                state.jokers[idx].is_negative = true;
+                state.hand_size_modifier -= 1;
+            }
+        }
+        SpectralId::Immolate => {
+            let indices: Vec<usize> = if !selected_indices.is_empty() {
+                selected_indices.iter().take(5).copied().collect()
+            } else {
+                let mut pool: Vec<usize> = (0..state.hand.len()).collect();
+                let mut picked = Vec::new();
+                while picked.len() < 5 && !pool.is_empty() {
+                    let r = state.rng.gen_range(0..pool.len());
+                    picked.push(pool.remove(r));
+                }
+                picked
+            };
+            state.immolate_effect(&indices);
+            state.selected_mask = 0;
+        }
+        SpectralId::Ankh => {
+            let enabled_jokers: Vec<usize> = state
+                .jokers
+                .iter()
+                .enumerate()
+                .filter(|(_, j)| j.enabled)
+                .map(|(i, _)| i)
+                .collect();
+            if !enabled_jokers.is_empty() {
+                let keep_idx = enabled_jokers[state.rng.gen_range(0..enabled_jokers.len())];
+                let mut copied = state.jokers[keep_idx].clone();
+                if copied.is_negative {
+                    copied.is_negative = false;
+                }
+                let mut survivors = Vec::new();
+                for (i, j) in state.jokers.drain(..).enumerate() {
+                    if i == keep_idx || j.is_eternal {
+                        survivors.push(j);
+                    }
+                }
+                state.jokers = survivors;
+                if state.jokers.len() < state.effective_joker_slot_limit() {
+                    state.jokers.push(copied);
+                }
+            }
+        }
+        SpectralId::DejaVu => {
+            if let Some(&idx) = selected_indices.first() {
+                state.add_seals_to_cards(&[idx], Seal::Red);
+            }
+        }
+        SpectralId::Hex => {
+            let enabled_jokers: Vec<usize> = state
+                .jokers
+                .iter()
+                .enumerate()
+                .filter(|(_, j)| j.enabled)
+                .map(|(i, _)| i)
+                .collect();
+            if !enabled_jokers.is_empty() {
+                let keep_idx = enabled_jokers[state.rng.gen_range(0..enabled_jokers.len())];
+                state.jokers[keep_idx].edition = Edition::Polychrome;
+                let mut survivors = Vec::new();
+                for (i, j) in state.jokers.drain(..).enumerate() {
+                    if i == keep_idx || j.is_eternal {
+                        survivors.push(j);
+                    }
+                }
+                state.jokers = survivors;
+            }
+        }
+        SpectralId::Trance => {
+            if let Some(&idx) = selected_indices.first() {
+                state.add_seals_to_cards(&[idx], Seal::Blue);
+            }
+        }
+        SpectralId::Medium => {
+            if let Some(&idx) = selected_indices.first() {
+                state.add_seals_to_cards(&[idx], Seal::Purple);
+            }
+        }
+        SpectralId::Cryptid => {
+            if let Some(&idx) = selected_indices.first() {
+                state.copy_cards_to_deck(&[idx, idx]);
+            }
+        }
+        SpectralId::TheSoul => {
+            if state.jokers.len() < state.effective_joker_slot_limit() {
+                let joker_id = JokerId::random_legendary(&mut state.rng);
+                state.jokers.push(JokerSlot::new(joker_id));
+            }
+        }
+    }
+    state.last_used_consumable = Some(consumable.clone());
+}
+
+fn execute_post_blind_logic(
+    state: &mut EnvState,
+    action_type: i32,
+    _result: &mut StepResult,
+) {
+    if action_type == ACTION_TYPE_CASH_OUT {
+        state.money += state.reward;
+        state.reward = 0;
+
+        let face_cards_in_hand = state
+            .hand
+            .iter()
+            .filter(|c| !c.face_down && c.is_face())
+            .count();
+        let reserved_parking_count = state
+            .jokers
+            .iter()
+            .filter(|j| j.enabled && j.id == JokerId::ReservedParking)
+            .count();
+        let mime_mult = if state.has_joker(JokerId::Mime) { 2 } else { 1 };
+        for _ in 0..(face_cards_in_hand * reserved_parking_count * mime_mult) {
+            if state.rng.gen_bool(0.5) {
+                state.money += 1;
+            }
+        }
+
+        if state.blind_type == Some(BlindType::Boss) {
+            let mut inv_bonus = 0i64;
+            for tag in &mut state.tags {
+                if !tag.used && tag.id == TagId::InvestmentTag {
+                    tag.used = true;
+                    inv_bonus += 25;
+                }
+            }
+            state.money += inv_bonus;
+        }
+
+        let gift_card_count = state
+            .jokers
+            .iter()
+            .filter(|j| j.enabled && j.id == JokerId::GiftCard)
+            .count() as i64;
+        for joker in state.jokers.iter_mut() {
+            if !joker.enabled {
+                continue;
+            }
+            if joker.id == JokerId::Egg {
+                joker.sell_value += 3;
+            }
+            if gift_card_count > 0 {
+                joker.sell_value += gift_card_count;
+            }
+            if joker.id == JokerId::SteakJoker {
+                joker.sell_value -= 1;
+                if joker.sell_value <= 0 {
+                    joker.enabled = false;
+                }
+            }
+            if joker.id == JokerId::TurtleBean && joker.update_turtle_bean_on_round() {
+                joker.enabled = false;
+            }
+            if joker.id == JokerId::InvisibleJoker {
+                joker.counter += 1;
+            }
+        }
+
+        let blue_seal_count = state.hand.iter().filter(|c| c.seal == Seal::Blue).count();
+        if blue_seal_count > 0 {
+            if let Some(&last_hand_type) = state.played_hand_types.last() {
+                if let Some(planet_id) = PlanetId::from_hand_type_index(last_hand_type) {
+                    for _ in 0..blue_seal_count {
+                        if !state.consumables.is_full() {
+                            state.consumables.add(Consumable::Planet(planet_id));
+                        }
+                    }
+                }
+            }
+        }
+
+        let trigger_ctx = TriggerContext {
+            rng_value: state.rng.gen(),
+            ..Default::default()
+        };
+        let trigger_result =
+            trigger_joker_slot_events(GameEvent::RoundEnded, &mut state.jokers, &trigger_ctx);
+
+        for &idx in &trigger_result.jokers_to_destroy {
+            if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
+                state.jokers[idx].enabled = false;
+            }
+        }
+        for joker in &mut state.jokers {
+            if joker.enabled && joker.id == JokerId::Popcorn && joker.state.get_mult() <= 0 {
+                joker.enabled = false;
+            }
+        }
+        purge_destroyed_jokers(state);
+
+        state.deck.append(&mut state.hand);
+        state.deck.append(&mut state.discarded);
+        for card in &mut state.deck {
+            card.face_down = false;
+        }
+        state.selected_mask = 0;
+
+        state.stage = Stage::Shop;
+        state.refresh_shop();
+        execute_tag_effects(state);
+    }
+}
+
+fn execute_tag_effects(state: &mut EnvState) {
+    let topup_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::TopUpTag).count();
+    if topup_count > 0 {
+        let common_jokers: Vec<JokerId> = JokerId::all_shop_eligible()
+            .into_iter()
+            .filter(|j| j.rarity() == 1)
+            .collect();
+        let effective_slots = state.effective_joker_slot_limit();
+        for _ in 0..topup_count {
+            for _ in 0..2 {
+                if state.jokers.len() < effective_slots && !common_jokers.is_empty() {
+                    let idx = state.rng.gen_range(0..common_jokers.len());
+                    state.jokers.push(JokerSlot::new(common_jokers[idx]));
+                }
+            }
+        }
+        for tag in &mut state.tags {
+            if !tag.used && tag.id == TagId::TopUpTag {
+                tag.used = true;
+            }
+        }
+    }
+
+    let charm_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::CharmTag).count();
+    for _ in 0..charm_count {
+        let all_tarots = TarotId::all();
+        for _ in 0..2 {
+            if !state.consumables.is_full() {
+                let idx = state.rng.gen_range(0..all_tarots.len());
+                state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+            }
+        }
+    }
+    for tag in &mut state.tags {
+        if !tag.used && tag.id == TagId::CharmTag {
+            tag.used = true;
+        }
+    }
+
+    let meteor_count = state
+        .tags
+        .iter()
+        .filter(|t| !t.used && (t.id == TagId::MeteorTag || t.id == TagId::CelestialTag))
+        .count();
+    for _ in 0..meteor_count {
+        let all_planets = PlanetId::all();
+        for _ in 0..2 {
+            if !state.consumables.is_full() {
+                let idx = state.rng.gen_range(0..all_planets.len());
+                state.consumables.add(Consumable::Planet(all_planets[idx]));
+            }
+        }
+    }
+    for tag in &mut state.tags {
+        if !tag.used && (tag.id == TagId::MeteorTag || tag.id == TagId::CelestialTag) {
+            tag.used = true;
+        }
+    }
+
+    let ethereal_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::EtherealTag).count();
+    for _ in 0..ethereal_count {
+        if !state.consumables.is_full() {
+            let all_spectrals = SpectralId::all();
+            let idx = state.rng.gen_range(0..all_spectrals.len());
+            state.consumables.add(Consumable::Spectral(all_spectrals[idx]));
+        }
+    }
+    for tag in &mut state.tags {
+        if !tag.used && tag.id == TagId::EtherealTag {
+            tag.used = true;
+        }
+    }
+
+    let eligible = JokerId::all_shop_eligible();
+    let max_jokers = state.effective_joker_slot_limit();
+    let mut pending_jokers: Vec<JokerSlot> = Vec::new();
+    for ti in 0..state.tags.len() {
+        if state.tags[ti].used {
+            continue;
+        }
+        let tid = state.tags[ti].id;
+        match tid {
+            TagId::BuffoonTag => {
+                if state.jokers.len() + pending_jokers.len() < max_jokers && !eligible.is_empty() {
+                    let idx = state.rng.gen_range(0..eligible.len());
+                    pending_jokers.push(JokerSlot::new(eligible[idx]));
+                }
+                state.tags[ti].used = true;
+            }
+            TagId::UncommonTag => {
+                let pool: Vec<JokerId> = eligible.iter().copied().filter(|j| j.rarity() == 2).collect();
+                if state.jokers.len() + pending_jokers.len() < max_jokers && !pool.is_empty() {
+                    let idx = state.rng.gen_range(0..pool.len());
+                    pending_jokers.push(JokerSlot::new(pool[idx]));
+                }
+                state.tags[ti].used = true;
+            }
+            TagId::RareTag => {
+                let pool: Vec<JokerId> = eligible.iter().copied().filter(|j| j.rarity() == 3).collect();
+                if state.jokers.len() + pending_jokers.len() < max_jokers && !pool.is_empty() {
+                    let idx = state.rng.gen_range(0..pool.len());
+                    pending_jokers.push(JokerSlot::new(pool[idx]));
+                }
+                state.tags[ti].used = true;
+            }
+            TagId::NegativeTag => {
+                if let Some(first_shop) = state.shop.items.first_mut() {
+                    first_shop.joker.is_negative = true;
+                    first_shop.cost = 0;
+                    state.tags[ti].used = true;
+                }
+            }
+            TagId::FoilTag => {
+                if let Some(first_shop) = state.shop.items.first_mut() {
+                    first_shop.joker.edition = Edition::Foil;
+                    first_shop.cost = 0;
+                    state.tags[ti].used = true;
+                }
+            }
+            TagId::HolographicTag => {
+                if let Some(first_shop) = state.shop.items.first_mut() {
+                    first_shop.joker.edition = Edition::Holographic;
+                    first_shop.cost = 0;
+                    state.tags[ti].used = true;
+                }
+            }
+            TagId::PolychromeTag => {
+                if let Some(first_shop) = state.shop.items.first_mut() {
+                    first_shop.joker.edition = Edition::Polychrome;
+                    first_shop.cost = 0;
+                    state.tags[ti].used = true;
+                }
+            }
+            TagId::CouponTag => {
+                for item in &mut state.shop.items {
+                    item.cost = 0;
+                }
+                for pack in &mut state.shop_packs {
+                    pack.cost = 0;
+                }
+                state.tags[ti].used = true;
+            }
+            TagId::D6Tag => {
+                state.shop.reroll_cost = 0;
+                state.tags[ti].used = true;
+            }
+            TagId::OrbitalTag => {
+                let ht = state.rng.gen_range(0..13);
+                state.hand_levels.upgrade(ht);
+                state.hand_levels.upgrade(ht);
+                state.hand_levels.upgrade(ht);
+                state.tags[ti].used = true;
+            }
+            _ => {}
+        }
+    }
+    state.jokers.extend(pending_jokers);
+
+    let standard_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::StandardTag).count();
+    if standard_count > 0 {
+        let mut cards = Vec::new();
+        for _ in 0..(standard_count * 3) {
+            let rank = state.rng.gen_range(1..=13) as u8;
+            let suit = state.rng.gen_range(0..4) as u8;
+            cards.push(Card::new(rank, suit));
+        }
+        state.add_cards_to_deck(cards);
+        for tag in &mut state.tags {
+            if !tag.used && tag.id == TagId::StandardTag {
+                tag.used = true;
+            }
+        }
+    }
+}
+
+fn execute_shop_logic(
+    state: &mut EnvState,
+    action_type: i32,
+    action_id: u32,
+    result: &mut StepResult,
+) {
+    match action_type {
+        ACTION_TYPE_BUY_JOKER => {
+            let index = action_id as usize;
+            if let Some(item) = state.shop.items.get(index) {
+                let extra_neg_slot = usize::from(item.joker.is_negative);
+                if state.can_afford(item.cost)
+                    && state.jokers.len() < state.effective_joker_slot_limit() + extra_neg_slot
+                {
+                    let cost = item.cost;
+                    result.action_cost = cost;
+                    state.money -= cost;
+                    if let Some(bought) = state.shop.buy(index) {
+                        let mut joker = bought.joker;
+                        if joker.id == JokerId::ToDoList {
+                            let hand_type = state.rng.gen_range(0..13) as u8;
+                            joker.set_todo_hand_type(hand_type);
+                        }
+                        state.jokers.push(joker);
+                    }
+                }
+            }
+        }
+
+        ACTION_TYPE_NEXT_ROUND => {
+            state.shop.reroll_cost = 5;
+
+            let perkeo_count = state
+                .jokers
+                .iter()
+                .filter(|j| j.enabled && j.id == JokerId::Perkeo)
+                .count();
+            for _ in 0..perkeo_count {
+                let items_len = state.consumables.items.len();
+                if items_len > 0 {
+                    let idx = state.rng.gen_range(0..items_len);
+                    let copy = state.consumables.items[idx].clone();
+                    state.consumables.items.push(copy);
+                }
+            }
+
+            let current_blind = state.blind_type.unwrap_or(BlindType::Small);
+            if current_blind == BlindType::Boss {
+                for joker in &mut state.jokers {
+                    if joker.enabled && joker.id == JokerId::Campfire {
+                        joker.state = JokerState::accumulator(0, 0, 1.0);
+                    }
+                }
+
+                if state.advance_ante() {
+                    state.blind_type = None;
+                    state.boss_blind = None;
+                    state.stage = Stage::PreBlind;
+                    state.round += 1;
+
+                    if state.deck_type == DeckType::Anaglyph {
+                        state.tags.push(Tag::new(TagId::DoubleTag));
+                    }
+
+                    state.update_jokers(JokerId::Rocket, |j| {
+                        j.increment_rocket_money();
+                    });
+                } else {
+                    state.stage = Stage::End(GameEnd::Win);
+                    result.done = true;
+                }
+            } else {
+                state.stage = Stage::PreBlind;
+                state.round += 1;
+            }
+
+            for joker in &mut state.jokers {
+                if joker.is_perishable {
+                    joker.perishable_rounds -= 1;
+                }
+            }
+            state.jokers.retain(|j| !j.is_perishable || j.perishable_rounds > 0);
+
+            let rental_cost = 3i64;
+            let rental_count = state.jokers.iter().filter(|j| j.is_rental).count() as i64;
+            let total_rental_cost = rental_count * rental_cost;
+            if state.can_afford(total_rental_cost) {
+                state.money -= total_rental_cost;
+            } else {
+                while state.jokers.iter().any(|j| j.is_rental) {
+                    let current_rental = state.jokers.iter().filter(|j| j.is_rental).count() as i64;
+                    let current_cost = current_rental * rental_cost;
+                    if state.can_afford(current_cost) {
+                        state.money -= current_cost;
+                        break;
+                    }
+                    if let Some(idx) = state.jokers.iter().position(|j| j.is_rental) {
+                        state.jokers.remove(idx);
+                    }
+                }
+            }
+        }
+
+        ACTION_TYPE_REROLL => {
+            let chaos_free_reroll = state
+                .jokers
+                .iter()
+                .any(|j| j.enabled && j.has_chaos_free_reroll());
+            let reroll_cost = state.current_reroll_cost();
+
+            if state.can_afford(reroll_cost) {
+                result.action_cost = reroll_cost;
+                state.money -= reroll_cost;
+                state.reroll_shop();
+
+                if chaos_free_reroll {
+                    state.update_first_joker(JokerId::ChaosTheClown, |j| {
+                        j.use_chaos_free_reroll();
+                    });
+                }
+
+                state.rerolls_this_run += 1;
+                state.update_jokers(JokerId::Flash, |j| {
+                    j.state.add_mult(2);
+                });
+            }
+        }
+
+        ACTION_TYPE_SELL_JOKER => {
+            let index = action_id as usize;
+            if index < state.jokers.len()
+                && state.jokers[index].enabled
+                && !state.jokers[index].is_eternal
+            {
+                let sold_joker = state.jokers.remove(index);
+                let sell_value = sold_joker.sell_value;
+                state.last_sold_joker_id = sold_joker.id.to_index() as i32;
+
+                if sold_joker.id == JokerId::DietCola {
+                    state.tags.push(Tag::new(TagId::DoubleTag));
+                }
+
+                if sold_joker.id == JokerId::InvisibleJoker && sold_joker.counter >= 2 {
+                    let enabled_jokers: Vec<usize> = state
+                        .jokers
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, j)| j.enabled)
+                        .map(|(i, _)| i)
+                        .collect();
+                    if !enabled_jokers.is_empty()
+                        && state.jokers.len() < state.effective_joker_slot_limit()
+                    {
+                        let target_idx =
+                            enabled_jokers[state.rng.gen_range(0..enabled_jokers.len())];
+                        let mut copied = state.jokers[target_idx].clone();
+                        if copied.is_negative {
+                            copied.is_negative = false;
+                        }
+                        if copied.id == JokerId::InvisibleJoker {
+                            copied.counter = 0;
+                        }
+                        state.jokers.push(copied);
+                    }
+                }
+
+                if sold_joker.id == JokerId::Luchador {
+                    state.boss_blind = None;
+                }
+
+                state.money += sell_value;
+
+                let trigger_ctx = TriggerContext::default();
+                let _ = trigger_joker_slot_events(
+                    GameEvent::JokerSold,
+                    &mut state.jokers,
+                    &trigger_ctx,
+                );
+            }
+        }
+
+        ACTION_TYPE_USE_CONSUMABLE => {
+            execute_use_consumable(state, action_id as usize, false);
+        }
+
+        ACTION_TYPE_BUY_VOUCHER => {
+            if let Some(voucher_id) = state.shop_voucher {
+                let cost = state.voucher_effects.apply_discount(voucher_id.cost()).max(1);
+                if state.can_afford(cost) && state.voucher_effects.buy(voucher_id) {
+                    result.action_cost = cost;
+                    state.money -= cost;
+                    state.shop_voucher = None;
+                    state.sync_consumable_capacity();
+
+                    if matches!(voucher_id, VoucherId::ClearanceSale | VoucherId::Liquidation) {
+                        for item in &mut state.shop.items {
+                            item.cost = (item.cost as f32 * 0.75).ceil().max(1.0) as i64;
+                        }
+                        for pack in &mut state.shop_packs {
+                            pack.cost = (pack.cost as f32 * 0.75).ceil().max(1.0) as i64;
+                        }
+                    }
+                    if matches!(voucher_id, VoucherId::PaintBrush | VoucherId::Palette) {
+                        for j in &mut state.jokers {
+                            j.sell_value += 3;
+                        }
+                    }
+                }
+            }
+        }
+
+        ACTION_TYPE_BUY_PACK => {
+            let index = action_id as usize;
+            if let Some(pack) = state.shop_packs.get(index).cloned() {
+                if state.can_afford(pack.cost) {
+                    let cost = pack.cost;
+                    result.action_cost = cost;
+                    state.money -= cost;
+
+                    if state.has_joker(JokerId::Hallucination) && state.rng.gen_range(0..2) == 0 {
+                        let tarot_id = TarotId::from_index(state.rng.gen_range(0..22));
+                        if let Some(tarot) = tarot_id {
+                            state.consumables.add(Consumable::Tarot(tarot));
+                        }
+                    }
+
+                    let full_pack_type = pack.pack_type.to_pack_type();
+                    let contents = PackContents::generate(full_pack_type, &mut state.rng);
+                    let pick_count = full_pack_type.pick_count();
+                    let effective_joker_slots = state.effective_joker_slot_limit();
+
+                    for item in contents.items.into_iter().take(pick_count) {
+                        match item {
+                            PackItem::Tarot(tarot_id) => {
+                                state.consumables.add(Consumable::Tarot(tarot_id));
+                            }
+                            PackItem::Planet(planet_id) => {
+                                state.consumables.add(Consumable::Planet(planet_id));
+                            }
+                            PackItem::Spectral(spectral_id) => {
+                                state.consumables.add(Consumable::Spectral(spectral_id));
+                            }
+                            PackItem::Joker(joker_id, edition) => {
+                                if state.jokers.len() < effective_joker_slots {
+                                    let mut new_joker = JokerSlot::new(joker_id);
+                                    new_joker.edition = edition;
+                                    state.jokers.push(new_joker);
+                                }
+                            }
+                            PackItem::PlayingCard(card) => {
+                                state.add_cards_to_deck(vec![card]);
+                            }
+                        }
+                    }
+
+                    state.shop_packs.remove(index);
+                }
+            }
+        }
+
+        _ => {}
+    }
+}

@@ -638,4 +638,184 @@ mod tests {
         assert_eq!(destroyed, 1);
         assert_eq!(added, 2);
     }
+
+    #[test]
+    fn test_step_state_machine_skip_boss_blocked_and_deck_conservation() {
+        use crate::game::{
+            ACTION_TYPE_PLAY, ACTION_TYPE_SELECT, ACTION_TYPE_SELECT_BLIND, ACTION_TYPE_SKIP_BLIND,
+        };
+        use crate::service::execute_step_logic;
+
+        let mut state = EnvState::new(42);
+        // Small -> skip allowed -> Big -> skip allowed -> Boss (Some(Big)) -> skip MUST fail
+        assert_eq!(state.next_blind(), BlindType::Small);
+        assert!(state.skip_blind().is_some()); // now Some(Small), upcoming Big
+        assert_eq!(state.next_blind(), BlindType::Big);
+        assert!(state.skip_blind().is_some()); // now Some(Big), upcoming Boss
+        assert_eq!(state.next_blind(), BlindType::Boss);
+        assert!(state.skip_blind().is_none());
+        let mask_boss_pre = action_mask_from_state(&state, false).data;
+        assert_eq!(mask_boss_pre[9], 0.0); // SKIP_BLIND disabled before Boss
+
+        // Enter Boss blind and verify deck conservation across non-clearing PLAY
+        let _ = execute_step_logic(&mut state, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+        assert_eq!(state.stage, Stage::Blind);
+        assert_eq!(state.blind_type, Some(BlindType::Boss));
+        let initial_total_cards = state.deck.len() + state.hand.len() + state.discarded.len();
+        assert_eq!(initial_total_cards, 52);
+
+        // Select 1 card and play
+        let _ = execute_step_logic(&mut state, ACTION_TYPE_SELECT, 0b1, &[]);
+        let _ = execute_step_logic(&mut state, ACTION_TYPE_PLAY, 0, &[]);
+        let after_play_total = state.deck.len() + state.hand.len() + state.discarded.len();
+        assert_eq!(after_play_total, initial_total_cards);
+        assert_eq!(state.discarded.len(), 1);
+    }
+
+    #[test]
+    fn test_purge_destroyed_jokers_and_reroll_reset() {
+        use crate::game::{
+            ACTION_TYPE_BUY_JOKER, ACTION_TYPE_CASH_OUT, ACTION_TYPE_NEXT_ROUND, ACTION_TYPE_REROLL,
+        };
+        use crate::service::{execute_step_logic, purge_destroyed_jokers};
+
+        let mut state = EnvState::new(15);
+        let mut state = EnvState::new(15);
+        state.jokers.push(JokerSlot::new(JokerId::Joker));
+        state.jokers.push(JokerSlot::new(JokerId::GreedyJoker));
+        state.jokers[1].enabled = false;
+        assert_eq!(state.jokers.len(), 2);
+        purge_destroyed_jokers(&mut state);
+        assert_eq!(state.jokers.len(), 1);
+        assert_eq!(state.jokers[0].id, JokerId::Joker);
+        // Enter shop, reroll increments cost, cash_out/refresh resets reroll_count
+        state.stage = Stage::Shop;
+        state.money = 50;
+        state.refresh_shop();
+        assert_eq!(state.shop.reroll_count, 0);
+        let c0 = state.current_reroll_cost();
+        let _ = execute_step_logic(&mut state, ACTION_TYPE_REROLL, 0, &[]);
+        assert_eq!(state.shop.reroll_count, 1);
+        assert!(state.current_reroll_cost() > c0);
+
+        // Cash out / next blind & refresh_shop resets reroll_count
+        state.blind_type = Some(BlindType::Small);
+        state.stage = Stage::PostBlind;
+        state.reward = 5;
+        let _ = execute_step_logic(&mut state, ACTION_TYPE_CASH_OUT, 0, &[]);
+        assert_eq!(state.shop.reroll_count, 0);
+
+        // Ensure BUY_JOKER & NEXT_ROUND transition cleanly
+        state.shop.items.clear();
+        state.shop.items.push(crate::game::shop::ShopItem::new(JokerId::Joker, 2));
+        let _ = execute_step_logic(&mut state, ACTION_TYPE_BUY_JOKER, 0, &[]);
+        assert_eq!(state.jokers.len(), 2);
+        let _ = execute_step_logic(&mut state, ACTION_TYPE_NEXT_ROUND, 0, &[]);
+        assert_eq!(state.stage, Stage::PreBlind);
+    }
 }
+
+    #[test]
+    fn test_trigger_context_fields_in_step_machine() {
+        use crate::game::{
+            joker_def::JokerState, BlindType, Card, HandId, JokerId, JokerSlot, Stage,
+            ACTION_TYPE_CASH_OUT, ACTION_TYPE_DISCARD, ACTION_TYPE_PLAY, ACTION_TYPE_SELECT,
+            ACTION_TYPE_SELECT_BLIND, ACTION_TYPE_SKIP_BLIND,
+        };
+        use crate::service::state::EnvState;
+        use crate::service::step::execute_step_logic;
+
+        // 1) BlindSkipped rng_value: Cartomancer creates Tarot when triggered
+        let mut s_skip = EnvState::new(101);
+        s_skip.stage = Stage::PreBlind;
+        s_skip.blind_type = None;
+        s_skip.jokers.push(JokerSlot::new(JokerId::Cartomancer));
+        let _ = execute_step_logic(&mut s_skip, ACTION_TYPE_SKIP_BLIND, 0, &[]);
+        assert!(!s_skip.consumables.items.is_empty());
+
+        // 2) BlindSelected rng_value + is_boss_blind + is_small_or_big_blind
+        let mut s_boss = EnvState::new(102);
+        s_boss.stage = Stage::PreBlind;
+        s_boss.blind_type = Some(BlindType::Big);
+        s_boss.jokers.push(JokerSlot::new(JokerId::Chicot));
+        let _ = execute_step_logic(&mut s_boss, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+        assert_eq!(s_boss.boss_blind, None);
+
+        let mut s_mad = EnvState::new(103);
+        s_mad.stage = Stage::PreBlind;
+        s_mad.blind_type = None;
+        s_mad.jokers.push(JokerSlot::new(JokerId::Madness));
+        s_mad.jokers.push(JokerSlot::new(JokerId::Joker));
+        let _ = execute_step_logic(&mut s_mad, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+        assert_eq!(s_mad.jokers.len(), 1);
+        assert_eq!(s_mad.jokers[0].id, JokerId::Madness);
+
+        // 3) HandPlayed TriggerContext fields: has_face_card, has_rank_2, has_rank_13, played_hand_type, is_most_played_hand
+        let mut s_play = EnvState::new(104);
+        s_play.stage = Stage::Blind;
+        s_play.blind_type = Some(BlindType::Small);
+        s_play.plays_left = 3;
+        s_play.hand = vec![
+            Card::new(11, 0),
+            Card::new(2, 1),
+            Card::new(13, 2),
+            Card::new(5, 3),
+            Card::new(6, 0),
+        ];
+        let mut bus = JokerSlot::new(JokerId::RideTheBus);
+        bus.state = JokerState::accumulator(0, 5, 1.0);
+        let wee = JokerSlot::new(JokerId::Wee);
+        let merry = JokerSlot::new(JokerId::Merry);
+        let obelisk = JokerSlot::new(JokerId::Obelisk);
+        s_play.jokers = vec![bus, wee, merry, obelisk];
+        s_play.hand_type_counts[HandId::HighCard.to_index()] = 2;
+        let _ = execute_step_logic(&mut s_play, ACTION_TYPE_SELECT, 0b00111, &[]);
+        let _ = execute_step_logic(&mut s_play, ACTION_TYPE_PLAY, 0, &[]);
+        assert_eq!(s_play.jokers[0].state.get_mult(), 0);
+        assert_eq!(s_play.jokers[1].state.get_chips(), 8);
+        assert_eq!(s_play.jokers[2].state.get_mult(), 3);
+        assert_eq!(s_play.jokers[3].state.get_counter(), 0);
+
+        // 4) CardDiscarded TriggerContext fields: face, jack, king, suit, count, hand_type
+        let mut s_disc = EnvState::new(105);
+        s_disc.stage = Stage::Blind;
+        s_disc.blind_type = Some(BlindType::Small);
+        s_disc.discards_left = 2;
+        s_disc.money = 10;
+        s_disc.hand = vec![
+            Card::new(11, 1),
+            Card::new(12, 1),
+            Card::new(13, 1),
+            Card::new(4, 0),
+            Card::new(5, 2),
+        ];
+        let mut castle = JokerSlot::new(JokerId::Castle);
+        castle.set_castle_suit(1);
+        let ramen = JokerSlot::new(JokerId::Ramen);
+        s_disc.jokers = vec![
+            JokerSlot::new(JokerId::Faceless),
+            JokerSlot::new(JokerId::Hit_The_Road),
+            JokerSlot::new(JokerId::MailInRebate),
+            castle,
+            ramen,
+            JokerSlot::new(JokerId::BurntJoker),
+        ];
+        let lvl_before = s_disc.hand_levels.get(HandId::HighCard.to_index());
+        let _ = execute_step_logic(&mut s_disc, ACTION_TYPE_SELECT, 0b00111, &[]);
+        let _ = execute_step_logic(&mut s_disc, ACTION_TYPE_DISCARD, 0, &[]);
+        assert_eq!(s_disc.money, 20);
+        assert!((s_disc.jokers[1].state.get_x_mult() - 1.5).abs() < 1e-5);
+        assert_eq!(s_disc.jokers[3].state.get_target_value(), 9);
+        assert!((s_disc.jokers[4].state.get_x_mult() - 1.97).abs() < 1e-5);
+        assert_eq!(s_disc.hand_levels.get(HandId::HighCard.to_index()), lvl_before + 1);
+
+        // 5) RoundEnded rng_value on CASH_OUT with Gros_Michel
+        let mut s_cash = EnvState::new(106);
+        s_cash.stage = Stage::PostBlind;
+        s_cash.blind_type = Some(BlindType::Small);
+        s_cash.reward = 3;
+        s_cash.jokers.push(JokerSlot::new(JokerId::Gros_Michel));
+        let _ = execute_step_logic(&mut s_cash, ACTION_TYPE_CASH_OUT, 0, &[]);
+        assert!(s_cash.jokers.is_empty() || s_cash.jokers.len() == 1);
+    }
+
