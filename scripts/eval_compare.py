@@ -63,6 +63,11 @@ def main():
     ap.add_argument("--stake", default=None, help="難度（預設：fast checkpoint 訓練時的設定，否則 white）")
     a = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    ck = torch.load(a.fast, map_location=dev, weights_only=False) if a.fast else None
+    # 兩個策略必須在同一個牌組 / 難度上比較：先決定一次，sb3 與 fast 共用
+    ck_args = ck["args"] if ck else {}
+    deck = a.deck or ck_args.get("deck") or "standard"
+    stake = a.stake or ck_args.get("stake") or "white"
     torch.manual_seed(a.seed)  # 策略取樣也固定 seed，重跑同一個 checkpoint 得到相同數字
     out = {}
     if a.sb3:
@@ -76,10 +81,9 @@ def main():
             act, _ = model.predict(batch, action_masks=mask, deterministic=a.deterministic)
             return np.asarray(act)
 
-        out["sb3"] = run(sb3_policy, a.episodes, a.n_envs, a.seed, deck=a.deck or "standard", stake=a.stake or "white")
+        out["sb3"] = run(sb3_policy, a.episodes, a.n_envs, a.seed, deck=deck, stake=stake)
         torch.manual_seed(a.seed)
     if a.fast:
-        ck = torch.load(a.fast, map_location=dev, weights_only=False)
         compact = bool(ck["args"].get("compact_obs", False))
         m = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
         m.load_state_dict(ck["model"])
@@ -90,8 +94,6 @@ def main():
             d, _ = m(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
             return (d.mode() if a.deterministic else d.sample()).cpu().numpy()
 
-        deck = a.deck or ck["args"].get("deck") or "standard"
-        stake = a.stake or ck["args"].get("stake") or "white"
         out["fast"] = run(fast_policy, a.episodes, a.n_envs, a.seed, compact=compact, deck=deck, stake=stake)
     print(json.dumps(out, indent=2))
 

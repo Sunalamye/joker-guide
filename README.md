@@ -26,7 +26,7 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 ## Current status
 
 - Training speed: **189k env-steps/s end to end on a Colab T4**, 107.8× the SB3 + gRPC baseline measured on the same machine (details below).
-- Learning: after 3M steps, agents reach a mean return of about +0.3 to +0.4 and a mean ante of about 1.2–1.35 on 1,000 fixed-seed games; wins are still rare (well under 1%). Longer runs and reward experiments are the next step.
+- Learning (JG-Eval v1, Red Deck / White Stake, one seed, 100M steps): win rate 0.6–1.9% and mean ante 1.5–1.85 depending on the setting; most games are still lost in ante 1, where the agent does not yet pick strong card combinations. Lowering the entropy coefficient helped more than any reward config tried. These numbers are on the current engine, which still differs from the real game (see below).
 - The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI).
 
 ## Quick start
@@ -117,7 +117,7 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Correctness and verification
 
-- **Fidelity to the real game** ([docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md), `scripts/fidelity_audit.py`): the engine's content is not yet complete — the shop can offer 110 of the 150 jokers, some jokers have two ids, and a few vouchers, bosses and tags differ from the game. Simulator win rates are therefore an upper bound until these are fixed and checked against the live game.
+- **Fidelity to the real game** ([docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md), `scripts/fidelity_audit.py`): **the engine does not yet play the real game.** The shop offers 110 of the 150 jokers plus 6 invented ones (some reuse a real card's name with a different effect), at least 7 boss effects are wrong and 2 bosses are missing, and some vouchers, a tag and a deck are invented. Win rates measured here describe this simulator only, until these are fixed and checked against the live game.
 - **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS (1,500) treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
 - **Game-rule fixes**: Five of a Kind / Flush House / Flush Five were unreachable; The Serpent overfilled the hand; an illegal USE_CONSUMABLE cleared the selection; SELECT/DISCARD hand-type mismatch let a one-card discard earn reward.
 - **Verification**: 20 engine invariants (I1–I20, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical under every shipped reward config, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
