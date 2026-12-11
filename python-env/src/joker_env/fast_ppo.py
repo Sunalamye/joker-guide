@@ -115,6 +115,13 @@ _HEAD_OWNER[6 + HAND_SIZE] = ACTION_TYPE_USE_CONSUMABLE
 _HEAD_OWNER[8 + HAND_SIZE] = ACTION_TYPE_BUY_PACK
 
 
+def entropy_coef(num_steps: int, start_steps: int, steps_this_run: int, ent_start: float, ent_final: float) -> float:
+    """餘弦熵排程。與 HSM-16 相同的修正：進度用「絕對步數 / (續訓起點 + 本次步數)」，
+    中斷後以剩餘步數續訓時排程接著走，而不是從 ent_start 重新開始。"""
+    progress = min(1.0, num_steps / max(1, start_steps + steps_this_run))
+    return ent_final + 0.5 * (ent_start - ent_final) * (1 + math.cos(math.pi * progress))
+
+
 class MaskedMultiCategorical:
     """17 個 MultiDiscrete 頭一次完成的遮罩分佈（全被遮的頭 → 對真實選項均勻，與 SB3 相同）"""
 
@@ -1054,8 +1061,7 @@ def train(a: argparse.Namespace) -> None:
     it = 0
     while num_steps - start_steps < total and not stop["flag"]:
         it += 1
-        progress = min(1.0, (num_steps - start_steps) / max(1, total))
-        ent_coef = a.ent_final + 0.5 * (a.ent_coef - a.ent_final) * (1 + math.cos(math.pi * progress))
+        ent_coef = entropy_coef(num_steps, start_steps, total, a.ent_coef, a.ent_final)
         t0 = time.time()
         env_time = 0.0
         prof["infer"] = prof["handle"] = 0.0

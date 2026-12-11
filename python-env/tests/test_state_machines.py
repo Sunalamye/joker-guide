@@ -65,3 +65,15 @@ def test_hsm16_entropy_schedule_relative_to_run_start():
     cb.num_timesteps = 22_000_000
     cb._on_step()
     assert abs(cb.model.ent_coef - 0.06) < 1e-9
+
+
+def test_fast_ppo_entropy_schedule_continues_on_resume():
+    """HSM-16（fast_ppo 版）：中斷後用剩餘步數續訓，熵係數必須與不中斷時相同"""
+    from joker_env.fast_ppo import entropy_coef
+
+    for done in (0, 123_456, 500_000, 999_999):
+        uninterrupted = entropy_coef(done, 0, 1_000_000, 0.06, 0.025)
+        resumed = entropy_coef(done, done, 1_000_000 - done, 0.06, 0.025)
+        assert resumed == uninterrupted
+    assert entropy_coef(0, 0, 10, 0.06, 0.025) == 0.06
+    assert abs(entropy_coef(10, 0, 10, 0.06, 0.025) - 0.025) < 1e-12
