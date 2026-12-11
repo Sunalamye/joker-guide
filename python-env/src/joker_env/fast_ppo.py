@@ -223,13 +223,21 @@ class ActorCritic(nn.Module):
         self.register_buffer("real", torch.as_tensor(_real))
         self.register_buffer("head_owner", torch.as_tensor(_HEAD_OWNER))
 
-    def forward(self, obs: torch.Tensor, mask: torch.Tensor):
+    amp: bool = False  # FP16 Tensor Core（只用於 MLP matmul；logits / mask / softmax / loss 維持 FP32）
+
+    def _trunk(self, obs: torch.Tensor):
         f = self.encoder(obs)
-        dist = MaskedMultiCategorical(self.action_head(self.pi_net(f)), mask, self.gather, self.real)
-        return dist, self.value_head(self.vf_net(f)).squeeze(-1)
+        with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and obs.is_cuda):
+            logits = self.action_head(self.pi_net(f))
+            value = self.value_head(self.vf_net(f))
+        return logits.float(), value.float().squeeze(-1)
+
+    def forward(self, obs: torch.Tensor, mask: torch.Tensor):
+        logits, value = self._trunk(obs)
+        return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
 
     def value(self, obs: torch.Tensor) -> torch.Tensor:
-        return self.value_head(self.vf_net(self.encoder(obs))).squeeze(-1)
+        return self._trunk(obs)[1]
 
     def head_weights(self, actions: torch.Tensor, relevant_only: bool) -> torch.Tensor:
         """(B, 17) 權重：預設全 1（與 SB3 相同）；relevant_only 時只計入被 action_type 使用的頭"""
@@ -491,7 +499,9 @@ def train(a: argparse.Namespace) -> None:
     out.mkdir(parents=True, exist_ok=True)
     env = make_env(a.backend, a.port, a.n_envs, a.seed)
     model = ActorCritic(a.net_arch).to(dev)
-    opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5)
+    model.amp = bool(a.amp and dev.type == "cuda")
+    opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=model.amp)
     rnorm = RewardNormalizer(a.n_envs, a.gamma)
     num_steps = 0
     ckpt_path = Path(a.resume) if a.resume else (out / "ckpt_latest.pt")
@@ -593,7 +603,8 @@ def train(a: argparse.Namespace) -> None:
         B = T * N
         f_obs, f_mask, f_act = obs_b.view(B, -1), mask_b.view(B, -1), act_b.view(B, -1)
         f_logp, f_adv, f_ret, f_val = logp_b.view(B), adv.view(B), ret.view(B), val_b.view(B)
-        stats = {"pg": 0.0, "vf": 0.0, "ent": 0.0, "kl": 0.0, "clipfrac": 0.0, "n": 0}
+        acc = torch.zeros(5, device=dev)  # pg, vf, ent, kl, clipfrac（留在 GPU，epoch 結束才同步）
+        n_mb = 0
         early = False
         for _epoch in range(a.n_epochs):
             perm = torch.randperm(B, device=dev)
@@ -603,7 +614,8 @@ def train(a: argparse.Namespace) -> None:
                 w = model.head_weights(f_act[mb], a.relevant_heads)
                 new_logp = (dist.log_prob_heads(f_act[mb]) * w).sum(-1)
                 ent = (dist.entropy_heads() * w).sum(-1).mean()
-                ratio = (new_logp - f_logp[mb]).exp()
+                log_ratio = new_logp - f_logp[mb]
+                ratio = log_ratio.exp()
                 madv = f_adv[mb]
                 if a.normalize_advantage and len(mb) > 1:
                     madv = (madv - madv.mean()) / (madv.std() + 1e-8)
@@ -612,20 +624,25 @@ def train(a: argparse.Namespace) -> None:
                     v = f_val[mb] + (v - f_val[mb]).clamp(-a.clip_range_vf, a.clip_range_vf)
                 vf = ((f_ret[mb] - v) ** 2).mean()
                 loss = pg + a.vf_coef * vf - ent_coef * ent
-                with torch.no_grad():
-                    lr_ = new_logp - f_logp[mb]
-                    kl = ((lr_.exp() - 1) - lr_).mean().item()
-                if a.target_kl > 0 and kl > 1.5 * a.target_kl:
-                    early = True
-                    break
+                kl_t = ((ratio.detach() - 1) - log_ratio.detach()).mean()
+                # SB3 語義：approx_kl > 1.5·target_kl 時，在 backward 之前停止
+                if a.target_kl > 0 and (a.kl_check_every <= 1 or n_mb % a.kl_check_every == 0):
+                    if kl_t.item() > 1.5 * a.target_kl:
+                        early = True
+                        break
                 opt.zero_grad(set_to_none=True)
-                loss.backward()
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
                 nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
-                opt.step()
-                stats["pg"] += pg.item(); stats["vf"] += vf.item(); stats["ent"] += ent.item(); stats["kl"] += kl
-                stats["clipfrac"] += ((ratio - 1).abs() > a.clip_range).float().mean().item(); stats["n"] += 1
+                scaler.step(opt)
+                scaler.update()
+                acc += torch.stack([pg.detach(), vf.detach(), ent.detach(), kl_t,
+                                    ((ratio.detach() - 1).abs() > a.clip_range).float().mean()])
+                n_mb += 1
             if early:
                 break
+        accv = (acc / max(1, n_mb)).tolist()
+        stats = {"pg": accv[0], "vf": accv[1], "ent": accv[2], "kl": accv[3], "clipfrac": accv[4], "n": 1}
         t2 = time.time()
         n = max(1, stats["n"])
         fps = int((num_steps - start_steps) / (time.time() - t_start))
@@ -714,6 +731,9 @@ def main() -> None:
     p.add_argument("--relevant-heads", action="store_true",
                    help="只把被 action_type 使用的動作頭計入 log-prob/entropy（降低無關頭的梯度雜訊；預設關閉以對齊 SB3）")
     p.add_argument("--compile", action="store_true", help="torch.compile 推論路徑")
+    p.add_argument("--amp", action="store_true", help="FP16 Tensor Core（僅 MLP matmul；logits/mask/loss 為 FP32）")
+    p.add_argument("--kl-check-every", type=int, default=1,
+                   help="每幾個 minibatch 做一次 target_kl 檢查（1 = 與 SB3 相同，每個都檢查，需一次 GPU 同步）")
     p.add_argument("--save-interval", type=int, default=1_048_576)
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--tensorboard", action=argparse.BooleanOptionalAction, default=True)
