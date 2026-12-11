@@ -949,7 +949,9 @@ fn execute_blind_stage_logic(
                                 remaining_hand.push(card);
                             }
                         }
-                        for _ in 0..3 {
+                        // HSM-10: Serpent 固定抽 3 張，但手牌不可超過觀測的 HAND_SIZE 格（invariant I17 反例：出 1 張後手牌變 10 張）
+                        let draw = 3usize.min(HAND_SIZE.saturating_sub(remaining_hand.len()));
+                        for _ in 0..draw {
                             if let Some(card) = state.deck.pop() {
                                 remaining_hand.push(card);
                             }
@@ -1065,8 +1067,12 @@ fn execute_blind_stage_logic(
         ACTION_TYPE_USE_CONSUMABLE => {
             if state.boss_blind != Some(BossBlind::Amber) {
                 execute_use_consumable(state, action_id as usize, true);
-                // HSM-17: 使用消耗品即「提交」本次選牌，解除選牌鎖定讓 agent 重新選牌
-                state.selected_mask = 0;
+                // HSM-17: 使用消耗品即「提交」本次選牌，解除選牌鎖定讓 agent 重新選牌。
+                // 只在真的用掉消耗品時才清除（last_consumable_id 是每步開頭重置的閂鎖），
+                // 否則不合法的 USE 會變成 mask 看不到的「取消選牌」後門（invariant I5 反例）
+                if state.last_consumable_id >= 0 {
+                    state.selected_mask = 0;
+                }
                 result.hand_type_id = evaluate_active_hand_type(state);
             }
         }

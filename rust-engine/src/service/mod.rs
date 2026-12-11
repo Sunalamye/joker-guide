@@ -22,3 +22,5 @@ pub use step::{
 
 #[cfg(test)]
 mod integration_tests;
+#[cfg(test)]
+mod invariant_tests;

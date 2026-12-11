@@ -64,6 +64,7 @@ impl BoosterPack {
 }
 
 /// 遊戲環境狀態
+#[derive(Clone)]
 pub struct EnvState {
     pub rng: StdRng,
 
@@ -160,6 +161,9 @@ pub struct EnvState {
 
     // Joker 交易追蹤
     pub last_sold_joker_id: i32,  // 賣出的 Joker ID (-1 = 無)
+
+    /// HSM-10 安全網實際截斷的次數（正常應永遠為 0；不變式 I17 監控「靜默刪除」）
+    pub capacity_clamps: u32,
 }
 
 fn rng_from_seed(seed: u64) -> StdRng {
@@ -222,6 +226,7 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
+            capacity_clamps: 0,
         };
         state.roll_upcoming_boss();
         state
@@ -282,6 +287,7 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
+            capacity_clamps: 0,
         };
 
         // === Deck 特定初始效果 ===
@@ -930,14 +936,17 @@ impl EnvState {
         while self.hand.len() > HAND_SIZE {
             if let Some(card) = self.hand.pop() {
                 self.deck.push(card);
+                self.capacity_clamps += 1;
             }
         }
         if self.jokers.len() > JOKER_SLOTS {
             self.jokers.truncate(JOKER_SLOTS);
+            self.capacity_clamps += 1;
         }
         let cap = self.consumables.capacity.min(crate::game::CONSUMABLE_SLOT_COUNT);
         if self.consumables.items.len() > cap {
             self.consumables.items.truncate(cap);
+            self.capacity_clamps += 1;
         }
         self.sanitize_selection_mask();
     }
