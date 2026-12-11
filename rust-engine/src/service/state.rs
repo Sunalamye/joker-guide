@@ -148,8 +148,8 @@ pub struct EnvState {
     pub ante_voucher_bought: bool,
     /// 第一家商店的 Buffoon 卡包已經給過
     pub first_shop_buffoon: bool,
-    /// Voucher Tag 給這家商店的額外 Voucher（原本那張買掉後顯示）
-    pub tag_voucher: Option<VoucherId>,
+    /// Voucher Tag 給這家商店的額外 Voucher（前一張買掉後依序顯示）
+    pub tag_vouchers: Vec<VoucherId>,
     /// 這個 Ante 的 Small / Big Blind 的 Tag（遊戲 round_resets.blind_tags；第一次需要時才擲）
     pub blind_tags: [Option<TagId>; 2],
     /// 整局沒用掉的棄牌（Garbage Tag）
@@ -343,7 +343,7 @@ impl EnvState {
             ante_voucher: None,
             ante_voucher_bought: false,
             first_shop_buffoon: false,
-            tag_voucher: None,
+            tag_vouchers: Vec::new(),
             blind_tags: [None, None],
             unused_discards: 0,
             hands_played_run: 0,
@@ -425,7 +425,7 @@ impl EnvState {
             ante_voucher: None,
             ante_voucher_bought: false,
             first_shop_buffoon: false,
-            tag_voucher: None,
+            tag_vouchers: Vec::new(),
             blind_tags: [None, None],
             unused_discards: 0,
             hands_played_run: 0,
@@ -854,7 +854,7 @@ impl EnvState {
         } else {
             self.ante_voucher
         };
-        self.tag_voucher = None;
+        self.tag_vouchers.clear();
 
         // 生成卡包
         self.shop_packs.clear();

@@ -164,7 +164,9 @@ pub fn store_joker_create(st: &mut EnvState) {
             continue;
         }
         let id = pool[st.rng.gen_range(0..pool.len())];
-        let joker = st.create_joker(id);
+        let mut joker = st.create_joker(id);
+        // 商店 Joker 照 Stake 擲貼紙（遊戲 create_card 對商店的 Joker 都擲），價格仍是免費
+        st.roll_pack_joker_stickers(&mut joker);
         st.shop.items[slot] = crate::game::shop::ShopItem { joker, cost: 0, couponed: true };
         st.tags[i].used = true;
         slot += 1;
@@ -197,14 +199,16 @@ pub fn shop_opened(st: &mut EnvState) {
             }
             // Voucher Tag：這家商店多一張 Voucher（引擎只有 1 個 Voucher 格：原本那張買掉後才顯示，見 AUDIT_FULL K）
             TagId::VoucherTag => {
+                // 疊加的 Voucher Tag（Double Tag）各給一張，彼此不重複，依序顯示
                 let mut owned = st.voucher_effects.owned.clone();
-                if let Some(v) = st.shop_voucher {
-                    owned.push(v);
+                owned.extend(st.shop_voucher);
+                owned.extend(st.tag_vouchers.iter().copied());
+                if let Some(v) = VoucherId::random_available(&mut st.rng, &owned) {
+                    st.tag_vouchers.push(v);
                 }
-                st.tag_voucher = VoucherId::random_available(&mut st.rng, &owned);
                 st.tags[i].used = true;
-                if st.shop_voucher.is_none() {
-                    st.shop_voucher = st.tag_voucher.take();
+                if st.shop_voucher.is_none() && !st.tag_vouchers.is_empty() {
+                    st.shop_voucher = Some(st.tag_vouchers.remove(0));
                 }
             }
             _ => {}

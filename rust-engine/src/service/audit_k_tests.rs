@@ -148,13 +148,32 @@ fn k_shop_tags() {
     s.money = 100;
     s.refresh_shop();
     let first = s.shop_voucher.unwrap();
-    s.tags = vec![Tag::new(TagId::VoucherTag)];
+    // 兩張 Voucher Tag（例如 Double Tag 複製的）：兩張額外的 Voucher，依序顯示
+    s.tags = vec![Tag::new(TagId::VoucherTag), Tag::new(TagId::VoucherTag)];
     shop_opened(&mut s);
-    let second = s.tag_voucher.unwrap();
-    assert_ne!(first, second);
+    assert_eq!(s.tag_vouchers.len(), 2);
+    let (second, third) = (s.tag_vouchers[0], s.tag_vouchers[1]);
+    assert!(first != second && first != third && second != third);
     execute_step_logic(&mut s, crate::game::ACTION_TYPE_BUY_VOUCHER, 0, &[]);
     assert_eq!(s.shop_voucher, Some(second));
     assert!(s.ante_voucher_bought);
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_BUY_VOUCHER, 0, &[]);
+    assert_eq!(s.shop_voucher, Some(third));
+    // 高 Stake：Tag 給的商店 Joker 也擲貼紙
+    let mut e = 0;
+    for seed in 0..200 {
+        let mut s = EnvState::new_with_config(seed, DeckType::Red, Stake::Gold);
+        s.stage = Stage::Shop;
+        s.refresh_shop();
+        s.tags = vec![Tag::new(TagId::UncommonTag)];
+        shop_opened(&mut s);
+        let j = &s.shop.items[0].joker;
+        assert_eq!(s.shop.items[0].cost, 0);
+        if j.is_eternal || j.is_perishable || j.is_rental {
+            e += 1;
+        }
+    }
+    assert!(e > 50, "{e}");
 }
 
 #[test]

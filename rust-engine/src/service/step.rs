@@ -1270,7 +1270,8 @@ fn execute_shop_action(
                         state.ante_voucher_bought = true;
                     }
                     // Voucher Tag 的那張接著顯示
-                    state.shop_voucher = state.tag_voucher.take();
+                    state.shop_voucher =
+                        if state.tag_vouchers.is_empty() { None } else { Some(state.tag_vouchers.remove(0)) };
                     state.sync_consumable_capacity();
                     // 折扣讓所有牌重新定價（遊戲 set_cost）
                     if matches!(voucher_id, VoucherId::ClearanceSale | VoucherId::Liquidation) {
