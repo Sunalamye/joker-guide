@@ -9,7 +9,7 @@
 //! I4  mask 合法的 (type,param) ⇒ 執行後狀態必有變化（合法動作不是 no-op）
 //! I5  mask 不合法的 type ⇒ 執行後狀態不變（引擎與 mask 一致）
 //! I6  未結束 ⇒ 至少一個合法 action_type（無死鎖）
-//! I7  花錢的動作之後 money ≥ -debt_limit（賣掉 Credit Card 後停在負數是遊戲允許的）
+//! I7  花錢的動作之後 money ≥ -debt_limit（Credit Card 賣掉後、Rental 租金、The Tooth 造成的負數是遊戲允許的）
 //! I8  Blind ⇒ blind_type 有值、plays_left > 0、score < required
 //! I9  PreBlind / Shop ⇒ 手牌、棄牌堆皆空，selected_mask = 0
 //! I10 不涉及卡牌的動作（SELECT / CASH_OUT / NEXT_ROUND / REROLL / SKIP / BUY_JOKER / SELL / VOUCHER）不改變總牌數
@@ -19,6 +19,8 @@
 //! I14 非 Boss 的 Blind 中不得有啟用中的 Boss
 //! I15 plays_left、discards_left、待領 reward ≥ 0
 //! I16 stage 為 End ⇔ done
+//! I21 Boss 的翻面、強制選取、Crimson debuff 不會留到 Boss Blind 之外
+//! I22 Cerulean Bell 生效時手上至多一張強制選取的牌，且有選牌時一定被選
 //! I20 整手最佳牌型快取 == 直接計算（純效能快取不得改變任何行為）
 //! I19 所有卡牌（牌庫、手牌、棄牌堆）rank ∈ 1..=13、suit ∈ 0..=3（觀測 card_index 的前提，見 Kani K5）
 //! I18 決定性：同 seed + 同動作序列 ⇒ 每一步狀態指紋完全相同（PyO3/gRPC 對拍與重現 bug 的前提）
@@ -187,6 +189,24 @@ impl Report {
 
 /// 對單一狀態檢查所有逐步不變式
 fn check_state(s: &EnvState, done: bool, r: &mut Report, ctx: &str) {
+    // I21 Boss 留下的狀態不越過 Blind：不在 Boss Blind 中時，沒有翻面 / Crimson debuff 的 Joker，也沒有翻面或強制選取的牌
+    let in_boss = s.stage == Stage::Blind && s.blind_type == Some(crate::game::BlindType::Boss);
+    if !in_boss
+        && (s.jokers.iter().any(|j| j.face_down || j.boss_debuffed)
+            || s.hand.iter().chain(s.deck.iter()).chain(s.discarded.iter()).any(|c| c.face_down || c.forced))
+    {
+        r.hit("I21 boss state leaks", || format!("{ctx} stage={:?} bt={:?}", s.stage, s.blind_type));
+    }
+    // I22 Cerulean Bell 生效時手上恰好一張強制選取的牌，且它一定在選取裡（有選牌時）
+    if in_boss && s.active_boss() == Some(crate::game::BossBlind::Cerulean) && !s.hand.is_empty() {
+        let forced: Vec<usize> = (0..s.hand.len()).filter(|&i| s.hand[i].forced).collect();
+        // 被強制的牌被消耗品摧毀時，遊戲要到下次抽牌才再強制一張，所以可以是 0 張
+        let ok = forced.len() <= 1
+            && forced.first().map(|&f| s.selected_mask == 0 || s.selected_mask & (1 << f) != 0).unwrap_or(true);
+        if !ok {
+            r.hit("I22 cerulean forced card", || format!("{ctx} forced={forced:?} mask={:b}", s.selected_mask));
+        }
+    }
     if s.hand.len() > HAND_SIZE {
         r.hit("I1 hand<=8", || format!("{ctx} hand={}", s.hand.len()));
     }
@@ -345,6 +365,16 @@ fn fuzz_start(seed: u64, rng: &mut StdRng, enrich: bool) -> EnvState {
             s.consumables.add(c);
         }
         s.money = rng.gen_range(0..60);
+        // 1/4 的對局直接從任一 Boss（含 Showdown）開打，讓 28 個 Boss 都被走到
+        if seed % 4 == 0 {
+            let all: Vec<crate::game::BossBlind> = crate::game::BossBlind::regular_bosses()
+                .iter()
+                .chain(crate::game::BossBlind::showdown_bosses())
+                .copied()
+                .collect();
+            s.blind_type = Some(crate::game::BlindType::Big);
+            s.upcoming_boss = Some(all[rng.gen_range(0..all.len())]);
+        }
     }
     s
 }
@@ -394,12 +424,14 @@ pub fn run_game_until(
                 .unwrap_or(legal[0])
         };
         let money_before = s.money;
+        // The Tooth 每打出一張扣 $1，遊戲允許因此變負數
+        let tooth = s.active_boss() == Some(crate::game::BossBlind::TheTooth);
         let res = execute_step_logic(&mut s, t, aid, &[]);
         // I7：花錢（錢減少）的動作不能讓錢低於負債上限。賣掉 Credit Card 時錢會增加但上限歸零，
         // 遊戲允許之後停在負數（只是不能再花錢），所以不算違反
         // Rental 的租金在回合結束一定扣（遊戲允許因此變負數），所以有 Rental Joker 時不檢查
         let has_rental = s.jokers.iter().any(|j| j.is_rental);
-        if !has_rental && s.money < money_before && s.money < -s.debt_limit() {
+        if !has_rental && !tooth && s.money < money_before && s.money < -s.debt_limit() {
             r.hit("I7 money>=-debt", || format!("{ctx} type={t} money {money_before}->{} debt_limit={}", s.money, s.debt_limit()));
         }
         done = res.done;

@@ -35,7 +35,6 @@ ALIASES = {
     },
     "boss_blinds": {
         "Amber": "Amber Acorn", "Cerulean": "Cerulean Bell", "Crimson": "Crimson Heart", "Verdant": "Verdant Leaf",
-        "TheDiamond": "The Window", "TheSpade": "The Goad", "TheHeart": "The Head",
     },
     "vouchers": {"GrabberPlus": "Nacho Tong", "WastefulPlus": "Recyclomancy"},
     "decks": {},
@@ -55,9 +54,6 @@ INVENTED_LOOKALIKES = {
         "SquareJoker": "+4 Mult per card when the deck has exactly 52 cards (real Square Joker: +4 Chips per 4-card hand)",
         "Trousers": "+4 Mult on Two Pair (real Spare Trousers: gains +2 Mult)",
         "Golden_Ticket": "Gold cards give +$3 at round end (that is the Gold enhancement, not Golden Ticket)",
-    },
-    "boss_blinds": {
-        "TheHead": "hearts only playable in the first hand (the real The Head debuffs hearts: engine TheHeart)",
     },
 }
 

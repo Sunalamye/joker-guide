@@ -36,7 +36,7 @@ pub const JOKER_FEATURES: usize = JOKER_SLOTS * JOKER_SINGLE_FEATURES;
 pub const SHOP_FEATURES: usize = SHOP_JOKER_COUNT * (JOKER_ID_SIZE + 1); // id + cost
 
 // 新增觀察空間
-pub const BOSS_BLIND_COUNT: usize = 27;
+pub const BOSS_BLIND_COUNT: usize = 28;
 pub const DECK_TYPE_FEATURES: usize = 16; // DECK_TYPE_COUNT (one-hot)
 pub const STAKE_FEATURES: usize = 8; // STAKE_COUNT (one-hot)
 pub const VOUCHER_FEATURES: usize = 36; // VOUCHER_COUNT (binary flags for owned)

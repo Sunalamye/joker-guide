@@ -111,8 +111,11 @@ pub struct Card {
     pub enhancement: Enhancement,
     pub seal: Seal,
     pub edition: Edition,
-    pub face_down: bool,  // 是否面朝下（某些 Boss Blind 效果）
+    pub face_down: bool,  // 面朝下：只是看不到（The Wheel/House/Mark/Fish），計分與牌型照常
     pub bonus_chips: i64, // Hiker 等效果的永久 Chips 加成
+    pub debuffed: bool,   // 被 Boss debuff：仍算進牌型，但不計分、手上能力不觸發
+    pub played_this_ante: bool, // 本 Ante 打出過（The Pillar 用；打過 Boss 後清除）
+    pub forced: bool,     // Cerulean Bell 強制選中的牌
 }
 
 impl Card {
@@ -125,6 +128,9 @@ impl Card {
             edition: Edition::Base,
             face_down: false,
             bonus_chips: 0,
+            debuffed: false,
+            played_this_ante: false,
+            forced: false,
         }
     }
 

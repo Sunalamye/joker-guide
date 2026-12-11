@@ -863,7 +863,7 @@ fn compute_stateful_effect(
 
         // Business Card (36): 打出的人頭牌各有 1/2 機率 +$2（每張用 rng_value 的一個位元）
         36 => {
-            let faces = ctx.played_cards.iter().filter(|c| !c.face_down && c.is_face()).count();
+            let faces = ctx.played_cards.iter().filter(|c| !c.debuffed && c.is_face()).count();
             let hits = (0..faces.min(8)).filter(|i| (rng_value >> i) & 1 == 1).count();
             bonus.money_bonus = 2 * hits as i64;
         }
@@ -879,7 +879,7 @@ fn compute_stateful_effect(
             let golds = ctx
                 .played_cards
                 .iter()
-                .filter(|c| !c.face_down && c.enhancement == crate::game::Enhancement::Gold)
+                .filter(|c| !c.debuffed && c.enhancement == crate::game::Enhancement::Gold)
                 .count();
             bonus.money_bonus = 4 * golds as i64;
         }
@@ -974,7 +974,7 @@ fn compute_stateful_effect(
 
         // RaisedFist (153): 手牌中最小點數牌給予 2x rank 的 Mult
         153 => {
-            if let Some(min_rank) = ctx.hand.iter().filter(|c| !c.face_down).map(|c| c.rank).min() {
+            if let Some(min_rank) = ctx.hand.iter().filter(|c| !c.debuffed).map(|c| c.rank).min() {
                 let trigger_count = if ctx.has_mime { 2 } else { 1 };
                 bonus.add_mult = (min_rank as i64) * 2 * trigger_count;
             }
@@ -1145,21 +1145,21 @@ fn compute_stateful_effect(
 
         // Photograph (27): 第一張打出的人頭牌 X2 Mult
         27 => {
-            if ctx.played_cards.iter().any(|c| !c.face_down && c.is_face()) {
+            if ctx.played_cards.iter().any(|c| !c.debuffed && c.is_face()) {
                 bonus.mul_mult = 2.0;
             }
         }
 
         // Scholar (35): 每張打出的 Ace +20 Chips 與 +4 Mult
         35 => {
-            let aces = ctx.played_cards.iter().filter(|c| !c.face_down && c.rank == 1).count() as i64;
+            let aces = ctx.played_cards.iter().filter(|c| !c.debuffed && c.rank == 1).count() as i64;
             bonus.chip_bonus = aces * 20;
             bonus.add_mult = aces * 4;
         }
 
         // Bloodstone (54): 打出紅心牌時，根據 rng_value 1/2 機率每張 X1.5 Mult
         54 => {
-            let hearts = ctx.played_cards.iter().filter(|c| !c.face_down && c.suit == HEART).count();
+            let hearts = ctx.played_cards.iter().filter(|c| !c.debuffed && c.suit == HEART).count();
             if hearts > 0 && (rng_value & 1) == 0 {
                 bonus.mul_mult = 1.5_f32.powi(hearts as i32);
             }
@@ -1167,13 +1167,13 @@ fn compute_stateful_effect(
 
         // Swashbuckler (79): 手中每張低於 8 點的牌 +2 Mult
         79 => {
-            let low_held = ctx.hand.iter().filter(|c| !c.face_down && c.rank < 8).count() as i64;
+            let low_held = ctx.hand.iter().filter(|c| !c.debuffed && c.rank < 8).count() as i64;
             bonus.add_mult = low_held * 2;
         }
 
         // HangingChad (84): 重觸發第一張打出的計分牌
         84 => {
-            if ctx.played_cards.iter().any(|c| !c.face_down) {
+            if ctx.played_cards.iter().any(|c| !c.debuffed) {
                 bonus.retriggers = 1;
             }
         }
@@ -1181,7 +1181,7 @@ fn compute_stateful_effect(
         // Flower_Pot (118): 打出的牌同時包含 4 種花色時 X3 Mult
         118 => {
             let mut suit_mask = 0u8;
-            for c in ctx.played_cards.iter().filter(|c| !c.face_down) {
+            for c in ctx.played_cards.iter().filter(|c| !c.debuffed) {
                 if c.suit < 4 {
                     suit_mask |= 1 << c.suit;
                 }
@@ -1196,7 +1196,7 @@ fn compute_stateful_effect(
             let kq = ctx
                 .played_cards
                 .iter()
-                .filter(|c| !c.face_down && (c.rank == 12 || c.rank == 13))
+                .filter(|c| !c.debuffed && (c.rank == 12 || c.rank == 13))
                 .count();
             if kq > 0 {
                 bonus.mul_mult = 2.0_f32.powi(kq as i32);
@@ -1205,8 +1205,8 @@ fn compute_stateful_effect(
 
         // Seeing_Double (125): 打出的牌包含梅花且包含另一種花色時 X2 Mult
         125 => {
-            let has_club = ctx.played_cards.iter().any(|c| !c.face_down && c.suit == CLUB);
-            let has_other = ctx.played_cards.iter().any(|c| !c.face_down && c.suit != CLUB);
+            let has_club = ctx.played_cards.iter().any(|c| !c.debuffed && c.suit == CLUB);
+            let has_other = ctx.played_cards.iter().any(|c| !c.debuffed && c.suit != CLUB);
             if has_club && has_other {
                 bonus.mul_mult = 2.0;
             }

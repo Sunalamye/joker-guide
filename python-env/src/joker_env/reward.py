@@ -138,33 +138,39 @@ GAME_END_LOSE = 2
 # v7.0: Boss Blind 常量（對應 Rust blinds.rs BossBlind::to_int）
 # ============================================================================
 
-BOSS_HOOK = 0       # 每手開始隨機棄 2 張
-BOSS_WALL = 1       # 需要 4x 分數
-BOSS_WHEEL = 2      # 1/7 牌面朝下
-BOSS_ARM = 3        # 降低牌型等級
-BOSS_FLINT = 4      # 基礎 chips/mult 減半
-BOSS_CLUB = 5       # 梅花不計分
-BOSS_DIAMOND = 6    # 方塊不計分
-BOSS_HEART = 7      # 紅心不計分
-BOSS_SPADE = 8      # 黑桃不計分
+BOSS_HOOK = 0       # 出牌時從手牌隨機棄 2 張
+BOSS_WALL = 1       # 4x 分數
+BOSS_WHEEL = 2      # 抽牌 1/7 面朝下
+BOSS_ARM = 3        # 出牌時牌型降 1 級
+BOSS_FLINT = 4      # 牌型基礎 chips/mult 減半
+BOSS_CLUB = 5       # 梅花被 debuff
+BOSS_WINDOW = 6     # 方塊被 debuff
+BOSS_HEAD = 7       # 紅心被 debuff
+BOSS_GOAD = 8       # 黑桃被 debuff
 BOSS_PSYCHIC = 9    # 必須出 5 張
 BOSS_MOUTH = 10     # 只能出一種牌型
 BOSS_EYE = 11       # 不能重複牌型
-BOSS_PLANT = 12     # Face Card 不計分
-BOSS_SERPENT = 13   # 每次出牌後抽 3 棄 3
-BOSS_OX = 14        # 出特定牌型失去 $1
+BOSS_PLANT = 12     # 人頭牌被 debuff
+BOSS_SERPENT = 13   # 出牌/棄牌後固定抽 3
+BOSS_OX = 14        # 出最常打的牌型時錢歸 0
 BOSS_HOUSE = 15     # 第一手面朝下
-BOSS_MARK = 16      # Face Card 面朝下
-BOSS_FISH = 17      # 面朝下牌打亂
+BOSS_MARK = 16      # 人頭牌面朝下
+BOSS_FISH = 17      # 出牌後抽到的牌面朝下
 BOSS_MANACLE = 18   # 手牌上限 -1
-BOSS_PILLAR = 19    # 打過的牌不再計分
+BOSS_PILLAR = 19    # 本 Ante 打過的牌被 debuff
 BOSS_NEEDLE = 20    # 只有 1 次出牌機會
-BOSS_HEAD = 21      # 紅心只能第一手出
-BOSS_VIOLET = 22    # 需要 6x 分數
-BOSS_CRIMSON = 23   # hand 數 -1
-BOSS_CERULEAN = 24  # 強制使用消耗品
-BOSS_AMBER = 25     # 無法使用消耗品
-BOSS_VERDANT = 26   # 所有牌回合開始面朝下
+BOSS_WATER = 21     # 0 次棄牌
+BOSS_VIOLET = 22    # 6x 分數
+BOSS_CRIMSON = 23   # 每手 debuff 一張 Joker
+BOSS_CERULEAN = 24  # 強制選一張牌
+BOSS_AMBER = 25     # Joker 翻面並洗亂
+BOSS_VERDANT = 26   # 所有牌被 debuff，賣 Joker 解除
+BOSS_TOOTH = 27     # 每打出一張 -$1
+
+# 舊名（引擎 0.2.0-audit.1 以前）：TheDiamond = The Window、TheHeart = The Head、TheSpade = The Goad
+BOSS_DIAMOND = BOSS_WINDOW
+BOSS_HEART = BOSS_HEAD
+BOSS_SPADE = BOSS_GOAD
 
 # Boss 分類
 BOSS_SUIT_DISABLE = {BOSS_CLUB, BOSS_DIAMOND, BOSS_HEART, BOSS_SPADE}
@@ -196,12 +202,13 @@ BOSS_DIFFICULTY = {
     BOSS_MANACLE: 1.1,    # Medium-Hard: 手牌限制
     BOSS_PILLAR: 1.3,     # Hard: 無法重複高分牌
     BOSS_NEEDLE: 1.4,     # Very Hard: 只有 1 次機會
-    BOSS_HEAD: 1.0,       # Medium
+    BOSS_WATER: 1.1,      # Medium-Hard: 沒有棄牌
+    BOSS_TOOTH: 0.9,      # Easy-Medium: 經濟懲罰
     BOSS_VIOLET: 1.5,     # Showdown: 6x 分數
-    BOSS_CRIMSON: 1.3,    # Showdown: 出牌機會減少
-    BOSS_CERULEAN: 1.1,   # Showdown: 消耗品限制
-    BOSS_AMBER: 1.2,      # Showdown: 無消耗品
-    BOSS_VERDANT: 1.2,    # Showdown: 視野限制
+    BOSS_CRIMSON: 1.3,    # Showdown: 每手少一張 Joker
+    BOSS_CERULEAN: 1.1,   # Showdown: 強制選牌
+    BOSS_AMBER: 1.2,      # Showdown: Joker 翻面洗亂
+    BOSS_VERDANT: 1.2,    # Showdown: 全部 debuff 直到賣 Joker
 }
 
 # Tag ID constants (對應 Rust tags.rs)

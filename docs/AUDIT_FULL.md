@@ -20,18 +20,20 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.2.0-audit.2 | audit area L (all 28 bosses); jokers can be sold during a blind; face-down cards and jokers hidden in the observation; **observation 1654 → 1655** (boss one-hot 27 → 28) |
 
 Until the audit is done, only small training runs are made, each labelled with the engine version.
 
 ## Progress
 
 <!-- audit-summary:begin -->
-**51 items listed.** OK: 24, WRONG: 16, MISSING: 9, INVENTED: 1, UNVERIFIED: 1. Of the WRONG / MISSING / INVENTED items, **21 fixed**, **5 still open**.
+**88 items listed.** OK: 31, WRONG: 37, MISSING: 17, INVENTED: 2, UNVERIFIED: 1. Of the WRONG / MISSING / INVENTED items, **48 fixed**, **8 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
 | A | 19 | 9 | 5 | 1 | 0 |
 | B | 5 | 7 | 4 | 0 | 1 |
+| L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
 Verdicts: **OK** engine matches the source; **WRONG** engine differs; **MISSING** the game has it, the engine does not; **INVENTED** the engine has something the game does not; **UNVERIFIED** not checked yet. A WRONG / MISSING / INVENTED row with a PR in the last column is fixed; without one it is open (and has a GitHub issue).
@@ -103,6 +105,52 @@ Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
 
 Open issues for B: #9 (Hieroglyph / Petroglyph, antes ≤ 0), #10 (f64 scores, endless ceiling).
 
-## C–O
+## L. Boss blinds
 
-Not audited yet: C (cards), D (poker hands), E (scoring pipeline), F (jokers), G (consumables), H (shop and economy), I (booster packs), J (vouchers), K (tags), L (bosses — see the known findings in `docs/FIDELITY_AUDIT.md`), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
+All 28 bosses checked against the 1.0.1o blind table and blind behaviour. Effects are switched off while a boss is disabled (`EnvState::active_boss`).
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| L | Boss roster | 27 bosses: an invented TheHead, no The Water, no The Tooth | 23 regular + 5 showdown = 28 | game 1.0.1o | WRONG | l_boss_roster_matches_the_game | #14 |
+| L | Boss names | TheDiamond / TheHeart / TheSpade | The Window / The Head / The Goad (ids 6–8 kept) | game 1.0.1o | WRONG | l_boss_roster_matches_the_game | #14 |
+| L | Engine-only "TheHead" | hearts score only in the first hand | no such boss (id 21 is reused for The Water) | game 1.0.1o | INVENTED | l_boss_roster_matches_the_game | #14 |
+| L | The Water | — | start the blind with 0 discards; given back if disabled | game 1.0.1o | MISSING | l_water_needle_wall_violet_and_disabling | #14 |
+| L | The Tooth | — | −$1 for every card played (money may go negative); min ante 3 | game 1.0.1o | MISSING | l_tooth_costs_one_dollar_per_played_card | #14 |
+| L | Suit bosses (Goad, Window, Head, Club) | Wild cards exempt; Smeared ignored | a card is debuffed if it counts as that suit: Wild always, Smeared pairs Hearts/Diamonds and Spades/Clubs, Stone never | game 1.0.1o | WRONG | l_suit_bosses_debuff_wild_and_smeared_but_not_stone | #14 |
+| L | Debuffed cards | dropped from the poker hand as well as from scoring | still form the poker hand; give no chips, enhancement, seal or held effect | game 1.0.1o | WRONG | l_debuffed_cards_still_form_the_hand_but_do_not_score | #14 |
+| L | Debuffed cards: seals and held effects | Gold cards, Blue / Purple Seals and Reserved Parking still paid | no effect while debuffed | game 1.0.1o | WRONG | l_debuffed_cards_lose_seals_and_held_effects | #14 |
+| L | The Plant | face cards don't score | face cards debuffed | game 1.0.1o | OK | l_debuffed_cards_still_form_the_hand_but_do_not_score |  |
+| L | The Pillar | only cards played earlier in the Pillar blind, matched by rank and suit | every card played earlier in the ante (any blind) is debuffed; the record clears when a boss is beaten | game 1.0.1o | WRONG | l_pillar_debuffs_cards_played_earlier_this_ante_and_resets_after_the_boss | #14 |
+| L | The Hook | discards 2 cards at blind start and after each draw | when a hand is played, discards 2 random held cards before scoring; discard jokers and Purple Seals trigger; no discard is used | game 1.0.1o | WRONG | l_hook_discards_two_held_cards_before_scoring | #14 |
+| L | The Ox | −$1 when the hand with index = ante is played | money set to $0 when the most played hand is played; that hand is fixed when the previous boss is beaten (High Card at the start) | game 1.0.1o | WRONG | l_ox_zeroes_money_on_the_most_played_hand | #14 |
+| L | The Arm | lowers the hand after scoring, also at level 1 | lowers the hand by 1 before scoring, only above level 1 | game 1.0.1o | WRONG | l_arm_lowers_the_hand_before_scoring_only_above_level_1 | #14 |
+| L | The Flint | halves total chips and mult, cards and jokers included | halves only the hand's base chips and mult: mult ⌊x/2+½⌋ (min 1), chips ⌊x/2+½⌋ | game 1.0.1o | WRONG | test_calculate_play_score_flint_halves_base | #14 |
+| L | The Psychic / The Eye / The Mouth | hand scores 0 if broken | same (Royal Flush counts as Straight Flush) | game 1.0.1o | OK | l_psychic_eye_mouth_block_hands_and_pay_matador |  |
+| L | Matador trigger | only on hands blocked by Psychic / Eye / Mouth | also The Arm (when it lowers), The Ox (when it hits) and The Flint; not The Hook or The Tooth | game 1.0.1o | WRONG | l_psychic_eye_mouth_block_hands_and_pay_matador | #14 |
+| L | The Wheel | 1 in 7 cards face down at blind start only | every drawn card: 1 in 7 (doubled by Oops! All 6s) | game 1.0.1o | WRONG | l_house_mark_fish_wheel_face_down_rules | #14 |
+| L | The House | first hand face down | same | game 1.0.1o | OK | l_house_mark_fish_wheel_face_down_rules |  |
+| L | The Mark | face cards flipped at start and after plays, not after discards | every drawn face card stays face down | game 1.0.1o | WRONG | l_house_mark_fish_wheel_face_down_rules | #14 |
+| L | The Fish | shuffles the face-down cards at start | cards drawn after each played hand are face down | game 1.0.1o | WRONG | l_house_mark_fish_wheel_face_down_rules | #14 |
+| L | Face-down cards | dropped from hand type and scoring; rank and suit visible in the observation | score normally; hidden from the player (and now from the observation) | game 1.0.1o | WRONG | l_face_down_cards_score_normally_but_are_hidden_in_the_observation | #14 |
+| L | The Serpent | after a play: draw 3 (no change after discards) | after any play or discard, draw exactly 3 regardless of hand size | game 1.0.1o | WRONG | l_serpent_always_draws_three_after_play_or_discard | #14 |
+| L | The Manacle | −1 hand size | same; disabling it draws 1 card | game 1.0.1o | OK | l_water_needle_wall_violet_and_disabling |  |
+| L | The Needle | 1 hand | same; given back if disabled | game 1.0.1o | OK | l_water_needle_wall_violet_and_disabling |  |
+| L | The Wall / Violet Vessel | ×4 / ×6 | same; disabled: ×2 | game 1.0.1o | OK | l_water_needle_wall_violet_and_disabling |  |
+| L | Crimson Heart | −1 hand | one random joker debuffed at the first draw and after every hand, never the same one twice in a row (unless only one) | game 1.0.1o | WRONG | l_crimson_heart_debuffs_a_different_joker_each_hand | #14 |
+| L | Cerulean Bell | forces the first consumable to be used | one random card in hand is always selected; a new one after each draw | game 1.0.1o | WRONG | l_cerulean_bell_forces_one_selected_card | #14 |
+| L | Amber Acorn | consumables cannot be used | jokers flipped face down and shuffled; consumables work | game 1.0.1o | WRONG | l_amber_acorn_flips_jokers_and_hides_them | #14 |
+| L | Verdant Leaf | all cards face down | all cards debuffed until any joker is sold | game 1.0.1o | WRONG | l_verdant_leaf_debuffs_everything_until_a_joker_is_sold | #14 |
+| L | Chicot | removes the boss (no showdown $8, boss id gone) | disables the boss: effects undone (discards / hands given back, cards and jokers flipped up, debuffs cleared), Wall and Violet Vessel drop to ×2 | game 1.0.1o | WRONG | l_water_needle_wall_violet_and_disabling | #14 |
+| L | Luchador | no effect (jokers could only be sold in the shop) | selling it during a boss disables the boss; a debuffed Luchador does nothing | game 1.0.1o | MISSING | l_disabling_a_boss_clears_the_blind_when_the_score_is_already_met | #14 |
+| L | Selling jokers during a blind | not allowed | allowed | game 1.0.1o | MISSING | l_verdant_leaf_debuffs_everything_until_a_joker_is_sold | #14 |
+| L | Disabling when the score is already met | — | the blind is won at once | game 1.0.1o | MISSING | l_disabling_a_boss_clears_the_blind_when_the_score_is_already_met | #14 |
+| L | Debuffed Luchador | — | no boss disable | game 1.0.1o | OK | l_debuffed_luchador_does_not_disable_the_boss |  |
+| L | Observation: per-card debuff and forced flags | — | the game shows both | game 1.0.1o | MISSING |  |  |
+| L | Pareidolia with The Plant / The Mark | — | every card is a face card | game 1.0.1o | MISSING |  |  |
+| L | Oops! All 6s and boss odds | — | doubles The Wheel's odds (done); rest of the card is area F | game 1.0.1o | MISSING |  |  |
+
+Open issues for L: #11 (observation flags), #12 (Pareidolia), #13 (Oops! All 6s).
+
+## C–K, M–O
+
+Not audited yet: C (cards), D (poker hands), E (scoring pipeline), F (jokers), G (consumables), H (shop and economy), I (booster packs), J (vouchers), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
