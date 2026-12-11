@@ -759,8 +759,22 @@ impl EnvState {
     /// 商店 Joker：不重複已持有的 Joker（有 Showman 時允許重複，與遊戲相同）
     fn refresh_shop_jokers(&mut self) {
         let owned: Vec<JokerId> = self.jokers.iter().map(|j| j.id).collect();
-        let showman = self.jokers.iter().any(|j| j.enabled && j.id == JokerId::Ring_Master);
+        let showman = self.has_showman();
         self.shop.refresh_excluding(&mut self.rng, SHOP_JOKER_COUNT, &owned, showman);
+    }
+
+    /// 持有啟用中的 Showman（Ring_Master）：所有生成 Joker 的地方都允許重複
+    pub fn has_showman(&self) -> bool {
+        self.jokers.iter().any(|j| j.enabled && j.id == JokerId::Ring_Master)
+    }
+
+    /// 隨機生成 Joker 時要排除的 id：已持有的（加上 `extra`），有 Showman 時不排除
+    pub fn joker_exclusions(&self, extra: &[JokerId]) -> Vec<JokerId> {
+        if self.has_showman() {
+            Vec::new()
+        } else {
+            self.jokers.iter().map(|j| j.id).chain(extra.iter().copied()).collect()
+        }
     }
 
     /// Reroll 商店（增加 reroll 計數並刷新 Joker）

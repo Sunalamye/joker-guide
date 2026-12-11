@@ -829,3 +829,20 @@ mod tests {
         assert!(s_cash.jokers.is_empty() || s_cash.jokers.len() == 1);
     }
 
+#[cfg(test)]
+mod showman_tests {
+    use crate::game::{JokerId, JokerSlot};
+    use crate::service::state::EnvState;
+
+    /// Showman 對所有生成 Joker 的路徑一致：商店、Judgement、Buffoon Tag 都用 joker_exclusions
+    #[test]
+    fn showman_lifts_duplicate_exclusion_everywhere() {
+        let mut state = EnvState::new(3);
+        state.jokers.push(JokerSlot::new(JokerId::Joker));
+        assert_eq!(state.joker_exclusions(&[JokerId::Banner]), vec![JokerId::Joker, JokerId::Banner]);
+        state.jokers.push(JokerSlot::new(JokerId::Ring_Master));
+        assert!(state.joker_exclusions(&[JokerId::Banner]).is_empty());
+        state.jokers[1].enabled = false; // 被停用的 Showman 不算
+        assert!(!state.joker_exclusions(&[]).is_empty());
+    }
+}

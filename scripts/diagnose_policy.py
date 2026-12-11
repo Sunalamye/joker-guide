@@ -24,6 +24,8 @@ def main():
     ap.add_argument("--n-envs", type=int, default=100)
     ap.add_argument("--seed", type=int, default=20261211)
     ap.add_argument("--deterministic", action="store_true")
+    ap.add_argument("--deck", default=None, help="預設：checkpoint 訓練時的設定，否則 standard")
+    ap.add_argument("--stake", default=None, help="預設：checkpoint 訓練時的設定，否則 white")
     a = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(a.seed)
@@ -34,7 +36,10 @@ def main():
     m.eval()
     F = {k: i for i, k in enumerate(jc.INT_FIELDS)}
     n = a.n_envs
-    env = jc.BatchEnv(n, seed=a.seed, compact=compact)
+    # 用 checkpoint 訓練時的牌組 / 難度（與 eval_compare 相同的預設），並寫進報告
+    deck = a.deck or ck["args"].get("deck") or "standard"
+    stake = a.stake or ck["args"].get("stake") or "white"
+    env = jc.BatchEnv(n, seed=a.seed, compact=compact, deck=deck, stake=stake)
     obs, mask, _, _ = env.reset(None)
     quota = -(-a.episodes // n)
     per_env = [0] * n
@@ -72,6 +77,7 @@ def main():
     a1 = sum(ante1_actions.values())
     out = {
         "checkpoint": a.ckpt, "steps": ck["num_timesteps"], "deterministic": a.deterministic,
+        "deck": deck, "stake": stake,
         "episodes": len(antes), "mean_ante": float(np.mean(antes)), "win_rate": wins / len(antes),
         "deaths_by_ante_blind": {f"ante{k[0]}_{k[1]}": v for k, v in sorted(deaths.items())[:12]},
         "at_death_mean_plays_left": float(np.mean(plays_at_death)) if plays_at_death else None,

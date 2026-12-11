@@ -1197,9 +1197,9 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
         }
         TarotId::Judgement => {
             if state.jokers.len() < state.effective_joker_slot_limit() {
-                // Judgement：依遊戲機率（70/25/5）生成一張隨機 Joker，不與已持有的重複
-                let owned: Vec<JokerId> = state.jokers.iter().map(|j| j.id).collect();
-                if let Some(joker_id) = JokerId::roll_offerable(&mut state.rng, &owned) {
+                // Judgement：依遊戲機率（70/25/5）生成一張隨機 Joker，不與已持有的重複（Showman 例外）
+                let exclude = state.joker_exclusions(&[]);
+                if let Some(joker_id) = JokerId::roll_offerable(&mut state.rng, &exclude) {
                     state.jokers.push(JokerSlot::new(joker_id));
                 }
             }
@@ -1593,8 +1593,9 @@ fn execute_tag_effects(state: &mut EnvState) {
         match tid {
             TagId::BuffoonTag => {
                 if state.jokers.len() + pending_jokers.len() < max_jokers {
-                    let owned: Vec<JokerId> = state.jokers.iter().chain(pending_jokers.iter()).map(|j| j.id).collect();
-                    if let Some(id) = JokerId::roll_offerable(&mut state.rng, &owned) {
+                    let pending: Vec<JokerId> = pending_jokers.iter().map(|j| j.id).collect();
+                    let exclude = state.joker_exclusions(&pending);
+                    if let Some(id) = JokerId::roll_offerable(&mut state.rng, &exclude) {
                         pending_jokers.push(JokerSlot::new(id));
                     }
                 }
