@@ -88,13 +88,45 @@ def collect_episodes(step_fn, obs, mask, episodes: int, n_envs: int) -> List[Dic
 
 
 def engine_version() -> str:
-    """遊戲規則版本（joker_core.ENGINE_VERSION）；寫進 checkpoint 與結果檔，不同版本的結果不可比較"""
+    """遊戲規則版本；寫進 checkpoint 與結果檔，不同版本的結果不可比較。
+    優先用 joker_core.ENGINE_VERSION；沒裝 joker_core（gRPC 後端）時用同一個 commit 產生的 obs_schema.ENGINE_VERSION"""
     try:
         import joker_core
 
         return str(getattr(joker_core, "ENGINE_VERSION", "unknown"))
     except ImportError:
-        return "unknown"
+        from joker_env.obs_schema import ENGINE_VERSION
+
+        return ENGINE_VERSION
+
+
+def layout_fingerprint() -> str:
+    """觀測版面與動作頭的指紋（checkpoint 的網路形狀取決於它）"""
+    import hashlib
+
+    from joker_env.obs_schema import SCHEMA
+
+    return hashlib.sha256(repr((SCHEMA, list(ACTION_PARAM_SIZES))).encode()).hexdigest()[:16]
+
+
+def check_engine_compatible(ck: Dict[str, Any], what: str) -> None:
+    """checkpoint 的引擎版本與目前不同大版本（觀測 / 動作版面不同）時拒絕續訓或評估。
+    有版面指紋時以指紋為準（與版本號無關，例如 gRPC 後端的舊 checkpoint 記成 unknown）"""
+    saved = str(ck.get("engine_version", "unknown"))
+    now = engine_version()
+    if "layout" in ck:
+        if ck["layout"] != layout_fingerprint():
+            raise SystemExit(f"{what}: checkpoint observation / action layout differs from this engine ({saved} vs {now})")
+        return
+
+    def major_minor(v: str) -> str:
+        return ".".join(v.split("-")[0].split(".")[:2])
+
+    if "unknown" in (saved, now) or major_minor(saved) != major_minor(now):
+        raise SystemExit(
+            f"{what}: checkpoint engine {saved} does not match this engine {now}; "
+            "observation / action layouts differ between engine releases"
+        )
 
 
 def entropy_coef(num_steps: int, start_steps: int, steps_this_run: int, ent_start: float, ent_final: float) -> float:
@@ -791,6 +823,7 @@ def train(a: argparse.Namespace) -> None:
     ckpt_path = Path(a.resume) if a.resume else (out_dir / "ckpt_latest.pt")
     if ckpt_path.exists():
         ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
+        check_engine_compatible(ck, f"resume {ckpt_path}")
         model.load_state_dict(ck["model"])
         opt.load_state_dict(ck["optim"])
         rnorm.load_state_dict(ck["reward_norm"])
@@ -891,7 +924,8 @@ def train(a: argparse.Namespace) -> None:
     def save(tag: str) -> None:
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
               "num_timesteps": num_steps, "args": vars(a),
-              "reward_config": reward_text, "engine_version": engine_version()}
+              "reward_config": reward_text, "engine_version": engine_version(),
+              "layout": layout_fingerprint()}
         tmp = out_dir / "ckpt_tmp.pt"
         torch.save(ck, tmp)
         os.replace(tmp, out_dir / "ckpt_latest.pt")
@@ -1157,6 +1191,7 @@ def train(a: argparse.Namespace) -> None:
 def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ck = torch.load(a.eval, map_location=dev, weights_only=False)
+    check_engine_compatible(ck, f"eval {a.eval}")
     compact = bool(ck["args"].get("compact_obs", False))
     model = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
     model.load_state_dict(ck["model"])
@@ -1177,7 +1212,9 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     results = collect_episodes(step_fn, obs, mask, a.episodes, a.n_envs)
     antes = [r["ante"] for r in results]
     summary = {
-        "checkpoint": a.eval, "num_timesteps": ck["num_timesteps"], "deck": deck, "stake": stake, "episodes": len(results),
+        "checkpoint": a.eval, "engine_version": engine_version(),
+        "checkpoint_engine_version": ck.get("engine_version", "unknown"),
+        "num_timesteps": ck["num_timesteps"], "deck": deck, "stake": stake, "episodes": len(results),
         "win_rate": float(np.mean([r["win"] for r in results])), "mean_ante": float(np.mean(antes)),
         "ante_hist": {int(k): int(v) for k, v in zip(*np.unique(antes, return_counts=True))},
         "mean_len": float(np.mean([r["len"] for r in results])),
@@ -1197,7 +1234,7 @@ def main() -> None:
     p.add_argument("--out", default="runs/fast")
     p.add_argument("--resume", default=None)
     p.add_argument("--deck", default=None,
-                   help="起始牌組名稱（standard、red、blue、...）；訓練預設 standard，評估預設沿用 checkpoint 的設定")
+                   help="起始牌組名稱（red、blue、...；standard 等於 red）；訓練預設 red，評估預設沿用 checkpoint 的設定")
     p.add_argument("--stake", default=None,
                    help="難度名稱（white、red、green、black、blue、purple、orange、gold）；訓練預設 white")
     p.add_argument("--reward-config", default=None,

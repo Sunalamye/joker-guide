@@ -71,6 +71,18 @@ def _vecnormalize_path(model_path: Path) -> Path:
     return model_path.with_name(f"{name}_vecnormalize.pkl")
 
 
+def _engine_version() -> str:
+    """引擎規則版本（joker_core.ENGINE_VERSION）；SB3 走 gRPC，引擎與 joker_core 來自同一個 commit"""
+    try:
+        import joker_core
+
+        return str(joker_core.ENGINE_VERSION)
+    except ImportError:
+        from joker_env.obs_schema import ENGINE_VERSION
+
+        return ENGINE_VERSION
+
+
 def _record_checkpoint(
     path: Path,
     steps: int,
@@ -83,6 +95,7 @@ def _record_checkpoint(
         "steps": steps,
         "total_timesteps": total_timesteps,
         "save_interval": save_interval,
+        "engine_version": _engine_version(),
     }
     with CHECKPOINT_LOG.open("a", encoding="utf-8") as log:
         log.write(json.dumps(entry) + "\n")

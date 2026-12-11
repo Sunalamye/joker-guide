@@ -26,7 +26,7 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 ## Current status
 
 - Training speed: **189k env-steps/s end to end on a Colab T4**, 107.8× the SB3 + gRPC baseline measured on the same machine (details below).
-- Learning (JG-Eval v1, Red Deck / White Stake, one seed, 100M steps): win rate 0.6–1.9% and mean ante 1.5–1.85 depending on the setting; most games are still lost in ante 1, where the agent does not yet pick strong card combinations. Lowering the entropy coefficient helped more than any reward config tried. These numbers are on the current engine, which still differs from the real game (see below).
+- Learning (JG-Eval v1, Red Deck / White Stake, one seed, 100M steps): win rate 0.6–1.9% and mean ante 1.5–1.85 depending on the setting; most games are still lost in ante 1, where the agent does not yet pick strong card combinations. Lowering the entropy coefficient helped more than any reward config tried. These numbers are from engine 0.2 and earlier, before the audit; they are not comparable with engine 0.3 (new rules, observation and actions).
 - The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI).
 
 ## Quick start
@@ -65,7 +65,7 @@ import joker_env  # registers JokerGuide/Balatro-v0
 
 env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # optional: reward_config="configs/reward/minimal.json"
 obs, info = env.reset(seed=0)
-mask = info["action_mask"]           # 46 bools: the 17 heads' masks concatenated; also env.action_masks()
+mask = info["action_mask"]           # 76 bools: the 23 heads' masks concatenated; also env.action_masks()
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 
@@ -102,7 +102,7 @@ End-to-end SPS including the PPO update, dedicated Colab T4, 4C/8T Xeon 2.0 GHz.
 
 Where the remaining time goes (per 16k-sample iteration, ~86 ms): PPO update 53 ms (GPU-bound: 24 minibatches × ~2.05 ms of kernels; GEMMs ~45%, fused Adam ~10% at memory bandwidth), rollout 32 ms (16 steps × 2 half-batch inferences on the GPU, overlapped with the Rust env). Rollout and update cannot overlap without making PPO off-policy.
 
-What the fast path does: Rust engine and Rust reward in-process (rayon, GIL released) → zero-copy pinned buffers and a lossless 232-dim compact observation → `fast_ppo.py` with one fused masked distribution over the 17 action heads, CUDA Graphs for rollout inference, GAE and the update, FP16 matmuls, Inductor-fused loss and inference, and CPU/GPU double-buffered rollout.
+What the fast path does: Rust engine and Rust reward in-process (rayon, GIL released) → zero-copy pinned buffers and a lossless compact observation (232 dims then, 520 in engine 0.3) → `fast_ppo.py` with one fused masked distribution over the action heads (17 then, 23 in engine 0.3), CUDA Graphs for rollout inference, GAE and the update, FP16 matmuls, Inductor-fused loss and inference, and CPU/GPU double-buffered rollout.
 
 ### Learning-efficiency parity
 
@@ -117,7 +117,7 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Correctness and verification
 
-- **Fidelity to the real game** ([docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md), `scripts/fidelity_audit.py`): **the engine does not yet play the real game.** The shop offers 110 of the 150 jokers plus 6 invented ones (some reuse a real card's name with a different effect), at least 7 boss effects are wrong and 2 bosses are missing, and some vouchers, a tag and a deck are invented. Win rates measured here describe this simulator only, until these are fixed and checked against the live game.
+- **Fidelity to the real game** ([docs/AUDIT_FULL.md](docs/AUDIT_FULL.md)): engine 0.3.0 was audited item by item against the Balatro 1.0.1o game code (decks, stakes, blinds, all 28 bosses, cards, poker hands, scoring, all 150 jokers, consumables, shop, vouchers, packs, tags, probabilities, state machine, observation). 393 items, none left open; scoring is checked against golden results produced by the game's own code (`scripts/oracle`). Results from earlier engine versions are not comparable.
 - **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS (1,500) treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
 - **Game-rule fixes**: Five of a Kind / Flush House / Flush Five were unreachable; The Serpent overfilled the hand; an illegal USE_CONSUMABLE cleared the selection; SELECT/DISCARD hand-type mismatch let a one-card discard earn reward.
 - **Verification**: 20 engine invariants (I1–I20, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical under every shipped reward config, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
@@ -125,45 +125,47 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Environment
 
-### Observation (1,654 dims; compact form: 232)
+### Observation (engine 0.3: 4,247 dims; compact form: 520)
 
-| Component | Dims | Description |
-|-----------|------|-------------|
-| Scalars | 32 | Game state (score progress, ante, stage, plays/discards, money, hand levels, ...) |
-| Selection | 8 | Hand card selection mask |
-| Hand | 168 | 8 cards × 21 features (13 rank + 4 suit + enhancement, seal, edition, face-down) |
-| Hand Type | 13 | Best hand type one-hot (incl. Five of a Kind, Flush House, Flush Five) |
-| Deck | 52 | Remaining card counts |
-| Jokers | 835 | 5 slots × 167 features (164 ID one-hot + 3 flags) |
-| Shop | 330 | 2 shop jokers × 165 features (164 ID one-hot + cost) |
-| Boss Blind | 27 | Boss blind type one-hot |
-| Deck Type | 16 | Starting deck type |
-| Stake | 8 | Difficulty level |
-| Vouchers | 36 | Owned voucher flags |
-| Consumables | 104 | 2 slots × 52 types |
-| Tags | 25 | Tag counts |
+One table, `rust-engine/src/game/obs_schema.rs`, defines the layout (140 fields, each dense or an id). Python reads a generated copy (`python-env/src/joker_env/obs_schema.py`, checked in CI) and `joker_env.encoder.SchemaEncoder` encodes it: shared embeddings for joker, consumable and voucher ids, one-hot for small vocabularies.
 
-The compact form (`--compact-obs`, fast path only) replaces one-hot blocks with integer IDs (0 = empty) and is decoded into the same features on the GPU; a property test checks that it is lossless.
+| Group | Shape | Description |
+|-------|-------|-------------|
+| Scalars | 34 | score progress, ante, stage, plays/discards, money, hand levels, reroll cost, pack picks left, boss reroll available, ... |
+| Selection | 12 | selected hand cards |
+| Hand | 12 × 23 | rank, suit, enhancement, seal, edition, face-down, debuffed, forced |
+| Hand type, deck | 12, 52 | best hand, remaining cards |
+| Jokers | 8 × 159 | id (150) + face-down, debuffed, Eternal, Perishable, Rental, Negative, Foil, Holo, Polychrome |
+| Shop | 4 × 233 | each slot is a joker, a consumable or a playing card, with flags and price |
+| Boss, deck, stake, vouchers | 28, 15, 8, 32 | |
+| Shop vouchers | 3 × 33 | voucher and price |
+| Consumables | 4 × 54 | id, Negative, sell value |
+| Tags, offered tags | 24, 2 × 24 | tags held, tags offered for this ante's Small / Big blind |
+| Shop packs, open pack | 2 × 9, 9 + 5 × 232 | pack kind / size / price, and the cards of the pack being opened |
+
+The compact form (`--compact-obs`, fast path only) stores each id field as one integer (0 = empty) and decodes to the same features; a test checks that it is lossless.
 
 ### Actions
 
-`MultiDiscrete` with 17 heads (action type, 8 card-select bits, blind, shop joker, sell slot, reroll, skip, consumable slot, voucher, pack) and a **46-dim action mask**:
+`MultiDiscrete` with 23 heads (action type, 12 card-select bits, blind, shop slot, sell joker, reroll, skip, use consumable, voucher slot, pack slot, pack card, sell consumable) and a **76-dim action mask**:
 
 | ID | Action | ID | Action |
 |----|--------|----|--------|
-| 0 | SELECT | 7 | REROLL |
-| 1 | PLAY | 8 | SELL_JOKER |
-| 2 | DISCARD | 9 | SKIP_BLIND |
-| 3 | SELECT_BLIND | 10 | USE_CONSUMABLE |
-| 4 | CASH_OUT | 11 | BUY_VOUCHER |
-| 5 | BUY_JOKER | 12 | BUY_PACK |
-| 6 | NEXT_ROUND | | |
+| 0 | SELECT | 9 | SKIP_BLIND |
+| 1 | PLAY | 10 | USE_CONSUMABLE |
+| 2 | DISCARD | 11 | BUY_VOUCHER |
+| 3 | SELECT_BLIND | 12 | BUY_PACK (opens it) |
+| 4 | CASH_OUT | 13 | PICK_PACK_CARD |
+| 5 | BUY_JOKER (any shop slot) | 14 | SKIP_PACK |
+| 6 | NEXT_ROUND | 15 | REROLL_BOSS |
+| 7 | REROLL | 16 | SELL_CONSUMABLE |
+| 8 | SELL_JOKER | | |
 
 PLAY and DISCARD act on the cards chosen with SELECT. A game is won by clearing the ante-8 boss (earlier with the Hieroglyph/Petroglyph vouchers); episodes are truncated at 1,500 steps.
 
 ### Game coverage
 
-164 Jokers in a declarative effect system (`rust-engine/src/game/joker_def.rs`), 27 boss blinds, 16 decks, 8 stakes, 36 vouchers, 25 tags, tarot/planet/spectral consumables and booster packs.
+The 150 jokers, 28 boss blinds, 15 decks, 8 stakes, 32 vouchers, 24 tags, all tarot / planet / spectral cards and the booster packs of Balatro 1.0.1o.
 
 ## Reward system (v10.1)
 
@@ -275,7 +277,7 @@ joker-guide/
 │   ├── src/
 │   │   ├── main.rs              # gRPC server (joker_env binary)
 │   │   ├── reward.rs            # Rust port of reward.py (used by joker_core)
-│   │   ├── game/                # rules: cards, scoring, jokers (joker_def.rs), blinds, shop, packs, ...
+│   │   ├── game/                # rules: cards, poker hands, jokers, blinds, shop, packs, obs_schema.rs, ...
 │   │   └── service/             # state, step, observation (full + compact), action mask, info,
 │   │                            #   invariant / regression / integration tests
 │   ├── py/                      # joker_core: PyO3 extension (in-process batched engine)
@@ -286,11 +288,13 @@ joker-guide/
 │   │   ├── reward.py            # reward (v10.1) + RewardConfig
 │   │   ├── core_env.py          # Gymnasium env on the in-process engine (JokerGuide/Balatro-v0)
 │   │   ├── env.py               # Gymnasium wrapper (gRPC)
+│   │   ├── obs_schema.py        # observation layout, generated from Rust (scripts/gen_obs_schema.py)
+│   │   ├── obs_layout.py        # offsets, Dict groups, action heads derived from it
+│   │   ├── encoder.py           # SchemaEncoder (full and compact observations)
 │   │   ├── batch_vec_env.py     # batched gRPC VecEnv for SB3
 │   │   ├── client.py            # gRPC client
 │   │   ├── train_sb3.py         # SB3 MaskablePPO training
 │   │   ├── callbacks.py         # SB3 callbacks (metrics, entropy schedule)
-│   │   ├── train.py             # basic REINFORCE baseline
 │   │   └── proto/               # generated gRPC code
 │   └── tests/                   # reward, Rust-reward parity, regression properties, state machines, fast_ppo parity, ...
 ├── configs/reward/              # reward configs shared by Rust and Python
@@ -298,7 +302,7 @@ joker-guide/
 ├── scripts/                     # setup, proto generation, eval_compare, evaluate, benchmarks, parity checks, profiling
 ├── notebooks/                   # Colab notebook (+ generator)
 ├── docs/                        # EVALUATION (protocol), FIDELITY_AUDIT (engine vs. real game),
-│                                #   STATE_MACHINE_AUDIT (HSM-*), history/ (early design notes)
+│                                #   AUDIT_FULL (rule audit vs. game 1.0.1o), STATE_MACHINE_AUDIT, history/
 ├── data/                        # game reference data (JSON)
 └── train.sh                     # gRPC + SB3 training launcher
 ```

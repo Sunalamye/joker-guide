@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""從 Rust 的觀測版面與動作常數產生 python-env/src/joker_env/obs_schema.py。
+"""從 Rust 的觀測版面、動作常數與引擎版本產生 python-env/src/joker_env/obs_schema.py。
 
 Rust 是唯一來源（rust-engine/src/game/obs_schema.rs、game/constants.rs）；Python 端的 gRPC 環境不一定裝了
 joker_core，所以把同一張表寫成一個純 Python 檔。`--check` 只比對、不寫檔（CI 用）。
@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_RS = ROOT / "rust-engine/src/game/obs_schema.rs"
 CONSTANTS_RS = ROOT / "rust-engine/src/game/constants.rs"
+LIB_RS = ROOT / "rust-engine/src/lib.rs"
 OUT = ROOT / "python-env/src/joker_env/obs_schema.py"
 
 CONSTS = [
@@ -80,6 +81,10 @@ def render() -> str:
         "",
     ]
     lines += [f"{k} = {v}" for k, v in consts.items()]
+    m = re.search(r'pub const ENGINE_VERSION: &str = "([^"]+)";', LIB_RS.read_text(encoding="utf-8"))
+    if not m:
+        sys.exit("ENGINE_VERSION not found in lib.rs")
+    lines += ["", "# 這份版面所屬的引擎版本（gRPC 後端沒有 joker_core 時也能知道）", f"ENGINE_VERSION = {m.group(1)!r}"]
     lines += [""]
     lines += [f"ACTION_TYPE_{n} = {v}" for n, v in types]
     lines += ["", "ACTION_TYPE_NAMES = ["]
