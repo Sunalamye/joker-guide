@@ -397,3 +397,33 @@ fn a_plasma_deck_balances_chips_and_mult() {
     let r = calculate_play_score(&twos, &[], None, 3, 0, 0, 5, 0, true, false, 0, &levels, true, 1.0, 0, &mut rng);
     assert_eq!(r.score, 64);
 }
+
+#[test]
+fn a_pack_rental_sells_for_one_and_debuffed_jokers_still_count_as_owned() {
+    use crate::game::{JokerId, JokerSlot};
+    // Gold Stake 卡包 Joker 擲到 Rental 時，售價是 $1
+    let mut s = EnvState::new_with_config(3, DeckType::Red, Stake::Gold);
+    let mut seen = false;
+    for _ in 0..400 {
+        let mut j = JokerSlot::new(JokerId::Joker);
+        s.roll_pack_joker_stickers(&mut j);
+        if j.is_rental {
+            assert_eq!(j.sell_value, 1);
+            seen = true;
+        }
+    }
+    assert!(seen);
+    // 過期 Perishable（debuffed）仍算持有：Temperance 會計入它的售價
+    let mut s = EnvState::new(4);
+    s.jokers.clear();
+    let mut a = JokerSlot::new(JokerId::Joker);
+    a.sell_value = 4;
+    a.debuffed = true;
+    s.jokers.push(a);
+    s.consumables.items.clear();
+    s.consumables.add(crate::game::Consumable::Tarot(TarotId::Temperance));
+    s.stage = crate::game::Stage::Shop;
+    let before = s.money;
+    crate::service::execute_step_logic(&mut s, crate::game::ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
+    assert_eq!(s.money - before, 4);
+}

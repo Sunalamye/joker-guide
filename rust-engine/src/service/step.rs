@@ -417,7 +417,7 @@ fn execute_select_blind_logic(state: &mut EnvState) {
             .jokers
             .iter()
             .enumerate()
-            .filter(|(_, j)| j.is_active() && !j.is_eternal && j.id != JokerId::Madness)
+            .filter(|(_, j)| j.enabled && !j.is_eternal && j.id != JokerId::Madness)
             .map(|(i, _)| i)
             .collect();
         if !targets.is_empty() {
@@ -1193,10 +1193,11 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
             }
         }
         TarotId::Temperance => {
+            // 遊戲：所有持有 Joker 的售價總和（含被 debuff 的）
             let total_sell_value: i64 = state
                 .jokers
                 .iter()
-                .filter(|j| j.is_active())
+                .filter(|j| j.enabled)
                 .map(|j| j.sell_value)
                 .sum();
             state.money += total_sell_value.min(50);
@@ -1231,7 +1232,7 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
                 .jokers
                 .iter()
                 .enumerate()
-                .filter(|(_, j)| j.is_active() && j.edition == Edition::Base)
+                .filter(|(_, j)| j.enabled && j.edition == Edition::Base)
                 .map(|(i, _)| i)
                 .collect();
             if !eligible_indices.is_empty() && state.rng.gen_range(0..4) == 0 {
@@ -1320,7 +1321,7 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
                 .jokers
                 .iter()
                 .enumerate()
-                .filter(|(_, j)| j.is_active() && !j.is_negative)
+                .filter(|(_, j)| j.enabled && !j.is_negative)
                 .map(|(i, _)| i)
                 .collect();
             if !non_negative_jokers.is_empty() {
@@ -1349,7 +1350,7 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
                 .jokers
                 .iter()
                 .enumerate()
-                .filter(|(_, j)| j.is_active())
+                .filter(|(_, j)| j.enabled)
                 .map(|(i, _)| i)
                 .collect();
             if !enabled_jokers.is_empty() {
@@ -1380,7 +1381,7 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
                 .jokers
                 .iter()
                 .enumerate()
-                .filter(|(_, j)| j.is_active())
+                .filter(|(_, j)| j.enabled)
                 .map(|(i, _)| i)
                 .collect();
             if !enabled_jokers.is_empty() {
@@ -1463,14 +1464,19 @@ fn execute_post_blind_logic(
             .filter(|j| j.is_active() && j.id == JokerId::GiftCard)
             .count() as i64;
         for joker in state.jokers.iter_mut() {
-            if !joker.is_active() {
+            if !joker.enabled {
+                continue;
+            }
+            // Gift Card 給所有持有的 Joker 加售價（含被 debuff 的）
+            if gift_card_count > 0 {
+                joker.sell_value += gift_card_count;
+            }
+            // 以下是 Joker 自己的能力，被 debuff 時不觸發
+            if joker.debuffed {
                 continue;
             }
             if joker.id == JokerId::Egg {
                 joker.sell_value += 3;
-            }
-            if gift_card_count > 0 {
-                joker.sell_value += gift_card_count;
             }
             if joker.id == JokerId::SteakJoker {
                 joker.sell_value -= 1;

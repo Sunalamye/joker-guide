@@ -752,7 +752,10 @@ impl EnvState {
 
     /// Buffoon 卡包裡拿到的 Joker 也會擲貼紙（遊戲對商店與卡包的 Joker 都擲）
     pub fn roll_pack_joker_stickers(&mut self, joker: &mut JokerSlot) {
-        roll_stickers(&mut self.rng, self.stake, joker);
+        if roll_stickers(&mut self.rng, self.stake, joker) {
+            // Rental 的價格是 $1，售價跟著價格算：max(1, ⌊1/2⌋) = $1
+            joker.sell_value = (1 / 2 + self.voucher_effects.joker_sell_bonus).max(1);
+        }
     }
 
     /// 回合結束（打過 Blind、結算前）的貼紙效果，與遊戲的 end_round 相同：
