@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.2.0-audit.6 | audit area I (booster packs): game pack odds, first-shop Buffoon, pack contents (pools, The Soul / Black Hole, Omen Globe, Telescope, Standard cards), picked Planets used at once; observation size unchanged |
 | 0.2.0-audit.5 | audit areas H and J (shop and vouchers): game prices, sell values, editions on created jokers, joker pool gates, reroll cost, one voucher per ante, the 32 real vouchers; observation size unchanged |
 | 0.2.0-audit.4 | audit area G (consumables): usage rules, pools, Familiar / Grim / Incantation / Immolate / Cryptid / Ectoplasm / Hex / Wheel / Aura / Fool; observation size unchanged |
 | 0.2.0-audit.3 | audit areas C, D, E, F: game-faithful poker hands, scoring pipeline (f64) and all 150 jokers; interest; observation size unchanged |
@@ -30,7 +31,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**331 items listed.** OK: 116, WRONG: 172, MISSING: 33, INVENTED: 7, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **196 fixed**, **16 still open**.
+**343 items listed.** OK: 117, WRONG: 178, MISSING: 38, INVENTED: 7, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **204 fixed**, **19 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -42,6 +43,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | F | 61 | 84 | 3 | 0 | 2 |
 | G | 11 | 16 | 2 | 0 | 0 |
 | H | 2 | 6 | 4 | 1 | 0 |
+| I | 1 | 6 | 5 | 0 | 0 |
 | J | 4 | 8 | 4 | 2 | 0 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
@@ -461,6 +463,27 @@ The 32 vouchers in 16 base / upgrade pairs, checked against the 1.0.1o voucher t
 
 Open issues for J: #22 (Overstock, Merchants, Magic Trick, Crystal Ball slot, boss reroll), #9 (Hieroglyph / Petroglyph).
 
-## I, K, M–O
+## I. Booster packs
 
-Not audited yet: I (booster packs), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
+Pack kinds, sizes and contents checked against the 1.0.1o booster table, get_pack and Card:open.
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| I | Pack kind odds in the shop | 5 kinds equally likely | by the summed booster weights: Arcana, Celestial, Standard 6.5 each, Buffoon 1.95, Spectral 0.97 | game 1.0.1o | WRONG | i_pack_kinds_follow_the_game_weights | #24 |
+| I | First shop | random packs | the first pack of the run's first shop is a Buffoon pack | game 1.0.1o | MISSING | i_pack_kinds_follow_the_game_weights | #24 |
+| I | Pack prices | Buffoon $6, others $4 | normal $4, Jumbo $6, Mega $8, through set_cost | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #24 |
+| I | Jumbo / Mega packs | only normal size in the shop | Jumbo (more cards) and Mega (more cards, choose 2) | game 1.0.1o | MISSING |  |  |
+| I | Normal pack size | from an internal table | Arcana / Celestial / Standard 3 cards, Spectral / Buffoon 2 | game 1.0.1o | OK | i_pack_kinds_follow_the_game_weights |  |
+| I | Arcana / Celestial / Spectral contents | any card of the set, held cards included; no The Soul / Black Hole | consumable pool (no held or repeated cards, Showman excepted); 0.3% The Soul (Arcana, Spectral) and 0.3% Black Hole (Celestial, Spectral); Omen Globe: each Arcana card 20% Spectral | game 1.0.1o | WRONG | i_consumable_packs_follow_the_pool | #24 |
+| I | Telescope | no effect | first Celestial card is the planet of the most played hand | game 1.0.1o | MISSING | i_telescope_gives_the_most_played_planet | #24 |
+| I | Standard pack cards | invented enhancement / edition / seal odds | 40% enhanced (any of 8), editions at twice the joker rate without Negative, 20% sealed (Red / Blue / Gold / Purple 1 in 4) | game 1.0.1o | WRONG | i_standard_cards_follow_the_game_odds | #24 |
+| I | Buffoon pack jokers | invented edition odds (15% any edition), no Negative | same joker creation as the shop (editions, stickers, pool) | game 1.0.1o | WRONG | i_buffoon_and_celestial_packs | #24 |
+| I | Choosing from a pack, skipping a pack | the first card is taken automatically; packs cannot be skipped | the player chooses (or skips); Red Card counts skips | game 1.0.1o | MISSING |  |  |
+| I | Using a picked Planet / Black Hole | stored in a consumable slot | used at once (no slot needed) | game 1.0.1o | WRONG | i_buffoon_and_celestial_packs | #24 |
+| I | Using a picked Tarot / Spectral | stored in a consumable slot | used at once on a hand dealt for the pack | game 1.0.1o | MISSING |  |  |
+
+Open issues for I: #22 (pack choice and skip, pack hand, Jumbo / Mega; versioned release), #18 (Red Card).
+
+## K, M–O
+
+Not audited yet: K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
