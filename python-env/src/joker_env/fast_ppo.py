@@ -917,6 +917,8 @@ def train(a: argparse.Namespace) -> None:
             w_ = model.head_weights(act_, a.relevant_heads)
             return act_, (dist_.log_prob_heads(act_) * w_).sum(-1), v_, pack_actions_torch(act_)
 
+    prof = {"infer": 0.0, "handle": 0.0}
+
     def rollout_double(t_steps: int) -> float:
         """軟體管線：GPU 推論一半環境的同時，Rust（釋放 GIL）步進另一半；演算法與單緩衝完全相同"""
         nonlocal obs, mask, next_done
@@ -926,6 +928,13 @@ def train(a: argparse.Namespace) -> None:
         acts: List[Any] = [None, None]
 
         def infer(k: int, t: int):
+            ti = time.time()
+            try:
+                return _infer(k, t)
+            finally:
+                prof["infer"] += time.time() - ti
+
+        def _infer(k: int, t: int):
             o, m = halves_state[k]
             obs_b[t, sl[k]] = o
             mask_b[t, sl[k]] = m
@@ -937,6 +946,13 @@ def train(a: argparse.Namespace) -> None:
             return packed_.cpu().numpy()  # (H, 2)：唯一必要的 D2H
 
         def handle(k: int, res, rew_full, dones_full):
+            th = time.time()
+            try:
+                return _handle(k, res, rew_full, dones_full)
+            finally:
+                prof["handle"] += time.time() - th
+
+        def _handle(k: int, res, rew_full, dones_full):
             o_, m_, r_, term_, trunc_, finished_, term_obs_ = res
             halves_state[k] = [to_device(o_, dev), to_device(m_, dev)]
             rew_full[sl[k]] = r_
@@ -985,6 +1001,7 @@ def train(a: argparse.Namespace) -> None:
         ent_coef = a.ent_final + 0.5 * (a.ent_coef - a.ent_final) * (1 + math.cos(math.pi * progress))
         t0 = time.time()
         env_time = 0.0
+        prof["infer"] = prof["handle"] = 0.0
         # -------------------------------------------------------- rollout
         if a.double_buffer:
             env_time += rollout_double(t_steps=T)
@@ -1033,6 +1050,9 @@ def train(a: argparse.Namespace) -> None:
                 last = delta + a.gamma * a.gae_lambda * nonterm * last
                 adv[t] = last
             ret = adv + val_b
+        if a.timing:
+            torch.cuda.synchronize()
+        t_gae = time.time()
         # -------------------------------------------------------- update
         B = T * N
         f_obs, f_mask, f_act = obs_b.view(B, -1), mask_b.view(B, -1), act_b.view(B, -1)
@@ -1124,7 +1144,7 @@ def train(a: argparse.Namespace) -> None:
         epret = np.mean([e["ret"] for e in recent]) if recent else 0.0
         print(
             f"it {it} | {num_steps:,} steps | FPS {fps:,} | rollout {1e3 * (t1 - t0):.1f}ms (env {1e3 * env_time:.1f}ms) "
-            f"update {1e3 * (t2 - t1):.1f}ms | ante {ante:.2f} win {win:.3f} ret {epret:.2f} | "
+            f"update {1e3 * (t2 - t1):.1f}ms{f' (gae {1e3 * (t_gae - t1):.1f}ms; rollout infer {1e3 * prof["infer"]:.1f}ms handle {1e3 * prof["handle"]:.1f}ms)' if a.timing else ''} | ante {ante:.2f} win {win:.3f} ret {epret:.2f} | "
             f"ent {stats['ent'] / n:.2f} kl {stats['kl'] / n:.4f}{' (early stop)' if early else ''}",
             flush=True,
         )
@@ -1212,6 +1232,7 @@ def main() -> None:
     p.add_argument("--double-buffer", action="store_true",
                    help="CPU/GPU 雙緩衝：兩半環境交錯，GPU 推論與 Rust 步進重疊（需要 pyo3 後端）")
     p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")
+    p.add_argument("--timing", action="store_true", help="在 GAE 後同步一次，log 中顯示 GAE 耗時（診斷用）")
     p.add_argument("--epoch-graph", action="store_true",
                    help="整個 epoch（含 optimizer step）錄成一個 CUDA Graph，每 epoch 只同步一次（需 --cuda-graph）")
     p.add_argument("--compile-update", action="store_true",
