@@ -250,14 +250,20 @@ pub struct PackContents {
 }
 
 impl PackContents {
-    /// 生成卡包內容
+    /// 生成卡包內容（Buffoon 卡包不排除任何 Joker；對局中請用 `generate_excluding`）
     pub fn generate(pack_type: PackType, rng: &mut StdRng) -> Self {
+        Self::generate_excluding(pack_type, rng, &[], false)
+    }
+
+    /// 生成卡包內容。Buffoon 卡包：`exclude` 內（已持有）的 Joker 不出現、同一包不重複；
+    /// `showman` = 持有 Showman 時兩者都允許（與商店相同的規則）
+    pub fn generate_excluding(pack_type: PackType, rng: &mut StdRng, exclude: &[JokerId], showman: bool) -> Self {
         let count = pack_type.card_count();
         let items = match pack_type.content_type() {
             PackContentType::Tarot => Self::generate_tarots(count, rng),
             PackContentType::Planet => Self::generate_planets(count, rng),
             PackContentType::Spectral => Self::generate_spectrals(count, rng),
-            PackContentType::Joker => Self::generate_jokers(count, rng),
+            PackContentType::Joker => Self::generate_jokers(count, rng, exclude, showman),
             PackContentType::PlayingCard => Self::generate_playing_cards(count, rng),
         };
 
@@ -316,18 +322,24 @@ impl PackContents {
     }
 
     /// 生成 Joker
-    fn generate_jokers(count: usize, rng: &mut StdRng) -> Vec<PackItem> {
+    fn generate_jokers(count: usize, rng: &mut StdRng, exclude: &[JokerId], showman: bool) -> Vec<PackItem> {
         let mut result = Vec::with_capacity(count);
 
         for _ in 0..count {
-            // Buffoon 卡包與商店用同一條規則：稀有度 70/25/5，只抽可出現的官方 Joker，同一包不重複
-            let already: Vec<JokerId> = result
-                .iter()
-                .filter_map(|it: &PackItem| match it {
-                    PackItem::Joker(j, _) => Some(*j),
-                    _ => None,
-                })
-                .collect();
+            // Buffoon 卡包與商店用同一條規則：稀有度 70/25/5，只抽可出現的官方 Joker；
+            // 沒有 Showman 時不給已持有的、同一包也不重複
+            let already: Vec<JokerId> = if showman {
+                Vec::new()
+            } else {
+                exclude
+                    .iter()
+                    .copied()
+                    .chain(result.iter().filter_map(|it: &PackItem| match it {
+                        PackItem::Joker(j, _) => Some(*j),
+                        _ => None,
+                    }))
+                    .collect()
+            };
             let Some(joker_id) = JokerId::roll_offerable(rng, &already) else { break };
 
             // 隨機版本: Base (85%), Foil (7%), Holo (5%), Poly (3%)
@@ -446,5 +458,26 @@ mod tests {
             let index = pack.to_index();
             assert_eq!(PackType::from_index(index), Some(*pack));
         }
+    }
+
+    /// Buffoon 卡包：不給已持有的、同一包不重複；有 Showman 時允許
+    #[test]
+    fn buffoon_pack_respects_owned_and_showman() {
+        use rand::SeedableRng;
+        let owned = JokerId::offerable_by_rarity(1);
+        let mut rng = StdRng::seed_from_u64(9);
+        let mut dup_seen = false;
+        for _ in 0..300 {
+            let c = PackContents::generate_excluding(PackType::Buffoon, &mut rng, &owned, false);
+            let ids: Vec<JokerId> = c.items.iter().filter_map(|i| match i { PackItem::Joker(j, _) => Some(*j), _ => None }).collect();
+            assert!(ids.iter().all(|j| !owned.contains(j) && j.is_offerable()));
+            let mut uniq = ids.clone();
+            uniq.sort_by_key(|j| j.to_index());
+            uniq.dedup();
+            assert_eq!(uniq.len(), ids.len());
+            let c = PackContents::generate_excluding(PackType::Buffoon, &mut rng, &owned, true);
+            dup_seen |= c.items.iter().any(|i| matches!(i, PackItem::Joker(j, _) if owned.contains(j)));
+        }
+        assert!(dup_seen);
     }
 }

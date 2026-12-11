@@ -613,7 +613,8 @@ impl EnvState {
             0
         } else {
             let base_cap = MAX_INTEREST + self.voucher_effects.interest_cap_bonus;
-            ((self.money as f32 * INTEREST_RATE).floor() as i64).min(base_cap)
+            // 負債（Credit Card）時沒有利息，不會是負的
+            ((self.money.max(0) as f32 * INTEREST_RATE).floor() as i64).min(base_cap)
         };
 
         // 剩餘出牌獎勵
@@ -650,10 +651,7 @@ impl EnvState {
                 continue;
             }
             match joker.id {
-                JokerId::Banner => {
-                    // Banner: 每剩餘棄牌 +$2
-                    bonus += self.discards_left as i64 * 2;
-                }
+                // （Banner 的遊戲效果是計分時每剩餘棄牌 +30 Chips；舊版另給的「每剩餘棄牌 +$2」是自創的，已移除）
                 JokerId::GoldenJoker => {
                     // GoldenJoker: 回合結束 +$4
                     bonus += 4;
@@ -685,9 +683,9 @@ impl EnvState {
                     bonus += self.planets_used_this_run as i64;
                 }
                 JokerId::Delayed => {
-                    // Delayed: 此 Blind 沒有棄牌時 +$2
+                    // Delayed Gratification: 本回合沒有棄牌時，每剩餘一次棄牌 +$2（舊版固定 +$2）
                     if self.discards_used_this_blind == 0 {
-                        bonus += 2;
+                        bonus += 2 * self.discards_left.max(0) as i64;
                     }
                 }
                 JokerId::Golden_Ticket => {

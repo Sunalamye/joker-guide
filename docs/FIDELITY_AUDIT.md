@@ -22,7 +22,7 @@ python scripts/fidelity_audit.py --shop   # plus the shop's joker pool (builds a
 | Area | Real game | Engine | Status |
 |------|-----------|--------|--------|
 | Jokers | 150 | 164 ids = all 150 + **9 invented cards** (6 of them reuse or resemble a real card's name) + 5 empty placeholders | ✗ |
-| Jokers the shop can offer | 145 (150 − 5 legendary) | **135 official, 0 invented** (10 not implemented yet) — fixed in step (a) | ◐ |
+| Jokers the shop can offer | 145 (150 − 5 legendary) | **145 official, 0 invented** — fixed in step (a) and the follow-up | ✓ |
 | Joker rarities / shop odds | 61 / 64 / 20 / 5, odds 70 / 25 / 5 % | **matches** — fixed in step (a) (was 81 / 28 / 36 / 5, uniform odds) | ✓ |
 | Joker effects | — | not yet checked card by card | ? |
 | Vouchers | 32 (16 base → 16 upgrades) | 36 (18 chains; two chains wrong, four vouchers do not exist) | ✗ |
@@ -57,7 +57,16 @@ Every official joker has an engine id. On top of that:
   Now there is **one rule** (`JokerId::is_offerable`: official, effect implemented, not legendary) used by the shop, Buffoon packs, Judgement, Buffoon/Riff-Raff/Top-up/Uncommon/Rare tags and Wraith, and one draw (`JokerId::roll_offerable`): rarity first with the game's 70 / 25 / 5 % odds, then uniform within the rarity, never a joker you already own or one already in the same shop, unless you hold Showman. Rarities come from `data/joker-rarity.json` (source: balatrowiki.org joker table; counts check out at 61 / 64 / 20 / 5) through the generated `rust-engine/src/game/joker_rarity.rs` (CI checks it is up to date). The Soul picks from the game's 5 legendaries (it used to pick from 2).
   The 29 official jokers whose rules live in `service/` (8 Ball, Burglar, Certificate, Chaos the Clown, Cloud 9, Credit Card, Delayed Gratification, Diet Cola, Drunkard, Egg, Gift Card, Hallucination, Hiker, Invisible Joker, Juggler, Luchador, Marble Joker, Midas Mask, Mime, Reserved Parking, Riff-Raff, Rocket, Satellite, Séance, Space Joker, To the Moon, Troubadour, Turtle Bean, Vagabond) plus Showman are now offered (`IMPLEMENTED_IN_SERVICE`). Their effects were not re-checked one by one (that is step c).
   Chaos the Clown also had an invented second effect (the shop showed only one joker while you held it); removed — its real effect, one free reroll per shop, was already implemented.
-- **Still never offered, effect not implemented** (10): Blackboard, Bootstraps, Business Card, Card Sharp, Fortune Teller, Golden Ticket, Runner, Steel Joker, Supernova, Throwback.
+- **The 10 missing jokers — implemented** (follow-up to step a): Blackboard, Bootstraps, Business Card, Card Sharp, Fortune Teller, Golden Ticket, Runner, Steel Joker, Supernova, Throwback, with the game's costs. All 145 non-legendary jokers can now appear.
+- **Fixed while doing it** (each found because the new jokers needed the same code path):
+  - The real play path passed placeholder values to joker scoring: money held 0, deck size 52, Stone count 0. So **Bull, Blue Joker, Erosion and Stone Joker never worked in an actual game** (unit tests set the values by hand). It now passes the real values. Erosion counts the full deck, Blue Joker the cards left to draw.
+  - Money that jokers give while scoring was computed and **never added to the player** (Rough Gem, To Do List, …). It is now.
+  - **Greedy / Lusty / Wrathful / Gluttonous Joker** gave +$3 per suited card instead of the game's +3 Mult. Combined with the bug above they did nothing at all. Now +3 Mult.
+  - **Square Joker** was a flat "+4 Chips on a 4-card hand"; in the game it gains +4 Chips each time (scaling). Now scaling, like Runner.
+  - Banner also paid an invented $2 per remaining discard at round end (its real effect is +30 Chips per discard when scoring); removed. Delayed Gratification paid a flat $2 instead of $2 per remaining discard; fixed.
+  - Interest went negative while in debt with Credit Card; it is now 0, as in the game.
+  - Buffoon packs now skip jokers you own and repeats within a pack, unless you hold Showman (same rule as the shop, Judgement and the Buffoon tag).
+- **Known simplification**: "when scored" effects count every played card, not only the scoring ones (the engine has no per-card scoring step for jokers). This affects every per-card joker, not just the new ones.
 - **Not touched by step (a)**: real shops also sell Tarot and Planet cards in the same slots (the engine's shop slots are jokers only), and joker prices are the engine's own.
 - **Effects of the official jokers**: not audited yet. Given the invented look-alikes above, wrong effects behind correct names are likely.
 
@@ -107,7 +116,7 @@ So simulator win rates say little about the real game until these are fixed — 
 
 ## Suggested fixes, in order
 
-1. **Shop and pack pools** — done (see Jokers above). Remaining: implement the 10 jokers that still have no effect, and Tarot/Planet cards in shop slots.
+1. **Shop and pack pools** — done, including the 10 missing jokers (see Jokers above). Remaining: Tarot/Planet cards in shop slots, Mega Buffoon packs.
 2. **Boss effects**: fix the seven wrong ones, swap `TheHeart` / `TheHead`, add The Tooth and The Water.
 3. **One versioned release** for everything that changes the number of ids, because the observation size changes and existing checkpoints stop working: correct the voucher chains, remove the invented vouchers, tag, deck, jokers and placeholders, and check every joker's effect against the game.
 4. **Live parity** with BalatroBot (below), starting with scoring.

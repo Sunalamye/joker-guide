@@ -743,6 +743,18 @@ pub struct ComputeContextV2<'a> {
     pub boss_ability_triggered: bool,
     /// Mime: 手中持有牌的能力是否重觸發
     pub has_mime: bool,
+    /// 本局用過的 Tarot 數（Fortune Teller）
+    pub tarots_used_this_run: i32,
+    /// 本局跳過的 Blind 數（Throwback）
+    pub blinds_skipped: i32,
+    /// 完整牌組張數：牌組 + 手牌 + 棄牌堆（Erosion）
+    pub full_deck_size: i32,
+    /// 完整牌組中 Steel 牌數（Steel Joker）
+    pub steel_cards_in_full_deck: i32,
+    /// 這次打出的牌型本局累計次數（含這一手；Supernova）
+    pub hand_type_times_played_run: i32,
+    /// 這次打出的牌型本回合是否已經打過（Card Sharp）
+    pub hand_type_already_played_round: bool,
 }
 
 impl<'a> ComputeContextV2<'a> {
@@ -766,6 +778,12 @@ impl<'a> ComputeContextV2<'a> {
             stone_cards_in_deck: 0,
             boss_ability_triggered: false,
             has_mime: false,
+            tarots_used_this_run: 0,
+            blinds_skipped: 0,
+            full_deck_size: 52,
+            steel_cards_in_full_deck: 0,
+            hand_type_times_played_run: 1,
+            hand_type_already_played_round: false,
         }
     }
 
@@ -836,6 +854,59 @@ fn compute_stateful_effect(
 
         // IceCream (60): 使用累積的 chips
         60 => bonus.chip_bonus = state.get_chips() as i64,
+
+        // Square Joker (94) / Runner (131): 累積的 chips（打出 4 張 / 含順子時由 step 先 +4 / +15）
+        94 | 131 => bonus.chip_bonus = state.get_chips() as i64,
+
+        // Steel Joker (21): 完整牌組每張 Steel 牌 X0.2 Mult
+        21 => bonus.mul_mult = 1.0 + 0.2 * ctx.steel_cards_in_full_deck.max(0) as f32,
+
+        // Business Card (36): 打出的人頭牌各有 1/2 機率 +$2（每張用 rng_value 的一個位元）
+        36 => {
+            let faces = ctx.played_cards.iter().filter(|c| !c.face_down && c.is_face()).count();
+            let hits = (0..faces.min(8)).filter(|i| (rng_value >> i) & 1 == 1).count();
+            bonus.money_bonus = 2 * hits as i64;
+        }
+
+        // Supernova (37): +Mult = 這個牌型本局打過的次數（含這一手）
+        37 => bonus.add_mult = ctx.hand_type_times_played_run.max(0) as i64,
+
+        // Fortune Teller (46): 本局每用過一張 Tarot +1 Mult
+        46 => bonus.add_mult = ctx.tarots_used_this_run.max(0) as i64,
+
+        // Golden Ticket (75): 打出的 Gold 牌計分時各 +$4
+        75 => {
+            let golds = ctx
+                .played_cards
+                .iter()
+                .filter(|c| !c.face_down && c.enhancement == crate::game::Enhancement::Gold)
+                .count();
+            bonus.money_bonus = 4 * golds as i64;
+        }
+
+        // Throwback (83): 本局每跳過一個 Blind X0.25 Mult
+        83 => bonus.mul_mult = 1.0 + 0.25 * ctx.blinds_skipped.max(0) as f32,
+
+        // Card Sharp (101): 這個牌型本回合已經打過 → X3 Mult
+        101 => {
+            if ctx.hand_type_already_played_round {
+                bonus.mul_mult = 3.0;
+            }
+        }
+
+        // Bootstraps (138): 每持有 $5 +2 Mult
+        138 => bonus.add_mult = 2 * (ctx.money_held.max(0) / 5),
+
+        // Blackboard (143): 手上留著的牌全是黑桃或梅花（Wild 算任何花色；Stone 沒有花色）→ X3 Mult
+        143 => {
+            let all_dark = ctx.hand.iter().all(|c| {
+                c.enhancement == crate::game::Enhancement::Wild
+                    || (c.enhancement != crate::game::Enhancement::Stone && (c.suit == 0 || c.suit == 3))
+            });
+            if all_dark {
+                bonus.mul_mult = 3.0;
+            }
+        }
 
         // Popcorn (67): 使用累積的 mult
         67 => bonus.add_mult = state.get_mult() as i64,
@@ -963,7 +1034,7 @@ fn compute_stateful_effect(
         19 => bonus.add_mult = 3 * ctx.joker_count as i64,
 
         // Bull (41): +2 Chips per $1 held
-        41 => bonus.chip_bonus = 2 * ctx.money_held,
+        41 => bonus.chip_bonus = 2 * ctx.money_held.max(0),
 
         // Banner (16): +30 Chips per discard left
         16 => bonus.chip_bonus = 30 * ctx.discards_remaining as i64,
@@ -973,8 +1044,9 @@ fn compute_stateful_effect(
 
         // Erosion (38): +4 Mult per card below 52
         38 => {
-            if ctx.deck_size < 52 {
-                bonus.add_mult = 4 * (52 - ctx.deck_size) as i64;
+            // 完整牌組（牌組 + 手牌 + 棄牌堆）比起始 52 張少幾張；Blue Joker 才看牌組剩餘張數
+            if ctx.full_deck_size < 52 {
+                bonus.add_mult = 4 * (52 - ctx.full_deck_size) as i64;
             }
         }
 
@@ -1348,8 +1420,8 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     meta(5, C),                  // 33: EvenSteven - Even +4 Mult
     meta(5, C),                  // 34: OddTodd - Odd +31 Chips
     meta(5, C),                  // 35: Scholar - Ace +20 Chips +4 Mult
-    meta(5, U),                  // 36: BusinessCard - Face 1/2 +$2
-    meta(6, U),                  // 37: Supernova - +Mult = hands this run
+    meta(4, U),                  // 36: BusinessCard - Face 1/2 +$2
+    meta(5, U),                  // 37: Supernova - +Mult = hands this run
     meta(6, U),                  // 38: Erosion - +4 Mult per card below 52
     meta(6, U),                  // 39: ToTheMoon - +$1 per $5 held
 
@@ -1362,7 +1434,7 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     meta(5, C),                  // 43: Cartomancer - Tarot on skip
     meta(5, C),                  // 44: Astronomer - Planet on skip
     def(6, U, acc(0, 1, 1.0)),  // 45: Rocket - +$1 per round (scaling)
-    meta(5, U),                  // 46: FortuneTeller - +1 Mult per Tarot
+    meta(6, U),                  // 46: FortuneTeller - +1 Mult per Tarot
     meta(5, C),                  // 47: Faceless - +$5 if 3+ Face discarded
     meta(5, U),                  // 48: SpaceJoker - 1/4 upgrade hand level
     meta(5, C),                  // 49: Vagabond - Tarot if <=4 cards played
@@ -1395,7 +1467,7 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     def(5, U, tgt(0, 0, 0)),     // 72: Castle - +3 Chips per suit discard
     meta(5, U),                   // 73: Smiley - Face +5 Mult
     def(5, U, acc(0, 0, 1.0)),   // 74: Campfire - X+0.25 per card sold
-    meta(5, R),                   // 75: Ticket - +$1 per Gold card
+    meta(5, R),                   // 75: Ticket (Golden Ticket) - played Gold cards +$4 when scored
     meta(5, R),                   // 76: MrBones - Prevent death >25%
     meta(8, R),                   // 77: Acrobat - X3 final hand
     meta(8, R),                   // 78: SockAndBuskin - Retrigger Face
@@ -1407,7 +1479,7 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     meta(5, R),                   // 80: Troubadour - +2 hand size, -1 hand
     meta(5, R),                   // 81: Certificate - +$1 per Gold Seal
     meta(5, R),                   // 82: Smeared - Red/Black same suit
-    meta(5, R),                   // 83: Throwback - X0.25 per blind skipped
+    meta(6, R),                   // 83: Throwback - X0.25 per blind skipped
     meta(5, R),                   // 84: HangingChad - Retrigger first card
     meta(5, R),                   // 85: RoughGem - Diamond +$1
     meta(8, R),                   // 86: Mime - Retrigger held cards
@@ -1429,7 +1501,7 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     // 100-119: More Complex Jokers (Part 1)
     // ========================================================================
     meta(7, R),                   // 100: Cavendish - X3, 1/1000 self-destruct
-    meta(7, R),                   // 101: Card_Sharp - X3 if hand repeated
+    meta(6, R),                   // 101: Card_Sharp - X3 if hand repeated
     meta(5, C),                   // 102: Delayed - +$2 if no discards
     meta(5, C),                   // 103: Hack - Retrigger 2/3/4/5
     meta(5, C),                   // 104: Pareidolia - All cards are Face
@@ -1463,14 +1535,14 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     meta(5, C),                   // 128: Stone - +25 Chips per Stone card
     def(5, C, acc(0, 0, 1.0)),   // 129: Lucky_Cat - X0.25 per Lucky trigger
     def(5, C, cnt(0, 0, 1.0)),   // 130: Obelisk - 1.0 + 0.2 * streak
-    meta(5, C),                   // 131: Runner - +15 Chips if Straight
+    meta(5, C),                   // 131: Runner - gains +15 Chips per hand containing a Straight
     meta(5, C),                   // 132: Courier - +25 Chips per low card
     meta(5, C),                   // 133: Cloud9 (reserved)
     meta(5, C),                   // 134: Spare_Trousers - +2 Mult if Two Pair
     meta(5, C),                   // 135: Ring_Master - Jokers can repeat
     meta(5, C),                   // 136: Golden_Ticket - Gold +$3 at round end
     meta(5, C),                   // 137: Rough_Gem_2 (reserved)
-    meta(5, C),                   // 138: Bootstraps - +2 Mult per $5
+    meta(7, C),                   // 138: Bootstraps - +2 Mult per $5
     def(5, L, acc(0, 0, 1.0)),    // 139: Caino - X0.1 per face destroyed
 
     // ========================================================================
@@ -1479,7 +1551,7 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     def(5, C, acc(0, 0, 1.0)),    // 140: Flash - +2 Mult per reroll
     meta(5, C),                   // 141: Trousers - +4 Mult if Two Pair
     def(5, C, cnt(0, 6, 1.0)),    // 142: LoyaltyCard - X4 on 6th hand (current == 5)
-    meta(5, C),                   // 143: Blackboard - X3 if all black
+    meta(6, C),                   // 143: Blackboard - X3 if all black
     def(5, C, cnt(5, 0, 1.0)),   // 144: TurtleBean - +5 hand size, -1/round
     meta(5, C),                   // 145: Burglar - +3 hands, no discards
     meta(5, C),                   // 146: GiftCard - +$1 sell value per round
@@ -1625,7 +1697,7 @@ pub fn get_effect_def(id_index: usize) -> EffectDef {
             chips: 0,
             mult: 0,
             x_mult: 1.0,
-            money: 4,
+            money: 0, // 回合結束 +$4 在 EnvState::calc_joker_money_bonus 發；計分時不給錢
         },
 
         // ====================================================================
@@ -1744,32 +1816,32 @@ pub fn get_effect_def(id_index: usize) -> EffectDef {
         // 2.4.3 花色計數類 Joker (11 個)
         // ====================================================================
 
-        // #94: GreedyJoker (1): +$3 per Diamond
+        // #94: GreedyJoker (1): 打出的方塊牌計分時 +3 Mult（舊版誤寫成 +$3）
         1 => EffectDef::CountBonus {
             filter: CardFilter::Suit(DIAMOND),
             scope: CardScope::PlayedCards,
-            per_card: BonusDef::Money(3),
+            per_card: BonusDef::Mult(3),
         },
 
-        // #95: LustyJoker (2): +$3 per Heart
+        // #95: LustyJoker (2): 打出的紅心牌計分時 +3 Mult
         2 => EffectDef::CountBonus {
             filter: CardFilter::Suit(HEART),
             scope: CardScope::PlayedCards,
-            per_card: BonusDef::Money(3),
+            per_card: BonusDef::Mult(3),
         },
 
-        // #96: WrathfulJoker (3): +$3 per Spade
+        // #96: WrathfulJoker (3): 打出的黑桃牌計分時 +3 Mult
         3 => EffectDef::CountBonus {
             filter: CardFilter::Suit(SPADE),
             scope: CardScope::PlayedCards,
-            per_card: BonusDef::Money(3),
+            per_card: BonusDef::Mult(3),
         },
 
-        // #97: GluttonousJoker (4): +$3 per Club
+        // #97: GluttonousJoker (4): 打出的梅花牌計分時 +3 Mult
         4 => EffectDef::CountBonus {
             filter: CardFilter::Suit(CLUB),
             scope: CardScope::PlayedCards,
-            per_card: BonusDef::Money(3),
+            per_card: BonusDef::Mult(3),
         },
 
         // #98: Arrowhead (55): Spade +50 Chips
@@ -1968,11 +2040,8 @@ pub fn get_effect_def(id_index: usize) -> EffectDef {
         // #144: MysticSummit (17): +15 Mult if 0 discards remaining (Stateful)
         17 => EffectDef::Stateful,
 
-        // #145: Square (94): +4 Chips if exactly 4 cards played
-        94 => EffectDef::Conditional {
-            condition: Condition::PlayedCardCount { min: Some(4), max: Some(4) },
-            bonus: BonusDef::Chips(4),
-        },
+        // #145: Square Joker (94): 每打出恰好 4 張的牌 +4 Chips（可累積，遊戲效果）
+        94 => EffectDef::Stateful, // 打出恰好 4 張時 +4 Chips（累積），由 step 更新狀態
 
         // #146: BlueJoker (62): +2 Chips per deck card (Stateful)
         62 => EffectDef::Stateful,
@@ -2094,6 +2163,11 @@ pub fn get_effect_def(id_index: usize) -> EffectDef {
 
         // Ceremonial (88), RedCard (92), Flash (140), BaseballCard (152), RaisedFist (153)
         88 | 92 | 140 | 152 | 153 => EffectDef::Stateful,
+
+        // 原本未實作、從未出現在商店的 10 張（遊戲效果見 compute_stateful_effect）
+        // SteelJoker 21, BusinessCard 36, Supernova 37, FortuneTeller 46, Golden Ticket 75, Throwback 83,
+        // Card_Sharp 101, Runner 131, Bootstraps 138, Blackboard 143
+        21 | 36 | 37 | 46 | 75 | 83 | 101 | 131 | 138 | 143 => EffectDef::Stateful,
 
         // 其他 Joker 暫時返回默認效果（待實現）
         _ => EffectDef::default(),
@@ -2938,7 +3012,7 @@ mod tests {
             assert_eq!(chips, 0);
             assert_eq!(mult, 0);
             assert!((x_mult - 1.0).abs() < 0.001);
-            assert_eq!(money, 4);
+            assert_eq!(money, 0); // +$4 在回合結束發（calc_joker_money_bonus），不是每次計分
         } else {
             panic!("GoldenJoker should have Fixed effect");
         }
@@ -3125,6 +3199,12 @@ mod tests {
             stone_cards_in_deck: 0,
             boss_ability_triggered: false,
             has_mime: false,
+            tarots_used_this_run: 0,
+            blinds_skipped: 0,
+            full_deck_size: 52,
+            steel_cards_in_full_deck: 0,
+            hand_type_times_played_run: 1,
+            hand_type_already_played_round: false,
         };
 
         // 目標花色是 HEART
@@ -3193,9 +3273,9 @@ mod tests {
 
         // Jokers with no effect AND no triggers should return false
         // (these fall into both default cases)
-        assert!(!has_implemented_effect(21));  // SteelJoker: not yet implemented
-        assert!(!has_implemented_effect(36));  // BusinessCard: not yet implemented
-        assert!(!has_implemented_effect(37));  // Supernova: not yet implemented
+        assert!(has_implemented_effect(21));  // SteelJoker
+        assert!(has_implemented_effect(36));  // BusinessCard
+        assert!(has_implemented_effect(37));  // Supernova
         assert!(!has_implemented_effect(39));  // ToTheMoon: not yet implemented
         assert!(!has_implemented_effect(42));  // Egg: not yet implemented
         assert!(!has_implemented_effect(58));  // Drunkard: not yet implemented

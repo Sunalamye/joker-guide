@@ -846,3 +846,99 @@ mod showman_tests {
         assert!(!state.joker_exclusions(&[]).is_empty());
     }
 }
+
+/// 真正的出牌路徑（execute_step_logic）有把計分上下文傳給 Joker：
+/// 舊版傳的是固定值（持有金錢 0、牌組 52 張…），Bull / Blue Joker / Erosion / Stone Joker 在對局中從未生效，
+/// Joker 計分時給的錢也沒有加到玩家身上。
+#[cfg(test)]
+mod play_context_tests {
+    use crate::game::{
+        Card, Enhancement, JokerId, JokerSlot, Stage, ACTION_TYPE_PLAY, ACTION_TYPE_SELECT, ACTION_TYPE_SELECT_BLIND,
+    };
+    use crate::service::state::EnvState;
+    use crate::service::execute_step_logic;
+
+    /// 進入 Small Blind，手牌換成指定的牌
+    fn in_blind(seed: u64, hand: &[(u8, u8)]) -> EnvState {
+        let mut s = EnvState::new(seed);
+        execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+        assert_eq!(s.stage, Stage::Blind);
+        s.hand = hand.iter().map(|&(r, su)| Card::new(r, su)).collect();
+        s.selected_mask = 0;
+        s
+    }
+
+    /// 打出前 n 張，回傳 (分數增加, 金錢增加, 打完的狀態)
+    fn play_first(mut s: EnvState, n: usize) -> (i64, i64, EnvState) {
+        let (score, money) = (s.score, s.money);
+        execute_step_logic(&mut s, ACTION_TYPE_SELECT, (1u32 << n) - 1, &[]);
+        execute_step_logic(&mut s, ACTION_TYPE_PLAY, 0, &[]);
+        (s.score - score, s.money - money, s)
+    }
+
+    #[test]
+    fn bull_sees_the_money_you_hold() {
+        let base = in_blind(1, &[(2, 0), (9, 1), (4, 2), (13, 3), (7, 0)]);
+        let (plain, _, _) = play_first(base.clone(), 1);
+        let mut with_bull = base.clone();
+        with_bull.money = 10;
+        with_bull.jokers.push(JokerSlot::new(JokerId::Bull));
+        let (bull, _, _) = play_first(with_bull, 1);
+        // High Card: 5 chips + 2 (card) = 7 → 7 × 1；Bull +20 chips → 27 × 1
+        assert_eq!(plain, 7);
+        assert_eq!(bull, 27);
+    }
+
+    #[test]
+    fn joker_money_reaches_the_player() {
+        // Rough Gem：打出的方塊牌計分時 +$1
+        let mut s = in_blind(2, &[(9, 1), (9, 1), (4, 2), (13, 3), (7, 0)]);
+        s.jokers.push(JokerSlot::new(JokerId::RoughGem));
+        let (_, money, _) = play_first(s, 2);
+        assert_eq!(money, 2);
+        // Golden Ticket：打出的 Gold 牌 +$4
+        let mut s = in_blind(3, &[(9, 1), (9, 2), (4, 2), (13, 3), (7, 0)]);
+        s.hand[0].enhancement = Enhancement::Gold;
+        s.jokers.push(JokerSlot::new(JokerId::Ticket));
+        let (_, money, _) = play_first(s, 2);
+        assert_eq!(money, 4);
+    }
+
+    #[test]
+    fn runner_and_square_grow_before_scoring() {
+        let mut s = in_blind(4, &[(5, 0), (6, 1), (7, 2), (8, 3), (9, 0), (2, 1), (2, 2), (13, 3)]);
+        s.jokers.push(JokerSlot::new(JokerId::Runner));
+        let (with_runner, _, after) = play_first(s.clone(), 5);
+        assert_eq!(after.jokers[0].state.get_chips(), 15);
+        s.jokers.clear();
+        let (plain, _, _) = play_first(s, 5);
+        // Straight ×4 mult：多 15 chips ⇒ 多 60 分
+        assert_eq!(with_runner - plain, 60);
+
+        let mut s = in_blind(5, &[(5, 0), (5, 1), (9, 2), (9, 3), (2, 0)]);
+        s.jokers.push(JokerSlot::new(JokerId::Square));
+        let (_, _, after) = play_first(s, 4);
+        assert_eq!(after.jokers[0].state.get_chips(), 4);
+    }
+
+    #[test]
+    fn supernova_and_card_sharp_see_hand_history() {
+        let hand = [(5, 0), (5, 1), (9, 2), (13, 3), (2, 0), (3, 1), (3, 2), (11, 3)];
+        let mut s = in_blind(6, &hand);
+        s.jokers.push(JokerSlot::new(JokerId::Card_Sharp));
+        let (first, _, mut s) = play_first(s, 2); // Pair（本回合第一次）
+        s.hand = hand.iter().map(|&(r, su)| Card::new(r, su)).collect();
+        let (second, _, _) = play_first(s, 2); // 同一回合再打 Pair → X3
+        assert_eq!(second, first * 3);
+
+        let mut s = in_blind(7, &hand);
+        s.hand_type_counts[crate::game::HandId::Pair.to_index()] = 2;
+        s.jokers.push(JokerSlot::new(JokerId::Supernova));
+        let (with_nova, _, _) = play_first(s.clone(), 2);
+        s.jokers.clear();
+        let (plain, _, _) = play_first(s, 2);
+        // Pair: (10 + 5 + 5) × (2 + 3)，Supernova +3 Mult（含這手是第 3 次）
+        assert_eq!(plain, 40);
+        assert_eq!(with_nova, 100);
+    }
+}
