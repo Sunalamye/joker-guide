@@ -279,16 +279,6 @@ fn execute_select_blind_logic(state: &mut EnvState) {
         plays = 1;
     }
 
-    let burglar_count = state
-        .jokers
-        .iter()
-        .filter(|j| j.is_active() && j.id == JokerId::Burglar)
-        .count() as i32;
-    if burglar_count > 0 {
-        plays += 3 * burglar_count;
-        discards = 0;
-    }
-
     state.plays_left = plays;
     state.discards_left = discards;
     state.score = 0.0;
@@ -307,7 +297,12 @@ fn execute_select_blind_logic(state: &mut EnvState) {
 
     // 遊戲 setting_blind：Madness、Riff-raff、Cartomancer、Ceremonial Dagger、Marble Joker、Chicot（見 joker_events）
     let is_boss_blind = next_blind == BlindType::Boss;
-    let chicot_disables = super::joker_events::setting_blind(state, is_boss_blind);
+    let start = super::joker_events::setting_blind(state, is_boss_blind);
+    let chicot_disables = start.chicot;
+    if start.burglars > 0 {
+        state.plays_left += 3 * start.burglars;
+        state.discards_left = 0;
+    }
 
     state.deal();
 

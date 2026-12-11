@@ -535,3 +535,15 @@ fn l_oops_all_sixes_doubles_joker_odds() {
     assert_eq!(run(&[JokerId::Bloodstone]), ((10 + 2 + 2) * 2) as f64);
     assert_eq!(run(&[JokerId::Bloodstone, JokerId::OopsAll6s]), (14.0 * 2.0 * 1.5 * 1.5));
 }
+
+#[test]
+fn l_flint_counts_as_triggered_for_matador() {
+    let mut s = boss_state(32, BossBlind::TheFlint, &[JokerId::Matador]);
+    let m0 = s.money;
+    set_hand(&mut s, cards(&[(13, 0), (13, 1), (5, 2), (6, 3), (8, 0), (9, 1)]));
+    play(&mut s, 0b11);
+    assert!(s.boss_triggered);
+    assert_eq!(s.money - m0, 8);
+    // 一對 K：(5 + 10 + 10) × 1（基礎 10/2 減半）
+    assert_eq!(s.score, 25.0);
+}

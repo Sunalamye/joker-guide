@@ -108,12 +108,21 @@ pub fn reset_round_targets(st: &mut EnvState) {
     st.targets.castle_suit = pick(st).map(|c| c.suit).unwrap_or(0);
 }
 
-/// 設定 Blind 時（遊戲 setting_blind）。回傳 Chicot 是否停用這個 Boss
+/// 設定 Blind 時的結果
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct BlindStart {
+    /// Chicot 停用這個 Boss
+    pub chicot: bool,
+    /// Burglar 觸發次數（含 Blueprint / Brainstorm）：每次 +3 出牌、棄牌歸 0
+    pub burglars: i32,
+}
+
+/// 設定 Blind 時（遊戲 setting_blind）
 ///
 /// 遊戲在這個迴圈裡只「標記」要被摧毀的 Joker（之後的事件才移除），新 Joker 也是事件裡才加入：
 /// 被標記的 Joker 不再觸發，新加入的 Joker 不參加這次的事件；Riff-raff 的空位算進待處理的增減。
-pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> bool {
-    let mut chicot = false;
+pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> BlindStart {
+    let mut res = BlindStart::default();
     let n0 = st.jokers.len();
     let mut sliced = vec![false; n0];
     let mut buffer: i64 = 0;
@@ -130,8 +139,13 @@ pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> bool {
             },
             _ => (j, false),
         };
+        // 遊戲：被標記摧毀的 Joker 不再觸發（被複製也一樣）
+        if sliced[t] {
+            continue;
+        }
         match st.jokers[t].id {
-            JokerId::Chicot if !bp && is_boss => chicot = true,
+            JokerId::Chicot if !bp && is_boss => res.chicot = true,
+            JokerId::Burglar => res.burglars += 1,
             JokerId::Madness if !bp && !is_boss => {
                 st.jokers[t].ab.x_mult += 0.5;
                 let victims: Vec<usize> = (0..n0)
@@ -183,7 +197,7 @@ pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> bool {
             st.add_joker(JokerSlot::new(c));
         }
     }
-    chicot
+    res
 }
 
 /// 加入新的牌到牌組（遊戲 playing_card_added）：Hologram 每張 +0.25

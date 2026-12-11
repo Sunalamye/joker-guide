@@ -28,7 +28,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**271 items listed.** OK: 101, WRONG: 139, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **158 fixed**, **8 still open**.
+**271 items listed.** OK: 99, WRONG: 141, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **160 fixed**, **8 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -37,7 +37,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | C | 4 | 7 | 1 | 0 | 0 |
 | D | 1 | 6 | 0 | 2 | 0 |
 | E | 2 | 8 | 2 | 0 | 0 |
-| F | 63 | 81 | 3 | 0 | 3 |
+| F | 61 | 83 | 3 | 0 | 3 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
@@ -262,7 +262,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Ride the Bus | different (see real behaviour) | +1 mult per hand without a scoring face card, reset by one | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Space Joker | different (see real behaviour) | 1 in 4 to level up the hand before scoring | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Egg | same effect (scoring order was wrong for every joker, see E) | +$3 sell value per round | game 1.0.1o | OK | f_round_end_and_shop_events |  |
-| F | Burglar | same effect (scoring order was wrong for every joker, see E) | +3 hands, no discards | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Burglar | not copied by Blueprint / Brainstorm; still fired when Ceremonial Dagger had just cut it | +3 hands, no discards, on blind start (copyable; a joker being destroyed does nothing) | game 1.0.1o | WRONG | f_blind_start_skips_marked_jokers_and_counts_copied_burglars | #16 |
 | F | Blackboard | different (see real behaviour) | ×3 if all held cards are ♠/♣ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Runner | different (see real behaviour) | +15 chips each time a hand contains a Straight (before scoring) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Ice Cream | different (see real behaviour) | +100 chips, −5 after each hand | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
@@ -335,7 +335,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Bloodstone | different (see real behaviour) | 1 in 2 per scoring ♥: ×1.5 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Arrowhead | different (see real behaviour) | +50 chips per scoring ♠ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Onyx Agate | different (see real behaviour) | +7 mult per scoring ♣ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
-| F | Glass Joker | same effect (scoring order was wrong for every joker, see E) | +×0.75 per Glass card destroyed | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Glass Joker | counted only Glass cards that broke by chance | +×0.75 per Glass card destroyed, by any cause (e.g. Sixth Sense) | game 1.0.1o | WRONG | f_glass_destroyed_by_sixth_sense_counts_as_shattered | #16 |
 | F | Showman | same effect (scoring order was wrong for every joker, see E) | duplicates allowed | game 1.0.1o | OK | f_passive_jokers |  |
 | F | Flower Pot | same effect (scoring order was wrong for every joker, see E) | ×3 if the scoring cards cover all four suits | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Blueprint | different (see real behaviour) | copies the joker to its right (nothing if it is debuffed) | game 1.0.1o | WRONG | copy_jokers_stop_at_a_debuffed_neighbour | #16 |
@@ -344,7 +344,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Oops! All 6s | different (see real behaviour) | doubles every probability | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | The Idol | different (see real behaviour) | ×2 per scoring card of the round's rank and suit | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Seeing Double | same effect (scoring order was wrong for every joker, see E) | ×2 if scoring cards include a ♣ and another suit | game 1.0.1o | OK | e_scoring_matches_the_game |  |
-| F | Matador | different (see real behaviour) | $8 when the boss is triggered | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Matador | different (see real behaviour) | $8 when the boss is triggered (The Flint always triggers) | game 1.0.1o | WRONG | l_flint_counts_as_triggered_for_matador | #16 |
 | F | Hit the Road | same effect (scoring order was wrong for every joker, see E) | +×0.5 per Jack discarded, reset each round | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
 | F | The Duo | same effect (scoring order was wrong for every joker, see E) | ×2 if the hand contains a Pair | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | The Trio | same effect (scoring order was wrong for every joker, see E) | ×3 if it contains Three of a Kind | game 1.0.1o | OK | e_scoring_matches_the_game |  |
@@ -357,7 +357,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Satellite | different (see real behaviour) | $1 per distinct Planet used | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
 | F | Shoot the Moon | same effect (scoring order was wrong for every joker, see E) | +13 mult per held Queen | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Driver's License | same effect (scoring order was wrong for every joker, see E) | ×3 with 16+ enhanced cards | game 1.0.1o | OK | e_scoring_matches_the_game |  |
-| F | Cartomancer | different (see real behaviour) | Tarot on blind start (not on skip) | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Cartomancer | different (see real behaviour) | Tarot on blind start (not on skip; not when it is being destroyed, even through Blueprint) | game 1.0.1o | WRONG | f_blind_start_skips_marked_jokers_and_counts_copied_burglars | #16 |
 | F | Astronomer | checked with shop prices (area H) | Planets and Celestial packs are free | game 1.0.1o | UNVERIFIED |  | |
 | F | Burnt Joker | same effect (scoring order was wrong for every joker, see E) | first discard of the round levels up the discarded hand | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
 | F | Bootstraps | same effect (scoring order was wrong for every joker, see E) | +2 mult per $5 | game 1.0.1o | OK | e_scoring_matches_the_game |  |

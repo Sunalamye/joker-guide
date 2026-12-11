@@ -858,6 +858,7 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
         let (mut chips, mut mult) = st.hand_levels.values(hand.to_index());
         out.add_mult_total = mult;
         if st.active_boss() == Some(BossBlind::TheFlint) {
+            st.boss_triggered = true; // 遊戲：The Flint 減半時算「觸發」（Matador）
             mult = (mult * 0.5 + 0.5).floor().max(1.0);
             chips = (chips * 0.5 + 0.5).floor().max(0.0);
         }
@@ -1025,13 +1026,14 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
                 }
             }
             let c = play.cards[ci];
-            let glass = !destroyed && c.enhancement == Enhancement::Glass && !c.debuffed && st.roll() < prob / 4.0;
-            if destroyed || glass {
+            // 遊戲：Glass 的機率骰照擲；被摧毀的 Glass 牌（不論原因、也不論是否 debuff）都算碎掉
+            let broke = c.enhancement == Enhancement::Glass && !c.debuffed && st.roll() < prob / 4.0;
+            if destroyed || broke {
                 out.destroyed.push(ci);
                 if is_face(&c, has(st, JokerId::Pareidolia)) {
                     shattered_faces += 1;
                 }
-                if glass {
+                if c.enhancement == Enhancement::Glass {
                     shattered += 1;
                 }
             }
@@ -1172,9 +1174,6 @@ pub(crate) mod golden {
             }
             if boss == BossBlind::ThePsychic && play.len() < 5 {
                 blocked = true;
-                st.boss_triggered = true;
-            }
-            if boss == BossBlind::TheFlint {
                 st.boss_triggered = true;
             }
         }

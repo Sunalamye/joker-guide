@@ -242,3 +242,40 @@ fn f_blind_start_marks_removals_and_adds_new_jokers_afterwards() {
     assert_eq!(s.jokers.len(), 4);
     assert_eq!(s.jokers[0].ab.x_mult, 1.5);
 }
+
+#[test]
+fn f_blind_start_skips_marked_jokers_and_counts_copied_burglars() {
+    // Madness 標記 Cartomancer（唯一可摧毀的）後，Blueprint 複製它也不再產生 Tarot
+    let mut s = with(&[JokerId::Madness, JokerId::Blueprint, JokerId::Cartomancer]);
+    s.jokers[0].is_eternal = true;
+    s.jokers[1].is_eternal = true;
+    let r = setting_blind(&mut s, false);
+    assert_eq!(s.jokers.len(), 2);
+    assert!(s.consumables.items.is_empty());
+    assert_eq!(r.burglars, 0);
+    // Blueprint 複製 Burglar：兩次
+    let mut s = with(&[JokerId::Blueprint, JokerId::Burglar]);
+    assert_eq!(setting_blind(&mut s, false).burglars, 2);
+    // Ceremonial Dagger 先切掉右邊的 Burglar：不觸發
+    let mut s = with(&[JokerId::Ceremonial, JokerId::Burglar]);
+    assert_eq!(setting_blind(&mut s, false).burglars, 0);
+    assert_eq!(s.jokers.len(), 1);
+}
+
+#[test]
+fn f_glass_destroyed_by_sixth_sense_counts_as_shattered() {
+    use crate::game::{Enhancement, ACTION_TYPE_PLAY, ACTION_TYPE_SELECT};
+    let mut s = with(&[JokerId::Sixth, JokerId::GlassJoker]);
+    s.stage = Stage::Blind;
+    s.blind_type = Some(BlindType::Small);
+    s.plays_left = 4;
+    s.hands_played_this_blind = 0;
+    s.fixed_roll = Some(0.99); // Glass 自己不會碎
+    let mut six = Card::new(6, 1);
+    six.enhancement = Enhancement::Glass;
+    s.hand = vec![six, Card::new(2, 0), Card::new(9, 3)];
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1, &[]);
+    execute_step_logic(&mut s, ACTION_TYPE_PLAY, 0, &[]);
+    assert_eq!(s.jokers[1].ab.x_mult, 1.75);
+    assert!(!s.hand.iter().chain(s.deck.iter()).any(|c| c.enhancement == Enhancement::Glass));
+}
