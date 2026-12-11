@@ -71,7 +71,7 @@ def rel(x, y):
     return max(((p1 - p2).norm() / (p2.norm() + 1e-12)).item() for p1, p2 in zip(x.parameters(), y.parameters()))
 
 
-for amp, compiled in ((False, False), (True, False), (True, True)):
+for amp, compiled in ((False, False), (True, False)):  # compiled: scripts/epoch_graph_compiled_parity.py（分行程）
     for tkl in (0.0, 1e-9):
         ae = argparse.Namespace(**{**vars(a), "target_kl": tkl, "n_envs": B, "n_steps": 1})
         m_u, m_ep = copy.deepcopy(ref), copy.deepcopy(ref)
