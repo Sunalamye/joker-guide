@@ -2,6 +2,9 @@
 
     PYTHONPATH=python-env/src python scripts/diagnose_losses.py --fast runs/x/ckpt_latest.pt --episodes 500
 
+Every environment contributes exactly ceil(episodes / n_envs) games, like eval_compare.py
+(taking the first N games to finish would over-weight short, early-lost games).
+
 Prints, for lost games: the ante and blind they ended on, how far the score was from the target,
 plays/discards left, jokers held, money; and the action-type mix per game. Uses the deck/stake stored
 in the checkpoint and the evaluation seed of docs/EVALUATION.md.
@@ -44,8 +47,11 @@ def main():
     F = {k: i for i, k in enumerate(joker_core.INT_FIELDS)}
     obs, mask, ints, _ = env.reset()
     counts = [collections.Counter() for _ in range(a.n_envs)]
+    # 每個環境恰好貢獻 quota 局（與 collect_episodes 相同）：「先結束的前 N 局」會偏向短局＝早輸的局
+    quota = -(-a.episodes // a.n_envs)
+    per_env = [0] * a.n_envs
     ends, wins = [], 0
-    while len(ends) + wins < a.episodes:
+    while sum(per_env) < quota * a.n_envs:
         with torch.no_grad():
             d, _ = m(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
             act = (d.mode() if a.deterministic else d.sample()).cpu().numpy()
@@ -55,6 +61,10 @@ def main():
         obs, mask, ints, _, done, _ = env.step(at, aid)
         for i in np.flatnonzero(done):
             row = ints[i]
+            if per_env[i] >= quota:  # 這個環境的局數已滿：繼續玩但不記錄
+                counts[i] = collections.Counter()
+                continue
+            per_env[i] += 1
             if row[F["game_end"]] == 1:
                 wins += 1
             else:
