@@ -406,7 +406,7 @@ Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: whe
 | G | Wraith / The Soul | random Rare / Legendary, owned ones included | pool without owned jokers (Showman allows repeats); Wraith sets money to $0 | game 1.0.1o | WRONG | g_black_hole_wraith_soul | #20 |
 | G | Negative consumables | not modelled | Perkeo copies and Negative consumables take no slot | game 1.0.1o | MISSING |  |  |
 
-Open issues for G: #19 (Negative consumables; needs more consumable slots in the observation, part of the versioned release), use during blind select (issue to follow).
+Open issues for G: #19 (Negative consumables; needs more consumable slots in the observation, part of the versioned release), #21 (use during blind select).
 
 ## H–K, M–O
 
