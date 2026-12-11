@@ -35,6 +35,7 @@ pub mod stakes;
 pub mod vouchers;
 pub mod consumables;
 pub mod packs;
+pub mod rules;
 
 // Re-export 常用類型（公開 API，可能未在內部使用）
 pub use constants::*;

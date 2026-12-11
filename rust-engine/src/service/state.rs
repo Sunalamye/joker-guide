@@ -422,12 +422,7 @@ impl EnvState {
     }
 
     pub fn sanitize_selection_mask(&mut self) {
-        if self.hand.is_empty() {
-            self.selected_mask = 0;
-        } else {
-            let valid_bits = (1u32 << self.hand.len().min(31)) - 1;
-            self.selected_mask &= valid_bits;
-        }
+        self.selected_mask &= crate::game::rules::valid_hand_bits(self.hand.len());
     }
 
     /// 出牌後將選中的手牌移入棄牌堆，並從剩餘牌庫補牌（同關內絕不重洗整副牌）
@@ -906,10 +901,11 @@ impl EnvState {
     /// - Negative edition 的 Joker 不佔槽位，等同於 +1 槽位
     pub fn effective_joker_slot_limit(&self) -> usize {
         let base = self.joker_slot_limit;
-        let voucher_bonus = self.voucher_effects.joker_slot_bonus as usize;
+        let voucher_bonus = self.voucher_effects.joker_slot_bonus;
         let negative_count = self.jokers.iter().filter(|j| j.is_negative).count();
         // HSM-10: 觀測與 SELL 動作頭只有 JOKER_SLOTS 個槽位，超出者對 agent 不可見也無法賣出 → 硬上限
-        (base + voucher_bonus + negative_count).min(JOKER_SLOTS)
+        // 形式驗證：game::rules::proofs::k3_joker_slots_bounded（原 `as usize` 對負 bonus 會 wrap）
+        crate::game::rules::clamp_joker_slots(base, voucher_bonus, negative_count)
     }
 
     /// 計算有效手牌大小
@@ -929,28 +925,30 @@ impl EnvState {
             if !joker.enabled {
                 continue;
             }
-            match joker.id {
-                JokerId::Juggler => modifier += 1,
-                JokerId::Troubadour => modifier += 2,
-                JokerId::Stuntman => modifier -= 2,
-                JokerId::TurtleBean => modifier += joker.get_turtle_hand_mod(),
-                _ => {}
-            }
+            let delta = match joker.id {
+                JokerId::Juggler => 1,
+                JokerId::Troubadour => 2,
+                JokerId::Stuntman => -2,
+                JokerId::TurtleBean => joker.get_turtle_hand_mod(),
+                _ => 0,
+            };
+            modifier = modifier.saturating_add(delta);
         }
 
         // Boss Blind 效果
         if self.boss_blind == Some(BossBlind::TheManacle) {
-            modifier -= 1;
+            modifier = modifier.saturating_sub(1);
         }
 
         // Spectral 永久效果 (Ouija, Ectoplasm)
-        modifier += self.hand_size_modifier;
+        modifier = modifier.saturating_add(self.hand_size_modifier);
 
         // Purple Stake 及以上: -1 手牌大小
-        modifier += self.stake.hand_size_modifier();
+        modifier = modifier.saturating_add(self.stake.hand_size_modifier());
 
         // HSM-10: 觀測與選牌動作頭只有 HAND_SIZE 個位置，超出的手牌不可見也無法選取 → 硬上限
-        ((base + modifier).max(1) as usize).min(HAND_SIZE)
+        // 形式驗證：game::rules::proofs::k2_hand_size_bounded
+        crate::game::rules::clamp_hand_size(base, modifier)
     }
 
     /// HSM-10: 強制可觀測容量不變式（手牌 ≤ HAND_SIZE、Joker ≤ JOKER_SLOTS、消耗品 ≤ 容量）

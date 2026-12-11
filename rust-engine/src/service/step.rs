@@ -547,22 +547,15 @@ fn execute_blind_stage_logic(
 
     match action_type {
         ACTION_TYPE_SELECT => {
-            let valid_hand_bits = if state.hand.is_empty() {
-                0
-            } else {
-                (1u32 << state.hand.len().min(HAND_SIZE)) - 1
-            };
             // HSM-17: 已有選牌時 SELECT 不合法（與 action mask 一致），引擎端同樣拒絕
             if state.selected_mask != 0 {
                 result.hand_type_id = evaluate_best_hand_type(state);
                 return;
             }
-            let mut mask = action_id & valid_hand_bits;
             // HSM-12: 8 個獨立的二元選牌動作頭無法用 mask 表達「最多 5 張」，
             // 超過 5 張時保留索引最小的 5 張，而非靜默 no-op（原行為約 10% 的 SELECT 被浪費）
-            while mask.count_ones() as usize > MAX_SELECTED {
-                mask &= !(1u32 << (31 - mask.leading_zeros()));
-            }
+            // 形式驗證：game::rules::proofs::k1_clamp_selection_is_sound
+            let mask = crate::game::rules::clamp_selection(action_id, state.hand.len());
             if mask != 0 {
                 state.selected_mask = mask;
             }

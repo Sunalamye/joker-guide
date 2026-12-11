@@ -1,0 +1,610 @@
+"""Fused MaskablePPO trainer (CleanRL-style) for Joker Guide.
+
+為什麼存在：SB3 MaskablePPO 在本專案每批 64 個環境的推論要 ~31 ms，其中絕大多數是 Python 開銷
+（13 個 dict 觀測分別搬上 GPU、17 個動作頭各自建 Categorical 並逐頭套 mask）。本模組在數學上對齊
+SB3 MaskablePPO（同一個 feature extractor、Tanh MLP、正交初始化、VecNormalize 式 reward 正規化、
+clip / value clip / target_kl / GAE、所有動作頭 log-prob 相加），但：
+
+* 觀測以單一扁平 tensor 上 GPU，在網路內切片
+* 17 個動作頭以 (B, 17, 13) 的 padded tensor 一次完成 mask / 取樣 / log-prob / entropy
+* Rollout buffer 常駐 GPU
+* 時間截斷（MAX_STEPS）以 γ·V(s_terminal) bootstrap
+
+用法：
+    PYTHONPATH=python-env/src python -m joker_env.fast_ppo --n-envs 128 --timesteps 30000000 \
+        --out runs/fast1
+    PYTHONPATH=python-env/src python -m joker_env.fast_ppo --eval runs/fast1/ckpt_latest.pt --episodes 300
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import signal
+import time
+from collections import deque
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from joker_env.client import JokerEnvClient
+from joker_env.env import (
+    ACTION_MASK_SIZE,
+    ACTION_PARAM_SIZES,
+    ACTION_TYPE_BUY_JOKER,
+    ACTION_TYPE_BUY_PACK,
+    ACTION_TYPE_SELECT,
+    ACTION_TYPE_SELECT_BLIND,
+    ACTION_TYPE_SELL_JOKER,
+    ACTION_TYPE_USE_CONSUMABLE,
+    BOSS_BLIND_COUNT,
+    CARD_FEATURES,
+    CONSUMABLE_FEATURES,
+    CONSUMABLE_SLOT_COUNT,
+    DECK_FEATURES,
+    DECK_TYPE_FEATURES,
+    HAND_SIZE,
+    HAND_TYPE_COUNT,
+    JOKER_ID_SIZE,
+    JOKER_SINGLE_FEATURES,
+    JOKER_SLOTS,
+    SCALAR_COUNT,
+    SELECTION_FEATURES,
+    SHOP_JOKER_COUNT,
+    SHOP_SINGLE_FEATURES,
+    STAKE_FEATURES,
+    TAG_FEATURES,
+    TOTAL_OBS_SIZE,
+    VOUCHER_FEATURES,
+    _info_to_dict,
+    apply_step_limit_truncation,
+)
+from joker_env.proto import joker_guide_pb2
+from joker_env.reward import RewardCalculator
+
+# ============================================================================
+# 觀測切片（與 env._split_observation 相同的順序）
+# ============================================================================
+_SEGMENTS = [
+    ("scalars", SCALAR_COUNT),
+    ("selection", SELECTION_FEATURES),
+    ("hand", HAND_SIZE * CARD_FEATURES),
+    ("hand_type", HAND_TYPE_COUNT),
+    ("deck", DECK_FEATURES),
+    ("jokers", JOKER_SLOTS * JOKER_SINGLE_FEATURES),
+    ("shop", SHOP_JOKER_COUNT * SHOP_SINGLE_FEATURES),
+    ("boss", BOSS_BLIND_COUNT),
+    ("deck_type", DECK_TYPE_FEATURES),
+    ("stake", STAKE_FEATURES),
+    ("vouchers", VOUCHER_FEATURES),
+    ("consumables", CONSUMABLE_SLOT_COUNT * CONSUMABLE_FEATURES),
+    ("tags", TAG_FEATURES),
+]
+SLICES: Dict[str, slice] = {}
+_o = 0
+for _name, _n in _SEGMENTS:
+    SLICES[_name] = slice(_o, _o + _n)
+    _o += _n
+assert _o == TOTAL_OBS_SIZE, (_o, TOTAL_OBS_SIZE)
+
+# ============================================================================
+# 動作頭（MultiDiscrete）→ padded (17, 13) 索引
+# ============================================================================
+N_HEADS = len(ACTION_PARAM_SIZES)
+MAX_HEAD = max(ACTION_PARAM_SIZES)
+assert sum(ACTION_PARAM_SIZES) == ACTION_MASK_SIZE
+_gather = np.full((N_HEADS, MAX_HEAD), ACTION_MASK_SIZE, dtype=np.int64)  # pad → 額外欄
+_real = np.zeros((N_HEADS, MAX_HEAD), dtype=bool)
+_o = 0
+for _h, _n in enumerate(ACTION_PARAM_SIZES):
+    _gather[_h, :_n] = np.arange(_o, _o + _n)
+    _real[_h, :_n] = True
+    _o += _n
+
+# 每個頭由哪個 action_type 使用（-1 = 沒有 action_type 會讀它）
+_HEAD_OWNER = np.full(N_HEADS, -1, dtype=np.int64)
+_HEAD_OWNER[0] = -2  # action_type 頭永遠相關
+_HEAD_OWNER[1 : 1 + HAND_SIZE] = ACTION_TYPE_SELECT
+_HEAD_OWNER[1 + HAND_SIZE] = ACTION_TYPE_SELECT_BLIND
+_HEAD_OWNER[2 + HAND_SIZE] = ACTION_TYPE_BUY_JOKER
+_HEAD_OWNER[3 + HAND_SIZE] = ACTION_TYPE_SELL_JOKER
+_HEAD_OWNER[6 + HAND_SIZE] = ACTION_TYPE_USE_CONSUMABLE
+_HEAD_OWNER[8 + HAND_SIZE] = ACTION_TYPE_BUY_PACK
+
+
+class MaskedMultiCategorical:
+    """17 個 MultiDiscrete 頭一次完成的遮罩分佈（全被遮的頭 → 對真實選項均勻，與 SB3 相同）"""
+
+    def __init__(self, logits46: torch.Tensor, mask46: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
+        b = logits46.shape[0]
+        pad_logit = torch.zeros((b, 1), device=logits46.device, dtype=logits46.dtype)
+        pad_mask = torch.zeros((b, 1), device=mask46.device, dtype=torch.bool)
+        lg = torch.cat([logits46, pad_logit], 1)[:, gather]  # (B, 22, 13)
+        mk = torch.cat([mask46, pad_mask], 1)[:, gather]
+        none_legal = ~mk.any(-1, keepdim=True)
+        # 全被遮的頭：取樣時對真實選項均勻；log-prob 與 entropy 記為 0（與 SB3 在 float32 下的實際行為一致，
+        # 該頭不貢獻梯度）
+        self.active = (~none_legal).squeeze(-1).float()  # (B, H)
+        mk = torch.where(none_legal, real.unsqueeze(0).expand_as(mk), mk)
+        lg = torch.where(none_legal, torch.zeros_like(lg), lg)
+        self.logits = torch.where(mk, lg, torch.full_like(lg, -1e8))
+        self.log_p = torch.log_softmax(self.logits, -1)
+
+    def sample(self) -> torch.Tensor:
+        u = torch.rand_like(self.log_p).clamp_(1e-10, 1.0)
+        return torch.argmax(self.log_p - torch.log(-torch.log(u)), -1)  # Gumbel-max
+
+    def mode(self) -> torch.Tensor:
+        return torch.argmax(self.log_p, -1)
+
+    def log_prob_heads(self, actions: torch.Tensor) -> torch.Tensor:
+        return self.log_p.gather(-1, actions.unsqueeze(-1)).squeeze(-1) * self.active  # (B, H)
+
+    def entropy_heads(self) -> torch.Tensor:
+        p = self.log_p.exp()
+        return -(p * self.log_p).sum(-1) * self.active  # (B, H)
+
+
+# ============================================================================
+# 網路（等同 JokerFeaturesExtractor + SB3 MultiInputPolicy 預設結構）
+# ============================================================================
+class Encoder(nn.Module):
+    def __init__(self, embed_dim: int = 32):
+        super().__init__()
+        self.joker_emb = nn.Embedding(JOKER_ID_SIZE + 1, embed_dim, padding_idx=0)
+        self.shop_emb = nn.Embedding(JOKER_ID_SIZE + 1, embed_dim, padding_idx=0)
+        self.cons_emb = nn.Embedding(CONSUMABLE_FEATURES + 1, embed_dim, padding_idx=0)
+        self.out_dim = (
+            SCALAR_COUNT + SELECTION_FEATURES + HAND_SIZE * CARD_FEATURES + HAND_TYPE_COUNT + DECK_FEATURES
+            + JOKER_SLOTS * embed_dim + JOKER_SLOTS * 3 + SHOP_JOKER_COUNT * embed_dim + SHOP_JOKER_COUNT
+            + BOSS_BLIND_COUNT + DECK_TYPE_FEATURES + STAKE_FEATURES + VOUCHER_FEATURES
+            + CONSUMABLE_SLOT_COUNT * embed_dim + TAG_FEATURES
+        )
+
+    @staticmethod
+    def _ids(onehot: torch.Tensor) -> torch.Tensor:
+        has = onehot.sum(-1) > 0.5
+        return (onehot.argmax(-1) + 1) * has.long()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b = x.shape[0]
+        jokers = x[:, SLICES["jokers"]].view(b, JOKER_SLOTS, JOKER_SINGLE_FEATURES)
+        shop = x[:, SLICES["shop"]].view(b, SHOP_JOKER_COUNT, SHOP_SINGLE_FEATURES)
+        cons = x[:, SLICES["consumables"]].view(b, CONSUMABLE_SLOT_COUNT, CONSUMABLE_FEATURES)
+        return torch.cat(
+            [
+                x[:, SLICES["scalars"]],
+                x[:, SLICES["selection"]],
+                x[:, SLICES["hand"]],
+                x[:, SLICES["hand_type"]],
+                x[:, SLICES["deck"]],
+                self.joker_emb(self._ids(jokers[..., :JOKER_ID_SIZE])).flatten(1),
+                jokers[..., JOKER_ID_SIZE : JOKER_ID_SIZE + 3].flatten(1),
+                self.shop_emb(self._ids(shop[..., :JOKER_ID_SIZE])).flatten(1),
+                shop[..., JOKER_ID_SIZE] / 10.0,
+                x[:, SLICES["boss"]],
+                x[:, SLICES["deck_type"]],
+                x[:, SLICES["stake"]],
+                x[:, SLICES["vouchers"]],
+                self.cons_emb(self._ids(cons)).flatten(1),
+                x[:, SLICES["tags"]],
+            ],
+            1,
+        )
+
+
+def _mlp(inp: int, arch: List[int]) -> Tuple[nn.Sequential, int]:
+    layers: List[nn.Module] = []
+    for h in arch:
+        lin = nn.Linear(inp, h)
+        nn.init.orthogonal_(lin.weight, math.sqrt(2))
+        nn.init.zeros_(lin.bias)
+        layers += [lin, nn.Tanh()]
+        inp = h
+    return nn.Sequential(*layers), inp
+
+
+class ActorCritic(nn.Module):
+    def __init__(self, net_arch: List[int]):
+        super().__init__()
+        self.encoder = Encoder()
+        self.pi_net, d = _mlp(self.encoder.out_dim, net_arch)
+        self.vf_net, d2 = _mlp(self.encoder.out_dim, net_arch)
+        self.action_head = nn.Linear(d, ACTION_MASK_SIZE)
+        self.value_head = nn.Linear(d2, 1)
+        nn.init.orthogonal_(self.action_head.weight, 0.01)
+        nn.init.zeros_(self.action_head.bias)
+        nn.init.orthogonal_(self.value_head.weight, 1.0)
+        nn.init.zeros_(self.value_head.bias)
+        self.register_buffer("gather", torch.as_tensor(_gather))
+        self.register_buffer("real", torch.as_tensor(_real))
+        self.register_buffer("head_owner", torch.as_tensor(_HEAD_OWNER))
+
+    def forward(self, obs: torch.Tensor, mask: torch.Tensor):
+        f = self.encoder(obs)
+        dist = MaskedMultiCategorical(self.action_head(self.pi_net(f)), mask, self.gather, self.real)
+        return dist, self.value_head(self.vf_net(f)).squeeze(-1)
+
+    def value(self, obs: torch.Tensor) -> torch.Tensor:
+        return self.value_head(self.vf_net(self.encoder(obs))).squeeze(-1)
+
+    def head_weights(self, actions: torch.Tensor, relevant_only: bool) -> torch.Tensor:
+        """(B, 17) 權重：預設全 1（與 SB3 相同）；relevant_only 時只計入被 action_type 使用的頭"""
+        if not relevant_only:
+            return torch.ones_like(actions, dtype=torch.float32)
+        at = actions[:, :1]
+        owner = self.head_owner.unsqueeze(0)
+        return ((owner == -2) | (owner == at)).float()
+
+
+# ============================================================================
+# 扁平批次環境（gRPC StepBatch；之後由 PyO3 版本替換）
+# ============================================================================
+_BITS = (1 << np.arange(HAND_SIZE)).astype(np.int64)
+_OFF_BLIND = 1 + HAND_SIZE
+_PARAM_FOR_TYPE = {
+    ACTION_TYPE_SELECT_BLIND: _OFF_BLIND,
+    ACTION_TYPE_BUY_JOKER: _OFF_BLIND + 1,
+    ACTION_TYPE_SELL_JOKER: _OFF_BLIND + 2,
+    ACTION_TYPE_USE_CONSUMABLE: _OFF_BLIND + 5,
+    ACTION_TYPE_BUY_PACK: _OFF_BLIND + 7,
+}
+
+
+def actions_to_type_id(actions: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """向量化的 env._parse_action"""
+    at = actions[:, 0].astype(np.int64)
+    aid = np.zeros(len(actions), dtype=np.int64)
+    sel = at == ACTION_TYPE_SELECT
+    aid[sel] = (actions[sel, 1 : 1 + HAND_SIZE] * _BITS).sum(1)
+    for t, col in _PARAM_FOR_TYPE.items():
+        m = at == t
+        aid[m] = actions[m, col]
+    return at, aid
+
+
+class FlatBatchEnv:
+    def __init__(self, address: str, n_envs: int, seed: Optional[int] = None):
+        self.n = n_envs
+        self.client = JokerEnvClient(address)
+        self.sids = [0] * n_envs
+        self.rng = np.random.default_rng(seed) if seed else None
+        self.calcs = [RewardCalculator() for _ in range(n_envs)]
+        self.obs = np.zeros((n_envs, TOTAL_OBS_SIZE), dtype=np.float32)
+        self.mask = np.zeros((n_envs, ACTION_MASK_SIZE), dtype=bool)
+        self.ep_ret = np.zeros(n_envs)
+        self.ep_len = np.zeros(n_envs, dtype=np.int64)
+
+    def _seed(self) -> int:
+        return int(self.rng.integers(1, (1 << 62))) if self.rng is not None else 0
+
+    def _load(self, i: int, observation) -> None:
+        self.obs[i] = np.asarray(observation.features.data, dtype=np.float32)
+        m = np.asarray(observation.action_mask.data, dtype=np.float32)
+        self.mask[i] = m[:ACTION_MASK_SIZE] > 0.5
+
+    def _reset_one(self, i: int) -> None:
+        r = self.client.reset_with_session(self.sids[i], seed=self._seed())
+        self.sids[i] = r.session_id
+        self._load(i, r.observation)
+        self.calcs[i].reset()
+        self.ep_ret[i] = 0.0
+        self.ep_len[i] = 0
+
+    def reset(self) -> Tuple[np.ndarray, np.ndarray]:
+        for i in range(self.n):
+            self._reset_one(i)
+        return self.obs, self.mask
+
+    def step(self, actions: np.ndarray):
+        at, aid = actions_to_type_id(actions)
+        reqs = [
+            joker_guide_pb2.StepRequest(
+                action=joker_guide_pb2.Action(action_type=int(at[i]), action_id=int(aid[i]), params=[]),
+                session_id=self.sids[i],
+            )
+            for i in range(self.n)
+        ]
+        resp = self.client.step_batch(reqs).responses
+        rewards = np.zeros(self.n, dtype=np.float32)
+        terminated = np.zeros(self.n, dtype=bool)
+        truncated = np.zeros(self.n, dtype=bool)
+        finished: List[Dict[str, Any]] = []
+        terminal_obs: Dict[int, np.ndarray] = {}
+        for i, r in enumerate(resp):
+            info = _info_to_dict(r.info)
+            done = bool(r.done)
+            trunc = apply_step_limit_truncation(info, done)
+            rewards[i] = self.calcs[i].calculate(info)
+            self.ep_ret[i] += rewards[i]
+            self.ep_len[i] += 1
+            self._load(i, r.observation)
+            if done:
+                terminated[i] = not trunc
+                truncated[i] = trunc
+                if trunc:
+                    terminal_obs[i] = self.obs[i].copy()
+                finished.append({"ret": float(self.ep_ret[i]), "len": int(self.ep_len[i]), "ante": info["ante"],
+                                 "win": info["game_end"] == 1, "truncated": trunc})
+                self._reset_one(i)
+        return self.obs, self.mask, rewards, terminated, truncated, finished, terminal_obs
+
+
+# ============================================================================
+# Reward 正規化（等同 VecNormalize(norm_obs=False, norm_reward=True)）
+# ============================================================================
+class RewardNormalizer:
+    def __init__(self, n: int, gamma: float, clip: float = 10.0, eps: float = 1e-8):
+        self.gamma, self.clip, self.eps = gamma, clip, eps
+        self.ret = np.zeros(n)
+        self.mean, self.var, self.count = 0.0, 1.0, 1e-4
+
+    def _update(self, x: np.ndarray) -> None:
+        bm, bv, bc = x.mean(), x.var(), x.size
+        d = bm - self.mean
+        tot = self.count + bc
+        self.mean += d * bc / tot
+        self.var = (self.var * self.count + bv * bc + d * d * self.count * bc / tot) / tot
+        self.count = tot
+
+    def __call__(self, r: np.ndarray, dones: np.ndarray) -> np.ndarray:
+        self.ret = self.ret * self.gamma + r
+        self._update(self.ret)
+        out = np.clip(r / np.sqrt(self.var + self.eps), -self.clip, self.clip)
+        self.ret[dones] = 0.0
+        return out.astype(np.float32)
+
+    def state_dict(self) -> Dict[str, float]:
+        return {"mean": self.mean, "var": self.var, "count": self.count}
+
+    def load_state_dict(self, d: Dict[str, float]) -> None:
+        self.mean, self.var, self.count = d["mean"], d["var"], d["count"]
+
+
+# ============================================================================
+# 訓練
+# ============================================================================
+def train(a: argparse.Namespace) -> None:
+    torch.backends.cuda.matmul.allow_tf32 = True
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    env = FlatBatchEnv(f"127.0.0.1:{a.port}", a.n_envs, seed=a.seed)
+    model = ActorCritic(a.net_arch).to(dev)
+    opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5)
+    rnorm = RewardNormalizer(a.n_envs, a.gamma)
+    num_steps = 0
+    ckpt_path = Path(a.resume) if a.resume else (out / "ckpt_latest.pt")
+    if ckpt_path.exists():
+        ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["optim"])
+        rnorm.load_state_dict(ck["reward_norm"])
+        num_steps = ck["num_timesteps"]
+        print(f"resumed from {ckpt_path} at {num_steps:,} steps")
+    start_steps = num_steps
+    policy_step = torch.compile(model) if a.compile else model
+
+    writer = None
+    if a.tensorboard:
+        from torch.utils.tensorboard import SummaryWriter
+
+        writer = SummaryWriter(str(out / "tb"))
+
+    T, N = a.n_steps, a.n_envs
+    obs_b = torch.zeros((T, N, TOTAL_OBS_SIZE), device=dev)
+    mask_b = torch.zeros((T, N, ACTION_MASK_SIZE), dtype=torch.bool, device=dev)
+    act_b = torch.zeros((T, N, N_HEADS), dtype=torch.long, device=dev)
+    logp_b = torch.zeros((T, N), device=dev)
+    val_b = torch.zeros((T, N), device=dev)
+    rew_b = torch.zeros((T, N), device=dev)
+    done_b = torch.zeros((T, N), device=dev)
+
+    obs_np, mask_np = env.reset()
+    obs = torch.as_tensor(obs_np, device=dev)
+    mask = torch.as_tensor(mask_np, device=dev)
+    next_done = torch.zeros(N, device=dev)
+    recent: deque = deque(maxlen=200)
+    stop = {"flag": False}
+    signal.signal(signal.SIGINT, lambda *_: stop.__setitem__("flag", True))
+    signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__("flag", True))
+
+    def save(tag: str) -> None:
+        ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
+              "num_timesteps": num_steps, "args": vars(a)}
+        tmp = out / "ckpt_tmp.pt"
+        torch.save(ck, tmp)
+        os.replace(tmp, out / "ckpt_latest.pt")
+        if tag:
+            torch.save(ck, out / f"ckpt_{tag}.pt")
+
+    next_save = (num_steps // a.save_interval + 1) * a.save_interval
+    t_start = time.time()
+    total = a.timesteps
+    it = 0
+    while num_steps - start_steps < total and not stop["flag"]:
+        it += 1
+        progress = min(1.0, (num_steps - start_steps) / max(1, total))
+        ent_coef = a.ent_final + 0.5 * (a.ent_coef - a.ent_final) * (1 + math.cos(math.pi * progress))
+        t0 = time.time()
+        env_time = 0.0
+        # -------------------------------------------------------- rollout
+        for t in range(T):
+            obs_b[t] = obs
+            mask_b[t] = mask
+            done_b[t] = next_done
+            with torch.no_grad():
+                dist, v = policy_step(obs, mask)
+                act = dist.sample()
+                w = model.head_weights(act, a.relevant_heads)
+                logp_b[t] = (dist.log_prob_heads(act) * w).sum(-1)
+            val_b[t] = v
+            act_b[t] = act
+            te = time.time()
+            o, m, r, term, trunc, finished, term_obs = env.step(act.cpu().numpy())
+            env_time += time.time() - te
+            dones = term | trunc
+            rn = rnorm(r, dones)
+            if term_obs:
+                idx = list(term_obs)
+                with torch.no_grad():
+                    tv = model.value(torch.as_tensor(np.stack([term_obs[i] for i in idx]), device=dev)).cpu().numpy()
+                rn[idx] += a.gamma * tv
+            rew_b[t] = torch.as_tensor(rn, device=dev)
+            next_done = torch.as_tensor(dones.astype(np.float32), device=dev)
+            obs = torch.as_tensor(o, device=dev)
+            mask = torch.as_tensor(m, device=dev)
+            recent.extend(finished)
+        num_steps += T * N
+        t1 = time.time()
+        # -------------------------------------------------------- GAE
+        with torch.no_grad():
+            next_v = model.value(obs)
+            adv = torch.zeros_like(rew_b)
+            last = torch.zeros(N, device=dev)
+            for t in reversed(range(T)):
+                nonterm = 1.0 - (next_done if t == T - 1 else done_b[t + 1])
+                nv = next_v if t == T - 1 else val_b[t + 1]
+                delta = rew_b[t] + a.gamma * nv * nonterm - val_b[t]
+                last = delta + a.gamma * a.gae_lambda * nonterm * last
+                adv[t] = last
+            ret = adv + val_b
+        # -------------------------------------------------------- update
+        B = T * N
+        f_obs, f_mask, f_act = obs_b.view(B, -1), mask_b.view(B, -1), act_b.view(B, -1)
+        f_logp, f_adv, f_ret, f_val = logp_b.view(B), adv.view(B), ret.view(B), val_b.view(B)
+        stats = {"pg": 0.0, "vf": 0.0, "ent": 0.0, "kl": 0.0, "clipfrac": 0.0, "n": 0}
+        early = False
+        for _epoch in range(a.n_epochs):
+            perm = torch.randperm(B, device=dev)
+            for s in range(0, B, a.batch_size):
+                mb = perm[s : s + a.batch_size]
+                dist, v = model(f_obs[mb], f_mask[mb])
+                w = model.head_weights(f_act[mb], a.relevant_heads)
+                new_logp = (dist.log_prob_heads(f_act[mb]) * w).sum(-1)
+                ent = (dist.entropy_heads() * w).sum(-1).mean()
+                ratio = (new_logp - f_logp[mb]).exp()
+                madv = f_adv[mb]
+                if a.normalize_advantage and len(mb) > 1:
+                    madv = (madv - madv.mean()) / (madv.std() + 1e-8)
+                pg = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip_range, 1 + a.clip_range)).mean()
+                if a.clip_range_vf > 0:
+                    v = f_val[mb] + (v - f_val[mb]).clamp(-a.clip_range_vf, a.clip_range_vf)
+                vf = ((f_ret[mb] - v) ** 2).mean()
+                loss = pg + a.vf_coef * vf - ent_coef * ent
+                with torch.no_grad():
+                    lr_ = new_logp - f_logp[mb]
+                    kl = ((lr_.exp() - 1) - lr_).mean().item()
+                if a.target_kl > 0 and kl > 1.5 * a.target_kl:
+                    early = True
+                    break
+                opt.zero_grad(set_to_none=True)
+                loss.backward()
+                nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
+                opt.step()
+                stats["pg"] += pg.item(); stats["vf"] += vf.item(); stats["ent"] += ent.item(); stats["kl"] += kl
+                stats["clipfrac"] += ((ratio - 1).abs() > a.clip_range).float().mean().item(); stats["n"] += 1
+            if early:
+                break
+        t2 = time.time()
+        n = max(1, stats["n"])
+        fps = int((num_steps - start_steps) / (time.time() - t_start))
+        ante = np.mean([e["ante"] for e in recent]) if recent else 0.0
+        win = np.mean([e["win"] for e in recent]) if recent else 0.0
+        epret = np.mean([e["ret"] for e in recent]) if recent else 0.0
+        print(
+            f"it {it} | {num_steps:,} steps | FPS {fps:,} | rollout {t1 - t0:.1f}s (env {env_time:.1f}s) "
+            f"update {t2 - t1:.1f}s | ante {ante:.2f} win {win:.3f} ret {epret:.2f} | "
+            f"ent {stats['ent'] / n:.2f} kl {stats['kl'] / n:.4f}{' (early stop)' if early else ''}",
+            flush=True,
+        )
+        if writer is not None:
+            for k, v_ in {
+                "time/fps": fps, "game/final_ante_mean": ante, "game/win_rate": win, "rollout/ep_rew_mean": epret,
+                "train/policy_loss": stats["pg"] / n, "train/value_loss": stats["vf"] / n,
+                "train/entropy": stats["ent"] / n, "train/approx_kl": stats["kl"] / n,
+                "train/clip_fraction": stats["clipfrac"] / n, "train/ent_coef": ent_coef,
+                "time/rollout_s": t1 - t0, "time/env_s": env_time, "time/update_s": t2 - t1,
+            }.items():
+                writer.add_scalar(k, v_, num_steps)
+        if num_steps >= next_save:
+            save(str(num_steps))
+            next_save += a.save_interval
+    save(str(num_steps))
+    print(f"saved {out / 'ckpt_latest.pt'} at {num_steps:,} steps", flush=True)
+
+
+# ============================================================================
+# 評估
+# ============================================================================
+def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    ck = torch.load(a.eval, map_location=dev, weights_only=False)
+    model = ActorCritic(ck["args"]["net_arch"]).to(dev)
+    model.load_state_dict(ck["model"])
+    model.eval()
+    env = FlatBatchEnv(f"127.0.0.1:{a.port}", a.n_envs, seed=a.seed or 12345)
+    obs, mask = env.reset()
+    results: List[Dict[str, Any]] = []
+    while len(results) < a.episodes:
+        with torch.no_grad():
+            dist, _ = model(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
+            act = (dist.sample() if a.stochastic else dist.mode()).cpu().numpy()
+        obs, mask, _, _, _, finished, _ = env.step(act)
+        results.extend(finished)
+    results = results[: a.episodes]
+    antes = [r["ante"] for r in results]
+    summary = {
+        "checkpoint": a.eval, "num_timesteps": ck["num_timesteps"], "episodes": len(results),
+        "win_rate": float(np.mean([r["win"] for r in results])), "mean_ante": float(np.mean(antes)),
+        "ante_hist": {int(k): int(v) for k, v in zip(*np.unique(antes, return_counts=True))},
+        "mean_len": float(np.mean([r["len"] for r in results])),
+        "step_limit_truncations": int(sum(r["truncated"] for r in results)),
+    }
+    print(summary, flush=True)
+    return summary
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--port", type=int, default=int(os.environ.get("JOKER_BASE_PORT", "50051")))
+    p.add_argument("--out", default="runs/fast")
+    p.add_argument("--resume", default=None)
+    p.add_argument("--timesteps", type=int, default=10_000_000)
+    p.add_argument("--n-envs", type=int, default=128)
+    p.add_argument("--n-steps", type=int, default=256)
+    p.add_argument("--batch-size", type=int, default=4096)
+    p.add_argument("--n-epochs", type=int, default=3)
+    p.add_argument("--learning-rate", type=float, default=3e-4)
+    p.add_argument("--gamma", type=float, default=0.99)
+    p.add_argument("--gae-lambda", type=float, default=0.95)
+    p.add_argument("--clip-range", type=float, default=0.2)
+    p.add_argument("--clip-range-vf", type=float, default=0.2)
+    p.add_argument("--ent-coef", type=float, default=0.06)
+    p.add_argument("--ent-final", type=float, default=0.025)
+    p.add_argument("--vf-coef", type=float, default=0.5)
+    p.add_argument("--max-grad-norm", type=float, default=0.5)
+    p.add_argument("--target-kl", type=float, default=0.02)
+    p.add_argument("--normalize-advantage", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--net-arch", type=int, nargs="+", default=[512, 512, 256])
+    p.add_argument("--relevant-heads", action="store_true",
+                   help="只把被 action_type 使用的動作頭計入 log-prob/entropy（降低無關頭的梯度雜訊；預設關閉以對齊 SB3）")
+    p.add_argument("--compile", action="store_true", help="torch.compile 推論路徑")
+    p.add_argument("--save-interval", type=int, default=1_048_576)
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--tensorboard", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--eval", default=None, help="評估模式：checkpoint 路徑")
+    p.add_argument("--episodes", type=int, default=300)
+    p.add_argument("--stochastic", action="store_true")
+    a = p.parse_args()
+    if a.eval:
+        evaluate(a)
+    else:
+        train(a)
+
+
+if __name__ == "__main__":
+    main()

@@ -85,26 +85,21 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     let upcoming_blind = state.next_blind();
     let can_skip = in_pre_blind && upcoming_blind != BlindType::Boss;
 
-    let valid_hand_mask = if state.hand.is_empty() {
-        0
-    } else {
-        state.selected_mask & ((1u32 << state.hand.len().min(31)) - 1)
-    };
+    // 形式驗證：game::rules::proofs::k4_blind_actions_lock_and_liveness
+    let (core_select, core_play, core_discard) = crate::game::rules::blind_core_actions(
+        state.hand.len(),
+        state.selected_mask,
+        state.plays_left,
+        state.discards_left,
+    );
+    let valid_hand_mask = state.selected_mask & crate::game::rules::valid_hand_bits(state.hand.len());
 
     // HSM-17: 選牌兩段式狀態機 —— 已有選牌時必須以 PLAY / DISCARD / USE_CONSUMABLE 提交，不能再 SELECT。
     // 原本 SELECT 永遠合法，策略可無限 SELECT→SELECT 原地打轉直到 MAX_STEPS（確定性評估時 100% 卡死）。
     let selection_locked = valid_hand_mask != 0;
-    data[0] = if in_blind && !state.hand.is_empty() && !selection_locked { 1.0 } else { 0.0 }; // SELECT
-    data[1] = if in_blind && state.plays_left > 0 && valid_hand_mask > 0 {
-        1.0
-    } else {
-        0.0
-    }; // PLAY
-    data[2] = if in_blind && state.discards_left > 0 && valid_hand_mask > 0 {
-        1.0
-    } else {
-        0.0
-    }; // DISCARD
+    data[0] = if in_blind && core_select { 1.0 } else { 0.0 }; // SELECT
+    data[1] = if in_blind && core_play { 1.0 } else { 0.0 }; // PLAY
+    data[2] = if in_blind && core_discard { 1.0 } else { 0.0 }; // DISCARD
     data[3] = if in_pre_blind { 1.0 } else { 0.0 }; // SELECT_BLIND
     data[4] = if in_post_blind { 1.0 } else { 0.0 }; // CASH_OUT
 
