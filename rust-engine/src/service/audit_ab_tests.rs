@@ -426,3 +426,19 @@ fn a_pack_rental_sells_for_one_and_debuffed_jokers_still_count_as_owned() {
     crate::service::execute_step_logic(&mut s, crate::game::ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
     assert_eq!(s.money - before, 4);
 }
+
+#[test]
+fn a_round_end_abilities_run_before_perishable_expiry() {
+    use crate::game::{JokerId, JokerSlot};
+    // 遊戲：每張 Joker 先做回合結束能力，再算 Perishable。最後一輪的 Popcorn 會先吃完消失，不會被留下來變成 debuff
+    let mut s = EnvState::new_with_config(9, DeckType::Red, Stake::Orange);
+    s.jokers.clear();
+    let mut p = JokerSlot::new(JokerId::Popcorn);
+    p.state.add_mult(4 - p.state.get_mult());
+    p.is_perishable = true;
+    p.perishable_rounds = 1;
+    s.jokers.push(p);
+    crate::service::step::end_of_round_jokers(&mut s);
+    s.end_of_round_stickers();
+    assert!(s.jokers.is_empty());
+}

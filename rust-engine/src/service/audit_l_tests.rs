@@ -459,3 +459,48 @@ fn l_suit_change_recomputes_the_debuff() {
     assert!(s.hand[0].debuffed);
     assert!(!s.hand[1].debuffed);
 }
+
+#[test]
+fn l_review_followups() {
+    use crate::game::{Consumable, TarotId, ACTION_TYPE_USE_CONSUMABLE};
+    // 賣掉 Smeared Joker：The Head 下的方塊不再被 debuff
+    let mut s = boss_state(40, BossBlind::TheHead, &[JokerId::Smeared]);
+    set_hand(&mut s, cards(&[(5, 1), (6, 1), (7, 0)]));
+    assert!(s.hand[0].debuffed);
+    execute_step_logic(&mut s, ACTION_TYPE_SELL_JOKER, 0, &[]);
+    assert!(!s.hand[0].debuffed);
+
+    // 停用的 The Wall 過關後，目標分數維持 ×2
+    let mut s = boss_state(41, BossBlind::TheWall, &[JokerId::Luchador]);
+    let full = s.required_score();
+    s.score = full * 3 / 4;
+    execute_step_logic(&mut s, ACTION_TYPE_SELL_JOKER, 0, &[]);
+    assert_eq!(s.stage, Stage::PostBlind);
+    assert_eq!(s.required_score(), full / 2);
+    assert!(s.score >= s.required_score());
+
+    // Death 不會搬動 Cerulean Bell 的強制選取
+    let mut s = boss_state(42, BossBlind::Cerulean, &[]);
+    let f = s.hand.iter().position(|c| c.forced).unwrap();
+    let other = if f == 0 { 1 } else { 0 };
+    s.consumables.add(Consumable::Tarot(TarotId::Death));
+    let (l, r) = if f < other { (f, other) } else { (other, f) };
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, (1 << l) | (1 << r), &[]);
+    execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
+    assert_eq!(s.hand.iter().filter(|c| c.forced).count(), 1);
+    assert!(s.hand[f].forced);
+}
+
+#[test]
+fn copy_jokers_stop_at_a_debuffed_neighbour() {
+    use crate::game::joker::{compute_joker_bonus_v2, ScoringContext};
+    let mut expired = JokerSlot::new(JokerId::Joker);
+    expired.debuffed = true;
+    let jokers = vec![JokerSlot::new(JokerId::Blueprint), expired, JokerSlot::new(JokerId::Stuntman)];
+    let played = cards(&[(13, 0)]);
+    let ctx = ScoringContext::new(&played, HandId::HighCard);
+    let with_bp = compute_joker_bonus_v2(&jokers, &ctx, &[0; 3]);
+    let without_bp = compute_joker_bonus_v2(&jokers[1..], &ctx, &[0; 2]);
+    // Blueprint 看緊鄰的（被 debuff 的）Joker → 沒有效果，不會跳去複製 Stuntman
+    assert_eq!(with_bp.chip_bonus, without_bp.chip_bonus);
+}
