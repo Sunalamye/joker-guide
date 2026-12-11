@@ -164,6 +164,30 @@ pub struct EnvState {
 
     /// HSM-10 安全網實際截斷的次數（正常應永遠為 0；不變式 I17 監控「靜默刪除」）
     pub capacity_clamps: u32,
+
+    /// 整手最佳牌型快取（純效能；不影響任何行為）。key = 完整手牌（逐張 Card 相等）+ 6 個 JokerRules 旗標，
+    /// 只有 key 完全相同才命中。SELECT 與觀測在同一手牌上重複計算 C(8,5)=56 種組合，這是 Rust 步進的最大熱點。
+    /// 只在 &mut 路徑（SELECT / DISCARD 回報牌型）寫入，唯讀路徑（觀測、info）只查詢。
+    /// 不變式 I20 在隨機對局中檢查快取結果 == 直接計算。
+    pub best_hand_cache: Option<BestHandCache>,
+}
+
+/// 見 `EnvState::best_hand_cache`
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct BestHandCache {
+    len: u8,
+    cards: [Card; HAND_SIZE],
+    rules: u8,
+    id: crate::game::HandId,
+}
+
+fn rules_key(r: &crate::game::JokerRules) -> u8 {
+    (r.four_fingers as u8)
+        | (r.shortcut as u8) << 1
+        | (r.splash as u8) << 2
+        | (r.pareidolia as u8) << 3
+        | (r.smeared as u8) << 4
+        | (r.oops_all_6s as u8) << 5
 }
 
 /// 精簡 Debug（proptest 反例輸出用）：只印出決定行為的關鍵欄位
@@ -250,6 +274,7 @@ impl EnvState {
             last_consumable_id: -1,
             last_sold_joker_id: -1,
             capacity_clamps: 0,
+            best_hand_cache: None,
         };
         state.roll_upcoming_boss();
         state
@@ -311,6 +336,7 @@ impl EnvState {
             last_consumable_id: -1,
             last_sold_joker_id: -1,
             capacity_clamps: 0,
+            best_hand_cache: None,
         };
 
         // === Deck 特定初始效果 ===
@@ -397,7 +423,37 @@ impl EnvState {
             }
         }
         // 未選牌時評估當前手牌最佳至多 5 張組合（與 SELECT/DISCARD 回報同一個函數）
-        crate::game::scoring::best_hand_type(&self.hand, &rules).to_index() as i32
+        self.best_hand_type_cached(&rules).to_index() as i32
+    }
+
+    fn cached_best_hand(&self, rk: u8) -> Option<crate::game::HandId> {
+        let n = self.hand.len();
+        match self.best_hand_cache {
+            Some(c) if c.len as usize == n && c.rules == rk && c.cards[..n] == self.hand[..] => Some(c.id),
+            _ => None,
+        }
+    }
+
+    /// `scoring::best_hand_type(&self.hand, rules)`；快取命中時直接回傳（唯讀，不寫入快取）
+    pub fn best_hand_type_cached(&self, rules: &crate::game::JokerRules) -> crate::game::HandId {
+        self.cached_best_hand(rules_key(rules))
+            .unwrap_or_else(|| crate::game::scoring::best_hand_type(&self.hand, rules))
+    }
+
+    /// 同 `best_hand_type_cached`，未命中時計算並寫入快取
+    pub fn best_hand_type_memo(&mut self, rules: &crate::game::JokerRules) -> crate::game::HandId {
+        let rk = rules_key(rules);
+        if let Some(id) = self.cached_best_hand(rk) {
+            return id;
+        }
+        let id = crate::game::scoring::best_hand_type(&self.hand, rules);
+        let n = self.hand.len();
+        if n > 0 && n <= HAND_SIZE {
+            let mut cards = [self.hand[0]; HAND_SIZE];
+            cards[..n].copy_from_slice(&self.hand);
+            self.best_hand_cache = Some(BestHandCache { len: n as u8, cards, rules: rk, id });
+        }
+        id
     }
 
     pub fn clear_step_latches(&mut self) {

@@ -19,6 +19,7 @@
 //! I14 非 Boss 的 Blind 中不得有啟用中的 Boss
 //! I15 plays_left、discards_left、待領 reward ≥ 0
 //! I16 stage 為 End ⇔ done
+//! I20 整手最佳牌型快取 == 直接計算（純效能快取不得改變任何行為）
 //! I19 所有卡牌（牌庫、手牌、棄牌堆）rank ∈ 1..=13、suit ∈ 0..=3（觀測 card_index 的前提，見 Kani K5）
 //! I18 決定性：同 seed + 同動作序列 ⇒ 每一步狀態指紋完全相同（PyO3/gRPC 對拍與重現 bug 的前提）
 //! I17 容量安全網（enforce_observable_capacity）從未真正截斷（沒有靜默刪除手牌 / Joker / 消耗品）
@@ -222,6 +223,13 @@ fn check_state(s: &EnvState, done: bool, r: &mut Report, ctx: &str) {
         .find(|c| crate::game::rules::card_slot(c.rank, c.suit).is_none())
     {
         r.hit("I19 valid cards", || format!("{ctx} card={c:?}"));
+    }
+    {
+        let rules = crate::game::JokerRules::from_jokers(&s.jokers);
+        let cached = s.best_hand_type_cached(&rules);
+        if cached != crate::game::scoring::best_hand_type(&s.hand, &rules) {
+            r.hit("I20 best-hand cache coherent", || format!("{ctx} cached={cached:?} hand={:?}", s.hand));
+        }
     }
     if s.capacity_clamps > 0 {
         r.hit("I17 no silent clamping", || format!("{ctx} clamps={}", s.capacity_clamps));

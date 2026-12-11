@@ -85,48 +85,76 @@ pub fn score_hand_with_rules(hand: &[Card], rules: &JokerRules) -> HandScore {
 /// 修正前 FiveKind / FlushHouse / FlushFive 永遠不會出現（五張同點被判成 HighCard 或 Flush，
 /// Flush House 被判成 FullHouse）。等價性由 `reference_classify` 性質測試保證。
 pub fn classify_hand(hand: &[Card], rules: &JokerRules) -> HandId {
-    let mut rank_counts = [0u8; 13];
-    let mut suit_counts = [0u8; 4];
-    let mut wild_count = 0u8;
-    let mut any = false;
+    let mut feats = [CardFeat::INACTIVE; MAX_SELECTED];
+    let mut n = 0;
     for card in hand.iter().take(MAX_SELECTED) {
+        feats[n] = CardFeat::new(card, rules);
+        n += 1;
+    }
+    classify_feats(&feats[..n], rules)
+}
+
+/// 牌型判定只需要的單張特徵（預先算好，讓 best_hand_type 的 56 種組合不必重複解析 Card）
+#[derive(Clone, Copy)]
+pub(crate) struct CardFeat {
+    active: bool, // counts_for_hand && !face_down
+    rank: u8,     // 0..=12
+    wild: bool,   // Wild 強化，或 OopsAll6s 下的 6
+    suit: u8,     // 有效花色（Smeared 合併後）
+}
+
+impl CardFeat {
+    const INACTIVE: CardFeat = CardFeat { active: false, rank: 0, wild: false, suit: 0 };
+
+    #[inline]
+    fn new(card: &Card, rules: &JokerRules) -> Self {
         if !card.counts_for_hand() || card.face_down {
-            continue;
+            return Self::INACTIVE;
         }
-        any = true;
-        rank_counts[(card.rank - 1) as usize] += 1;
-        let is_wild_6 = rules.oops_all_6s && card.rank == 6;
-        if card.enhancement == Enhancement::Wild || is_wild_6 {
-            wild_count += 1;
-        } else if rules.smeared {
-            let effective_suit = match card.suit {
+        let wild = card.enhancement == Enhancement::Wild || (rules.oops_all_6s && card.rank == 6);
+        let suit = if rules.smeared {
+            match card.suit {
                 1 | 2 => 1,
                 0 | 3 => 0,
                 s => s,
-            };
-            suit_counts[effective_suit as usize] += 1;
+            }
         } else {
-            suit_counts[card.suit as usize] += 1;
-        }
+            card.suit
+        };
+        CardFeat { active: true, rank: card.rank - 1, wild, suit }
     }
-    if !any {
+}
+
+#[inline]
+fn classify_feats(feats: &[CardFeat], rules: &JokerRules) -> HandId {
+    // 分支極少的統計（≤5 張）：點數計數用 13 個 4-bit 計數器打包在 u64，花色用 4 個 4-bit 計數器打包在 u16
+    let mut cnt = 0u64;
+    let mut suits = 0u16;
+    let mut rank_mask = 0u16;
+    let mut wild_count = 0u8;
+    let mut active = 0u8;
+    for f in feats {
+        let a = f.active as u8;
+        active += a;
+        rank_mask |= (a as u16) << f.rank;
+        cnt += (a as u64) << (4 * f.rank as u32);
+        wild_count += a & f.wild as u8;
+        suits += ((a & !f.wild as u8) as u16) << (4 * f.suit as u32);
+    }
+    if active == 0 {
         return HandId::HighCard;
     }
-    let max_suit = suit_counts[0].max(suit_counts[1]).max(suit_counts[2]).max(suit_counts[3]);
-    let is_flush = max_suit + wild_count >= rules.min_cards_for_straight_flush() as u8;
-    let mut rank_mask = 0u16;
-    let (mut c1, mut c2) = (0u8, 0u8); // 最大與次大的同點數量
-    for (i, &c) in rank_counts.iter().enumerate() {
-        if c > 0 {
-            rank_mask |= 1 << i;
-            if c > c1 {
-                c2 = c1;
-                c1 = c;
-            } else if c > c2 {
-                c2 = c;
-            }
-        }
+    let mut c1 = 0u8;
+    for f in feats {
+        let c = ((cnt >> (4 * f.rank as u32)) & 0xF) as u8 * f.active as u8;
+        c1 = c1.max(c);
     }
+    // 次大的同點數量：其餘 active-c1 張分在 distinct-1 個點數上，每個至少 1 張；
+    // 因為總張數 ≤ 5 且 c1 是最大值，分佈唯一 ⇒ 次大 = 剩餘張數 − (其餘點數個數 − 1)
+    let distinct = rank_mask.count_ones() as u8;
+    let c2 = if distinct >= 2 { (active - c1) - (distinct - 2) } else { 0 };
+    let max_suit = ((suits & 0xF).max((suits >> 4) & 0xF).max((suits >> 8) & 0xF).max(suits >> 12)) as u8;
+    let is_flush = max_suit + wild_count >= rules.min_cards_for_straight_flush() as u8;
     let is_straight = straight_from_mask(rank_mask, rules);
     if c1 >= 5 {
         return if is_flush { HandId::FlushFive } else { HandId::FiveKind };
@@ -135,7 +163,7 @@ pub fn classify_hand(hand: &[Card], rules: &JokerRules) -> HandId {
         return HandId::FlushHouse;
     }
     if is_flush && is_straight {
-        return if is_royal(&rank_counts) { HandId::RoyalFlush } else { HandId::StraightFlush };
+        return if rank_mask & ROYAL_MASK == ROYAL_MASK { HandId::RoyalFlush } else { HandId::StraightFlush };
     }
     if c1 == 4 {
         return HandId::FourKind;
@@ -401,6 +429,9 @@ fn check_straight_with_gap(rank_counts: &[u8; 13], min_cards: usize, max_gaps: u
 }
 
 /// 檢查是否為皇家同花順的點數組合
+/// A, 10, J, Q, K（bit 0, 9..=12）
+const ROYAL_MASK: u16 = 1 | (0b1111 << 9);
+
 pub fn is_royal(rank_counts: &[u8; 13]) -> bool {
     rank_counts[0] > 0      // A
         && rank_counts[9] > 0   // 10
@@ -891,33 +922,84 @@ mod tests {
 ///
 /// 因為 `classify_hand` 對「加入更多牌」是單調的（性質測試 `best_hand_*` 驗證），只需列舉
 /// 大小恰為 min(n, 5) 的子集：8 張手牌從 218 個子集降到 56 個，且全程無 heap 配置。
+/// 剪枝：整手都湊不出同花、也湊不出順子時，任何 ≤5 張子集都不可能是同花／順子類牌型
+/// （子集的花色計數與點數遮罩都 ≤ 整手，而同花／順子判定對兩者單調），
+/// 最佳牌型只由整手的點數計數決定，且所需張數都 ≤ 5。否則回傳 None，交給完整列舉。
+/// 正確性由 `best_hand_equals_brute_force*` 對拍直譯參考實作保證。
+fn best_hand_without_flush_or_straight(feats: &[CardFeat], rules: &JokerRules) -> Option<HandId> {
+    let mut rank_counts = [0u8; 13];
+    let mut suit_counts = [0u8; 4];
+    let mut wild = 0u8;
+    let mut rank_mask = 0u16;
+    for f in feats.iter().filter(|f| f.active) {
+        rank_counts[f.rank as usize] += 1;
+        rank_mask |= 1 << f.rank;
+        if f.wild {
+            wild += 1;
+        } else {
+            suit_counts[f.suit as usize] += 1;
+        }
+    }
+    let max_suit = *suit_counts.iter().max().unwrap();
+    if max_suit + wild >= rules.min_cards_for_straight_flush() as u8 || straight_from_mask(rank_mask, rules) {
+        return None;
+    }
+    let (mut c1, mut c2) = (0u8, 0u8);
+    for &c in &rank_counts {
+        if c > c1 {
+            c2 = c1;
+            c1 = c;
+        } else if c > c2 {
+            c2 = c;
+        }
+    }
+    Some(match (c1, c2) {
+        (c, _) if c >= 5 => HandId::FiveKind,
+        (4, _) => HandId::FourKind,
+        (3, c) if c >= 2 => HandId::FullHouse,
+        (3, _) => HandId::ThreeKind,
+        (2, 2) => HandId::TwoPair,
+        (2, _) => HandId::Pair,
+        _ => HandId::HighCard,
+    })
+}
+
 pub fn best_hand_type(hand: &[Card], rules: &JokerRules) -> HandId {
     let n = hand.len().min(super::constants::HAND_SIZE);
     if n == 0 {
         return HandId::HighCard;
     }
     let k = n.min(MAX_SELECTED) as u32;
+    let mut feats = [CardFeat::INACTIVE; 32];
+    for (f, c) in feats.iter_mut().zip(&hand[..n]) {
+        *f = CardFeat::new(c, rules);
+    }
+    if let Some(id) = best_hand_without_flush_or_straight(&feats[..n], rules) {
+        return id;
+    }
     let mut best = HandId::HighCard;
-    let mut buf = [hand[0]; MAX_SELECTED];
-    for mask in 1u32..(1u32 << n) {
-        if mask.count_ones() != k {
-            continue;
-        }
+    let mut buf = [CardFeat::INACTIVE; MAX_SELECTED];
+    // Gosper's hack：只列舉恰好 k 個位元的遮罩（與原本「全部遮罩再篩 count_ones」順序相同）
+    let mut mask: u32 = (1u32 << k) - 1;
+    let limit = 1u32 << n;
+    while mask < limit {
         let mut len = 0;
         let mut bits = mask;
         while bits != 0 {
-            let i = bits.trailing_zeros() as usize;
-            buf[len] = hand[i];
+            buf[len] = feats[bits.trailing_zeros() as usize];
             len += 1;
             bits &= bits - 1;
         }
-        let id = classify_hand(&buf[..len], rules);
+        let id = classify_feats(&buf[..len], rules);
         if id.to_index() > best.to_index() {
             best = id;
             if best == HandId::FlushFive {
                 break;
             }
         }
+        let c = mask & mask.wrapping_neg();
+        let r = mask + c;
+        mask = (((r ^ mask) >> 2) / c) | r;
     }
     best
 }
@@ -978,7 +1060,7 @@ mod classify_props {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig { cases: 4000, .. ProptestConfig::default() })]
+        #![proptest_config(ProptestConfig { cases: 20000, .. ProptestConfig::default() })]
 
         /// 零配置位元版本與直譯參考實作逐一相同
         #[test]
@@ -1001,8 +1083,7 @@ mod classify_props {
 
         /// 單調性 ⇒ 只列舉 min(n,5) 張子集即可：與暴力列舉所有 ≤5 張子集結果相同
         #[test]
-        fn best_hand_equals_brute_force(hand in prop::collection::vec(card(), 0..=8), r in rules()) {
-            prop_assume!(!hand.is_empty());
+        fn best_hand_equals_brute_force(hand in prop::collection::vec(card(), 1..=8), r in rules()) {
             prop_assert_eq!(best_hand_type(&hand, &r).to_index(), brute_force_best(&hand, &r));
         }
 
