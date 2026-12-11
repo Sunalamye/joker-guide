@@ -508,7 +508,7 @@ impl ConsumableSlots {
 #[derive(Clone, Debug)]
 pub struct HandLevels {
     /// 每種牌型的等級（0-indexed）
-    levels: [u32; 12],
+    levels: [u32; super::constants::HAND_TYPE_COUNT],
 }
 
 impl Default for HandLevels {
@@ -519,7 +519,7 @@ impl Default for HandLevels {
 
 impl HandLevels {
     pub fn new() -> Self {
-        Self { levels: [1; 12] } // 所有牌型起始等級 1
+        Self { levels: [1; super::constants::HAND_TYPE_COUNT] } // 所有牌型起始等級 1
     }
 
     /// 獲取牌型等級

@@ -248,7 +248,8 @@ pub fn standard_deck() -> Vec<Card> {
 
 /// 獲取卡片在 52 張牌組中的索引
 pub fn card_index(card: Card) -> usize {
-    (card.suit as usize * 13) + (card.rank as usize - 1)
+    // 形式驗證：game::rules::proofs::k5_card_slot_in_bounds；不變式 I19 保證所有卡牌 rank/suit 合法
+    super::rules::card_slot(card.rank, card.suit).expect("card with invalid rank/suit")
 }
 
 // ============================================================================

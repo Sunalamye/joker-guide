@@ -278,15 +278,19 @@ class EntropyScheduleCallback(BaseCallback):
         final_ent: float = 0.025,  # v10.1: 提高下限防止 entropy collapse
         total_steps: int = 500000,
         verbose: int = 0,
+        start_steps: int = 0,
     ):
         super().__init__(verbose)
         self.initial = initial_ent
         self.final = final_ent
-        self.total = total_steps
+        self.total = max(1, total_steps)
+        # HSM-16: 以「本次 run 的起點」計算進度。原本用累積 num_timesteps / 本次 total，
+        # resume 一個 22M 步的模型時 progress 立即 = 1 → entropy 直接掉到下限。
+        self.start_steps = start_steps
 
     def _on_step(self) -> bool:
         import math
-        progress = min(1.0, self.num_timesteps / self.total)
+        progress = min(1.0, max(0, self.num_timesteps - self.start_steps) / self.total)
         # v10.1: cosine annealing — 中期保持更高探索
         new_ent = self.final + 0.5 * (self.initial - self.final) * (1 + math.cos(math.pi * progress))
         self.model.ent_coef = new_ent

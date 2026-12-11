@@ -749,6 +749,16 @@ def parse_env_info(info: dict) -> StepInfo:
     )
 
 
+_STEP_INFO_FIELDS = tuple(StepInfo.__dataclass_fields__)
+
+
+def step_info_from_fields(values: dict) -> StepInfo:
+    """快速路徑：values 已含 StepInfo 全部欄位（如 PyO3 批次輸出），略過 35 次 dict.get"""
+    obj = object.__new__(StepInfo)
+    obj.__dict__.update(values)
+    return obj
+
+
 def clamp(value: float, min_val: float, max_val: float) -> float:
     """限制值在範圍內"""
     return max(min_val, min(max_val, value))
@@ -951,7 +961,72 @@ def ante_progress_reward(old_ante: int, new_ante: int) -> float:
     return base_reward + milestone_bonus
 
 
-def game_end_reward(game_end: int, ante: int) -> float:
+# ============================================================================
+# 獎勵設定（#23）：與 Rust `reward::RewardConfig` 讀同一份 JSON（configs/reward/*.json）
+# 預設值 == 原本寫死的常數，scale 預設 1.0（乘 1.0 精確 ⇒ 預設設定與舊版逐位元相同）
+# ============================================================================
+REWARD_SCALE_KEYS = (
+    "blind_clear", "play", "discard", "shop", "skip_blind", "consumable", "cash_out", "ante_progress",
+    "joker_shortage", "idle_penalty", "boss_tiebreak",
+)
+
+
+@dataclass(frozen=True)
+class RewardConfig:
+    win_reward: float = 5.0
+    lose_base: float = -2.0
+    lose_progress: float = 1.5
+    blind_clear: float = 1.0
+    play: float = 1.0
+    discard: float = 1.0
+    shop: float = 1.0
+    skip_blind: float = 1.0
+    consumable: float = 1.0
+    cash_out: float = 1.0
+    ante_progress: float = 1.0
+    joker_shortage: float = 1.0
+    idle_penalty: float = 1.0
+    boss_tiebreak: float = 1.0
+
+    @classmethod
+    def from_json(cls, text: str) -> "RewardConfig":
+        """與 Rust RewardConfig::from_json 相同的格式與檢查：未知欄位直接報錯"""
+        import json
+
+        d = json.loads(text)
+        if not isinstance(d, dict):
+            raise ValueError("reward config: top level must be an object")
+        kw = {}
+        for k, v in d.items():
+            if k in ("name", "description"):
+                continue
+            if k in ("win_reward", "lose_base", "lose_progress"):
+                kw[k] = float(v)
+            elif k == "scale":
+                for sk, sv in v.items():
+                    if sk not in REWARD_SCALE_KEYS:
+                        raise ValueError(f"reward config: unknown scale '{sk}' (known: {REWARD_SCALE_KEYS})")
+                    kw[sk] = float(sv)
+            else:
+                raise ValueError(f"reward config: unknown key '{k}'")
+        return cls(**kw)
+
+    @classmethod
+    def from_env(cls) -> "RewardConfig":
+        """JOKER_REWARD_CONFIG=<json 路徑> 時讀檔（gRPC / SB3 路徑用），否則預設"""
+        import os
+
+        path = os.environ.get("JOKER_REWARD_CONFIG")
+        if not path:
+            return cls()
+        with open(path) as f:
+            return cls.from_json(f.read())
+
+
+DEFAULT_REWARD_CONFIG = RewardConfig()
+
+
+def game_end_reward(game_end: int, ante: int, config: "Optional[RewardConfig]" = None) -> float:
     """
     遊戲結束獎勵（v4.0 - 強化終端信號）
 
@@ -960,13 +1035,14 @@ def game_end_reward(game_end: int, ante: int) -> float:
     - 失敗懲罰根據進度調整：-2.0（Ante 1 失敗）到 -0.5（Ante 8 失敗）
     - 這確保終端目標（勝利）是最重要的信號
     """
+    c = config or DEFAULT_REWARD_CONFIG
     if game_end == GAME_END_WIN:
-        return 5.0  # 大幅提升勝利獎勵
+        return c.win_reward  # 預設 5.0（E4 實驗 2.0）
     elif game_end == GAME_END_LOSE:
         # 進度越高，懲罰越小（鼓勵嘗試更高 Ante）
         progress = ante / 8.0
-        # Ante 1 失敗: -2.0, Ante 8 失敗: -0.5
-        return -2.0 + 1.5 * progress
+        # 預設 Ante 1 失敗: -2.0, Ante 8 失敗: -0.5
+        return c.lose_base + c.lose_progress * progress
     return 0.0
 
 
@@ -1828,7 +1904,8 @@ def voucher_buy_reward(cost: int, money_before: int, ante: int) -> float:
 class RewardCalculator:
     """獎勵計算器：根據遊戲狀態計算獎勵"""
 
-    def __init__(self):
+    def __init__(self, config: Optional[RewardConfig] = None):
+        self.config = config if config is not None else RewardConfig.from_env()
         self._prev_info: Optional[StepInfo] = None
         self._build_tracker = BuildTracker()
         # v6.4: 棄牌改善獎勵狀態追蹤
@@ -1851,6 +1928,10 @@ class RewardCalculator:
         self._prev_pairs_potential = 0.0
 
     def calculate(self, info_dict: dict) -> float:
+        """dict 介面（gRPC 路徑）"""
+        return self.calculate_info(parse_env_info(info_dict))
+
+    def calculate_info(self, info: StepInfo) -> float:
         """
         根據當前和上一步狀態計算獎勵
 
@@ -1860,26 +1941,29 @@ class RewardCalculator:
         Returns:
             計算的獎勵值
         """
-        info = parse_env_info(info_dict)
         prev = self._prev_info
 
         reward = 0.0
+        c = self.config
         action_type = info.last_action_type
 
         # 遊戲結束
         if info.game_end != GAME_END_NONE:
-            reward += game_end_reward(info.game_end, info.ante)
+            reward += game_end_reward(info.game_end, info.ante, c)
 
         # Blind 過關
         elif info.blind_cleared:
-            reward += blind_clear_reward(
+            # HSM-7: 過關致勝牌也必須寫入 BuildTracker，避免只記錄未過關的手牌造成反向偏差
+            if action_type == ACTION_TYPE_PLAY and info.hand_type >= 0:
+                self._build_tracker.record_hand(info.hand_type)
+            reward += c.blind_clear * blind_clear_reward(
                 info.plays_left,
                 info.blind_type,
                 info.ante
             )
             # v7.0: Boss 難度獎勵
             if info.blind_type == BLIND_BOSS:
-                reward += boss_clear_difficulty_bonus(
+                reward += c.blind_clear * boss_clear_difficulty_bonus(
                     info.boss_blind_id,
                     info.plays_left
                 )
@@ -1887,10 +1971,12 @@ class RewardCalculator:
             # 鼓勵在進入 Boss 前累積足夠金幣
             if info.blind_type == BLIND_BIG:
                 if info.money >= 10:
-                    reward += 0.08  # 有 $10+ 進入 Boss = 有機會買 Joker
+                    reward += c.blind_clear * 0.08  # 有 $10+ 進入 Boss = 有機會買 Joker
                 elif info.money >= 6:
-                    reward += 0.04  # 有 $6+ = 勉強能買
+                    reward += c.blind_clear * 0.04  # 有 $6+ = 勉強能買
                 # $5 以下不給額外獎勵
+                # HSM-14: 移除重複的 record_hand（原本過 Big Blind 的致勝牌被記錄 3 次，扭曲 BuildTracker）
+
             # v6.4: 過關後重置棄牌追蹤狀態
             self._consecutive_discards = 0
             self._prev_hand_type = -1
@@ -1939,7 +2025,7 @@ class RewardCalculator:
                         play_total += 0.02
 
             # v10.0: PLAY 單步獎勵上限，防止 6 個組件堆疊過重
-            reward += min(play_total, 0.5)
+            reward += c.play * min(play_total, 0.5)
 
             # v6.4: 出牌後重置棄牌追蹤狀態
             self._consecutive_discards = 0
@@ -1951,7 +2037,7 @@ class RewardCalculator:
         elif action_type == ACTION_TYPE_DISCARD:
             # 使用實際棄牌數量（來自 Rust 端）
             base_discard_penalty = discard_reward(info.cards_discarded, info.discards_left)
-            reward += base_discard_penalty
+            reward += c.discard * base_discard_penalty
 
             # v6.4: 棄牌改善獎勵（帶反循環保護）
             self._consecutive_discards += 1
@@ -1966,12 +2052,13 @@ class RewardCalculator:
             if self._consecutive_discards <= 2:
                 # 只獎勵前 2 次連續棄牌
                 # 1. 牌型改善/變差獎勵
+                effective_new_hand = info.hand_type if info.hand_type >= 0 else self._prev_hand_type
                 setup_bonus = hand_setup_reward(
                     self._prev_hand_type,
-                    info.hand_type,
+                    effective_new_hand,
                     had_discard=(info.cards_discarded > 0)
                 )
-                reward += setup_bonus
+                reward += c.discard * setup_bonus
 
                 # 2. v6.4: 潛力變化獎勵（Potential-Based Shaping）
                 potential_bonus = potential_change_reward(
@@ -1982,10 +2069,10 @@ class RewardCalculator:
                     info.straight_potential,
                     info.pairs_potential
                 )
-                reward += potential_bonus
+                reward += c.discard * potential_bonus
             else:
                 # 第 3 次及之後連續棄牌：額外懲罰（防止棄牌循環）
-                reward -= 0.02 * (self._consecutive_discards - 2)
+                reward -= c.discard * (0.02 * (self._consecutive_discards - 2))
 
             # 更新手牌追蹤狀態
             self._prev_hand_type = info.hand_type
@@ -1998,7 +2085,7 @@ class RewardCalculator:
             # 防止失敗的購買嘗試不受懲罰（reward hacking 防護）
             if prev is not None:
                 if info.joker_count > prev.joker_count and info.money_delta < 0:
-                    reward += joker_buy_reward(
+                    reward += c.shop * joker_buy_reward(
                         info.last_action_cost,
                         prev.money,
                         info.ante,
@@ -2008,12 +2095,12 @@ class RewardCalculator:
                     )
                 elif info.joker_count <= prev.joker_count:
                     # 購買失敗：懲罰無效動作
-                    reward -= 0.05
+                    reward -= c.shop * 0.05
 
         elif action_type == ACTION_TYPE_SELL_JOKER:
             if prev is not None:
                 # 直接使用 money_delta（Rust 端已計算）和 joker_sold_id
-                reward += sell_joker_reward(
+                reward += c.shop * sell_joker_reward(
                     info.money_delta,
                     info.ante,
                     prev.joker_count,
@@ -2023,7 +2110,7 @@ class RewardCalculator:
 
         elif action_type == ACTION_TYPE_REROLL:
             # v10.0: 使用商店品質感知的 Reroll 獎勵
-            reward += reroll_reward_v2(
+            reward += c.shop * reroll_reward_v2(
                 info.last_action_cost,
                 prev.money if prev else info.money,
                 info.ante,
@@ -2036,7 +2123,7 @@ class RewardCalculator:
         elif action_type == ACTION_TYPE_SKIP_BLIND:
             # v10.0: 使用狀態感知的 Skip 獎勵
             tag_id_or_none = info.tag_id if info.tag_id >= 0 else None
-            reward += skip_blind_reward_v2(
+            reward += c.skip_blind * skip_blind_reward_v2(
                 info.blind_type,
                 info.ante,
                 tag_id_or_none,
@@ -2047,35 +2134,35 @@ class RewardCalculator:
 
         elif action_type == ACTION_TYPE_USE_CONSUMABLE:
             # 使用 consumable_id 精確計算獎勵（-1 表示未知，使用平均值）
-            reward += consumable_use_reward(info.ante, info.consumable_id)
+            reward += c.consumable * consumable_use_reward(info.ante, info.consumable_id)
 
         elif action_type == ACTION_TYPE_BUY_VOUCHER:
             # Fix: 檢查購買是否成功（cost > 0 且 money 減少）
             # 防止失敗的購買嘗試獲得正向獎勵（reward hacking 防護）
             if prev is not None and info.last_action_cost > 0 and info.money_delta < 0:
-                reward += voucher_buy_reward(
+                reward += c.shop * voucher_buy_reward(
                     info.last_action_cost,
                     prev.money,
                     info.ante
                 )
             elif info.last_action_cost == 0:
                 # 購買失敗：懲罰無效動作
-                reward -= 0.05
+                reward -= c.shop * 0.05
 
         elif action_type == ACTION_TYPE_BUY_PACK:
             # Fix: 檢查購買是否成功（cost > 0 且 money 減少）
             # 防止失敗的購買嘗試獲得正向獎勵
             if info.last_action_cost > 0 and info.money_delta < 0:
-                reward += 0.05
+                reward += c.shop * 0.05
             elif info.last_action_cost == 0:
                 # 購買失敗：懲罰無效動作
-                reward -= 0.03
+                reward -= c.shop * 0.03
 
         elif action_type == ACTION_TYPE_CASH_OUT:
             # Cash out 後給予金幣狀態獎勵
-            reward += money_reward(info.money, info.ante)
+            reward += c.cash_out * money_reward(info.money, info.ante)
             # v6.0: Joker 持有獎勵 — 鼓勵保留 Joker
-            reward += joker_holding_bonus(info.joker_count, info.ante)
+            reward += c.cash_out * joker_holding_bonus(info.joker_count, info.ante)
             # v7.0: Joker 協同獎勵（簡化版 - 基於數量和 build 對齊）
             # 當持有 3+ Joker 且有主導 build 時給予協同獎勵
             dominant_build = self._build_tracker.get_dominant_build()
@@ -2085,42 +2172,51 @@ class RewardCalculator:
                 max_weight = max(build_weights.values())
                 # 協同獎勵：Joker 數量 × build 權重
                 synergy_bonus = 0.02 * min(info.joker_count - 2, 3) * max_weight
-                reward += clamp(synergy_bonus, 0.0, 0.08)
+                reward += c.cash_out * clamp(synergy_bonus, 0.0, 0.08)
+
+        elif action_type == ACTION_TYPE_SELECT:
+            # HSM-7: SELECT 階段同步記錄當前選牌牌型與手牌潛力，供緊接的 DISCARD 計算真實改善幅度
+            if self._consecutive_discards == 0 and info.hand_type >= 0:
+                self._prev_hand_type = info.hand_type
+                self._prev_flush_potential = info.flush_potential
+                self._prev_straight_potential = info.straight_potential
+                self._prev_pairs_potential = info.pairs_potential
 
         elif action_type == ACTION_TYPE_NEXT_ROUND:
             # 檢查是否進入新 Ante
             if prev is not None and info.ante > prev.ante:
-                reward += ante_progress_reward(prev.ante, info.ante)
+                reward += c.ante_progress * ante_progress_reward(prev.ante, info.ante)
+            # HSM-15: Joker 不足懲罰改為「離開商店時結算一次」。
+            # 原本在商店每一步都扣分（且存錢獎勵每一步都加分），這是與停留步數掛鉤的非 potential-based shaping：
+            # 缺 Joker 時 agent 學到「越快離開商店越好」（而不是 reroll/買 Joker），足 Joker 時則可原地刷分。
+            if prev is not None and prev.stage == STAGE_SHOP:
+                reward += c.joker_shortage * (3.0 * joker_shortage_penalty(info.joker_count, prev.ante))
 
         # 通用 no-op 偵測：任何未產生狀態變化的動作施加小懲罰
         # 防止 agent 利用 SELECT/DISCARD/PLAY 的 no-op 漏洞
-        if (action_type in (ACTION_TYPE_SELECT, ACTION_TYPE_DISCARD, ACTION_TYPE_PLAY)
+        if (action_type in (ACTION_TYPE_DISCARD, ACTION_TYPE_PLAY)
                 and info.score_delta == 0
                 and info.money_delta == 0
                 and info.cards_played == 0
                 and info.cards_discarded == 0
                 and not info.blind_cleared
                 and info.game_end == GAME_END_NONE):
-            reward -= 0.03
+            reward -= c.idle_penalty * 0.03
+        elif (action_type == ACTION_TYPE_SELECT
+                and prev is not None
+                and prev.last_action_type == ACTION_TYPE_SELECT
+                and prev.hand_type == info.hand_type
+                and info.game_end == GAME_END_NONE):
+            reward -= c.idle_penalty * 0.03
 
-        # v6.0: Joker 不足懲罰 — 持續施加壓力
-        # 只在商店階段檢查（避免戰鬥中干擾）
-        if info.stage == STAGE_SHOP:
-            reward += joker_shortage_penalty(info.joker_count, info.ante)
-            # v6.7: 存錢獎勵 — 鼓勵累積金幣買 Joker
-            reward += shop_saving_reward(
-                info.money,
-                info.joker_count,
-                info.ante,
-                info.best_shop_joker_cost
-            )
+        # HSM-15: 原「商店每步」Joker 不足懲罰與存錢獎勵已移除（見 NEXT_ROUND 分支的一次性結算）
 
         # v6.3: Boss 階段動作獎勵 — 鼓勵積極面對 Boss
         # 只有 PLAY 和 DISCARD 才給獎勵（SELECT 不算）
         if (info.stage == STAGE_BLIND
             and info.blind_type == BLIND_BOSS
             and action_type in (ACTION_TYPE_PLAY, ACTION_TYPE_DISCARD)):
-            reward += 0.0001
+            reward += c.boss_tiebreak * 0.0001
 
         # 保存當前狀態作為下一步的參考
         self._prev_info = info

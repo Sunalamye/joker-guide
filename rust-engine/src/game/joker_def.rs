@@ -873,8 +873,8 @@ fn compute_stateful_effect(
         // Lucky_Cat (129): 使用累積的 x_mult
         129 => bonus.mul_mult = state.get_x_mult(),
 
-        // Obelisk (130): 使用累積的 x_mult
-        130 => bonus.mul_mult = state.get_x_mult(),
+        // Obelisk (130): 每手非最常打牌型 +0.2 X Mult（基於 Counter.current 連勝數）
+        130 => bonus.mul_mult = 1.0 + (state.get_counter().max(0) as f32) * 0.2,
 
         // Canio (120): 使用累積的 x_mult
         120 => bonus.mul_mult = state.get_x_mult(),
@@ -885,11 +885,32 @@ fn compute_stateful_effect(
         // Madness (93): 使用累積的 x_mult
         93 => bonus.mul_mult = state.get_x_mult(),
 
+        // Ceremonial (88): 銷毀右側小丑累積的 Mult
+        88 => bonus.add_mult = state.get_mult() as i64,
+
+        // RedCard (92): 跳過 Blind 累積的 Mult (+3 per skip)
+        92 => bonus.add_mult = state.get_mult() as i64,
+
+        // Flash (140): Reroll 累積的 Mult (+2 per reroll)
+        140 => bonus.add_mult = state.get_mult() as i64,
+
+        // MysticSummit (17): 剩餘棄牌為 0 時 +15 Mult
+        17 => {
+            if ctx.discards_remaining == 0 {
+                bonus.add_mult = 15;
+            }
+        }
+
+        // RaisedFist (153): 手牌中最小點數牌給予 2x rank 的 Mult
+        153 => {
+            if let Some(min_rank) = ctx.hand.iter().filter(|c| !c.face_down).map(|c| c.rank).min() {
+                let trigger_count = if ctx.has_mime { 2 } else { 1 };
+                bonus.add_mult = (min_rank as i64) * 2 * trigger_count;
+            }
+        }
+
         // Castle (72): 使用目標值作為 chips
         72 => bonus.chip_bonus = state.get_target_value() as i64,
-
-        // Rocket (96): 使用累積的金幣加成
-        96 => bonus.money_bonus = state.get_chips() as i64, // 借用 chips 欄位存金幣
 
         // === 目標效果 ===
         // AncientJoker (68): 如果手牌包含指定花色，X1.5 Mult
@@ -927,11 +948,11 @@ fn compute_stateful_effect(
             }
         }
 
-        // LoyaltyCard (142): 每 6 手 X4 Mult
+        // LoyaltyCard (142): 每 6 手（第 6 手計分時 current == threshold - 1 == 5）觸發 X4 Mult
         142 => {
-            // 當計數器達到 6 時觸發
             if let JokerState::Counter { current, threshold, .. } = state {
-                if *current >= *threshold {
+                let target = (*threshold - 1).max(0);
+                if *threshold > 0 && *current >= target {
                     bonus.mul_mult = 4.0;
                 }
             }
@@ -1047,8 +1068,77 @@ fn compute_stateful_effect(
         }
 
         // === 牌組相關效果 ===
-        // Stone (128): +25 Chips per Stone card in deck
+                // Stone (128): +25 Chips per Stone card in deck
         128 => bonus.chip_bonus = ctx.stone_cards_in_deck as i64 * 25,
+
+        // Photograph (27): 第一張打出的人頭牌 X2 Mult
+        27 => {
+            if ctx.played_cards.iter().any(|c| !c.face_down && c.is_face()) {
+                bonus.mul_mult = 2.0;
+            }
+        }
+
+        // Scholar (35): 每張打出的 Ace +20 Chips 與 +4 Mult
+        35 => {
+            let aces = ctx.played_cards.iter().filter(|c| !c.face_down && c.rank == 1).count() as i64;
+            bonus.chip_bonus = aces * 20;
+            bonus.add_mult = aces * 4;
+        }
+
+        // Bloodstone (54): 打出紅心牌時，根據 rng_value 1/2 機率每張 X1.5 Mult
+        54 => {
+            let hearts = ctx.played_cards.iter().filter(|c| !c.face_down && c.suit == HEART).count();
+            if hearts > 0 && (rng_value & 1) == 0 {
+                bonus.mul_mult = 1.5_f32.powi(hearts as i32);
+            }
+        }
+
+        // Swashbuckler (79): 手中每張低於 8 點的牌 +2 Mult
+        79 => {
+            let low_held = ctx.hand.iter().filter(|c| !c.face_down && c.rank < 8).count() as i64;
+            bonus.add_mult = low_held * 2;
+        }
+
+        // HangingChad (84): 重觸發第一張打出的計分牌
+        84 => {
+            if ctx.played_cards.iter().any(|c| !c.face_down) {
+                bonus.retriggers = 1;
+            }
+        }
+
+        // Flower_Pot (118): 打出的牌同時包含 4 種花色時 X3 Mult
+        118 => {
+            let mut suit_mask = 0u8;
+            for c in ctx.played_cards.iter().filter(|c| !c.face_down) {
+                if c.suit < 4 {
+                    suit_mask |= 1 << c.suit;
+                }
+            }
+            if suit_mask == 0b1111 {
+                bonus.mul_mult = 3.0;
+            }
+        }
+
+        // Triboulet (121): 每張打出的 K 或 Q 給予 X2 Mult
+        121 => {
+            let kq = ctx
+                .played_cards
+                .iter()
+                .filter(|c| !c.face_down && (c.rank == 12 || c.rank == 13))
+                .count();
+            if kq > 0 {
+                bonus.mul_mult = 2.0_f32.powi(kq as i32);
+            }
+        }
+
+        // Seeing_Double (125): 打出的牌包含梅花且包含另一種花色時 X2 Mult
+        125 => {
+            let has_club = ctx.played_cards.iter().any(|c| !c.face_down && c.suit == CLUB);
+            let has_other = ctx.played_cards.iter().any(|c| !c.face_down && c.suit != CLUB);
+            if has_club && has_other {
+                bonus.mul_mult = 2.0;
+            }
+        }
 
         // 預設情況
         _ => {}
@@ -1322,11 +1412,11 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     meta(5, R),                   // 85: RoughGem - Diamond +$1
     meta(8, R),                   // 86: Mime - Retrigger held cards
     meta(5, R),                   // 87: CreditCard - -$20 debt allowed
-    meta(5, C),                   // 88: Ceremonial - Destroy rightmost Joker
+    def(5, C, acc(0, 0, 1.0)),    // 88: Ceremonial - Destroy rightmost Joker
     meta(10, R),                  // 89: Blueprint - Copy right Joker
     def(5, C, acc(0, 0, 1.0)),   // 90: Wee - +8 Chips per round
     def(5, C, acc(0, 0, 1.0)),   // 91: Merry - +3 Mult per round
-    meta(5, C),                   // 92: RedCard - +3 Mult per reroll
+    def(5, C, acc(0, 0, 1.0)),    // 92: RedCard - +3 Mult per skip
     def(5, C, acc(0, 0, 0.5)),   // 93: Madness - X0.5, +0.5 per Joker destroyed
     meta(5, C),                   // 94: Square - +4 Chips if 4 cards
     meta(5, C),                   // 95: Seance - Straight Flush = Spectral
@@ -1372,7 +1462,7 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     meta(5, C),                   // 127: Stuntman_2 (reserved)
     meta(5, C),                   // 128: Stone - +25 Chips per Stone card
     def(5, C, acc(0, 0, 1.0)),   // 129: Lucky_Cat - X0.25 per Lucky trigger
-    def(5, C, cnt(0, 0, 1.0)),   // 130: Obelisk - X0.2 per non-most-played
+    def(5, C, cnt(0, 0, 1.0)),   // 130: Obelisk - 1.0 + 0.2 * streak
     meta(5, C),                   // 131: Runner - +15 Chips if Straight
     meta(5, C),                   // 132: Courier - +25 Chips per low card
     meta(5, C),                   // 133: Cloud9 (reserved)
@@ -1381,14 +1471,14 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
     meta(5, C),                   // 136: Golden_Ticket - Gold +$3 at round end
     meta(5, C),                   // 137: Rough_Gem_2 (reserved)
     meta(5, C),                   // 138: Bootstraps - +2 Mult per $5
-    meta(5, L),                   // 139: Caino - X0.1 per face destroyed
+    def(5, L, acc(0, 0, 1.0)),    // 139: Caino - X0.1 per face destroyed
 
     // ========================================================================
     // 140-163: Utility and Special Jokers
     // ========================================================================
-    meta(5, C),                   // 140: Flash - +2 Mult per reroll
+    def(5, C, acc(0, 0, 1.0)),    // 140: Flash - +2 Mult per reroll
     meta(5, C),                   // 141: Trousers - +4 Mult if Two Pair
-    meta(5, C),                   // 142: LoyaltyCard - X4 every 6 hands
+    def(5, C, cnt(0, 6, 1.0)),    // 142: LoyaltyCard - X4 on 6th hand (current == 5)
     meta(5, C),                   // 143: Blackboard - X3 if all black
     def(5, C, cnt(5, 0, 1.0)),   // 144: TurtleBean - +5 hand size, -1/round
     meta(5, C),                   // 145: Burglar - +3 hands, no discards
@@ -1416,7 +1506,7 @@ pub const JOKER_DEFINITIONS: [JokerDef; JOKER_COUNT] = [
 ///
 /// # 範例
 /// ```
-/// use joker_guide::game::joker_def::get_joker_def;
+/// use joker_env::game::joker_def::get_joker_def;
 /// let def = get_joker_def(0); // Joker
 /// assert_eq!(def.cost, 2);
 /// ```
@@ -1497,7 +1587,7 @@ const HANDS_WITH_ANY_PAIR: &[HandId] = &[
 ///
 /// # 範例
 /// ```
-/// use joker_guide::game::joker_def::get_effect_def;
+/// use joker_env::game::joker_def::get_effect_def;
 /// let effect = get_effect_def(0); // Joker: +4 Mult
 /// ```
 pub fn get_effect_def(id_index: usize) -> EffectDef {
@@ -2002,6 +2092,9 @@ pub fn get_effect_def(id_index: usize) -> EffectDef {
         // Stone (128): +25 Chips per Stone card (Stateful - stone_cards_in_deck)
         128 => EffectDef::Stateful,
 
+        // Ceremonial (88), RedCard (92), Flash (140), BaseballCard (152), RaisedFist (153)
+        88 | 92 | 140 | 152 | 153 => EffectDef::Stateful,
+
         // 其他 Joker 暫時返回默認效果（待實現）
         _ => EffectDef::default(),
     }
@@ -2202,11 +2295,7 @@ pub fn get_triggers(id_index: usize) -> &'static [TriggerDef] {
             effect: TriggerEffect::Custom, // 需要按棄牌數量累加
         }],
 
-        // Selzer (71): 每手減少 charges
-        71 => &[TriggerDef {
-            event: GameEvent::HandPlayed,
-            effect: TriggerEffect::Custom, // 減少 counter
-        }],
+        // Selzer (71): charges 在計分時按實際重觸發張數精確扣減
 
         // LoyaltyCard (142): 每手增加計數器
         142 => &[TriggerDef {
@@ -2330,10 +2419,10 @@ pub fn get_triggers(id_index: usize) -> &'static [TriggerDef] {
             effect: TriggerEffect::CreatePlanet,
         }],
 
-        // RedCard (92): 跳過 Blind 時 +3 Mult
+        // RedCard (92): 跳過 Blind 時 +3 Mult（寫入統一 JokerState::Accumulator）
         92 => &[TriggerDef {
             event: GameEvent::BlindSkipped,
-            effect: TriggerEffect::AddRedCardMult(3),
+            effect: TriggerEffect::AddToState { chips: 0, mult: 3, x_mult: 0.0 },
         }],
 
         // 其他 Joker 沒有事件觸發器

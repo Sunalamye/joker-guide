@@ -1,0 +1,568 @@
+//! joker_core：Joker Guide 遊戲引擎的 PyO3 同行程批次介面
+//!
+//! 取代 gRPC + 逐環境 Python 迴圈：一次呼叫推進 N 個環境（rayon 平行、釋放 GIL），
+//! 觀測 / mask / info 直接寫進 numpy 陣列。遊戲邏輯與 EnvInfo 組裝和 gRPC 服務共用同一份程式碼
+//! （joker_env::service::{execute_step_logic, info::step_env_info}）。
+
+use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadwriteArray1, PyReadwriteArray2};
+use pyo3::prelude::*;
+use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
+use rayon::prelude::*;
+
+use joker_env::game::{ACTION_MASK_SIZE, MAX_STEPS, OBS_SIZE};
+use joker_env::reward::{RewardCalculator as RustReward, RewardConfig, StepInfo};
+use pyo3::types::PyDict;
+use joker_env::proto::EnvInfo;
+use joker_env::service::info::{reset_env_info, step_env_info};
+use joker_env::service::observation::{write_compact_observation, COMPACT_OBS_SIZE};
+use joker_env::service::{action_mask_from_state, execute_step_logic, observation_from_state, EnvState};
+
+const OBS: usize = OBS_SIZE as usize;
+const MASK: usize = ACTION_MASK_SIZE as usize;
+
+/// EnvInfo 整數欄位（順序即 info_i 的欄位順序；blind_cleared 以 0/1 表示）
+const INT_FIELDS: [&str; 26] = [
+    "episode_step", "chips", "mult", "blind_target", "ante", "stage", "blind_type", "plays_left",
+    "discards_left", "money", "score_delta", "money_delta", "last_action_type", "last_action_cost",
+    "joker_count", "joker_slot_limit", "game_end", "blind_cleared", "cards_played", "cards_discarded",
+    "hand_type", "tag_id", "consumable_id", "joker_sold_id", "best_shop_joker_cost", "boss_blind_id",
+];
+/// EnvInfo 浮點欄位
+const FLOAT_FIELDS: [&str; 9] = [
+    "flush_potential", "straight_potential", "pairs_potential", "joker_chip_contrib", "joker_mult_contrib",
+    "joker_xmult_contrib", "score_efficiency", "shop_quality_score", "reroll_count_this_shop",
+];
+const KI: usize = INT_FIELDS.len();
+const KF: usize = FLOAT_FIELDS.len();
+
+fn write_info(i: &EnvInfo, ints: &mut [i64], floats: &mut [f32]) {
+    let v: [i64; KI] = [
+        i.episode_step as i64, i.chips, i.mult, i.blind_target, i.ante as i64, i.stage as i64,
+        i.blind_type as i64, i.plays_left as i64, i.discards_left as i64, i.money as i64, i.score_delta,
+        i.money_delta as i64, i.last_action_type as i64, i.last_action_cost as i64, i.joker_count as i64,
+        i.joker_slot_limit as i64, i.game_end as i64, i.blind_cleared as i64, i.cards_played as i64,
+        i.cards_discarded as i64, i.hand_type as i64, i.tag_id as i64, i.consumable_id as i64,
+        i.joker_sold_id as i64, i.best_shop_joker_cost as i64, i.boss_blind_id as i64,
+    ];
+    ints.copy_from_slice(&v);
+    let f: [f32; KF] = [
+        i.flush_potential, i.straight_potential, i.pairs_potential, i.joker_chip_contrib,
+        i.joker_mult_contrib, i.joker_xmult_contrib, i.score_efficiency, i.shop_quality_score,
+        i.reroll_count_this_shop as f32,
+    ];
+    floats.copy_from_slice(&f);
+}
+
+/// EnvInfo → reward StepInfo（float 欄位以 f32→f64 轉換，與 Python 讀 protobuf float 相同）
+fn step_info(i: &EnvInfo) -> StepInfo {
+    StepInfo {
+        episode_step: i.episode_step as i64,
+        chips: i.chips,
+        blind_target: i.blind_target,
+        ante: i.ante as i64,
+        stage: i.stage as i64,
+        blind_type: i.blind_type as i64,
+        plays_left: i.plays_left as i64,
+        discards_left: i.discards_left as i64,
+        money: i.money as i64,
+        score_delta: i.score_delta,
+        money_delta: i.money_delta as i64,
+        last_action_type: i.last_action_type as i64,
+        last_action_cost: i.last_action_cost as i64,
+        joker_count: i.joker_count as i64,
+        joker_slot_limit: i.joker_slot_limit as i64,
+        game_end: i.game_end as i64,
+        blind_cleared: i.blind_cleared,
+        cards_played: i.cards_played as i64,
+        cards_discarded: i.cards_discarded as i64,
+        hand_type: i.hand_type as i64,
+        tag_id: i.tag_id as i64,
+        consumable_id: i.consumable_id as i64,
+        joker_sold_id: i.joker_sold_id as i64,
+        best_shop_joker_cost: i.best_shop_joker_cost as i64,
+        flush_potential: i.flush_potential as f64,
+        straight_potential: i.straight_potential as f64,
+        pairs_potential: i.pairs_potential as f64,
+        joker_chip_contrib: i.joker_chip_contrib as f64,
+        joker_mult_contrib: i.joker_mult_contrib as f64,
+        joker_xmult_contrib: i.joker_xmult_contrib as f64,
+        score_efficiency: i.score_efficiency as f64,
+        boss_blind_id: i.boss_blind_id as i64,
+        shop_quality_score: i.shop_quality_score as f64,
+        reroll_count_this_shop: i.reroll_count_this_shop as i64,
+    }
+}
+
+/// 每個環境的 Rust 端附屬狀態：獎勵計算器 + episode 統計
+#[derive(Clone, Default)]
+struct Track {
+    reward: RustReward,
+    ep_ret: f64,
+    ep_len: i64,
+}
+
+impl Track {
+    fn with_config(c: RewardConfig) -> Self {
+        Track { reward: RustReward::with_config(c), ..Track::default() }
+    }
+}
+
+fn parse_reward_config(text: Option<&str>) -> PyResult<RewardConfig> {
+    match text {
+        None => Ok(RewardConfig::default()),
+        Some(t) => RewardConfig::from_json(t).map_err(pyo3::exceptions::PyValueError::new_err),
+    }
+}
+
+fn write_obs(state: &EnvState, done: bool, obs: &mut [f32], mask: &mut [bool]) {
+    if obs.len() == COMPACT_OBS_SIZE {
+        write_compact_observation(state, obs); // 直接寫緊湊觀測，不建 1654 維中間向量
+    } else {
+        obs.copy_from_slice(&observation_from_state(state).data);
+    }
+    for (m, v) in mask.iter_mut().zip(action_mask_from_state(state, done).data) {
+        *m = v > 0.5;
+    }
+}
+
+#[pyclass]
+struct BatchEnv {
+    states: Vec<EnvState>,
+    tracks: Vec<Track>,
+    rng: Option<StdRng>,
+    width: usize, // 觀測寬度：OBS（完整 one-hot）或 COMPACT_OBS_SIZE
+    reward_cfg: RewardConfig,
+}
+
+/// 單一環境一步的完整結果（在 rayon 工作執行緒內產生）
+struct StepOut {
+    reward: f32,
+    done: bool,
+    truncated: bool,
+    finished: Option<[f64; 4]>, // (return, length, final ante, win)
+}
+
+fn step_one(st: &mut EnvState, tr: &mut Track, a_type: i32, a_id: u32, seed: u64, o: &mut [f32], t: &mut [f32], m: &mut [bool], ii: &mut [i64], ff: &mut [f32]) -> StepOut {
+    let result = execute_step_logic(st, a_type, a_id, &[]);
+    let info = step_env_info(st, &result, a_type);
+    write_info(&info, ii, ff);
+    let mut si = step_info(&info);
+    // HSM-13：步數上限結束視為時間截斷（不給失敗懲罰），與 env.apply_step_limit_truncation 相同
+    let truncated = result.done && si.game_end == 2 && si.episode_step >= MAX_STEPS as i64;
+    if truncated {
+        si.game_end = 0;
+    }
+    let r = tr.reward.calculate(&si) as f32;
+    tr.ep_ret += r as f64;
+    tr.ep_len += 1;
+    let mut finished = None;
+    if result.done {
+        if t.len() == COMPACT_OBS_SIZE {
+            write_compact_observation(st, t);
+        } else {
+            t.copy_from_slice(&observation_from_state(st).data);
+        }
+        finished = Some([tr.ep_ret, tr.ep_len as f64, si.ante as f64, (si.game_end == 1) as i64 as f64]);
+        *st = EnvState::new(seed);
+        *tr = Track::with_config(tr.reward.config); // 新的一局：保留獎勵設定
+    }
+    write_obs(st, false, o, m);
+    StepOut { reward: r, done: result.done, truncated, finished }
+}
+
+impl BatchEnv {
+    fn next_seed(&mut self) -> u64 {
+        match &mut self.rng {
+            Some(r) => r.gen_range(1..u64::MAX),
+            None => 0, // 0 → OS entropy（與 gRPC 服務相同語義）
+        }
+    }
+}
+
+type Arrays<'py> = (
+    Bound<'py, PyArray2<f32>>,
+    Bound<'py, PyArray2<bool>>,
+    Bound<'py, PyArray2<i64>>,
+    Bound<'py, PyArray2<f32>>,
+);
+
+fn to_2d<'py, T: numpy::Element>(py: Python<'py>, v: Vec<T>, cols: usize) -> PyResult<Bound<'py, PyArray2<T>>> {
+    let rows = if cols == 0 { 0 } else { v.len() / cols };
+    PyArray1::from_vec(py, v).reshape([rows, cols])
+}
+
+#[pymethods]
+impl BatchEnv {
+    /// BatchEnv(n_envs, seed=None)：seed=None 時每局用 OS entropy
+    #[new]
+    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None))]
+    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>) -> PyResult<Self> {
+        let reward_cfg = parse_reward_config(reward_config)?;
+        let mut rng = seed.map(StdRng::seed_from_u64);
+        let states = (0..n_envs)
+            .map(|_| {
+                let s = rng.as_mut().map(|r| r.gen_range(1..u64::MAX)).unwrap_or(0);
+                EnvState::new(s)
+            })
+            .collect();
+        let width = if compact { COMPACT_OBS_SIZE } else { OBS };
+        Ok(Self { states, tracks: vec![Track::with_config(reward_cfg); n_envs], rng, width, reward_cfg })
+    }
+
+    #[getter]
+    fn n_envs(&self) -> usize {
+        self.states.len()
+    }
+
+    #[getter]
+    fn obs_width(&self) -> usize {
+        self.width
+    }
+
+    /// 重置所有環境；seeds 可逐環境指定（用於與 gRPC 路徑對拍）
+    /// 回傳 (obs[n,OBS] f32, mask[n,46] bool, info_i[n,26] i64, info_f[n,9] f32)
+    #[pyo3(signature = (seeds=None))]
+    fn reset<'py>(&mut self, py: Python<'py>, seeds: Option<Vec<u64>>) -> PyResult<Arrays<'py>> {
+        let n = self.states.len();
+        let w = self.width;
+        let seeds: Vec<u64> = match seeds {
+            Some(s) => s,
+            None => (0..n).map(|_| self.next_seed()).collect(),
+        };
+        let mut obs = vec![0f32; n * w];
+        let mut mask = vec![false; n * MASK];
+        let mut ints = vec![0i64; n * KI];
+        let mut floats = vec![0f32; n * KF];
+        self.tracks = vec![Track::with_config(self.reward_cfg); n];
+        let states = &mut self.states;
+        py.allow_threads(|| {
+            states
+                .par_iter_mut()
+                .zip(seeds.par_iter())
+                .zip(obs.par_chunks_mut(w))
+                .zip(mask.par_chunks_mut(MASK))
+                .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
+                .for_each(|((((st, &seed), o), m), (ii, ff))| {
+                    *st = EnvState::new(seed);
+                    write_obs(st, false, o, m);
+                    write_info(&reset_env_info(st), ii, ff);
+                });
+        });
+        Ok((to_2d(py, obs, w)?, to_2d(py, mask, MASK)?, to_2d(py, ints, KI)?, to_2d(py, floats, KF)?))
+    }
+
+    /// 推進所有環境一步（結束的環境自動 reset）。
+    /// 回傳 (obs, mask, info_i, info_f, done[n] bool, terminal_obs[k,OBS] f32)
+    /// —— info 是「這一步」的資訊（結束時即終局資訊）；obs/mask 對結束的環境已是新局；
+    ///    terminal_obs 依序對應 done 為 True 的環境，供時間截斷 bootstrap 使用
+    #[allow(clippy::type_complexity)]
+    fn step<'py>(
+        &mut self,
+        py: Python<'py>,
+        action_type: PyReadonlyArray1<'py, i64>,
+        action_id: PyReadonlyArray1<'py, i64>,
+    ) -> PyResult<(
+        Bound<'py, PyArray2<f32>>,
+        Bound<'py, PyArray2<bool>>,
+        Bound<'py, PyArray2<i64>>,
+        Bound<'py, PyArray2<f32>>,
+        Bound<'py, PyArray1<bool>>,
+        Bound<'py, PyArray2<f32>>,
+    )> {
+        let n = self.states.len();
+        let w = self.width;
+        let at = action_type.as_slice()?.to_vec();
+        let aid = action_id.as_slice()?.to_vec();
+        if at.len() != n || aid.len() != n {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "expected {n} actions, got {} / {}",
+                at.len(),
+                aid.len()
+            )));
+        }
+        let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
+        let mut obs = vec![0f32; n * w];
+        let mut term = vec![0f32; n * w];
+        let mut mask = vec![false; n * MASK];
+        let mut ints = vec![0i64; n * KI];
+        let mut floats = vec![0f32; n * KF];
+        let mut done = vec![false; n];
+        let states = &mut self.states;
+        let tracks = &mut self.tracks;
+        py.allow_threads(|| {
+            states
+                .par_iter_mut()
+                .zip(tracks.par_iter_mut())
+                .enumerate()
+                .zip(obs.par_chunks_mut(w).zip(term.par_chunks_mut(w)))
+                .zip(mask.par_chunks_mut(MASK))
+                .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
+                .zip(done.par_iter_mut())
+                .for_each(|(((((i, (st, tr)), (o, t)), m), (ii, ff)), d)| {
+                    let out = step_one(st, tr, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, ii, ff);
+                    *d = out.done;
+                });
+        });
+        let k = done.iter().filter(|&&d| d).count();
+        let mut term_rows = Vec::with_capacity(k * w);
+        for (i, &d) in done.iter().enumerate() {
+            if d {
+                term_rows.extend_from_slice(&term[i * w..(i + 1) * w]);
+            }
+        }
+        Ok((
+            to_2d(py, obs, w)?,
+            to_2d(py, mask, MASK)?,
+            to_2d(py, ints, KI)?,
+            to_2d(py, floats, KF)?,
+            PyArray1::from_vec(py, done),
+            if k == 0 {
+                PyArray1::<f32>::from_vec(py, vec![]).reshape([0, w])?
+            } else {
+                to_2d(py, term_rows, w)?
+            },
+        ))
+    }
+
+    /// Zero-copy 快速路徑：Rust 直接寫入呼叫端預先配置的陣列（可為 PyTorch pinned memory 的 numpy 視圖），
+    /// 不配置任何新的大型陣列。回傳 (terminal_obs[k,W], finished[k,4])（只有結束的環境，通常很少）。
+    #[allow(clippy::too_many_arguments)]
+    fn step_fast_into<'py>(
+        &mut self,
+        py: Python<'py>,
+        action_type: PyReadonlyArray1<'py, i64>,
+        action_id: PyReadonlyArray1<'py, i64>,
+        mut obs_out: PyReadwriteArray2<'py, f32>,
+        mut mask_out: PyReadwriteArray2<'py, bool>,
+        mut rew_out: PyReadwriteArray1<'py, f32>,
+        mut term_out: PyReadwriteArray1<'py, bool>,
+        mut trunc_out: PyReadwriteArray1<'py, bool>,
+    ) -> PyResult<(Bound<'py, PyArray2<f32>>, Bound<'py, PyArray2<f64>>)> {
+        let n = self.states.len();
+        let w = self.width;
+        let at = action_type.as_slice()?.to_vec();
+        let aid = action_id.as_slice()?.to_vec();
+        let obs = obs_out.as_slice_mut()?;
+        let mask = mask_out.as_slice_mut()?;
+        let rew = rew_out.as_slice_mut()?;
+        let term_f = term_out.as_slice_mut()?;
+        let trunc_f = trunc_out.as_slice_mut()?;
+        if at.len() != n || aid.len() != n || obs.len() != n * w || mask.len() != n * MASK || rew.len() != n
+            || term_f.len() != n || trunc_f.len() != n
+        {
+            return Err(pyo3::exceptions::PyValueError::new_err("buffer shape mismatch"));
+        }
+        let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
+        let mut term = vec![0f32; 0];
+        let mut fin_rows: Vec<(usize, [f64; 4], Vec<f32>)> = Vec::new();
+        let states = &mut self.states;
+        let tracks = &mut self.tracks;
+        py.allow_threads(|| {
+            let results: Vec<Option<(usize, [f64; 4], Vec<f32>)>> = states
+                .par_iter_mut()
+                .zip(tracks.par_iter_mut())
+                .enumerate()
+                .zip(obs.par_chunks_mut(w))
+                .zip(mask.par_chunks_mut(MASK))
+                .zip(rew.par_iter_mut().zip(term_f.par_iter_mut().zip(trunc_f.par_iter_mut())))
+                .map(|((((i, (st, tr)), o), m), (r, (te, tu)))| {
+                    let mut t = vec![0f32; w];
+                    let mut ii = [0i64; KI];
+                    let mut ff = [0f32; KF];
+                    let out = step_one(st, tr, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, &mut t, m, &mut ii, &mut ff);
+                    *r = out.reward;
+                    *te = out.done && !out.truncated;
+                    *tu = out.truncated;
+                    out.finished.map(|f| (i, f, t))
+                })
+                .collect();
+            fin_rows = results.into_iter().flatten().collect();
+        });
+        let k = fin_rows.len();
+        let mut fin = Vec::with_capacity(k * 4);
+        term.reserve(k * w);
+        for (_, f, t) in &fin_rows {
+            fin.extend_from_slice(f);
+            term.extend_from_slice(t);
+        }
+        Ok((
+            if k == 0 { PyArray1::<f32>::from_vec(py, vec![]).reshape([0, w])? } else { to_2d(py, term, w)? },
+            if k == 0 { PyArray1::<f64>::from_vec(py, vec![]).reshape([0, 4])? } else { to_2d(py, fin, 4)? },
+        ))
+    }
+
+    /// 快速路徑：獎勵在 Rust 計算（與 reward.py 逐位元相同），Python 不再逐環境處理。
+    /// 回傳 (obs, mask, reward[n] f32, terminated[n] bool, truncated[n] bool,
+    ///       terminal_obs[k,OBS] f32（依序對應 done 的環境）, finished[k,4] f64 = (return, length, ante, win))
+    #[allow(clippy::type_complexity)]
+    fn step_fast<'py>(
+        &mut self,
+        py: Python<'py>,
+        action_type: PyReadonlyArray1<'py, i64>,
+        action_id: PyReadonlyArray1<'py, i64>,
+    ) -> PyResult<(
+        Bound<'py, PyArray2<f32>>,
+        Bound<'py, PyArray2<bool>>,
+        Bound<'py, PyArray1<f32>>,
+        Bound<'py, PyArray1<bool>>,
+        Bound<'py, PyArray1<bool>>,
+        Bound<'py, PyArray2<f32>>,
+        Bound<'py, PyArray2<f64>>,
+    )> {
+        let n = self.states.len();
+        let w = self.width;
+        let at = action_type.as_slice()?;
+        let aid = action_id.as_slice()?;
+        if at.len() != n || aid.len() != n {
+            return Err(pyo3::exceptions::PyValueError::new_err("action length mismatch"));
+        }
+        let at = at.to_vec();
+        let aid = aid.to_vec();
+        let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
+        let mut obs = vec![0f32; n * w];
+        let mut term = vec![0f32; n * w];
+        let mut mask = vec![false; n * MASK];
+        let mut outs: Vec<Option<StepOut>> = (0..n).map(|_| None).collect();
+        let states = &mut self.states;
+        let tracks = &mut self.tracks;
+        py.allow_threads(|| {
+            states
+                .par_iter_mut()
+                .zip(tracks.par_iter_mut())
+                .enumerate()
+                .zip(obs.par_chunks_mut(w).zip(term.par_chunks_mut(w)))
+                .zip(mask.par_chunks_mut(MASK))
+                .zip(outs.par_iter_mut())
+                .for_each(|((((i, (st, tr)), (o, t)), m), out)| {
+                    let mut ii = [0i64; KI];
+                    let mut ff = [0f32; KF];
+                    *out = Some(step_one(st, tr, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, &mut ii, &mut ff));
+                });
+        });
+        let mut reward = Vec::with_capacity(n);
+        let mut terminated = Vec::with_capacity(n);
+        let mut truncated = Vec::with_capacity(n);
+        let mut term_rows = Vec::new();
+        let mut fin = Vec::new();
+        for (i, o) in outs.into_iter().enumerate() {
+            let o = o.expect("step output");
+            reward.push(o.reward);
+            terminated.push(o.done && !o.truncated);
+            truncated.push(o.truncated);
+            if o.done {
+                term_rows.extend_from_slice(&term[i * w..(i + 1) * w]);
+                fin.extend_from_slice(&o.finished.expect("finished stats"));
+            }
+        }
+        Ok((
+            to_2d(py, obs, w)?,
+            to_2d(py, mask, MASK)?,
+            PyArray1::from_vec(py, reward),
+            PyArray1::from_vec(py, terminated),
+            PyArray1::from_vec(py, truncated),
+            if term_rows.is_empty() { PyArray1::<f32>::from_vec(py, vec![]).reshape([0, w])? } else { to_2d(py, term_rows, w)? },
+            if fin.is_empty() { PyArray1::<f64>::from_vec(py, vec![]).reshape([0, 4])? } else { to_2d(py, fin, 4)? },
+        ))
+    }
+}
+
+/// Python 可用的 Rust 獎勵計算器（差分測試用：與 joker_env.reward.RewardCalculator 對拍）
+#[pyclass(name = "RewardCalculator")]
+#[derive(Default)]
+struct PyRewardCalculator {
+    inner: RustReward,
+}
+
+fn get_i(d: &Bound<'_, PyDict>, k: &str, default: i64) -> PyResult<i64> {
+    match d.get_item(k)? {
+        Some(v) => {
+            if let Ok(b) = v.extract::<bool>() {
+                if v.is_instance_of::<pyo3::types::PyBool>() {
+                    return Ok(b as i64);
+                }
+            }
+            v.extract::<i64>().or_else(|_| v.extract::<f64>().map(|f| f as i64))
+        }
+        None => Ok(default),
+    }
+}
+
+fn get_f(d: &Bound<'_, PyDict>, k: &str, default: f64) -> PyResult<f64> {
+    match d.get_item(k)? {
+        Some(v) => v.extract::<f64>(),
+        None => Ok(default),
+    }
+}
+
+#[pymethods]
+impl PyRewardCalculator {
+    #[new]
+    #[pyo3(signature = (config=None))]
+    fn new(config: Option<&str>) -> PyResult<Self> {
+        Ok(Self { inner: RustReward::with_config(parse_reward_config(config)?) })
+    }
+
+    fn reset(&mut self) {
+        self.inner.reset();
+    }
+
+    #[getter]
+    fn build_total_hands(&self) -> i64 {
+        self.inner.build.total_hands
+    }
+
+    /// 與 Python parse_env_info 相同的預設值
+    fn calculate(&mut self, d: &Bound<'_, PyDict>) -> PyResult<f64> {
+        let si = StepInfo {
+            episode_step: get_i(d, "episode_step", 0)?,
+            chips: get_i(d, "chips", 0)?,
+            blind_target: get_i(d, "blind_target", 0)?,
+            ante: get_i(d, "ante", 1)?,
+            stage: get_i(d, "stage", 0)?,
+            blind_type: get_i(d, "blind_type", -1)?,
+            plays_left: get_i(d, "plays_left", 0)?,
+            discards_left: get_i(d, "discards_left", 0)?,
+            money: get_i(d, "money", 0)?,
+            score_delta: get_i(d, "score_delta", 0)?,
+            money_delta: get_i(d, "money_delta", 0)?,
+            last_action_type: get_i(d, "last_action_type", -1)?,
+            last_action_cost: get_i(d, "last_action_cost", 0)?,
+            joker_count: get_i(d, "joker_count", 0)?,
+            joker_slot_limit: get_i(d, "joker_slot_limit", 5)?,
+            game_end: get_i(d, "game_end", 0)?,
+            blind_cleared: get_i(d, "blind_cleared", 0)? != 0,
+            cards_played: get_i(d, "cards_played", 0)?,
+            cards_discarded: get_i(d, "cards_discarded", 0)?,
+            hand_type: get_i(d, "hand_type", -1)?,
+            tag_id: get_i(d, "tag_id", -1)?,
+            consumable_id: get_i(d, "consumable_id", -1)?,
+            joker_sold_id: get_i(d, "joker_sold_id", -1)?,
+            best_shop_joker_cost: get_i(d, "best_shop_joker_cost", 0)?,
+            flush_potential: get_f(d, "flush_potential", 0.0)?,
+            straight_potential: get_f(d, "straight_potential", 0.0)?,
+            pairs_potential: get_f(d, "pairs_potential", 0.0)?,
+            joker_chip_contrib: get_f(d, "joker_chip_contrib", 0.0)?,
+            joker_mult_contrib: get_f(d, "joker_mult_contrib", 0.0)?,
+            joker_xmult_contrib: get_f(d, "joker_xmult_contrib", 0.0)?,
+            score_efficiency: get_f(d, "score_efficiency", 0.0)?,
+            boss_blind_id: get_i(d, "boss_blind_id", -1)?,
+            shop_quality_score: get_f(d, "shop_quality_score", 0.5)?,
+            reroll_count_this_shop: get_i(d, "reroll_count_this_shop", 0)?,
+        };
+        Ok(self.inner.calculate(&si))
+    }
+}
+
+#[pymodule]
+fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<BatchEnv>()?;
+    m.add_class::<PyRewardCalculator>()?;
+    m.add("MAX_STEPS", MAX_STEPS)?;
+    m.add("COMPACT_OBS_SIZE", COMPACT_OBS_SIZE)?;
+    m.add("OBS_SIZE", OBS)?;
+    m.add("ACTION_MASK_SIZE", MASK)?;
+    m.add("INT_FIELDS", INT_FIELDS.to_vec())?;
+    m.add("FLOAT_FIELDS", FLOAT_FIELDS.to_vec())?;
+    Ok(())
+}

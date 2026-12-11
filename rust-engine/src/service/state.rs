@@ -64,6 +64,7 @@ impl BoosterPack {
 }
 
 /// 遊戲環境狀態
+#[derive(Clone)]
 pub struct EnvState {
     pub rng: StdRng,
 
@@ -84,6 +85,8 @@ pub struct EnvState {
     pub stage: Stage,
     pub blind_type: Option<BlindType>,
     pub boss_blind: Option<BossBlind>,
+    /// HSM-9: 本 Ante 的 Boss（Ante 開始即揭示，供觀測；進入 Boss Blind 時才啟用為 boss_blind）
+    pub upcoming_boss: Option<BossBlind>,
     pub ante: Ante,
     pub round: i32,
 
@@ -158,14 +161,72 @@ pub struct EnvState {
 
     // Joker 交易追蹤
     pub last_sold_joker_id: i32,  // 賣出的 Joker ID (-1 = 無)
+
+    /// HSM-10 安全網實際截斷的次數（正常應永遠為 0；不變式 I17 監控「靜默刪除」）
+    pub capacity_clamps: u32,
+
+    /// 整手最佳牌型快取（純效能；不影響任何行為）。key = 完整手牌（逐張 Card 相等）+ 6 個 JokerRules 旗標，
+    /// 只有 key 完全相同才命中。SELECT 與觀測在同一手牌上重複計算 C(8,5)=56 種組合，這是 Rust 步進的最大熱點。
+    /// 只在 &mut 路徑（SELECT / DISCARD 回報牌型）寫入，唯讀路徑（觀測、info）只查詢。
+    /// 不變式 I20 在隨機對局中檢查快取結果 == 直接計算。
+    pub best_hand_cache: Option<BestHandCache>,
+}
+
+/// 見 `EnvState::best_hand_cache`
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct BestHandCache {
+    len: u8,
+    cards: [Card; HAND_SIZE],
+    rules: u8,
+    id: crate::game::HandId,
+}
+
+fn rules_key(r: &crate::game::JokerRules) -> u8 {
+    (r.four_fingers as u8)
+        | (r.shortcut as u8) << 1
+        | (r.splash as u8) << 2
+        | (r.pareidolia as u8) << 3
+        | (r.smeared as u8) << 4
+        | (r.oops_all_6s as u8) << 5
+}
+
+/// 精簡 Debug（proptest 反例輸出用）：只印出決定行為的關鍵欄位
+impl std::fmt::Debug for EnvState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EnvState")
+            .field("stage", &self.stage)
+            .field("ante", &self.ante.to_int())
+            .field("blind_type", &self.blind_type)
+            .field("boss_blind", &self.boss_blind)
+            .field("upcoming_boss", &self.upcoming_boss)
+            .field("money", &self.money)
+            .field("plays_left", &self.plays_left)
+            .field("discards_left", &self.discards_left)
+            .field("score", &self.score)
+            .field("hand", &self.hand)
+            .field("selected_mask", &self.selected_mask)
+            .field("deck_len", &self.deck.len())
+            .field("jokers", &self.jokers.iter().map(|j| j.id).collect::<Vec<_>>())
+            .field("consumables", &self.consumables.items)
+            .field("episode_step", &self.episode_step)
+            .finish()
+    }
+}
+
+fn rng_from_seed(seed: u64) -> StdRng {
+    if seed == 0 {
+        StdRng::from_entropy()
+    } else {
+        StdRng::seed_from_u64(seed)
+    }
 }
 
 impl EnvState {
     pub fn new(seed: u64) -> Self {
-        let rng = StdRng::seed_from_u64(seed);
+        let rng = rng_from_seed(seed);
         let deck = standard_deck();
 
-        Self {
+        let mut state = Self {
             rng,
             deck,
             hand: Vec::new(),
@@ -177,6 +238,7 @@ impl EnvState {
             stage: Stage::PreBlind,
             blind_type: None,
             boss_blind: None,
+            upcoming_boss: None,
             ante: Ante::One,
             round: 1,
             plays_left: PLAYS_PER_BLIND,
@@ -211,13 +273,17 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
-        }
+            capacity_clamps: 0,
+            best_hand_cache: None,
+        };
+        state.roll_upcoming_boss();
+        state
     }
 
     /// 創建指定牌組和難度的遊戲
     #[allow(dead_code)]
     pub fn new_with_config(seed: u64, deck_type: DeckType, stake: Stake) -> Self {
-        let mut rng = StdRng::seed_from_u64(seed);
+        let mut rng = rng_from_seed(seed);
         let deck_config = DeckConfig::from_deck_type(deck_type);
         let stake_config = StakeConfig::from_stake(stake);
         let deck = deck_type.create_deck(&mut rng);
@@ -234,6 +300,7 @@ impl EnvState {
             stage: Stage::PreBlind,
             blind_type: None,
             boss_blind: None,
+            upcoming_boss: None,
             ante: Ante::One,
             round: 1,
             plays_left: deck_config.plays_per_blind + stake_config.hand_modifier,
@@ -268,6 +335,8 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
+            capacity_clamps: 0,
+            best_hand_cache: None,
         };
 
         // === Deck 特定初始效果 ===
@@ -293,6 +362,7 @@ impl EnvState {
             state.consumables.add(Consumable::Tarot(TarotId::TheFool));
         }
 
+        state.roll_upcoming_boss();
         state
     }
 
@@ -313,12 +383,117 @@ impl EnvState {
     }
 
     /// 跳過當前 Blind 並獲得隨機 Tag
-    pub fn skip_blind(&mut self) -> Option<Tag> {
-        // 只能跳過 Small 和 Big Blind
+    pub fn next_blind(&self) -> BlindType {
         match self.blind_type {
-            Some(BlindType::Small) | Some(BlindType::Big) | None => {}
-            Some(BlindType::Boss) => return None,
+            None => BlindType::Small,
+            Some(BlindType::Small) => BlindType::Big,
+            Some(BlindType::Big) | Some(BlindType::Boss) => BlindType::Boss,
         }
+    }
+
+    pub fn current_reroll_cost(&self) -> i64 {
+        if self.jokers.iter().any(|j| j.enabled && j.has_chaos_free_reroll()) {
+            0
+        } else {
+            self.voucher_effects.actual_reroll_cost(self.shop.current_reroll_cost())
+        }
+    }
+
+    pub fn sync_consumable_capacity(&mut self) {
+        let base_cap = if self.deck_type == DeckType::Nebula { 1i32 } else { 2i32 };
+        // HSM-10: 觀測只有 CONSUMABLE_SLOT_COUNT 個消耗品槽位 → 容量硬上限
+        self.consumables.capacity = ((base_cap + self.voucher_effects.extra_consumable_slots).max(0) as usize)
+            .min(crate::game::CONSUMABLE_SLOT_COUNT);
+    }
+
+    pub fn prune_destroyed_jokers(&mut self) {
+        self.jokers.retain(|j| j.enabled);
+    }
+
+    /// 計算 Blind 階段當前手牌的最佳牌型索引（供棄牌前後牌型改善獎勵追蹤；非 Blind 階段返回 -1）
+    pub fn current_hand_type_id(&self) -> i32 {
+        if self.stage != Stage::Blind || self.hand.is_empty() {
+            return -1;
+        }
+        let rules = crate::game::JokerRules::from_jokers(&self.jokers);
+        if self.selected_mask > 0 {
+            let selected = super::scoring::build_selected_hand(&self.hand, self.selected_mask);
+            if !selected.is_empty() {
+                return crate::game::score_hand_with_rules(&selected, &rules).id.to_index() as i32;
+            }
+        }
+        // 未選牌時評估當前手牌最佳至多 5 張組合（與 SELECT/DISCARD 回報同一個函數）
+        self.best_hand_type_cached(&rules).to_index() as i32
+    }
+
+    fn cached_best_hand(&self, rk: u8) -> Option<crate::game::HandId> {
+        let n = self.hand.len();
+        match self.best_hand_cache {
+            Some(c) if c.len as usize == n && c.rules == rk && c.cards[..n] == self.hand[..] => Some(c.id),
+            _ => None,
+        }
+    }
+
+    /// `scoring::best_hand_type(&self.hand, rules)`；快取命中時直接回傳（唯讀，不寫入快取）
+    pub fn best_hand_type_cached(&self, rules: &crate::game::JokerRules) -> crate::game::HandId {
+        self.cached_best_hand(rules_key(rules))
+            .unwrap_or_else(|| crate::game::scoring::best_hand_type(&self.hand, rules))
+    }
+
+    /// 同 `best_hand_type_cached`，未命中時計算並寫入快取
+    pub fn best_hand_type_memo(&mut self, rules: &crate::game::JokerRules) -> crate::game::HandId {
+        let rk = rules_key(rules);
+        if let Some(id) = self.cached_best_hand(rk) {
+            return id;
+        }
+        let id = crate::game::scoring::best_hand_type(&self.hand, rules);
+        let n = self.hand.len();
+        if n > 0 && n <= HAND_SIZE {
+            let mut cards = [self.hand[0]; HAND_SIZE];
+            cards[..n].copy_from_slice(&self.hand);
+            self.best_hand_cache = Some(BestHandCache { len: n as u8, cards, rules: rk, id });
+        }
+        id
+    }
+
+    pub fn clear_step_latches(&mut self) {
+        self.last_tag_id = -1;
+        self.last_consumable_id = -1;
+        self.last_sold_joker_id = -1;
+    }
+
+    pub fn sanitize_selection_mask(&mut self) {
+        self.selected_mask &= crate::game::rules::valid_hand_bits(self.hand.len());
+    }
+
+    /// 出牌後將選中的手牌移入棄牌堆，並從剩餘牌庫補牌（同關內絕不重洗整副牌）
+    pub fn consume_played_and_draw(&mut self, mask: u32) {
+        let mut remaining_hand = Vec::with_capacity(self.hand.len());
+        for (idx, card) in self.hand.drain(..).enumerate() {
+            if ((mask >> idx) & 1) == 1 {
+                self.discarded.push(card);
+            } else {
+                remaining_hand.push(card);
+            }
+        }
+        let target_size = self.effective_hand_size();
+        let draw_count = target_size.saturating_sub(remaining_hand.len());
+        for _ in 0..draw_count {
+            if let Some(card) = self.deck.pop() {
+                remaining_hand.push(card);
+            }
+        }
+        self.hand = remaining_hand;
+        self.selected_mask = 0;
+    }
+
+    pub fn skip_blind(&mut self) -> Option<Tag> {
+        // upcoming blind 為 Small (None) 或 Big (Some(Small)) 才可跳過；Some(Big) 代表即將打 Boss，不可跳過
+        let skipped_blind = match self.blind_type {
+            None => BlindType::Small,
+            Some(BlindType::Small) => BlindType::Big,
+            Some(BlindType::Big) | Some(BlindType::Boss) => return None,
+        };
 
         // 獲得隨機 Tag
         let tag_id = TagId::random(&mut self.rng);
@@ -353,19 +528,9 @@ impl EnvState {
             self.tags.push(tag.clone());
         }
 
-        // 進入下一個 Blind
-        let next_blind = self
-            .blind_type
-            .and_then(|b| b.next())
-            .unwrap_or(BlindType::Small);
-
-        if next_blind == BlindType::Boss {
-            // 跳到 Boss Blind
-            self.blind_type = Some(BlindType::Boss);
-            self.select_random_boss();
-        } else {
-            self.blind_type = Some(next_blind);
-        }
+        // 記錄剛跳過的關卡（None->Some(Small) 代表即將打 Big；Some(Small)->Some(Big) 代表即將打 Boss）
+        self.blind_type = Some(skipped_blind);
+        // HSM-9: Boss 已在 Ante 開始時抽選（upcoming_boss），跳過 Big 不再提前啟用 Boss 效果
 
         // 進入下一輪（跳過的 Blind 不計入 round）
         self.stage = Stage::PreBlind;
@@ -500,8 +665,14 @@ impl EnvState {
                     }
                 }
                 JokerId::CloudNine | JokerId::Cloud9 => {
-                    // CloudNine: 牌組中每張 9 +$1
-                    let nine_count = self.deck.iter().filter(|c| c.rank == 9).count() as i64;
+                    // CloudNine: 完整牌組中每張 9 +$1
+                    let nine_count = self
+                        .deck
+                        .iter()
+                        .chain(self.hand.iter())
+                        .chain(self.discarded.iter())
+                        .filter(|c| c.rank == 9)
+                        .count() as i64;
                     bonus += nine_count;
                 }
                 JokerId::Rocket => {
@@ -519,34 +690,16 @@ impl EnvState {
                         bonus += 2;
                     }
                 }
-                JokerId::GiftCard => {
-                    // GiftCard: 回合結束時每個 Joker 和消耗品 +$1 售價
-                    // 這裡計算即時金幣獎勵（每 Joker +$1）
-                    let joker_count = self.jokers.iter().filter(|j| j.enabled).count() as i64;
-                    let consumable_count = self.consumables.items.len() as i64;
-                    bonus += joker_count + consumable_count;
-                }
-                JokerId::ReservedParking => {
-                    // ReservedParking: 手中人頭牌有 1/2 機率 +$1
-                    // 這裡計算期望值（每人頭牌 0.5 機率）
-                    // 實際上應該在回合結束時按機率計算，但這裡用期望值近似
-                    let face_count = self.hand.iter().filter(|c| c.is_face()).count() as i64;
-                    // 簡化處理：每人頭牌 50% 機率給 $1，這裡不做隨機，留給 calc_reward 外部處理
-                    bonus += face_count / 2; // 近似期望值
-                }
                 JokerId::Golden_Ticket => {
-                    // Golden_Ticket: 手牌和牌組中每張 Gold 卡在回合結束時 +$4
-                    let gold_in_hand = self
-                        .hand
-                        .iter()
-                        .filter(|c| c.enhancement == Enhancement::Gold)
-                        .count() as i64;
-                    let gold_in_deck = self
+                    // Golden_Ticket: 完整牌組中每張 Gold 卡回合結束 +$3（手牌 Gold 本身另有 gold_card_money）
+                    let gold_total = self
                         .deck
                         .iter()
+                        .chain(self.hand.iter())
+                        .chain(self.discarded.iter())
                         .filter(|c| c.enhancement == Enhancement::Gold)
                         .count() as i64;
-                    bonus += (gold_in_hand + gold_in_deck) * 4;
+                    bonus += gold_total * 3;
                 }
                 _ => {}
             }
@@ -555,7 +708,20 @@ impl EnvState {
         bonus
     }
 
+    fn apply_shop_voucher_modifiers(&mut self) {
+        for item in &mut self.shop.items {
+            item.cost = self.voucher_effects.apply_discount(item.cost).max(1);
+            item.joker.sell_value = (item.cost / 2 + self.voucher_effects.joker_sell_bonus).max(1);
+        }
+        for pack in &mut self.shop_packs {
+            pack.cost = self.voucher_effects.apply_discount(pack.cost).max(1);
+        }
+    }
+
     pub fn refresh_shop(&mut self) {
+        self.shop.reset_reroll();
+        self.sync_consumable_capacity();
+
         // ChaosTheClown: 商店只顯示 1 個 Joker
         let has_chaos = self
             .jokers
@@ -592,6 +758,7 @@ impl EnvState {
         for _ in 0..SHOP_PACK_COUNT {
             self.shop_packs.push(BoosterPack::random(&mut self.rng));
         }
+        self.apply_shop_voucher_modifiers();
     }
 
     /// Reroll 商店（增加 reroll 計數並刷新 Joker）
@@ -621,6 +788,10 @@ impl EnvState {
                     item.joker.perishable_rounds = 5;
                 }
             }
+        }
+        for item in &mut self.shop.items {
+            item.cost = self.voucher_effects.apply_discount(item.cost).max(1);
+            item.joker.sell_value = (item.cost / 2 + self.voucher_effects.joker_sell_bonus).max(1);
         }
     }
 
@@ -662,14 +833,31 @@ impl EnvState {
         }
     }
 
-    /// 選擇隨機 Boss Blind
-    pub fn select_random_boss(&mut self) {
+    /// HSM-9: 為當前 Ante 抽選 Boss（Ante 開始時呼叫；只影響觀測，不啟用效果）
+    pub fn roll_upcoming_boss(&mut self) {
         let bosses = if self.ante == Ante::Eight {
             BossBlind::showdown_bosses()
         } else {
             BossBlind::regular_bosses()
         };
-        self.boss_blind = bosses.choose(&mut self.rng).copied();
+        self.upcoming_boss = bosses.choose(&mut self.rng).copied();
+    }
+
+    /// 啟用本 Ante 的 Boss（進入 Boss Blind 時呼叫）；若尚未抽選則先抽選
+    pub fn select_random_boss(&mut self) {
+        if self.upcoming_boss.is_none() {
+            self.roll_upcoming_boss();
+        }
+        self.boss_blind = self.upcoming_boss;
+    }
+
+    /// 觀測用 Boss：Boss Blind 中顯示啟用中的 Boss，其餘時間顯示本 Ante 即將到來的 Boss
+    pub fn visible_boss(&self) -> Option<BossBlind> {
+        if self.blind_type == Some(BlindType::Boss) && self.stage == Stage::Blind {
+            self.boss_blind
+        } else {
+            self.boss_blind.or(self.upcoming_boss)
+        }
     }
 
     /// 處理 Glass 牌破碎
@@ -754,9 +942,11 @@ impl EnvState {
     /// - Negative edition 的 Joker 不佔槽位，等同於 +1 槽位
     pub fn effective_joker_slot_limit(&self) -> usize {
         let base = self.joker_slot_limit;
-        let voucher_bonus = self.voucher_effects.joker_slot_bonus as usize;
+        let voucher_bonus = self.voucher_effects.joker_slot_bonus;
         let negative_count = self.jokers.iter().filter(|j| j.is_negative).count();
-        base + voucher_bonus + negative_count
+        // HSM-10: 觀測與 SELL 動作頭只有 JOKER_SLOTS 個槽位，超出者對 agent 不可見也無法賣出 → 硬上限
+        // 形式驗證：game::rules::proofs::k3_joker_slots_bounded（原 `as usize` 對負 bonus 會 wrap）
+        crate::game::rules::clamp_joker_slots(base, voucher_bonus, negative_count)
     }
 
     /// 計算有效手牌大小
@@ -776,27 +966,51 @@ impl EnvState {
             if !joker.enabled {
                 continue;
             }
-            match joker.id {
-                JokerId::Juggler => modifier += 1,
-                JokerId::Troubadour => modifier += 2,
-                JokerId::Stuntman => modifier -= 2,
-                JokerId::TurtleBean => modifier += joker.get_turtle_hand_mod(),
-                _ => {}
-            }
+            let delta = match joker.id {
+                JokerId::Juggler => 1,
+                JokerId::Troubadour => 2,
+                JokerId::Stuntman => -2,
+                JokerId::TurtleBean => joker.get_turtle_hand_mod(),
+                _ => 0,
+            };
+            modifier = modifier.saturating_add(delta);
         }
 
         // Boss Blind 效果
         if self.boss_blind == Some(BossBlind::TheManacle) {
-            modifier -= 1;
+            modifier = modifier.saturating_sub(1);
         }
 
         // Spectral 永久效果 (Ouija, Ectoplasm)
-        modifier += self.hand_size_modifier;
+        modifier = modifier.saturating_add(self.hand_size_modifier);
 
         // Purple Stake 及以上: -1 手牌大小
-        modifier += self.stake.hand_size_modifier();
+        modifier = modifier.saturating_add(self.stake.hand_size_modifier());
 
-        (base + modifier).max(1) as usize
+        // HSM-10: 觀測與選牌動作頭只有 HAND_SIZE 個位置，超出的手牌不可見也無法選取 → 硬上限
+        // 形式驗證：game::rules::proofs::k2_hand_size_bounded
+        crate::game::rules::clamp_hand_size(base, modifier)
+    }
+
+    /// HSM-10: 強制可觀測容量不變式（手牌 ≤ HAND_SIZE、Joker ≤ JOKER_SLOTS、消耗品 ≤ 容量）
+    /// 超出的手牌放回牌庫頂（下次優先抽到），不會遺失
+    pub fn enforce_observable_capacity(&mut self) {
+        while self.hand.len() > HAND_SIZE {
+            if let Some(card) = self.hand.pop() {
+                self.deck.push(card);
+                self.capacity_clamps += 1;
+            }
+        }
+        if self.jokers.len() > JOKER_SLOTS {
+            self.jokers.truncate(JOKER_SLOTS);
+            self.capacity_clamps += 1;
+        }
+        let cap = self.consumables.capacity.min(crate::game::CONSUMABLE_SLOT_COUNT);
+        if self.consumables.items.len() > cap {
+            self.consumables.items.truncate(cap);
+            self.capacity_clamps += 1;
+        }
+        self.sanitize_selection_mask();
     }
 
     // =========================================================================
@@ -1052,5 +1266,33 @@ impl EnvState {
     /// 檢查是否負擔得起指定費用（考慮 CreditCard 負債）
     pub fn can_afford(&self, cost: i64) -> bool {
         cost <= self.money + self.debt_limit()
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_zero_seed_uses_entropy() {
+        let mut s1 = EnvState::new(0);
+        let mut s2 = EnvState::new(0);
+        s1.deal();
+        s2.deal();
+        let h1: Vec<(u8, u8)> = s1.hand.iter().map(|c| (c.rank, c.suit)).collect();
+        let h2: Vec<(u8, u8)> = s2.hand.iter().map(|c| (c.rank, c.suit)).collect();
+        assert_ne!(h1, h2, "seed=0 should randomize deals across episodes");
+    }
+
+    #[test]
+    fn test_nonzero_seed_is_deterministic() {
+        let mut s1 = EnvState::new(42);
+        let mut s2 = EnvState::new(42);
+        s1.deal();
+        s2.deal();
+        let h1: Vec<(u8, u8)> = s1.hand.iter().map(|c| (c.rank, c.suit)).collect();
+        let h2: Vec<(u8, u8)> = s2.hand.iter().map(|c| (c.rank, c.suit)).collect();
+        assert_eq!(h1, h2, "non-zero seed must remain deterministic");
     }
 }

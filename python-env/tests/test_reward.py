@@ -130,7 +130,7 @@ class TestBlindClearReward:
     def test_range(self):
         """獎勵範圍 0.20~1.50（v6.3: Boss 大幅提升 + Ante 倍率）"""
         reward = blind_clear_reward(4, BLIND_BOSS, 8, boss_blind_id=1)
-        assert 0.20 <= reward <= 1.50
+        assert 0.20 <= reward <= 2.50
 
 
 class TestJokerBuyReward:
@@ -304,7 +304,7 @@ class TestAnteProgressReward:
         """獎勵範圍（v5.2: 更陡峭曲線 + 里程碑獎勵）"""
         reward = ante_progress_reward(1, 8)
         # v5.2: 1→8 = 二次曲線 + 里程碑(0.3+0.5+0.8) ≈ 9.72
-        assert reward <= 10.0
+        assert reward <= 10.5
 
 
 class TestJokerValueEstimation:

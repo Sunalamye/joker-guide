@@ -35,9 +35,18 @@ pub struct CardScoreResult {
     pub joker_xmult_contrib: f32,   // Joker x_mult 正規化值 [0, 1]
 }
 
-/// 計算出牌分數（考慮 Boss Blind debuff、卡片增強和牌型等級）
-pub fn calculate_play_score(
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ExtendedScoreEnv {
+    pub money_held: i64,
+    pub deck_size: i32,
+    pub stone_cards_in_deck: i32,
+    pub boss_ability_triggered: bool,
+}
+
+/// 計算出牌分數（完整上下文版本）
+pub fn calculate_play_score_ext(
     selected: &[Card],
+    held_hand: &[Card],
     jokers: &[JokerSlot],
     boss_blind: Option<BossBlind>,
     discards_remaining: i32,
@@ -52,6 +61,7 @@ pub fn calculate_play_score(
     uses_plasma_scoring: bool,
     observatory_x_mult: f32,
     planet_used_hand_types: u16,
+    ext: ExtendedScoreEnv,
     rng: &mut StdRng,
 ) -> CardScoreResult {
     // 從 Joker 構建規則（FourFingers, Shortcut, Splash, Smeared 等）
@@ -62,8 +72,8 @@ pub fn calculate_play_score(
     let hand_type_idx = hand_score.id.to_index();
     let (level_chips, level_mult) = hand_levels.bonus(hand_type_idx);
 
-    // 創建計分上下文
-    let mut ctx = ScoringContext::new(selected, hand_score.id);
+    // 創建計分上下文（傳入留在手上的 held_hand 供 Baron / ShootTheMoon / RaisedFist / Steel 使用）
+    let mut ctx = ScoringContext::with_hand(selected, held_hand, hand_score.id);
     ctx.discards_remaining = discards_remaining;
     ctx.joker_count = jokers.len();
     ctx.joker_slot_limit = joker_slot_limit;
@@ -77,6 +87,10 @@ pub fn calculate_play_score(
     ctx.enhanced_cards_in_deck = enhanced_cards_in_deck;
     // Mime: 手中持有牌能力重觸發
     ctx.has_mime = jokers.iter().any(|j| j.enabled && j.id == JokerId::Mime);
+    ctx.money_held = ext.money_held;
+    ctx.deck_size = ext.deck_size;
+    ctx.stone_cards_in_deck = ext.stone_cards_in_deck;
+    ctx.boss_ability_triggered = ext.boss_ability_triggered;
 
     // 生成隨機值給需要隨機效果的 Joker（如 Misprint）
     let rng_values: Vec<u8> = (0..jokers.len()).map(|_| rng.gen()).collect();
@@ -171,6 +185,17 @@ pub fn calculate_play_score(
         }
     }
 
+    // 手中持有的 Steel 卡：每張給予 X1.5 Mult（Red Seal 與 Mime 各額外觸發一次）
+    let has_mime = ctx.has_mime;
+    for held in held_hand {
+        if !held.face_down && held.enhancement == Enhancement::Steel {
+            let triggers = 1 + usize::from(held.seal == Seal::Red) + usize::from(has_mime);
+            for _ in 0..triggers {
+                x_mult *= 1.5;
+            }
+        }
+    }
+
     // TheFlint: 基礎 chips 和 mult 減半
     if boss_blind == Some(BossBlind::TheFlint) {
         total_chips = (total_chips + 1) / 2;
@@ -230,6 +255,99 @@ pub fn calculate_play_score(
         joker_mult_contrib,
         joker_xmult_contrib,
     }
+}
+
+pub fn calculate_play_score_with_held(
+    selected: &[Card],
+    held_hand: &[Card],
+    jokers: &[JokerSlot],
+    boss_blind: Option<BossBlind>,
+    discards_remaining: i32,
+    rerolls_this_run: i32,
+    blinds_skipped: i32,
+    joker_slot_limit: usize,
+    enhanced_cards_in_deck: i32,
+    is_first_hand: bool,
+    is_final_hand: bool,
+    selzer_charges: i32,
+    hand_levels: &HandLevels,
+    uses_plasma_scoring: bool,
+    observatory_x_mult: f32,
+    planet_used_hand_types: u16,
+    rng: &mut StdRng,
+) -> CardScoreResult {
+    calculate_play_score_ext(
+        selected,
+        held_hand,
+        jokers,
+        boss_blind,
+        discards_remaining,
+        rerolls_this_run,
+        blinds_skipped,
+        joker_slot_limit,
+        enhanced_cards_in_deck,
+        is_first_hand,
+        is_final_hand,
+        selzer_charges,
+        hand_levels,
+        uses_plasma_scoring,
+        observatory_x_mult,
+        planet_used_hand_types,
+        ExtendedScoreEnv {
+            deck_size: 52,
+            ..Default::default()
+        },
+        rng,
+    )
+}
+
+pub fn calculate_play_score(
+    selected: &[Card],
+    jokers: &[JokerSlot],
+    boss_blind: Option<BossBlind>,
+    discards_remaining: i32,
+    rerolls_this_run: i32,
+    blinds_skipped: i32,
+    joker_slot_limit: usize,
+    enhanced_cards_in_deck: i32,
+    is_first_hand: bool,
+    is_final_hand: bool,
+    selzer_charges: i32,
+    hand_levels: &HandLevels,
+    uses_plasma_scoring: bool,
+    observatory_x_mult: f32,
+    planet_used_hand_types: u16,
+    rng: &mut StdRng,
+) -> CardScoreResult {
+    calculate_play_score_with_held(
+        selected,
+        &[],
+        jokers,
+        boss_blind,
+        discards_remaining,
+        rerolls_this_run,
+        blinds_skipped,
+        joker_slot_limit,
+        enhanced_cards_in_deck,
+        is_first_hand,
+        is_final_hand,
+        selzer_charges,
+        hand_levels,
+        uses_plasma_scoring,
+        observatory_x_mult,
+        planet_used_hand_types,
+        rng,
+    )
+}
+
+pub fn build_held_hand(hand: &[Card], mask: u32) -> Vec<Card> {
+    let mut held = Vec::new();
+    for (idx, card) in hand.iter().enumerate() {
+        if ((mask >> idx) & 1) == 0 {
+            held.push(*card);
+        }
+    }
+    held
 }
 
 // ============================================================================

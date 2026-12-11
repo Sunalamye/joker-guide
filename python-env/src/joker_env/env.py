@@ -28,6 +28,24 @@ SHOP_PACK_COUNT = 2
 
 # Observation 常量
 SCALAR_COUNT = 32  # 標量特徵數（需與 Rust 端一致）
+
+# HSM-13: 與 rust-engine/src/game/constants.rs MAX_STEPS 一致。
+# 步數上限結束的局是「時間截斷」而非「輸」：不給失敗懲罰，並以 truncated 回報讓 PPO bootstrap value。
+MAX_EPISODE_STEPS = 1500
+GAME_END_LOSE_CODE = 2
+
+
+def apply_step_limit_truncation(info: Dict[str, Any], done: bool) -> bool:
+    """若本局因 MAX_STEPS 結束，將 info 改寫為非終局並回傳 True（truncated）。"""
+    if (
+        done
+        and int(info.get("game_end", 0)) == GAME_END_LOSE_CODE
+        and int(info.get("episode_step", 0)) >= MAX_EPISODE_STEPS
+    ):
+        info["game_end"] = 0
+        info["step_limit_truncated"] = True
+        return True
+    return False
 SELECTION_FEATURES = HAND_SIZE
 CARD_BASE_FEATURES = 17  # 13 rank + 4 suit
 CARD_ENHANCE_FEATURES = 4  # enhancement, seal, edition, face_down
@@ -36,14 +54,14 @@ HAND_FEATURES = HAND_SIZE * CARD_FEATURES
 HAND_TYPE_COUNT = 13  # 含進階牌型: FiveKind, FlushHouse, FlushFive
 DECK_FEATURES = 52
 
-# Joker 特徵: id (150 one-hot) + enabled (1) + eternal (1) + negative (1) = 153 per joker
-JOKER_ID_SIZE = 150
-JOKER_SINGLE_FEATURES = JOKER_ID_SIZE + 3  # 153
-JOKER_FEATURES = JOKER_SLOTS * JOKER_SINGLE_FEATURES  # 765
+# Joker 特徵: id (164 one-hot) + enabled (1) + eternal (1) + negative (1) = 167 per joker
+JOKER_ID_SIZE = 164
+JOKER_SINGLE_FEATURES = JOKER_ID_SIZE + 3  # 167
+JOKER_FEATURES = JOKER_SLOTS * JOKER_SINGLE_FEATURES  # 835
 
-# Shop: id (150 one-hot) + cost (1) = 151 per item
-SHOP_SINGLE_FEATURES = JOKER_ID_SIZE + 1  # 151
-SHOP_FEATURES = SHOP_JOKER_COUNT * SHOP_SINGLE_FEATURES  # 302
+# Shop: id (164 one-hot) + cost (1) = 165 per item
+SHOP_SINGLE_FEATURES = JOKER_ID_SIZE + 1  # 165
+SHOP_FEATURES = SHOP_JOKER_COUNT * SHOP_SINGLE_FEATURES  # 330
 
 # 新增觀察空間
 BOSS_BLIND_COUNT = 27
@@ -517,6 +535,19 @@ class AggregatedMetrics:
         }
 
 
+def _resolve_reset_seed(
+    rng: Optional[np.random.Generator], seed: Optional[int]
+) -> Tuple[Optional[np.random.Generator], int]:
+    """解析 reset seed：未指定時回傳 0 交由 Rust 使用 OS entropy；指定非零 seed 時產生可重現序列。"""
+    if seed is not None:
+        if seed == 0:
+            return None, 0
+        rng = np.random.default_rng(seed)
+    if rng is not None:
+        return rng, int(rng.integers(1, (1 << 63) - 1))
+    return None, 0
+
+
 class JokerGymEnv(gym.Env):
     """簡化的 Gym 環境，使用扁平化 observation，支援詳細 metrics 追蹤
 
@@ -538,6 +569,7 @@ class JokerGymEnv(gym.Env):
         self.action_space = spaces.MultiDiscrete(ACTION_PARAM_SIZES)
         self._last_done = False
         self._last_obs = None
+        self._rng: Optional[np.random.Generator] = None
 
         # 獎勵計算器（Python 端計算獎勵）
         self._reward_calculator = RewardCalculator()
@@ -556,11 +588,17 @@ class JokerGymEnv(gym.Env):
     def reset(
         self, *, seed: int | None = None, options: Dict[str, Any] | None = None
     ) -> Tuple[np.ndarray, Dict[str, Any]]:
-        # 如果有上一局的 metrics，聚合它
-        if self._episode_metrics is not None and self._track_metrics:
+        # 若上一局在未 terminated 狀態下被外部提前 reset（且有實際步數），才補聚合，避免重複計算
+        if (
+            self._episode_metrics is not None
+            and self._track_metrics
+            and not getattr(self, "_episode_aggregated", False)
+            and self._episode_metrics.total_steps > 0
+        ):
             self._aggregated_metrics.update(self._episode_metrics)
 
-        response = self._client.reset(seed or 0)
+        self._rng, effective_seed = _resolve_reset_seed(self._rng, seed)
+        response = self._client.reset(effective_seed)
         observation = _tensor_to_numpy(response.observation.features)
         action_mask = _tensor_to_numpy(response.observation.action_mask) if response.observation else None
         info = _info_to_dict(response.info)
@@ -576,6 +614,7 @@ class JokerGymEnv(gym.Env):
         # 開始新的 episode metrics
         if self._track_metrics:
             self._episode_metrics = EpisodeMetrics()
+            self._episode_aggregated = False
 
         return observation, info
 
@@ -593,12 +632,14 @@ class JokerGymEnv(gym.Env):
         action_mask = _tensor_to_numpy(response.observation.action_mask) if response.observation else None
         info = _info_to_dict(response.info)
         terminated = response.done
-        truncated = False
+        truncated = apply_step_limit_truncation(info, terminated)
+        if truncated:
+            terminated = False
 
         # Python 端計算獎勵
         reward = self._reward_calculator.calculate(info)
 
-        self._last_done = terminated
+        self._last_done = terminated or truncated
         self._last_obs = observation
         self._last_action_mask = _normalize_action_mask(action_mask)
         self._last_action_type = action_type
@@ -607,14 +648,16 @@ class JokerGymEnv(gym.Env):
         if self._track_metrics and self._episode_metrics is not None:
             scalars = observation[:SCALAR_COUNT]
             self._episode_metrics.update_from_step(
-                info, scalars, action_type, reward, terminated
+                info, scalars, action_type, reward, terminated or truncated
             )
 
-            # 如果 episode 結束，將詳細 metrics 加入 info
-            if terminated:
+            # HSM-8: episode 結束當下立即更新聚合統計，消除落後 1 局的錯位
+            if terminated or truncated:
+                if not getattr(self, "_episode_aggregated", False):
+                    self._aggregated_metrics.update(self._episode_metrics)
+                    self._episode_aggregated = True
                 episode_info = self._episode_metrics.to_dict()
                 info.update(episode_info)
-                # 也加入聚合統計
                 agg_info = self._aggregated_metrics.to_dict()
                 info.update(agg_info)
 
@@ -720,6 +763,7 @@ class JokerGymDictEnv(gym.Env):
         )
         self._last_done = False
         self._last_obs = None
+        self._rng: Optional[np.random.Generator] = None
 
         # 獎勵計算器（Python 端計算獎勵）
         self._reward_calculator = RewardCalculator()
@@ -738,11 +782,17 @@ class JokerGymDictEnv(gym.Env):
     def reset(
         self, *, seed: int | None = None, options: Dict[str, Any] | None = None
     ) -> Tuple[Dict[str, np.ndarray], Dict[str, Any]]:
-        # 如果有上一局的 metrics，聚合它
-        if self._episode_metrics is not None and self._track_metrics:
+        # 若上一局在未 terminated 狀態下被外部提前 reset（且有實際步數），才補聚合，避免重複計算
+        if (
+            self._episode_metrics is not None
+            and self._track_metrics
+            and not getattr(self, "_episode_aggregated", False)
+            and self._episode_metrics.total_steps > 0
+        ):
             self._aggregated_metrics.update(self._episode_metrics)
 
-        response = self._client.reset(seed or 0)
+        self._rng, effective_seed = _resolve_reset_seed(self._rng, seed)
+        response = self._client.reset(effective_seed)
         flat = _tensor_to_numpy(response.observation.features)
         action_mask = _tensor_to_numpy(response.observation.action_mask) if response.observation else None
         observation = _split_observation(flat)
@@ -759,6 +809,7 @@ class JokerGymDictEnv(gym.Env):
         # 開始新的 episode metrics
         if self._track_metrics:
             self._episode_metrics = EpisodeMetrics()
+            self._episode_aggregated = False
 
         return observation, info
 
@@ -777,12 +828,14 @@ class JokerGymDictEnv(gym.Env):
         observation = _split_observation(flat)
         info = _info_to_dict(response.info)
         terminated = response.done
-        truncated = False
+        truncated = apply_step_limit_truncation(info, terminated)
+        if truncated:
+            terminated = False
 
         # Python 端計算獎勵
         reward = self._reward_calculator.calculate(info)
 
-        self._last_done = terminated
+        self._last_done = terminated or truncated
         self._last_obs = flat
         self._last_action_mask = _normalize_action_mask(action_mask)
         self._last_action_type = action_type
@@ -791,14 +844,16 @@ class JokerGymDictEnv(gym.Env):
         if self._track_metrics and self._episode_metrics is not None:
             scalars = observation["scalars"]
             self._episode_metrics.update_from_step(
-                info, scalars, action_type, reward, terminated
+                info, scalars, action_type, reward, terminated or truncated
             )
 
-            # 如果 episode 結束，將詳細 metrics 加入 info
-            if terminated:
+            # HSM-8: episode 結束當下立即更新聚合統計，消除落後 1 局的錯位
+            if terminated or truncated:
+                if not getattr(self, "_episode_aggregated", False):
+                    self._aggregated_metrics.update(self._episode_metrics)
+                    self._episode_aggregated = True
                 episode_info = self._episode_metrics.to_dict()
                 info.update(episode_info)
-                # 也加入聚合統計
                 agg_info = self._aggregated_metrics.to_dict()
                 info.update(agg_info)
 

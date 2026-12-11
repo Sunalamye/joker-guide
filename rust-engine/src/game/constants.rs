@@ -13,7 +13,7 @@ pub const STARTING_MONEY: i64 = 4; // 起始金幣
 pub const INTEREST_RATE: f32 = 0.1; // 利息率
 pub const MAX_INTEREST: i64 = 5; // 最大利息
 pub const SHOP_JOKER_COUNT: usize = 2; // 商店 Joker 數量
-pub const MAX_STEPS: i32 = 200; // 最大步數
+pub const MAX_STEPS: i32 = 1500; // HSM-13: 600 步會在 8 Ante 完整流程（含商店/棄牌探索）前就強制判輸；Python 端視為 truncation
 
 // ============================================================================
 // Observation 常量
@@ -28,8 +28,8 @@ pub const HAND_FEATURES: usize = HAND_SIZE * CARD_FEATURES;
 pub const HAND_TYPE_COUNT: usize = 13; // 含進階牌型: FiveKind, FlushHouse, FlushFive
 pub const DECK_FEATURES: usize = 52;
 
-// Joker 特徵: id (150) + enabled (1) + eternal (1) + negative (1) = 153 per joker
-pub const JOKER_ID_SIZE: usize = 150;
+// Joker 特徵: id (164) + enabled (1) + eternal (1) + negative (1) = 167 per joker
+pub const JOKER_ID_SIZE: usize = super::joker::JOKER_COUNT;
 pub const JOKER_SINGLE_FEATURES: usize = JOKER_ID_SIZE + 3;
 pub const JOKER_FEATURES: usize = JOKER_SLOTS * JOKER_SINGLE_FEATURES;
 

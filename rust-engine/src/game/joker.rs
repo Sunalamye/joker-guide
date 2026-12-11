@@ -577,11 +577,12 @@ impl JokerSlot {
             // 根據 Joker 類型初始化統一狀態
             state: match id {
                 // X Mult Accumulators (起始 X1.0)
-                JokerId::Vampire | JokerId::Canio | JokerId::Lucky_Cat |
+                JokerId::Vampire | JokerId::Canio | JokerId::Caino | JokerId::Lucky_Cat |
                 JokerId::Hologram | JokerId::Constellation |
                 JokerId::Yorick | JokerId::GlassJoker | JokerId::Hit_The_Road |
                 JokerId::Campfire | JokerId::Wee | JokerId::Merry |
-                JokerId::GreenJoker | JokerId::RideTheBus => JokerState::Accumulator {
+                JokerId::GreenJoker | JokerId::RideTheBus |
+                JokerId::Ceremonial | JokerId::RedCard | JokerId::Flash => JokerState::Accumulator {
                     chips: 0,
                     mult: 0,
                     x_mult: 1.0,
@@ -627,6 +628,11 @@ impl JokerSlot {
                 JokerId::Obelisk => JokerState::Counter {
                     current: 0,     // 連續非最常打牌型次數
                     threshold: 0,   // 不使用閾值
+                    bonus_mult: 1.0,
+                },
+                JokerId::LoyaltyCard => JokerState::Counter {
+                    current: 0,
+                    threshold: 6,
                     bonus_mult: 1.0,
                 },
                 JokerId::Selzer => JokerState::Counter {
@@ -707,6 +713,8 @@ impl JokerSlot {
     pub fn update_canio_on_face_destroyed(&mut self, face_cards_destroyed: i32) {
         if self.id == JokerId::Canio {
             self.state.add_x_mult(face_cards_destroyed as f32);
+        } else if self.id == JokerId::Caino {
+            self.state.add_x_mult(face_cards_destroyed as f32 * 0.1);
         }
     }
 
