@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0f2e1759513df45c18ce2f7629cc49157b2ec9f7fd5b8363d9c4b348f680ccec # shrinks to seed = 12055939273802100022, explore = 0.9628002462434931, stop = 7, choice = 30957600
+cc 114247ee31707d30da09d86ba40cc29dff573a1f333c67484cd953728c7a7057 # shrinks to s = EnvState { stage: Shop, ante: 1, blind_type: Some(Small), boss_blind: None, upcoming_boss: Some(TheNeedle), money: -4, plays_left: 0, discards_left: 2, score: 471, hand: [], selected_mask: 0, deck_len: 52, jokers: [CreditCard], consumables: [], episode_step: 14 }
