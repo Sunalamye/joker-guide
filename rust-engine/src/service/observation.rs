@@ -112,7 +112,7 @@ pub fn observation_from_state(state: &EnvState) -> Tensor {
                 data.push(if i == joker_idx { 1.0 } else { 0.0 });
             }
             // Enabled flag
-            data.push(if joker.enabled { 1.0 } else { 0.0 });
+            data.push(if joker.is_active() { 1.0 } else { 0.0 });
             // Eternal flag
             data.push(if joker.is_eternal { 1.0 } else { 0.0 });
             // Negative flag
@@ -557,7 +557,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     for slot in 0..JOKER_SLOTS {
         if let Some(j) = state.jokers.get(slot) {
             out[o] = id_or_zero(j.id.to_index(), JOKER_ID_SIZE);
-            out[o + 1] = if j.enabled { 1.0 } else { 0.0 };
+            out[o + 1] = if j.is_active() { 1.0 } else { 0.0 };
             out[o + 2] = if j.is_eternal { 1.0 } else { 0.0 };
             out[o + 3] = if j.is_negative { 1.0 } else { 0.0 };
         } else {

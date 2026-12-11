@@ -30,18 +30,18 @@ pub static STAKE_DEFS: [StakeDef; 8] = [
     StakeDef { name: "White Stake", score_multiplier: 1.0, discard_modifier: 0, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: true, booster_cost_modifier: 0, has_eternal_jokers: false, has_perishable_jokers: false },
     // 1: Red - Small Blind 無獎勵
     StakeDef { name: "Red Stake", score_multiplier: 1.0, discard_modifier: 0, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: false, has_perishable_jokers: false },
-    // 2: Green - 基礎分數 +25%
-    StakeDef { name: "Green Stake", score_multiplier: 1.25, discard_modifier: 0, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: false, has_perishable_jokers: false },
+    // 2: Green - 每個 Ante 的分數需求加速（blinds::ante_base_chips 的 Green 表）
+    StakeDef { name: "Green Stake", score_multiplier: 1.0, discard_modifier: 0, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: false, has_perishable_jokers: false },
     // 3: Black - 永恆 Joker
-    StakeDef { name: "Black Stake", score_multiplier: 1.25, discard_modifier: 0, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: false },
+    StakeDef { name: "Black Stake", score_multiplier: 1.0, discard_modifier: 0, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: false },
     // 4: Blue - -1 棄牌
-    StakeDef { name: "Blue Stake", score_multiplier: 1.25, discard_modifier: -1, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: false },
-    // 5: Purple - -1 手牌大小
-    StakeDef { name: "Purple Stake", score_multiplier: 1.25, discard_modifier: -1, hand_modifier: 0, hand_size_modifier: -1, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: false },
-    // 6: Orange - 補充包 +$1, 易腐 Joker
-    StakeDef { name: "Orange Stake", score_multiplier: 1.25, discard_modifier: -1, hand_modifier: 0, hand_size_modifier: -1, small_blind_gives_reward: false, booster_cost_modifier: 1, has_eternal_jokers: true, has_perishable_jokers: true },
-    // 7: Gold - -1 出牌
-    StakeDef { name: "Gold Stake", score_multiplier: 1.25, discard_modifier: -1, hand_modifier: -1, hand_size_modifier: -1, small_blind_gives_reward: false, booster_cost_modifier: 1, has_eternal_jokers: true, has_perishable_jokers: true },
+    StakeDef { name: "Blue Stake", score_multiplier: 1.0, discard_modifier: -1, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: false },
+    // 5: Purple - 分數需求再加速（Purple 表）；舊版的「-1 手牌大小」是自創的
+    StakeDef { name: "Purple Stake", score_multiplier: 1.0, discard_modifier: -1, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: false },
+    // 6: Orange - 商店可出現 Perishable Joker（舊版的「補充包 +$1」是自創的）
+    StakeDef { name: "Orange Stake", score_multiplier: 1.0, discard_modifier: -1, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: true },
+    // 7: Gold - 商店可出現 Rental Joker（舊版的「-1 出牌」是自創的）
+    StakeDef { name: "Gold Stake", score_multiplier: 1.0, discard_modifier: -1, hand_modifier: 0, hand_size_modifier: 0, small_blind_gives_reward: false, booster_cost_modifier: 0, has_eternal_jokers: true, has_perishable_jokers: true },
 ];
 
 /// Stake 難度等級
@@ -78,9 +78,25 @@ impl Stake {
         STAKE_DEFS[self.to_index()].name
     }
 
-    /// 分數倍數（Green Stake +25%）
+    /// 分數倍數：遊戲沒有這種倍數（Green / Purple 是換一張更陡的表，見 ante_scaling），永遠 1.0
     pub fn score_multiplier(&self) -> f32 {
         STAKE_DEFS[self.to_index()].score_multiplier
+    }
+
+    /// Ante 分數表：0 = White/Red，1 = Green 起，2 = Purple 起（blinds::ante_base_chips）
+    pub fn ante_scaling(&self) -> u8 {
+        if self.to_index() >= Stake::Purple.to_index() {
+            2
+        } else if self.to_index() >= Stake::Green.to_index() {
+            1
+        } else {
+            0
+        }
+    }
+
+    /// Gold Stake：商店可出現 Rental Joker
+    pub fn has_rental_jokers(&self) -> bool {
+        self.to_index() >= Stake::Gold.to_index()
     }
 
     /// 棄牌修正（Blue Stake 及以上 -1）
@@ -186,18 +202,22 @@ mod tests {
 
     #[test]
     fn test_green_stake_score_multiplier() {
+        // 遊戲：Green 換一張更陡的 Ante 表（ante_scaling），不是乘 1.25
         let config = StakeConfig::from_stake(Stake::Green);
-        assert_eq!(config.score_multiplier, 1.25);
+        assert_eq!(config.score_multiplier, 1.0);
+        assert_eq!(Stake::Green.ante_scaling(), 1);
     }
 
     #[test]
     fn test_gold_stake_all_penalties() {
+        // 遊戲的 Gold Stake = 前面全部 + Rental Joker；沒有 -1 出牌 / -1 手牌大小
         let config = StakeConfig::from_stake(Stake::Gold);
-        assert_eq!(config.score_multiplier, 1.25);
+        assert_eq!(config.score_multiplier, 1.0);
         assert_eq!(config.discard_modifier, -1);
-        assert_eq!(config.hand_modifier, -1);
-        assert_eq!(config.hand_size_modifier, -1);
+        assert_eq!(config.hand_modifier, 0);
+        assert_eq!(config.hand_size_modifier, 0);
         assert!(config.has_eternal_jokers);
+        assert!(Stake::Gold.has_rental_jokers());
     }
 
     #[test]

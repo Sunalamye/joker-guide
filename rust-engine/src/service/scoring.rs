@@ -96,7 +96,7 @@ pub fn calculate_play_score_ext(
     // 牌組中增強牌數量 (DriversLicense)
     ctx.enhanced_cards_in_deck = enhanced_cards_in_deck;
     // Mime: 手中持有牌能力重觸發
-    ctx.has_mime = jokers.iter().any(|j| j.enabled && j.id == JokerId::Mime);
+    ctx.has_mime = jokers.iter().any(|j| j.is_active() && j.id == JokerId::Mime);
     ctx.money_held = ext.money_held;
     ctx.deck_size = ext.deck_size;
     ctx.stone_cards_in_deck = ext.stone_cards_in_deck;

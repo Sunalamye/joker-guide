@@ -228,14 +228,15 @@ impl JokerId {
     ///
     /// 從 JOKER_DEFINITIONS 靜態表查詢，集中管理所有 Joker 的成本數據。
     pub fn base_cost(&self) -> i64 {
-        get_joker_def(*self as usize).cost
+        // 官方 Joker 用遊戲的基礎價格（data/joker-meta.json）；自創牌 / 保留位沿用舊定義
+        super::joker_rarity::official_cost(*self).unwrap_or_else(|| get_joker_def(*self as usize).cost)
     }
 
     /// 獲取稀有度 (1=Common, 2=Uncommon, 3=Rare, 4=Legendary)
     ///
     /// 從 JOKER_DEFINITIONS 靜態表查詢，集中管理所有 Joker 的稀有度數據。
     pub fn rarity(&self) -> u8 {
-        // 官方 Joker 用遊戲的稀有度（data/joker-rarity.json）；自創牌 / 保留位沿用舊定義
+        // 官方 Joker 用遊戲的稀有度（data/joker-meta.json）；自創牌 / 保留位沿用舊定義
         super::joker_rarity::official_rarity(*self).unwrap_or_else(|| get_joker_def(*self as usize).rarity as u8)
     }
 
@@ -561,6 +562,8 @@ impl<'a> ScoringContext<'a> {
 pub struct JokerSlot {
     pub id: JokerId,
     pub enabled: bool,
+    /// 被停用（Perishable 到期、Crimson Heart、Verdant Leaf…）：留在槽位、可賣，但效果不觸發。`enabled = false` 才是被摧毀
+    pub debuffed: bool,
     pub sell_value: i64,
     pub counter: i32,
     pub is_eternal: bool,
@@ -580,10 +583,19 @@ pub struct JokerSlot {
 }
 
 impl JokerSlot {
+    /// 效果會觸發：沒被摧毀、也沒被停用
+    #[inline]
+    pub fn is_active(&self) -> bool {
+        self.enabled && !self.debuffed
+    }
+}
+
+impl JokerSlot {
     pub fn new(id: JokerId) -> Self {
         Self {
             id,
             enabled: true,
+            debuffed: false,
             sell_value: id.base_cost() / 2,
             counter: 0,
             is_eternal: false,
@@ -1032,7 +1044,7 @@ pub fn compute_joker_bonus(
     let enabled_jokers: Vec<(usize, &JokerSlot)> = jokers
         .iter()
         .enumerate()
-        .filter(|(_, j)| j.enabled)
+        .filter(|(_, j)| j.is_active())
         .collect();
 
     for (idx_in_enabled, &(original_idx, joker)) in enabled_jokers.iter().enumerate() {
@@ -1067,7 +1079,7 @@ pub fn compute_joker_bonus(
 /// 找到 Blueprint 複製的目標（右邊第一個非複製類 Joker）
 fn find_copy_target_right(jokers: &[JokerSlot], start_idx: usize) -> Option<&JokerSlot> {
     for joker in jokers.iter().skip(start_idx + 1) {
-        if joker.enabled && !is_copy_joker(joker.id) {
+        if joker.is_active() && !is_copy_joker(joker.id) {
             return Some(joker);
         }
     }
@@ -1077,7 +1089,7 @@ fn find_copy_target_right(jokers: &[JokerSlot], start_idx: usize) -> Option<&Jok
 /// 找到 Brainstorm 複製的目標（最左邊第一個非複製類 Joker）
 fn find_copy_target_leftmost(jokers: &[JokerSlot]) -> Option<&JokerSlot> {
     for joker in jokers.iter() {
-        if joker.enabled && !is_copy_joker(joker.id) {
+        if joker.is_active() && !is_copy_joker(joker.id) {
             return Some(joker);
         }
     }
@@ -1157,7 +1169,7 @@ pub fn compute_joker_bonus_v2(
     let enabled_jokers: Vec<(usize, &JokerSlot)> = jokers
         .iter()
         .enumerate()
-        .filter(|(_, j)| j.enabled)
+        .filter(|(_, j)| j.is_active())
         .collect();
 
     for (idx_in_enabled, &(original_idx, joker)) in enabled_jokers.iter().enumerate() {
@@ -1225,7 +1237,7 @@ pub fn trigger_joker_slot_events(
     let enabled_indices: Vec<(usize, usize)> = jokers
         .iter()
         .enumerate()
-        .filter(|(_, j)| j.enabled)
+        .filter(|(_, j)| j.is_active())
         .map(|(slot_idx, j)| (slot_idx, j.id.to_index()))
         .collect();
 
@@ -1673,7 +1685,7 @@ mod tests {
 
     #[test]
     fn test_special_joker_rarity() {
-        // 遊戲的稀有度（data/joker-rarity.json）
+        // 遊戲的稀有度（data/joker-meta.json）
         assert_eq!(JokerId::MrBones.rarity(), 2); // Uncommon
         assert_eq!(JokerId::Matador.rarity(), 2); // Uncommon
         assert_eq!(JokerId::Luchador.rarity(), 2); // Uncommon

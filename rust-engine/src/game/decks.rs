@@ -291,7 +291,7 @@ fn create_abandoned_deck() -> Vec<Card> {
     deck
 }
 
-/// 創建棋盤牌組（26 黑桃 + 26 紅心）
+/// 創建棋盤牌組（26 黑桃 + 26 紅心）。花色編碼：0 黑桃、1 方塊、2 紅心、3 梅花（舊版誤用 1 = 方塊）
 fn create_checkered_deck() -> Vec<Card> {
     let mut deck = Vec::new();
     // 黑桃 (suit = 0)
@@ -299,10 +299,10 @@ fn create_checkered_deck() -> Vec<Card> {
         deck.push(Card::new(rank, 0));
         deck.push(Card::new(rank, 0));
     }
-    // 紅心 (suit = 1)
+    // 紅心 (suit = 2)
     for rank in 1..=13u8 {
-        deck.push(Card::new(rank, 1));
-        deck.push(Card::new(rank, 1));
+        deck.push(Card::new(rank, 2));
+        deck.push(Card::new(rank, 2));
     }
     deck
 }
@@ -361,7 +361,7 @@ mod tests {
         let deck = create_checkered_deck();
         assert_eq!(deck.len(), 52); // 26 spades + 26 hearts
         let spades = deck.iter().filter(|c| c.suit == 0).count();
-        let hearts = deck.iter().filter(|c| c.suit == 1).count();
+        let hearts = deck.iter().filter(|c| c.suit == 2).count(); // 2 = 紅心
         assert_eq!(spades, 26);
         assert_eq!(hearts, 26);
     }
