@@ -374,7 +374,7 @@ fn l_water_needle_wall_violet_and_disabling() {
     assert_eq!(s.discards_left, 0);
     let s = boss_state(24, BossBlind::TheWater, &[JokerId::Chicot]);
     assert!(s.boss_disabled);
-    assert_eq!(s.discards_left, 3);
+    assert_eq!(s.discards_left, 4); // 預設 Red Deck：3 + 1
 
     let s = boss_state(25, BossBlind::TheNeedle, &[]);
     assert_eq!(s.plays_left, 1);

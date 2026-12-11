@@ -151,9 +151,10 @@ const BOSS_DIFFICULTY: [f64; 28] = [
     0.8, 1.4, 0.9, 1.0, 1.3, 1.1, 1.1, 1.1, 1.1, 1.2, 1.2, 1.1, 1.2, 0.9, 0.85, 0.95, 1.0, 0.95, 1.1, 1.3,
     1.4, 1.1, 1.5, 1.3, 1.1, 1.2, 1.2, 0.9,
 ];
-const TAG_VALUES: [f64; 25] = [
-    0.25, 0.40, 0.52, 0.20, 0.25, 0.35, 0.18, 0.30, 0.15, 0.12, 0.20, 0.15, 0.18, 0.15, 0.20, 0.22, 0.10, 0.15,
-    0.12, 0.06, 0.20, 0.12, 0.10, 0.08, 0.18,
+// 0.3：遊戲的 24 種 Tag（自創的 Celestial Tag 已移除），順序與 TagId::all() 相同
+const TAG_VALUES: [f64; 24] = [
+    0.25, 0.40, 0.52, 0.20, 0.25, 0.35, 0.18, 0.30, 0.15, 0.12, 0.20, 0.15, 0.18, 0.20, 0.22, 0.10, 0.15, 0.12,
+    0.06, 0.20, 0.12, 0.10, 0.08, 0.18,
 ];
 const HAND_TYPE_BONUSES: [f64; 13] = [-0.03, -0.01, 0.02, 0.08, 0.11, 0.13, 0.16, 0.24, 0.30, 0.34, 0.30, 0.34, 0.40];
 
@@ -485,7 +486,7 @@ pub fn skip_blind_reward_v2(blind_type: i64, ante: i64, tag_id: i64, shop_qualit
         8 => 0.4,
         _ => 0.8,
     };
-    let tag_value = if (0..25).contains(&tag_id) { TAG_VALUES[tag_id as usize] } else { avg_tag_value() };
+    let tag_value = if (0..24).contains(&tag_id) { TAG_VALUES[tag_id as usize] } else { avg_tag_value() };
     let reward = (tag_value * context_mult * ante_factor) - dynamic_cost - risk_premium;
     clamp(reward, -0.25, 0.30)
 }

@@ -249,10 +249,15 @@ mod tests {
     /// B6: JokerId 索引雙向一致，越界回傳 None（取代 unsafe transmute）
     #[test]
     fn b6_joker_index_roundtrip() {
+        // 0.3 版移除自創 id 後，引擎 id 有空號（None）；有的都要雙向一致
+        let mut n = 0;
         for i in 0..JOKER_COUNT {
-            let id = JokerId::from_index(i).expect("index in range");
-            assert_eq!(id.to_index(), i);
+            if let Some(id) = JokerId::from_index(i) {
+                assert_eq!(id.to_index(), i);
+                n += 1;
+            }
         }
+        assert_eq!(n, 150);
         for i in JOKER_COUNT..JOKER_COUNT + 64 {
             assert!(JokerId::from_index(i).is_none());
         }

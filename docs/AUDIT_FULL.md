@@ -33,7 +33,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**382 items listed.** OK: 133, WRONG: 193, MISSING: 45, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **230 fixed**, **16 still open**.
+**382 items listed.** OK: 133, WRONG: 193, MISSING: 45, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **231 fixed**, **15 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -77,7 +77,7 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | A | Plasma Deck: blind size | not applied | base blind size ×2 | game 1.0.1o | MISSING | b_required_score_uses_stake_table_and_plasma | #6 |
 | A | Plasma Deck: chips/mult balancing | chips and mult both set to ⌊(chips+mult)/2⌋ at the end | same | game 1.0.1o | OK | a_plasma_deck_balances_chips_and_mult | |
 | A | Erratic Deck | 52 random rank/suit cards | all ranks and suits randomized | wiki Decks | OK | a_deck_compositions | |
-| A | `DeckType::Standard` | default deck for every run | does not exist (the game's default is Red Deck) | game 1.0.1o | INVENTED | | |
+| A | `DeckType::Standard` | default deck for every run | does not exist (the game's default is Red Deck) | game 1.0.1o | INVENTED | test_standard_deck_config | #28 |
 | A | Starting values | $4, 4 hands, 3 discards, hand size 8, 5 joker, 2 consumable slots | same | wiki Decks (implicit), game defaults | OK | a_deck_starting_values | |
 | A | Blind start: hands/discards from deck + stake | deck + stake modifiers | deck + stake modifiers | wiki Decks, Stakes | OK | a_blind_start_hands_and_discards | |
 | A | Stakes stack cumulatively | yes | yes | game 1.0.1o (run start) | OK | a_stake_effects_stack | |
@@ -96,7 +96,7 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | A | Jokers that cannot be Eternal / Perishable | no restriction | 11 jokers cannot be Eternal, 18 cannot be Perishable (per-joker flags) | game 1.0.1o | MISSING | a_sticker_odds_gold_stake | #6 |
 | A | Stickers on Buffoon-pack jokers | never | rolled the same way as shop jokers | game 1.0.1o | MISSING | a_sticker_odds_gold_stake | #6 |
 
-Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
+Open issues for A: #7 (Ghost Deck). #8 (DeckType::Standard) fixed by #28: removed; the default and the name "standard" mean Red Deck.
 
 ## B. Antes and blinds
 
@@ -224,7 +224,7 @@ The game's own hand evaluation was run on 3000 random hands; `game/poker.rs` mat
 
 ## F. Jokers (150)
 
-Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_events.rs`, all values in `JokerSlot.ab` (f64). "Before" verdicts for scoring jokers come from running the pre-audit engine on single-joker hands where its no-joker score was already right; event jokers were compared by reading the old code. The 9 engine-only jokers and 5 placeholders are never offered and are removed with the versioned release (O).
+Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_events.rs`, all values in `JokerSlot.ab` (f64). "Before" verdicts for scoring jokers come from running the pre-audit engine on single-joker hands where its no-joker score was already right; event jokers were compared by reading the old code. The 9 engine-only jokers and 5 placeholders were never offered and are removed from `JokerId` in #28 (engine ids keep their numbers, with gaps).
 
 | area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
 |---|---|---|---|---|---|---|---|
