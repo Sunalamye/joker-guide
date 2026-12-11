@@ -5,7 +5,9 @@ build-backend = "maturin"
 [project]
 name = "joker_core"
 version = "0.1.0"
+description = "In-process batched Balatro-like game engine for RL (unofficial fan project)"
 requires-python = ">=3.10"
+license = "MIT"
 dependencies = ["numpy>=1.26"]
 
 [tool.maturin]
