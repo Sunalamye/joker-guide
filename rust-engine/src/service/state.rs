@@ -5,7 +5,8 @@ use rand::{rngs::StdRng, Rng, SeedableRng};
 
 use crate::game::{
     standard_deck, Ante, BlindType, BossBlind, Card, Consumable, ConsumableSlots, DeckConfig,
-    DeckType, Enhancement, HandLevels, JokerId, JokerSlot, Seal, Shop, Stage, Stake, StakeConfig,
+    DeckType, Enhancement, HandLevels, JokerId, JokerSlot, PlanetId, Seal, Shop, SpectralId, Stage, Stake,
+    StakeConfig, TarotId,
     Tag, TagId, VoucherEffects, VoucherId, DISCARDS_PER_BLIND, HAND_SIZE, INTEREST_RATE,
     JOKER_SLOTS, MAX_INTEREST, PLAYS_PER_BLIND, SHOP_JOKER_COUNT,
     SHOP_PACK_COUNT, STARTING_MONEY,
@@ -166,6 +167,8 @@ pub struct EnvState {
 
     // Spectral 永久效果
     pub hand_size_modifier: i32, // Ouija/Ectoplasm: 永久手牌大小修改
+    /// Ectoplasm 下一次要扣的手牌數（遊戲 ecto_minus：1、2、3…）
+    pub ecto_minus: i32,
 
     // TheFool: 上一張使用的消耗品
     pub last_used_consumable: Option<Consumable>,
@@ -320,6 +323,7 @@ impl EnvState {
             fixed_roll: None,
             gros_michel_extinct: false,
             hand_size_modifier: 0,
+            ecto_minus: 1,
             last_used_consumable: None,
             planet_used_hand_types: 0,
             last_tag_id: -1,
@@ -393,6 +397,7 @@ impl EnvState {
             fixed_roll: None,
             gros_michel_extinct: false,
             hand_size_modifier: 0,
+            ecto_minus: 1,
             last_used_consumable: None,
             planet_used_hand_types: 0,
             last_tag_id: -1,
@@ -795,6 +800,55 @@ impl EnvState {
     /// 持有啟用中的 Showman（Ring_Master）：所有生成 Joker 的地方都允許重複
     pub fn has_showman(&self) -> bool {
         self.jokers.iter().any(|j| j.is_active() && j.id == JokerId::Ring_Master)
+    }
+
+    /// 遊戲 create_card 的消耗品池（get_current_pool）：
+    /// 已持有的不再出現（Showman 例外；`also` 是還存在的其他牌，例如正在使用的那張）；
+    /// Planet X / Ceres / Eris 要先打過對應牌型；Spectral 池不含 Black Hole 與 The Soul；
+    /// 池是空的時候遊戲給 Strength / Pluto / Incantation。
+    pub fn consumable_pool(&self, kind: ConsumableKind, also: &[Consumable]) -> Vec<Consumable> {
+        let showman = self.has_showman();
+        let owned = |c: &Consumable| !showman && (self.consumables.items.contains(c) || also.contains(c));
+        let mut pool: Vec<Consumable> = match kind {
+            ConsumableKind::Tarot => TarotId::all().iter().map(|&t| Consumable::Tarot(t)).collect(),
+            ConsumableKind::Planet => PlanetId::all()
+                .iter()
+                .filter(|p| {
+                    !matches!(p, PlanetId::PlanetX | PlanetId::Ceres | PlanetId::Eris)
+                        || self.hand_type_counts[p.hand_type_index()] > 0
+                })
+                .map(|&p| Consumable::Planet(p))
+                .collect(),
+            ConsumableKind::Spectral => SpectralId::all()
+                .iter()
+                .filter(|s| !matches!(s, SpectralId::BlackHole | SpectralId::TheSoul))
+                .map(|&s| Consumable::Spectral(s))
+                .collect(),
+        };
+        pool.retain(|c| !owned(c));
+        if pool.is_empty() {
+            pool.push(match kind {
+                ConsumableKind::Tarot => Consumable::Tarot(TarotId::Strength),
+                ConsumableKind::Planet => Consumable::Planet(PlanetId::Pluto),
+                ConsumableKind::Spectral => Consumable::Spectral(SpectralId::Incantation),
+            });
+        }
+        pool
+    }
+
+    /// 從消耗品池抽一張（均勻）
+    pub fn roll_consumable(&mut self, kind: ConsumableKind, also: &[Consumable]) -> Consumable {
+        let pool = self.consumable_pool(kind, also);
+        pool[self.rng.gen_range(0..pool.len())]
+    }
+
+    /// 有空位時產生一張消耗品放進消耗品欄；回傳是否放入
+    pub fn create_consumable(&mut self, kind: ConsumableKind, also: &[Consumable]) -> bool {
+        if self.consumables.is_full() {
+            return false;
+        }
+        let c = self.roll_consumable(kind, also);
+        self.consumables.add(c)
     }
 
     /// 隨機生成 Joker 時要排除的 id：已持有的（加上 `extra`），有 Showman 時不排除
@@ -1319,6 +1373,36 @@ impl EnvState {
     /// - Hologram: 每加入一張牌 +0.25 X Mult
     ///
     /// 返回實際加入的卡牌數量
+    /// 新牌放進手牌（遊戲 G.hand:emplace，例如 Cryptid、Familiar）。
+    /// 觀測只有 HAND_SIZE 格：手牌已滿時改放進牌組最上面（下一張抽到）。通知 Hologram。
+    pub fn add_cards_to_hand(&mut self, cards: Vec<Card>) -> usize {
+        let count = cards.len();
+        for mut c in cards {
+            c.face_down = false;
+            c.forced = false;
+            if self.hand.len() < HAND_SIZE {
+                c.debuffed = self.boss_debuffs_card(&c);
+                self.hand.push(c);
+            } else {
+                self.deck.push(c);
+            }
+        }
+        super::joker_events::playing_cards_added(self, count);
+        count
+    }
+
+    /// 遊戲 poll_edition（保證有版本、沒有 Negative）：Foil 50%、Holographic 35%、Polychrome 15%
+    pub fn roll_guaranteed_edition(&mut self) -> crate::game::Edition {
+        let r: f64 = self.rng.gen();
+        if r > 0.85 {
+            crate::game::Edition::Polychrome
+        } else if r > 0.5 {
+            crate::game::Edition::Holographic
+        } else {
+            crate::game::Edition::Foil
+        }
+    }
+
     pub fn add_cards_to_deck(&mut self, cards: Vec<Card>) -> usize {
         let count = cards.len();
 
@@ -1389,90 +1473,41 @@ impl EnvState {
         // self.hand_size_modifier -= 1;
     }
 
-    /// 複製手牌中指定索引的卡牌（加入牌組）
-    ///
-    /// 用於 Spectral - Cryptid
-    /// 觸發 Hologram 效果
-    pub fn copy_cards_to_deck(&mut self, indices: &[usize]) -> usize {
-        let cards_to_copy: Vec<Card> = indices
-            .iter()
-            .filter_map(|&idx| self.hand.get(idx).copied())
-            .collect();
-
-        self.add_cards_to_deck(cards_to_copy)
-    }
-
-    /// 銷毀手牌並添加隨機人頭牌到牌組
-    ///
-    /// 用於 Spectral - Familiar
-    /// 返回 (銷毀的人頭牌數, 添加的卡牌數)
-    pub fn familiar_effect(&mut self, destroy_idx: usize, add_count: usize) -> (i32, usize) {
-        let destroyed = self.destroy_cards_from_hand(&[destroy_idx]);
-
-        // 生成隨機人頭牌 (J=11, Q=12, K=13)
-        let face_ranks = [11u8, 12, 13];
-        let suits = [0u8, 1, 2, 3]; // Spade, Diamond, Heart, Club
-
-        let mut new_cards = Vec::with_capacity(add_count);
-        for _ in 0..add_count {
-            let rank = *face_ranks.choose(&mut self.rng).unwrap();
-            let suit = *suits.choose(&mut self.rng).unwrap();
-            new_cards.push(Card::new(rank, suit));
+    /// Familiar / Grim / Incantation（遊戲 remove_card + extra）：
+    /// 隨機摧毀 1 張手牌，再把 `ranks` 中隨機點數、隨機花色、隨機強化（不含 Stone）的新牌放進手牌
+    pub fn destroy_one_and_create(&mut self, ranks: &[u8], count: usize) {
+        if self.hand.is_empty() {
+            return;
         }
-
-        let added = self.add_cards_to_deck(new_cards);
-        (destroyed, added)
-    }
-
-    /// 銷毀手牌並添加隨機 Ace 到牌組
-    ///
-    /// 用於 Spectral - Grim
-    /// 返回 (銷毀的人頭牌數, 添加的卡牌數)
-    pub fn grim_effect(&mut self, destroy_idx: usize, add_count: usize) -> (i32, usize) {
-        let destroyed = self.destroy_cards_from_hand(&[destroy_idx]);
-
-        // 生成隨機 Ace
-        let suits = [0u8, 1, 2, 3];
-
-        let mut new_cards = Vec::with_capacity(add_count);
-        for _ in 0..add_count {
-            let suit = *suits.choose(&mut self.rng).unwrap();
-            new_cards.push(Card::new(1, suit)); // Ace = rank 1
+        let victim = self.rng.gen_range(0..self.hand.len());
+        self.destroy_cards_from_hand(&[victim]);
+        const ENH: [Enhancement; 7] = [
+            Enhancement::Bonus,
+            Enhancement::Mult,
+            Enhancement::Wild,
+            Enhancement::Glass,
+            Enhancement::Steel,
+            Enhancement::Gold,
+            Enhancement::Lucky,
+        ];
+        let mut new_cards = Vec::with_capacity(count);
+        for _ in 0..count {
+            let rank = ranks[self.rng.gen_range(0..ranks.len())];
+            let suit = self.rng.gen_range(0..4u8);
+            let mut c = Card::new(rank, suit);
+            c.enhancement = ENH[self.rng.gen_range(0..ENH.len())];
+            new_cards.push(c);
         }
-
-        let added = self.add_cards_to_deck(new_cards);
-        (destroyed, added)
+        self.add_cards_to_hand(new_cards);
     }
 
-    /// 銷毀手牌並添加隨機數字牌到牌組
-    ///
-    /// 用於 Spectral - Incantation
-    /// 返回 (銷毀的人頭牌數, 添加的卡牌數)
-    pub fn incantation_effect(&mut self, destroy_idx: usize, add_count: usize) -> (i32, usize) {
-        let destroyed = self.destroy_cards_from_hand(&[destroy_idx]);
-
-        // 生成隨機數字牌 (2-10)
-        let number_ranks: Vec<u8> = (2..=10).collect();
-        let suits = [0u8, 1, 2, 3];
-
-        let mut new_cards = Vec::with_capacity(add_count);
-        for _ in 0..add_count {
-            let rank = *number_ranks.choose(&mut self.rng).unwrap();
-            let suit = *suits.choose(&mut self.rng).unwrap();
-            new_cards.push(Card::new(rank, suit));
-        }
-
-        let added = self.add_cards_to_deck(new_cards);
-        (destroyed, added)
-    }
-
-    /// Immolate 效果：銷毀 5 張手牌，獲得 $20
-    ///
-    /// 返回銷毀的人頭牌數量
-    pub fn immolate_effect(&mut self, indices: &[usize]) -> i32 {
-        let destroyed = self.destroy_cards_from_hand(indices);
+    /// Immolate：隨機摧毀 5 張手牌，+$20
+    pub fn immolate_effect(&mut self) {
+        let mut pool: Vec<usize> = (0..self.hand.len()).collect();
+        pool.shuffle(&mut self.rng);
+        pool.truncate(5);
+        self.destroy_cards_from_hand(&pool);
         self.money += 20;
-        destroyed
     }
 
     // ========================================================================
@@ -1546,6 +1581,14 @@ mod tests {
 }
 
 /// 擲一張 Joker 的貼紙；回傳是否為 Rental（呼叫端把售價設為 $1）
+/// 消耗品種類（產生用）
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConsumableKind {
+    Tarot,
+    Planet,
+    Spectral,
+}
+
 pub fn roll_stickers(rng: &mut StdRng, stake: Stake, joker: &mut JokerSlot) -> bool {
     use crate::game::joker_rarity::{eternal_compat, perishable_compat};
     let poll: f64 = rng.gen();

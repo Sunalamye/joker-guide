@@ -6,9 +6,9 @@
 use rand::seq::SliceRandom;
 use rand::Rng;
 
-use super::action_mask::{consumable_usable_in_blind, consumable_usable_in_shop};
+use super::action_mask::consumable_usable;
 use super::scoring::{build_held_hand, build_selected_hand};
-use super::state::EnvState;
+use super::state::{ConsumableKind, EnvState};
 use crate::game::{
     joker_def::JokerState, score_hand, score_hand_with_rules, trigger_joker_slot_events, BlindType,
     BossBlind, Card, Consumable, DeckType, Edition, Enhancement, GameEnd, GameEvent, JokerId,
@@ -643,11 +643,7 @@ fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) {
     let Some(preview) = state.consumables.items.get(index) else {
         return;
     };
-    let usable = if in_blind {
-        consumable_usable_in_blind(preview, state)
-    } else {
-        consumable_usable_in_shop(preview, state)
-    };
+    let usable = consumable_usable(preview, state, in_blind);
     if !usable {
         return;
     }
@@ -709,22 +705,15 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
                 }
             }
         }
+        // 遊戲：用掉的這張還在（不會再抽到自己）；池不含已持有的（Showman 例外）
         TarotId::TheHighPriestess => {
-            let all_planets = PlanetId::all();
             for _ in 0..2 {
-                if !state.consumables.is_full() {
-                    let idx = state.rng.gen_range(0..all_planets.len());
-                    state.consumables.add(Consumable::Planet(all_planets[idx]));
-                }
+                state.create_consumable(ConsumableKind::Planet, &[*consumable]);
             }
         }
         TarotId::TheEmperor => {
-            let all_tarots = TarotId::all();
             for _ in 0..2 {
-                if !state.consumables.is_full() {
-                    let idx = state.rng.gen_range(0..all_tarots.len());
-                    state.consumables.add(Consumable::Tarot(all_tarots[idx]));
-                }
+                state.create_consumable(ConsumableKind::Tarot, &[*consumable]);
             }
         }
         TarotId::Temperance => {
@@ -772,25 +761,16 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
             }
         }
         TarotId::TheWheelOfFortune => {
-            let eligible_indices: Vec<usize> = state
-                .jokers
-                .iter()
-                .enumerate()
-                .filter(|(_, j)| j.enabled && j.edition == Edition::Base)
-                .map(|(i, _)| i)
-                .collect();
-            if !eligible_indices.is_empty() && state.rng.gen_range(0..4) == 0 {
-                let idx = eligible_indices[state.rng.gen_range(0..eligible_indices.len())];
-                let edition = match state.rng.gen_range(0..3) {
-                    0 => Edition::Foil,
-                    1 => Edition::Holographic,
-                    _ => Edition::Polychrome,
-                };
-                state.jokers[idx].edition = edition;
+            // 遊戲：1/4（Oops! All 6s 加倍），沒版本的 Joker 隨機一張；Foil 50%、Holo 35%、Poly 15%
+            let eligible = editionless_jokers(state);
+            let odds = state.probability_normal() / 4.0;
+            if !eligible.is_empty() && state.roll() < odds {
+                let idx = eligible[state.rng.gen_range(0..eligible.len())];
+                state.jokers[idx].edition = state.roll_guaranteed_edition();
             }
         }
         TarotId::TheFool => {
-            if let Some(last) = state.last_used_consumable.clone() {
+            if let Some(last) = state.last_used_consumable {
                 if !state.consumables.is_full() {
                     state.consumables.add(last);
                 }
@@ -798,9 +778,19 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
         }
     }
 
-    if tarot_id != TarotId::TheFool {
-        state.last_used_consumable = Some(consumable.clone());
-    }
+    // 遊戲 set_consumeable_usage：最後一張 Tarot/Planet（The Fool 自己也算，所以不能連用兩張 Fool）
+    state.last_used_consumable = Some(*consumable);
+}
+
+/// 沒有版本的 Joker（Wheel of Fortune、Ectoplasm、Hex 的對象）
+fn editionless_jokers(state: &EnvState) -> Vec<usize> {
+    state
+        .jokers
+        .iter()
+        .enumerate()
+        .filter(|(_, j)| j.enabled && j.edition == Edition::Base)
+        .map(|(i, _)| i)
+        .collect()
 }
 
 fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consumable: &Consumable) {
@@ -812,23 +802,18 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
         SpectralId::BlackHole => {
             state.hand_levels.upgrade_all();
         }
+        // 遊戲：隨機摧毀 1 張手牌（不是選的那張），新牌放進手牌，強化隨機（不含 Stone）
         SpectralId::Familiar => {
-            if let Some(&idx) = selected_indices.first() {
-                state.familiar_effect(idx, 3);
-                state.selected_mask = 0;
-            }
+            state.destroy_one_and_create(&[11, 12, 13], 3);
+            state.selected_mask = 0;
         }
         SpectralId::Grim => {
-            if let Some(&idx) = selected_indices.first() {
-                state.grim_effect(idx, 2);
-                state.selected_mask = 0;
-            }
+            state.destroy_one_and_create(&[1], 2);
+            state.selected_mask = 0;
         }
         SpectralId::Incantation => {
-            if let Some(&idx) = selected_indices.first() {
-                state.incantation_effect(idx, 4);
-                state.selected_mask = 0;
-            }
+            state.destroy_one_and_create(&[2, 3, 4, 5, 6, 7, 8, 9, 10], 4);
+            state.selected_mask = 0;
         }
         SpectralId::Talisman => {
             if let Some(&idx) = selected_indices.first() {
@@ -838,16 +823,15 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
         SpectralId::Aura => {
             if let Some(&idx) = selected_indices.first() {
                 if idx < state.hand.len() {
-                    let editions = Edition::all_common();
-                    let edition = editions[state.rng.gen_range(0..editions.len())];
-                    state.hand[idx].edition = edition;
+                    state.hand[idx].edition = state.roll_guaranteed_edition();
                 }
             }
         }
         SpectralId::Wraith => {
             if state.jokers.len() < state.effective_joker_slot_limit() {
-                let joker_id = JokerId::random_rare(&mut state.rng);
-                state.add_joker(JokerSlot::new(joker_id));
+                if let Some(joker_id) = roll_joker_of_rarity(state, 3) {
+                    state.add_joker(JokerSlot::new(joker_id));
+                }
             }
             state.money = 0;
         }
@@ -861,35 +845,22 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
             state.hand_size_modifier -= 1;
         }
         SpectralId::Ectoplasm => {
-            let non_negative_jokers: Vec<usize> = state
-                .jokers
-                .iter()
-                .enumerate()
-                .filter(|(_, j)| j.enabled && !j.is_negative)
-                .map(|(i, _)| i)
-                .collect();
-            if !non_negative_jokers.is_empty() {
-                let idx = non_negative_jokers[state.rng.gen_range(0..non_negative_jokers.len())];
+            // 遊戲：沒版本的 Joker 變 Negative；手牌上限 −1、−2、−3…（每用一次多扣 1）
+            let eligible = editionless_jokers(state);
+            if !eligible.is_empty() {
+                let idx = eligible[state.rng.gen_range(0..eligible.len())];
                 state.jokers[idx].is_negative = true;
-                state.hand_size_modifier -= 1;
+                state.hand_size_modifier -= state.ecto_minus;
+                state.ecto_minus += 1;
             }
         }
         SpectralId::Immolate => {
-            let indices: Vec<usize> = if !selected_indices.is_empty() {
-                selected_indices.iter().take(5).copied().collect()
-            } else {
-                let mut pool: Vec<usize> = (0..state.hand.len()).collect();
-                let mut picked = Vec::new();
-                while picked.len() < 5 && !pool.is_empty() {
-                    let r = state.rng.gen_range(0..pool.len());
-                    picked.push(pool.remove(r));
-                }
-                picked
-            };
-            state.immolate_effect(&indices);
+            // 遊戲：隨機 5 張手牌（不看選牌）
+            state.immolate_effect();
             state.selected_mask = 0;
         }
         SpectralId::Ankh => {
+            // 遊戲：從所有 Joker（含 Eternal）隨機選一張複製，其他非 Eternal 的摧毀；複製品不帶 Negative
             let enabled_jokers: Vec<usize> = state
                 .jokers
                 .iter()
@@ -921,15 +892,10 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
             }
         }
         SpectralId::Hex => {
-            let enabled_jokers: Vec<usize> = state
-                .jokers
-                .iter()
-                .enumerate()
-                .filter(|(_, j)| j.enabled)
-                .map(|(i, _)| i)
-                .collect();
-            if !enabled_jokers.is_empty() {
-                let keep_idx = enabled_jokers[state.rng.gen_range(0..enabled_jokers.len())];
+            // 遊戲：沒版本的 Joker 隨機一張變 Polychrome，其他非 Eternal 的摧毀
+            let eligible = editionless_jokers(state);
+            if !eligible.is_empty() {
+                let keep_idx = eligible[state.rng.gen_range(0..eligible.len())];
                 state.jokers[keep_idx].edition = Edition::Polychrome;
                 let mut survivors = Vec::new();
                 for (i, j) in state.jokers.drain(..).enumerate() {
@@ -951,18 +917,35 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
             }
         }
         SpectralId::Cryptid => {
+            // 遊戲：兩張複製放進手牌
             if let Some(&idx) = selected_indices.first() {
-                state.copy_cards_to_deck(&[idx, idx]);
+                let c = state.hand[idx];
+                state.add_cards_to_hand(vec![c, c]);
             }
         }
         SpectralId::TheSoul => {
             if state.jokers.len() < state.effective_joker_slot_limit() {
-                let joker_id = JokerId::random_legendary(&mut state.rng);
-                state.add_joker(JokerSlot::new(joker_id));
+                if let Some(joker_id) = roll_joker_of_rarity(state, 4) {
+                    state.add_joker(JokerSlot::new(joker_id));
+                }
             }
         }
     }
-    state.last_used_consumable = Some(consumable.clone());
+    // 遊戲：Spectral 不改「最後一張 Tarot/Planet」（The Fool 用的）
+    let _ = consumable;
+}
+
+/// 指定稀有度的 Joker（遊戲 create_card 的池：不含已持有的，Showman 例外）
+fn roll_joker_of_rarity(state: &mut EnvState, rarity: u8) -> Option<JokerId> {
+    let excluded = state.joker_exclusions(&[]);
+    let pool: Vec<JokerId> = JokerId::by_rarity(rarity)
+        .into_iter()
+        .filter(|j| j.is_official() && !excluded.contains(j))
+        .collect();
+    if pool.is_empty() {
+        return Some(JokerId::Joker);
+    }
+    Some(pool[state.rng.gen_range(0..pool.len())])
 }
 
 fn execute_post_blind_logic(

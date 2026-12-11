@@ -302,9 +302,8 @@ mod tests {
             panic!("spectral missing");
         }
         state.hand = make_cards(&[(11, 0), (3, 1), (4, 2), (5, 3), (6, 0)]);
-        let (destroyed, added) = state.familiar_effect(0, 2);
-        assert_eq!(destroyed, 1);
-        assert_eq!(added, 2);
+        state.destroy_one_and_create(&[11, 12, 13], 3);
+        assert_eq!(state.hand.len(), 5 - 1 + 3);
     }
 
     #[test]

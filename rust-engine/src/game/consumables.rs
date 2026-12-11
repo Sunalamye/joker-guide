@@ -375,7 +375,7 @@ impl SpectralId {
 }
 
 /// 消耗品
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Consumable {
     Tarot(TarotId),
     Planet(PlanetId),
@@ -536,8 +536,11 @@ impl HandLevels {
 
     /// 全部升級（Black Hole 效果）
     pub fn upgrade_all(&mut self) {
-        for level in &mut self.levels {
-            *level += 1;
+        // 遊戲的 12 種牌型；第 9 格（Royal Flush）只是顯示名稱，不是牌型
+        for (i, level) in self.levels.iter_mut().enumerate() {
+            if i != 9 {
+                *level += 1;
+            }
         }
     }
 

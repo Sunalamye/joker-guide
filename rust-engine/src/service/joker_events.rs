@@ -12,7 +12,7 @@ use crate::game::consumables::{Consumable, PlanetId, SpectralId, TarotId};
 use crate::game::joker::{JokerId, JokerSlot};
 use crate::game::jokers::{id, is_face, is_suit};
 
-use super::state::EnvState;
+use super::state::{ConsumableKind, EnvState};
 
 /// Blueprint / Brainstorm 最後複製到哪張（路上有被 debuff 的就沒有）
 pub fn copy_target(st: &EnvState, j: usize) -> Option<usize> {
@@ -51,19 +51,11 @@ fn actors(st: &EnvState) -> Vec<(usize, bool)> {
 }
 
 fn add_tarot(st: &mut EnvState) {
-    if !st.consumables.is_full() {
-        let all = TarotId::all();
-        let i = st.rng.gen_range(0..all.len());
-        st.consumables.add(Consumable::Tarot(all[i]));
-    }
+    st.create_consumable(ConsumableKind::Tarot, &[]);
 }
 
 fn add_spectral(st: &mut EnvState) {
-    if !st.consumables.is_full() {
-        let all = SpectralId::all();
-        let i = st.rng.gen_range(0..all.len());
-        st.consumables.add(Consumable::Spectral(all[i]));
-    }
+    st.create_consumable(ConsumableKind::Spectral, &[]);
 }
 
 fn smeared(st: &EnvState) -> bool {

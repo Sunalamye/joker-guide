@@ -27,7 +27,7 @@ use crate::game::poker::{evaluate, PokerResult, PokerRules};
 use crate::game::BossBlind;
 
 use super::joker_events;
-use super::state::EnvState;
+use super::state::{ConsumableKind, EnvState};
 
 /// 這一手打出的牌
 #[derive(Clone, Debug)]
@@ -135,19 +135,11 @@ fn room_for_consumable(st: &EnvState) -> bool {
 }
 
 fn add_tarot(st: &mut EnvState) {
-    if room_for_consumable(st) {
-        let all = TarotId::all();
-        let i = st.rng.gen_range(0..all.len());
-        st.consumables.add(Consumable::Tarot(all[i]));
-    }
+    st.create_consumable(ConsumableKind::Tarot, &[]);
 }
 
 fn add_spectral(st: &mut EnvState) {
-    if room_for_consumable(st) {
-        let all = SpectralId::all();
-        let i = st.rng.gen_range(0..all.len());
-        st.consumables.add(Consumable::Spectral(all[i]));
-    }
+    st.create_consumable(ConsumableKind::Spectral, &[]);
 }
 
 /// 整副牌（牌庫 + 手上 + 棄牌堆 + 這手打出的）

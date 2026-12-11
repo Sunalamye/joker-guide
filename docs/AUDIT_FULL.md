@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.2.0-audit.4 | audit area G (consumables): usage rules, pools, Familiar / Grim / Incantation / Immolate / Cryptid / Ectoplasm / Hex / Wheel / Aura / Fool; observation size unchanged |
 | 0.2.0-audit.3 | audit areas C, D, E, F: game-faithful poker hands, scoring pipeline (f64) and all 150 jokers; interest; observation size unchanged |
 | 0.2.0-audit.2 | audit area L (all 28 bosses); jokers can be sold during a blind; face-down cards and jokers hidden in the observation; **observation 1654 → 1655** (boss one-hot 27 → 28) |
 
@@ -28,7 +29,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**271 items listed.** OK: 99, WRONG: 141, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **160 fixed**, **8 still open**.
+**299 items listed.** OK: 110, WRONG: 156, MISSING: 25, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **175 fixed**, **10 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -38,6 +39,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | D | 1 | 6 | 0 | 2 | 0 |
 | E | 2 | 8 | 2 | 0 | 0 |
 | F | 61 | 83 | 3 | 0 | 3 |
+| G | 11 | 15 | 2 | 0 | 0 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
@@ -369,6 +371,43 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 
 Open issues for C–F: #17 (Blue Seal / Gold card retriggers at round end), #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer stays UNVERIFIED until area H.
 
-## G–K, M–O
+## G. Consumables
 
-Not audited yet: G (consumables), H (shop and economy), I (booster packs), J (vouchers), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
+Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: when each can be used, and what it does. The selection limits are plain values from the game's card table.
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| G | Selection limits | every Tarot took 1–3 selected cards, Death 2 or more, Spectrals 1 or more | per card: Lovers / Chariot / Justice / Devil / Tower 1; Magician / Empress / Hierophant / Strength / Hanged Man 1–2; suit Tarots 1–3; Death exactly 2; Talisman / Déjà Vu / Trance / Medium / Cryptid exactly 1 | game 1.0.1o | WRONG | g_selection_limits_follow_the_game | #20 |
+| G | Cards that need a hand | Sigil / Ouija / Immolate with any hand, Familiar / Grim / Incantation with a selected card | only while choosing a hand, with more than 1 card in hand; no selection needed | game 1.0.1o | WRONG | g_selection_limits_follow_the_game | #20 |
+| G | Use in the shop | Hermit, Temperance, Emperor, High Priestess, Planets, Black Hole, Judgement, Wraith, Soul, Wheel, Ankh, Hex, Ectoplasm, Fool | same set; card-selection cards only with a hand | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
+| G | Use during blind select | not allowed | the cards that need no hand can be used | game 1.0.1o | MISSING |  |  |
+| G | Enhancement Tarots | set the enhancement | same (edition and seal kept) | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
+| G | Suit Tarots (Star, Moon, Sun, World) | set the suit | same | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
+| G | Strength | rank +1, King → Ace, Ace → 2 | same | game 1.0.1o | OK | g_strength_death_hermit_temperance |  |
+| G | Death | left card becomes a copy of the right one | same (rightmost selected card is copied) | game 1.0.1o | OK | g_strength_death_hermit_temperance |  |
+| G | The Hanged Man | destroys the selected cards | same; Canio and Glass Joker react | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| G | The Hermit / Temperance | money ×2 up to +$20 / joker sell values up to $50 | same | game 1.0.1o | OK | g_strength_death_hermit_temperance |  |
+| G | The Fool | copies the last Tarot/Planet; using it did not update the last card, so Fools could chain | after use the last card is The Fool, so a second Fool cannot be used; Spectrals do not count | game 1.0.1o | WRONG | g_the_fool_cannot_follow_the_fool | #20 |
+| G | The Emperor / The High Priestess | any Tarot / Planet, held ones and itself included | pool without held cards (or itself; Showman allows repeats); Planet X, Ceres, Eris only after their hand was played | game 1.0.1o | WRONG | g_created_consumables_follow_the_pool | #20 |
+| G | Cards created by jokers and seals (8 Ball, Cartomancer, Sixth Sense, Séance, Superposition, Vagabond, Purple Seal…) | any card of the set; Spectral pool included Black Hole and The Soul | same pool rules as above; Spectral pool never has Black Hole or The Soul | game 1.0.1o | WRONG | g_created_consumables_follow_the_pool | #20 |
+| G | The Wheel of Fortune | any joker; 1 in 4 regardless of Oops! All 6s; editions equally likely | a joker without an edition; 1 in 4 (Oops! All 6s doubles it); Foil 50% / Holographic 35% / Polychrome 15% | game 1.0.1o | WRONG | g_hex_and_wheel_pick_editionless_jokers | #20 |
+| G | Judgement | random joker, owned excluded | same | game 1.0.1o | OK | roll_offerable_follows_game_odds_and_exclusions |  |
+| G | Planets | level up their hand | same; Constellation and Satellite react | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| G | Black Hole | +1 level to every hand slot, the unused Royal Flush slot included | +1 level to the 12 poker hands | game 1.0.1o | WRONG | g_black_hole_wraith_soul | #20 |
+| G | Familiar / Grim / Incantation | destroyed the selected card; plain new cards went into the deck | destroys a random card in hand; 3 face cards / 2 Aces / 4 number cards, each with a random enhancement (not Stone), go into the hand; Hologram reacts | game 1.0.1o | WRONG | g_familiar_grim_incantation_destroy_a_random_card_and_add_to_the_hand | #20 |
+| G | Immolate | destroyed the selected cards | destroys 5 random cards in hand, +$20 | game 1.0.1o | WRONG | g_immolate_cryptid_sigil_ouija | #20 |
+| G | Cryptid | 2 copies into the deck | 2 copies into the hand | game 1.0.1o | WRONG | g_immolate_cryptid_sigil_ouija | #20 |
+| G | Sigil / Ouija | whole hand to one suit / one rank (Ouija −1 hand size) | same | game 1.0.1o | OK | g_immolate_cryptid_sigil_ouija |  |
+| G | Aura | any selected card; editions equally likely | one selected card without an edition; Foil 50% / Holographic 35% / Polychrome 15% | game 1.0.1o | WRONG | g_guaranteed_editions_are_half_foil | #20 |
+| G | Talisman / Déjà Vu / Trance / Medium | seal on the selected card | same | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
+| G | Ectoplasm | a non-Negative joker; −1 hand size each time | a joker without an edition; hand size −1, then −2, −3… | game 1.0.1o | WRONG | g_ectoplasm_takes_one_more_hand_size_each_time | #20 |
+| G | Hex | any joker becomes Polychrome | a joker without an edition; other non-Eternal jokers destroyed | game 1.0.1o | WRONG | g_hex_and_wheel_pick_editionless_jokers | #20 |
+| G | Ankh | usable with full joker slots | needs a free joker slot and a joker limit above 1 | game 1.0.1o | WRONG | g_joker_targets_and_room | #20 |
+| G | Wraith / The Soul | random Rare / Legendary, owned ones included | pool without owned jokers (Showman allows repeats); Wraith sets money to $0 | game 1.0.1o | WRONG | g_black_hole_wraith_soul | #20 |
+| G | Negative consumables | not modelled | Perkeo copies and Negative consumables take no slot | game 1.0.1o | MISSING |  |  |
+
+Open issues for G: #19 (Negative consumables; needs more consumable slots in the observation, part of the versioned release), use during blind select (issue to follow).
+
+## H–K, M–O
+
+Not audited yet: H (shop and economy), I (booster packs), J (vouchers), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
