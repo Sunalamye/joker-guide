@@ -57,6 +57,7 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
             .shop
             .items
             .iter()
+            .filter(|item| item.is_joker())
             .map(|item| item.cost as i32)
             .max()
             .unwrap_or(0),
@@ -70,6 +71,7 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
         boss_blind_id: state.boss_blind.map(|b| b.to_int()).unwrap_or(-1),
         shop_quality_score: calculate_shop_quality(&state.shop, &state.jokers),
         reroll_count_this_shop: state.shop.reroll_count,
+        shop_item_bought: state.last_bought_kind,
     }
 }
 
@@ -105,6 +107,7 @@ pub fn reset_env_info(state: &EnvState) -> EnvInfo {
             .shop
             .items
             .iter()
+            .filter(|item| item.is_joker())
             .map(|item| item.cost as i32)
             .max()
             .unwrap_or(0),

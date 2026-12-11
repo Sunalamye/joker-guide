@@ -1,6 +1,8 @@
 """joker_core.BatchEnv(deck=..., stake=...) 起始牌組 / 難度選項"""
 
 import numpy as np
+
+from joker_env.obs_schema import ACTION_TYPE_COUNT, HAND_SIZE  # noqa: E402
 import pytest
 
 joker_core = pytest.importorskip("joker_core")
@@ -48,7 +50,7 @@ def test_setup_survives_auto_reset():
     rng = np.random.default_rng(0)
     restarted = None
     for _ in range(50_000):
-        types = np.array([rng.choice(np.flatnonzero(m[:13])) for m in mask], dtype=np.int64)
+        types = np.array([rng.choice(np.flatnonzero(m[:ACTION_TYPE_COUNT])) for m in mask], dtype=np.int64)
         _, mask, ints, _, done, _ = env.step(types, np.zeros(n, dtype=np.int64))
         if restarted is not None:
             # 新局第一個動作（SELECT_BLIND 或 SKIP_BLIND）之後的棄牌數 = 牌組起始值

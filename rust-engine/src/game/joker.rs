@@ -271,6 +271,23 @@ impl JokerId {
         *self as usize
     }
 
+    /// 觀測用的編號 0..150：遊戲 150 張依引擎 id 排序後的位置（引擎 id 在 0.3 版有空號）
+    pub fn obs_index(&self) -> usize {
+        static TABLE: std::sync::OnceLock<[u8; JOKER_COUNT]> = std::sync::OnceLock::new();
+        let t = TABLE.get_or_init(|| {
+            let mut t = [0u8; JOKER_COUNT];
+            let mut k = 0u8;
+            for i in 0..JOKER_COUNT {
+                if JokerId::from_index(i).is_some() {
+                    t[i] = k;
+                    k += 1;
+                }
+            }
+            t
+        });
+        t[self.to_index()] as usize
+    }
+
     /// 從索引創建 JokerId
     pub fn from_index(index: usize) -> Option<Self> {
         // Lookup table: safe alternative to transmute that survives enum reordering.

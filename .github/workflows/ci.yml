@@ -31,6 +31,8 @@ jobs:
         run: python3 scripts/fidelity_audit.py --shop
       - name: Joker rarity table matches data/joker-meta.json
         run: python3 scripts/gen_joker_rarity.py --check
+      - name: Python observation layout matches the engine
+        run: python3 scripts/gen_obs_schema.py --check
       - name: Audit ledger summary is current (docs/AUDIT_FULL.md)
         run: python3 scripts/audit_summary.py --check
 

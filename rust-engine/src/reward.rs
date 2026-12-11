@@ -68,6 +68,8 @@ pub struct StepInfo {
     pub boss_blind_id: i64,
     pub shop_quality_score: f64,
     pub reroll_count_this_shop: i64,
+    /// 0.3：買到的商店格（0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌；-1 = 舊引擎沒有這個欄位）
+    pub shop_item_bought: i64,
 }
 
 // ============================================================================
@@ -822,7 +824,9 @@ impl RewardCalculator {
             self.prev_pairs = info.pairs_potential;
         } else if at == ACTION_BUY_JOKER {
             if let Some(p) = prev {
-                if info.joker_count > p.joker_count && info.money_delta < 0 {
+                if info.shop_item_bought >= 2 {
+                    // 消耗品 / 撲克牌：買到了就不算失敗（不加購買獎勵）
+                } else if info.joker_count > p.joker_count && info.money_delta < 0 {
                     reward += c.s(S_SHOP) * joker_buy_reward(
                         info.last_action_cost,
                         p.money,

@@ -3,6 +3,7 @@
 //! None = 遊戲裡不存在的 id（自創牌或保留位），永遠不會出現在商店或卡包。
 use super::JokerId;
 
+#[allow(unreachable_patterns)]
 pub fn official_rarity(id: JokerId) -> Option<u8> {
     match id {
         JokerId::Joker => Some(1),
@@ -159,6 +160,7 @@ pub fn official_rarity(id: JokerId) -> Option<u8> {
     }
 }
 
+#[allow(unreachable_patterns)]
 pub fn official_cost(id: JokerId) -> Option<i64> {
     match id {
         JokerId::Joker => Some(2),
@@ -315,6 +317,7 @@ pub fn official_cost(id: JokerId) -> Option<i64> {
     }
 }
 
+#[allow(unreachable_patterns)]
 pub fn eternal_compat(id: JokerId) -> Option<bool> {
     match id {
         JokerId::Joker => Some(true),
@@ -471,6 +474,7 @@ pub fn eternal_compat(id: JokerId) -> Option<bool> {
     }
 }
 
+#[allow(unreachable_patterns)]
 pub fn perishable_compat(id: JokerId) -> Option<bool> {
     match id {
         JokerId::Joker => Some(true),
@@ -627,6 +631,7 @@ pub fn perishable_compat(id: JokerId) -> Option<bool> {
     }
 }
 
+#[allow(unreachable_patterns)]
 pub fn blueprint_compat(id: JokerId) -> Option<bool> {
     match id {
         JokerId::Joker => Some(true),
@@ -783,6 +788,7 @@ pub fn blueprint_compat(id: JokerId) -> Option<bool> {
     }
 }
 
+#[allow(unreachable_patterns)]
 pub fn game_key(id: JokerId) -> Option<&'static str> {
     match id {
         JokerId::Joker => Some("j_joker"),

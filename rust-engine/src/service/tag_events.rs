@@ -105,24 +105,29 @@ pub fn after_skip(st: &mut EnvState) {
             st.tags[i].used = true;
         }
     }
-    // new_blind_choice：免費卡包（引擎沒有選牌動作，自動拿前幾張，見 AUDIT_FULL I）、Boss Tag 重抽 Boss
+    // new_blind_choice：一次一個（遊戲 break）；卡包關掉後再開下一個（見 step::close_pack）
+    open_next_tag_pack(st);
+}
+
+/// 免費卡包的 Tag（Charm、Meteor、Ethereal、Standard、Buffoon）與 Boss Tag：處理下一個還沒用的
+pub fn open_next_tag_pack(st: &mut EnvState) {
+    use super::state::PackSize;
     for i in 0..st.tags.len() {
         if st.tags[i].used {
             continue;
         }
         let pack = match st.tags[i].id {
-            TagId::CharmTag => Some((BoosterPackType::Arcana, 5, 2)),
-            TagId::MeteorTag => Some((BoosterPackType::Celestial, 5, 2)),
-            TagId::EtherealTag => Some((BoosterPackType::Spectral, 2, 1)),
-            TagId::StandardTag => Some((BoosterPackType::Standard, 5, 2)),
-            TagId::BuffoonTag => Some((BoosterPackType::Buffoon, 4, 2)),
+            TagId::CharmTag => Some((BoosterPackType::Arcana, PackSize::Mega)),
+            TagId::MeteorTag => Some((BoosterPackType::Celestial, PackSize::Mega)),
+            TagId::EtherealTag => Some((BoosterPackType::Spectral, PackSize::Normal)),
+            TagId::StandardTag => Some((BoosterPackType::Standard, PackSize::Mega)),
+            TagId::BuffoonTag => Some((BoosterPackType::Buffoon, PackSize::Mega)),
             _ => None,
         };
-        if let Some((kind, size, choose)) = pack {
+        if let Some((kind, size)) = pack {
             st.tags[i].used = true;
-            super::joker_events::booster_opened(st);
-            let cards = st.roll_pack_contents(kind, size);
-            super::step::take_from_pack(st, cards, choose);
+            super::step::open_pack(st, kind, size);
+            return;
         } else if st.tags[i].id == TagId::BossTag {
             st.tags[i].used = true;
             st.roll_upcoming_boss();
@@ -156,7 +161,7 @@ pub fn store_joker_create(st: &mut EnvState) {
             TagId::RareTag => 3,
             _ => continue,
         };
-        let seen: Vec<JokerId> = st.shop.items.iter().map(|it| it.joker.id).collect();
+        let seen: Vec<JokerId> = st.shop.items.iter().filter(|it| it.is_joker()).map(|it| it.joker.id).collect();
         let exclude = st.joker_exclusions(&seen);
         let pool: Vec<JokerId> =
             JokerId::by_rarity(rarity).into_iter().filter(|j| j.is_official() && !exclude.contains(j)).collect();
@@ -167,7 +172,7 @@ pub fn store_joker_create(st: &mut EnvState) {
         let mut joker = st.create_joker(id);
         // 商店 Joker 照 Stake 擲貼紙（遊戲 create_card 對商店的 Joker 都擲），價格仍是免費
         st.roll_pack_joker_stickers(&mut joker);
-        st.shop.items[slot] = crate::game::shop::ShopItem { joker, cost: 0, couponed: true };
+        st.shop.items[slot] = crate::game::shop::ShopItem { joker, cost: 0, couponed: true, other: None };
         st.tags[i].used = true;
         slot += 1;
     }
@@ -199,16 +204,13 @@ pub fn shop_opened(st: &mut EnvState) {
             }
             // Voucher Tag：這家商店多一張 Voucher（引擎只有 1 個 Voucher 格：原本那張買掉後才顯示，見 AUDIT_FULL K）
             TagId::VoucherTag => {
-                // 疊加的 Voucher Tag（Double Tag）各給一張，彼此不重複，依序顯示
-                let mut owned = st.voucher_effects.owned.clone();
-                owned.extend(st.shop_voucher);
-                owned.extend(st.tag_vouchers.iter().copied());
-                if let Some(v) = VoucherId::random_available(&mut st.rng, &owned) {
-                    st.tag_vouchers.push(v);
-                }
-                st.tags[i].used = true;
-                if st.shop_voucher.is_none() && !st.tag_vouchers.is_empty() {
-                    st.shop_voucher = Some(st.tag_vouchers.remove(0));
+                // 這家商店多一張 Voucher（疊加的 Tag 各一張，不重複；最多 SHOP_VOUCHER_COUNT 張）
+                if st.shop_vouchers.len() < crate::game::SHOP_VOUCHER_COUNT {
+                    let shown = st.shop_vouchers.clone();
+                    if let Some(v) = VoucherId::random_available_excluding(&mut st.rng, &st.voucher_effects.owned, &shown) {
+                        st.shop_vouchers.push(v);
+                    }
+                    st.tags[i].used = true;
                 }
             }
             _ => {}

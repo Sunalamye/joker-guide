@@ -281,12 +281,15 @@ fn l_face_down_cards_score_normally_but_are_hidden_in_the_observation() {
         c.face_down = true;
     }
     let obs = observation_from_state(&s).data;
-    // 手牌從 scalars(32) + selection(8) 之後開始，每張 21 維：前 20 維為 0，最後一維 = 面朝下
-    let start = 32 + 8;
+    // 面朝下：rank / suit 的 one-hot 全 0，只有「面朝下」那一格是 1（版面見 game::obs_schema）
+    use crate::game::obs_schema::full_offset;
     for k in 0..8 {
-        let f = &obs[start + k * 21..start + (k + 1) * 21];
-        assert!(f[..20].iter().all(|&x| x == 0.0));
-        assert_eq!(f[20], 1.0);
+        let (r, rw) = full_offset(&format!("hand{k}.rank")).unwrap();
+        let (u, uw) = full_offset(&format!("hand{k}.suit")).unwrap();
+        let (c, _) = full_offset(&format!("hand{k}.card")).unwrap();
+        assert!(obs[r..r + rw].iter().all(|&x| x == 0.0));
+        assert!(obs[u..u + uw].iter().all(|&x| x == 0.0));
+        assert_eq!(&obs[c..c + 6], &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
     }
     play(&mut s, 0b11);
     assert_eq!(s.score, ((10 + 10 + 10) * 2) as f64); // 照常是一對 K
@@ -353,14 +356,12 @@ fn l_amber_acorn_flips_jokers_and_hides_them() {
     assert!(s.jokers.iter().all(|j| j.face_down));
     // 消耗品照常可用（引擎舊版自創「不能用消耗品」）
     let obs = observation_from_state(&s).data;
-    let jstart = 32 + 8 + 8 * 21 + 13 + 52;
-    let width = obs.len(); // 只確認 Joker 的 ID one-hot 全為 0
-    let joker_id_size = crate::game::JOKER_ID_SIZE;
+    use crate::game::obs_schema::full_offset;
     for k in 0..2 {
-        let base = jstart + k * (joker_id_size + 3);
-        assert!(base + joker_id_size < width);
-        assert!(obs[base..base + joker_id_size].iter().all(|&x| x == 0.0));
-        assert_eq!(obs[base + joker_id_size], 1.0);
+        let (id, w) = full_offset(&format!("joker{k}.id")).unwrap();
+        let (fl, _) = full_offset(&format!("joker{k}.flags")).unwrap();
+        assert!(obs[id..id + w].iter().all(|&x| x == 0.0));
+        assert_eq!(obs[fl], 1.0); // 面朝下
     }
     s.end_blind_boss_state(true);
     assert!(s.jokers.iter().all(|j| !j.face_down));

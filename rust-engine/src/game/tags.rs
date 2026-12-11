@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn test_tag_indices() {
-        for (i, tag) in TagId::all().iter().enumerate() {
+        for tag in TagId::all().iter() {
             // 確保索引在範圍內
             assert!(tag.to_index() < TAG_DEFS.len());
         }

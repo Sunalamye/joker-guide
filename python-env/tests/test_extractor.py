@@ -1,101 +1,120 @@
+"""0.3 觀測版面：Python 端的版面、Dict 觀測與特徵編碼器"""
 import numpy as np
 import torch
-from gymnasium import spaces
 
-from joker_env.env import (
-    BOSS_BLIND_COUNT,
-    CARD_FEATURES,
-    CONSUMABLE_FEATURES,
-    CONSUMABLE_SLOT_COUNT,
-    DECK_FEATURES,
-    DECK_TYPE_FEATURES,
-    HAND_SIZE,
-    HAND_TYPE_COUNT,
-    JOKER_ID_SIZE,
-    JOKER_SINGLE_FEATURES,
-    JOKER_SLOTS,
-    SCALAR_COUNT,
-    SELECTION_FEATURES,
-    SHOP_JOKER_COUNT,
-    SHOP_SINGLE_FEATURES,
-    STAKE_FEATURES,
-    TAG_FEATURES,
-    TOTAL_OBS_SIZE,
-    VOUCHER_FEATURES,
-    _resolve_reset_seed,
+from joker_env.encoder import SchemaEncoder
+from joker_env.env import TOTAL_OBS_SIZE, _resolve_reset_seed, dict_observation_space
+from joker_env.obs_layout import (
+    ACTION_MASK_SIZE,
+    ACTION_PARAM_SIZES,
+    COMPACT_OFFSETS,
+    FIELD_OFFSETS,
+    GROUPS,
+    MASK_OFFSETS,
+    join_observation,
+    parse_action,
+    split_observation,
 )
-from joker_env.train_sb3 import JokerFeaturesExtractor, load_joker_vocab_size
+from joker_env.obs_schema import (
+    ACTION_TYPE_BUY_VOUCHER,
+    ACTION_TYPE_PICK_PACK_CARD,
+    ACTION_TYPE_SELECT,
+    ACTION_TYPE_SELL_CONSUMABLE,
+    COMPACT_SIZE,
+    FULL_SIZE,
+    HAND_SIZE,
+    JOKER_SLOTS,
+    SCHEMA,
+)
+from joker_env.train_sb3 import JokerFeaturesExtractor
 
 
-def _make_obs_space() -> spaces.Dict:
-    return spaces.Dict(
-        {
-            "scalars": spaces.Box(-np.inf, np.inf, (SCALAR_COUNT,), np.float32),
-            "selection_mask": spaces.Box(0.0, 1.0, (SELECTION_FEATURES,), np.float32),
-            "hand": spaces.Box(0.0, 1.0, (HAND_SIZE, CARD_FEATURES), np.float32),
-            "hand_type": spaces.Box(0.0, 1.0, (HAND_TYPE_COUNT,), np.float32),
-            "deck": spaces.Box(0.0, 1.0, (DECK_FEATURES,), np.float32),
-            "jokers": spaces.Box(0.0, 1.0, (JOKER_SLOTS, JOKER_SINGLE_FEATURES), np.float32),
-            "shop": spaces.Box(0.0, np.inf, (SHOP_JOKER_COUNT, SHOP_SINGLE_FEATURES), np.float32),
-            "boss_blind": spaces.Box(0.0, 1.0, (BOSS_BLIND_COUNT,), np.float32),
-            "deck_type": spaces.Box(0.0, 1.0, (DECK_TYPE_FEATURES,), np.float32),
-            "stake": spaces.Box(0.0, 1.0, (STAKE_FEATURES,), np.float32),
-            "vouchers": spaces.Box(0.0, 1.0, (VOUCHER_FEATURES,), np.float32),
-            "consumables": spaces.Box(0.0, 1.0, (CONSUMABLE_SLOT_COUNT, CONSUMABLE_FEATURES), np.float32),
-            "tags": spaces.Box(0.0, 1.0, (TAG_FEATURES,), np.float32),
-        }
-    )
+def test_sizes_match_the_engine_release():
+    assert TOTAL_OBS_SIZE == FULL_SIZE == 4247
+    assert COMPACT_SIZE == 520
+    assert ACTION_MASK_SIZE == 76
+    assert ACTION_PARAM_SIZES == [17, *([2] * 12), 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]
+    assert (HAND_SIZE, JOKER_SLOTS) == (12, 8)
+    # 與 Rust mask_offsets 相同
+    assert MASK_OFFSETS == {
+        "types": 0, "select": 17, "blind": 41, "buy": 44, "sell": 48, "reroll": 56, "skip": 57,
+        "use": 58, "voucher": 62, "pack": 65, "pick": 67, "sell_c": 72,
+    }
 
 
-def _zero_batch(batch_size: int = 2) -> dict[str, torch.Tensor]:
-    space = _make_obs_space()
-    return {k: torch.zeros((batch_size, *v.shape), dtype=torch.float32) for k, v in space.spaces.items()}
+def test_split_and_join_round_trip():
+    x = np.arange(FULL_SIZE, dtype=np.float32)
+    d = split_observation(x)
+    assert list(d) == list(GROUPS)
+    assert d["hand"].shape == (HAND_SIZE, 23) and d["joker"].shape == (JOKER_SLOTS, 159)
+    np.testing.assert_array_equal(join_observation(d), x)
+    space = dict_observation_space()
+    assert all(space[g].shape == d[g].shape for g in GROUPS)
+    # torch、含 batch 維
+    t = {k: torch.as_tensor(np.stack([v, v])) for k, v in d.items()}
+    assert torch.equal(join_observation(t)[1], torch.as_tensor(x))
 
 
-def test_obs_dimensions_164_jokers():
-    assert JOKER_ID_SIZE == 164
-    assert TOTAL_OBS_SIZE == 1655
-    assert load_joker_vocab_size() >= 164
+def test_parse_action_reads_the_right_head():
+    a = np.zeros(len(ACTION_PARAM_SIZES), dtype=int)
+    a[0] = ACTION_TYPE_SELECT
+    a[1], a[12] = 1, 1
+    assert parse_action(a) == (ACTION_TYPE_SELECT, 1 | (1 << 11))
+    a[:] = 0
+    a[0], a[19] = ACTION_TYPE_BUY_VOUCHER, 2
+    assert parse_action(a) == (ACTION_TYPE_BUY_VOUCHER, 2)
+    a[0], a[21] = ACTION_TYPE_PICK_PACK_CARD, 4
+    assert parse_action(a) == (ACTION_TYPE_PICK_PACK_CARD, 4)
+    a[0], a[22] = ACTION_TYPE_SELL_CONSUMABLE, 3
+    assert parse_action(a) == (ACTION_TYPE_SELL_CONSUMABLE, 3)
 
 
-def test_extractor_distinguishes_index0_empty_and_high_id_163():
+def _random_full(rng, b):
+    """合法的完整觀測：dense 隨機，每個 id 欄位一半機率空、一半機率是 one-hot"""
+    x = np.zeros((b, FULL_SIZE), dtype=np.float32)
+    c = np.zeros((b, COMPACT_SIZE), dtype=np.float32)
+    for name, kind, w, _ in SCHEMA:
+        o, _ = FIELD_OFFSETS[name]
+        co, _ = COMPACT_OFFSETS[name]
+        if kind == "dense":
+            v = rng.random((b, w)).astype(np.float32)
+            x[:, o : o + w] = v
+            c[:, co : co + w] = v
+        else:
+            ids = rng.integers(0, w + 1, b) * (rng.random(b) < 0.5)
+            for i, k in enumerate(ids):
+                if k:
+                    x[i, o + k - 1] = 1.0
+            c[:, co] = ids
+    return x, c
+
+
+def test_full_and_compact_encoders_agree():
+    rng = np.random.default_rng(0)
+    full, comp = _random_full(rng, 16)
+    ef, ec = SchemaEncoder(compact=False), SchemaEncoder(compact=True)
+    ec.load_state_dict(ef.state_dict())
+    assert ef.out_dim == ec.out_dim
+    with torch.no_grad():
+        assert torch.equal(ef(torch.as_tensor(full)), ec(torch.as_tensor(comp)))
+
+
+def test_empty_slot_differs_from_id_zero_and_slot_order_matters():
     torch.manual_seed(7)
-    ext = JokerFeaturesExtractor(_make_obs_space(), joker_vocab_size=164, embed_dim=32)
-    obs = _zero_batch(3)
-    # sample 0: empty slot
-    # sample 1: JokerId::Joker (index 0)
-    obs["jokers"][1, 0, 0] = 1.0
-    # sample 2: JokerId::Hallucination (index 163)
-    obs["jokers"][2, 0, 163] = 1.0
-
-    out = ext(obs)
-    assert ext.features_dim == 691
-    assert out.shape == (3, 691)
-    assert not torch.allclose(out[0], out[1]), "Index 0 Joker must not collide with empty slot"
-    assert not torch.allclose(out[0], out[2]), "High-ID Joker (163) must not be truncated to empty"
-    assert not torch.allclose(out[1], out[2])
-
-
-def test_extractor_preserves_joker_and_shop_slot_order():
-    torch.manual_seed(11)
-    ext = JokerFeaturesExtractor(_make_obs_space(), joker_vocab_size=164, embed_dim=32)
-    obs = _zero_batch(2)
-    # Owned order: [Joker 5, Joker 111] vs [Joker 111, Joker 5]
-    obs["jokers"][0, 0, 5] = 1.0
-    obs["jokers"][0, 1, 111] = 1.0
-    obs["jokers"][1, 0, 111] = 1.0
-    obs["jokers"][1, 1, 5] = 1.0
-    out_joker = ext(obs)
-    assert not torch.allclose(out_joker[0], out_joker[1]), "Joker slot order must be preserved"
-
-    # Shop order: slot 0 vs slot 1
-    obs2 = _zero_batch(2)
-    obs2["shop"][0, 0, 156] = 1.0
-    obs2["shop"][0, 0, 164] = 0.4
-    obs2["shop"][1, 1, 156] = 1.0
-    obs2["shop"][1, 1, 164] = 0.4
-    out_shop = ext(obs2)
-    assert not torch.allclose(out_shop[0], out_shop[1]), "Shop slot 0 vs slot 1 must be distinguishable"
+    ext = JokerFeaturesExtractor(dict_observation_space())
+    x = np.zeros((4, FULL_SIZE), dtype=np.float32)
+    j0, _ = FIELD_OFFSETS["joker0.id"]
+    j1, _ = FIELD_OFFSETS["joker1.id"]
+    x[1, j0 + 0] = 1.0  # 第 0 號 Joker 在第 0 格
+    x[2, j0 + 5] = 1.0  # [5, 111]
+    x[2, j1 + 111] = 1.0
+    x[3, j0 + 111] = 1.0  # [111, 5]
+    x[3, j1 + 5] = 1.0
+    batch = {k: torch.as_tensor(np.stack([split_observation(r)[k] for r in x])) for k in GROUPS}
+    out = ext(batch)
+    assert out.shape == (4, ext.features_dim)
+    assert not torch.allclose(out[0], out[1]), "Joker 0 must not collide with an empty slot"
+    assert not torch.allclose(out[2], out[3]), "Joker slot order must be preserved"
 
 
 def test_resolve_reset_seed():
@@ -104,3 +123,12 @@ def test_resolve_reset_seed():
     rng1, s1 = _resolve_reset_seed(None, 42)
     rng1, s2 = _resolve_reset_seed(rng1, None)
     assert s1 > 0 and s2 > 0 and s1 != s2
+
+
+def test_generated_schema_matches_joker_core():
+    import pytest
+
+    jc = pytest.importorskip("joker_core")
+    assert [tuple(f) for f in jc.OBS_SCHEMA] == [tuple(f) for f in SCHEMA]
+    assert (jc.OBS_SIZE, jc.COMPACT_OBS_SIZE, jc.ACTION_MASK_SIZE) == (FULL_SIZE, COMPACT_SIZE, ACTION_MASK_SIZE)
+    assert (jc.HAND_SLOTS, jc.JOKER_SLOTS) == (HAND_SIZE, JOKER_SLOTS)

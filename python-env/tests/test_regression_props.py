@@ -251,3 +251,18 @@ def test_fast_step_info_path_is_identical(steps):
         d = info(**kw)
         full = {f.name: d.get(f.name, f.default) for f in dataclasses.fields(StepInfo)}
         assert a.calculate(full) == b.calculate_info(step_info_from_fields(full))
+
+
+# ---------------------------------------------------------------- 0.3 商店的消耗品 / 撲克牌
+@calc_param
+@pytest.mark.parametrize("kind", [2, 3])
+def test_buying_a_non_joker_shop_card_is_not_a_failed_purchase(Calc, kind):
+    """0.3：商店格可以是消耗品 / 撲克牌，買到時 joker_count 不變，但不是「買失敗」"""
+    calc = Calc()
+    calc.calculate(info(stage=3, joker_count=2))
+    ok = calc.calculate(info(stage=3, joker_count=2, last_action_type=5, last_action_cost=3, money=7,
+                             money_delta=-3, shop_item_bought=kind))
+    calc2 = Calc()
+    calc2.calculate(info(stage=3, joker_count=2))
+    failed = calc2.calculate(info(stage=3, joker_count=2, last_action_type=5, shop_item_bought=0))
+    assert ok > failed

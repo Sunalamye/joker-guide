@@ -74,7 +74,7 @@ fn n_hieroglyph_steps_the_ante_back() {
     s.ante = crate::game::Ante::Three;
     s.stage = Stage::Shop;
     s.money = 50;
-    s.shop_voucher = Some(VoucherId::Hieroglyph);
+    s.shop_vouchers = vec![VoucherId::Hieroglyph];
     s.ante_voucher = Some(VoucherId::Hieroglyph);
     execute_step_logic(&mut s, ACTION_TYPE_BUY_VOUCHER, 0, &[]);
     assert_eq!(s.ante_num(), 2);

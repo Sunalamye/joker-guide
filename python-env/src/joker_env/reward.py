@@ -717,6 +717,7 @@ class StepInfo:
     # v10.0: 商店品質與 Reroll 追蹤
     shop_quality_score: float = 0.5   # 商店品質分數 [0, 1]
     reroll_count_this_shop: int = 0   # 本次商店訪問的 Reroll 次數
+    shop_item_bought: int = -1        # 0.3：買到的商店格（0 沒買到、1 Joker、2 消耗品、3 撲克牌；-1 = 舊引擎）
 
 
 def parse_env_info(info: dict) -> StepInfo:
@@ -760,6 +761,7 @@ def parse_env_info(info: dict) -> StepInfo:
         # v10.0: 商店品質與 Reroll 追蹤
         shop_quality_score=info.get("shop_quality_score", 0.5),
         reroll_count_this_shop=info.get("reroll_count_this_shop", 0),
+        shop_item_bought=info.get("shop_item_bought", -1),
     )
 
 
@@ -2098,7 +2100,9 @@ class RewardCalculator:
             # Fix: 檢查購買是否成功（joker_count 增加且 money 減少）
             # 防止失敗的購買嘗試不受懲罰（reward hacking 防護）
             if prev is not None:
-                if info.joker_count > prev.joker_count and info.money_delta < 0:
+                if info.shop_item_bought >= 2:
+                    pass  # 消耗品 / 撲克牌：買到了就不算失敗（不加購買獎勵）
+                elif info.joker_count > prev.joker_count and info.money_delta < 0:
                     reward += c.shop * joker_buy_reward(
                         info.last_action_cost,
                         prev.money,

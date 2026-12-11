@@ -246,6 +246,11 @@ impl VoucherId {
 
     /// 隨機選擇一個可用的 Voucher（考慮已購買的 Voucher）
     pub fn random_available(rng: &mut StdRng, owned: &[VoucherId]) -> Option<VoucherId> {
+        Self::random_available_excluding(rng, owned, &[])
+    }
+
+    /// 遊戲 get_current_pool('Voucher')：沒買過的、前置已買過的，且不是商店裡已經有的那幾張
+    pub fn random_available_excluding(rng: &mut StdRng, owned: &[VoucherId], exclude: &[VoucherId]) -> Option<VoucherId> {
         let mut available = Vec::new();
 
         // 檢查基礎 Voucher
@@ -266,6 +271,7 @@ impl VoucherId {
             }
         }
 
+        available.retain(|v| !exclude.contains(v));
         available.choose(rng).copied()
     }
 }

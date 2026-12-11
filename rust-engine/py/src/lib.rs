@@ -22,11 +22,12 @@ const OBS: usize = OBS_SIZE as usize;
 const MASK: usize = ACTION_MASK_SIZE as usize;
 
 /// EnvInfo 整數欄位（順序即 info_i 的欄位順序；blind_cleared 以 0/1 表示）
-const INT_FIELDS: [&str; 26] = [
+const INT_FIELDS: [&str; 27] = [
     "episode_step", "chips", "mult", "blind_target", "ante", "stage", "blind_type", "plays_left",
     "discards_left", "money", "score_delta", "money_delta", "last_action_type", "last_action_cost",
     "joker_count", "joker_slot_limit", "game_end", "blind_cleared", "cards_played", "cards_discarded",
     "hand_type", "tag_id", "consumable_id", "joker_sold_id", "best_shop_joker_cost", "boss_blind_id",
+    "shop_item_bought",
 ];
 /// EnvInfo 浮點欄位
 const FLOAT_FIELDS: [&str; 9] = [
@@ -44,6 +45,7 @@ fn write_info(i: &EnvInfo, ints: &mut [i64], floats: &mut [f32]) {
         i.joker_slot_limit as i64, i.game_end as i64, i.blind_cleared as i64, i.cards_played as i64,
         i.cards_discarded as i64, i.hand_type as i64, i.tag_id as i64, i.consumable_id as i64,
         i.joker_sold_id as i64, i.best_shop_joker_cost as i64, i.boss_blind_id as i64,
+        i.shop_item_bought as i64,
     ];
     ints.copy_from_slice(&v);
     let f: [f32; KF] = [
@@ -91,6 +93,7 @@ fn step_info(i: &EnvInfo) -> StepInfo {
         boss_blind_id: i.boss_blind_id as i64,
         shop_quality_score: i.shop_quality_score as f64,
         reroll_count_this_shop: i.reroll_count_this_shop as i64,
+        shop_item_bought: i.shop_item_bought as i64,
     }
 }
 
@@ -605,6 +608,7 @@ impl PyRewardCalculator {
             boss_blind_id: get_i(d, "boss_blind_id", -1)?,
             shop_quality_score: get_f(d, "shop_quality_score", 0.5)?,
             reroll_count_this_shop: get_i(d, "reroll_count_this_shop", 0)?,
+            shop_item_bought: get_i(d, "shop_item_bought", -1)?,
         };
         Ok(self.inner.calculate(&si))
     }
@@ -621,5 +625,25 @@ fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("INT_FIELDS", INT_FIELDS.to_vec())?;
     m.add("ENGINE_VERSION", joker_env::ENGINE_VERSION)?;
     m.add("FLOAT_FIELDS", FLOAT_FIELDS.to_vec())?;
+    // 0.3：觀測版面（名稱、"dense" / "id"、寬度、詞彙），Python 端照這張表切片
+    let schema: Vec<(&str, &str, usize, &str)> = joker_env::game::obs_schema::SCHEMA
+        .iter()
+        .map(|f| {
+            let k = match f.kind {
+                joker_env::game::obs_schema::Kind::Dense => "dense",
+                joker_env::game::obs_schema::Kind::Id => "id",
+            };
+            (f.name, k, f.width, f.vocab)
+        })
+        .collect();
+    m.add("OBS_SCHEMA", schema)?;
+    m.add("ACTION_TYPE_COUNT", joker_env::game::ACTION_TYPE_COUNT)?;
+    m.add("HAND_SLOTS", joker_env::game::HAND_SIZE)?;
+    m.add("JOKER_SLOTS", joker_env::game::JOKER_SLOTS)?;
+    m.add("CONSUMABLE_SLOTS", joker_env::game::CONSUMABLE_SLOT_COUNT)?;
+    m.add("SHOP_SLOTS", joker_env::game::SHOP_JOKER_COUNT)?;
+    m.add("SHOP_VOUCHER_SLOTS", joker_env::game::SHOP_VOUCHER_COUNT)?;
+    m.add("SHOP_PACK_SLOTS", joker_env::game::SHOP_PACK_COUNT)?;
+    m.add("PACK_SLOTS", joker_env::game::PACK_SLOTS)?;
     Ok(())
 }

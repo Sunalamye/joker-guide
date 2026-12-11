@@ -18,16 +18,49 @@ from joker_env.reward import RewardCalculator
 # 常量定義 (需與 Rust 端保持一致)
 # ============================================================================
 
-HAND_SIZE = 8  # 手牌數量
-MAX_SELECTED = 5  # 最多選擇 5 張打出
-JOKER_SLOTS = 5
-SHOP_JOKER_COUNT = 2
-CONSUMABLE_SLOT_COUNT = 2
-SHOP_VOUCHER_COUNT = 1
-SHOP_PACK_COUNT = 2
+# 版面與動作常數全部來自 Rust（obs_schema.py 由 scripts/gen_obs_schema.py 產生）
+from joker_env.obs_schema import (  # noqa: E402
+    ACTION_TYPE_BUY_JOKER,
+    ACTION_TYPE_BUY_PACK,
+    ACTION_TYPE_BUY_VOUCHER,
+    ACTION_TYPE_CASH_OUT,
+    ACTION_TYPE_COUNT,
+    ACTION_TYPE_DISCARD,
+    ACTION_TYPE_NAMES,
+    ACTION_TYPE_NEXT_ROUND,
+    ACTION_TYPE_PICK_PACK_CARD,
+    ACTION_TYPE_PLAY,
+    ACTION_TYPE_REROLL,
+    ACTION_TYPE_REROLL_BOSS,
+    ACTION_TYPE_SELECT,
+    ACTION_TYPE_SELECT_BLIND,
+    ACTION_TYPE_SELL_CONSUMABLE,
+    ACTION_TYPE_SELL_JOKER,
+    ACTION_TYPE_SKIP_BLIND,
+    ACTION_TYPE_SKIP_PACK,
+    ACTION_TYPE_USE_CONSUMABLE,
+    COMPACT_SIZE,
+    CONSUMABLE_SLOT_COUNT,
+    FULL_SIZE,
+    HAND_SIZE,
+    JOKER_SLOTS,
+    PACK_SLOTS,
+    SCALAR_COUNT,
+    SHOP_JOKER_COUNT,
+    SHOP_PACK_COUNT,
+    SHOP_VOUCHER_COUNT,
+)
+from joker_env.obs_layout import (  # noqa: E402
+    ACTION_MASK_SIZE,
+    ACTION_PARAM_SIZES,
+    GROUPS,
+    group_shape,
+    parse_action as _parse_action,
+    split_observation as _split_observation,
+)
 
-# Observation 常量
-SCALAR_COUNT = 32  # 標量特徵數（需與 Rust 端一致）
+MAX_SELECTED = 5  # 最多選擇 5 張打出
+TOTAL_OBS_SIZE = FULL_SIZE
 
 # HSM-13: 與 rust-engine/src/game/constants.rs MAX_STEPS 一致。
 # 步數上限結束的局是「時間截斷」而非「輸」：不給失敗懲罰，並以 truncated 回報讓 PPO bootstrap value。
@@ -46,104 +79,7 @@ def apply_step_limit_truncation(info: Dict[str, Any], done: bool) -> bool:
         info["step_limit_truncated"] = True
         return True
     return False
-SELECTION_FEATURES = HAND_SIZE
-CARD_BASE_FEATURES = 17  # 13 rank + 4 suit
-CARD_ENHANCE_FEATURES = 4  # enhancement, seal, edition, face_down
-CARD_FEATURES = CARD_BASE_FEATURES + CARD_ENHANCE_FEATURES  # 21
-HAND_FEATURES = HAND_SIZE * CARD_FEATURES
-HAND_TYPE_COUNT = 13  # 含進階牌型: FiveKind, FlushHouse, FlushFive
-DECK_FEATURES = 52
-
-# Joker 特徵: id (164 one-hot) + enabled (1) + eternal (1) + negative (1) = 167 per joker
-JOKER_ID_SIZE = 164
-JOKER_SINGLE_FEATURES = JOKER_ID_SIZE + 3  # 167
-JOKER_FEATURES = JOKER_SLOTS * JOKER_SINGLE_FEATURES  # 835
-
-# Shop: id (164 one-hot) + cost (1) = 165 per item
-SHOP_SINGLE_FEATURES = JOKER_ID_SIZE + 1  # 165
-SHOP_FEATURES = SHOP_JOKER_COUNT * SHOP_SINGLE_FEATURES  # 330
-
-# 新增觀察空間
-BOSS_BLIND_COUNT = 28
-DECK_TYPE_FEATURES = 16
-STAKE_FEATURES = 8
-VOUCHER_FEATURES = 36
-CONSUMABLE_FEATURES = 52  # Tarot(22) + Planet(12) + Spectral(18)
-TAG_FEATURES = 25
-
-# 計算總觀察空間大小
-TOTAL_OBS_SIZE = (
-    SCALAR_COUNT
-    + SELECTION_FEATURES
-    + HAND_FEATURES
-    + HAND_TYPE_COUNT
-    + DECK_FEATURES
-    + JOKER_FEATURES
-    + SHOP_FEATURES
-    + BOSS_BLIND_COUNT
-    + DECK_TYPE_FEATURES
-    + STAKE_FEATURES
-    + VOUCHER_FEATURES
-    + CONSUMABLE_SLOT_COUNT * CONSUMABLE_FEATURES
-    + TAG_FEATURES
-)
-
-# Action 類型 (13 種)
-ACTION_TYPE_SELECT = 0
-ACTION_TYPE_PLAY = 1
-ACTION_TYPE_DISCARD = 2
-ACTION_TYPE_SELECT_BLIND = 3
-ACTION_TYPE_CASH_OUT = 4
-ACTION_TYPE_BUY_JOKER = 5
-ACTION_TYPE_NEXT_ROUND = 6
-ACTION_TYPE_REROLL = 7
-ACTION_TYPE_SELL_JOKER = 8
-ACTION_TYPE_SKIP_BLIND = 9
-ACTION_TYPE_USE_CONSUMABLE = 10
-ACTION_TYPE_BUY_VOUCHER = 11
-ACTION_TYPE_BUY_PACK = 12
-
-ACTION_TYPE_COUNT = 13
-
-# Action mask layout (與 Rust 端一致)
-# [0..13]: Action types (13)
-# [13..29]: Card selection (16 = HAND_SIZE * 2)
-# [29..32]: Blind selection (3)
-# [32..34]: Shop joker purchase (2)
-# [34..39]: Sell joker slots (5)
-# [39]: Reroll (1)
-# [40]: Skip Blind (1)
-# [41..43]: Use consumable (2)
-# [43]: Buy voucher (1)
-# [44..46]: Buy pack (2)
-ACTION_MASK_SIZE = (
-    ACTION_TYPE_COUNT
-    + HAND_SIZE * 2
-    + 3
-    + SHOP_JOKER_COUNT
-    + JOKER_SLOTS
-    + 1
-    + 1
-    + CONSUMABLE_SLOT_COUNT
-    + SHOP_VOUCHER_COUNT
-    + SHOP_PACK_COUNT
-)
-
-# Action space (MultiDiscrete) 對應 action mask layout
-ACTION_PARAM_SIZES = [
-    ACTION_TYPE_COUNT,                # action_type
-    *([2] * HAND_SIZE),               # card selection
-    3,                                # blind selection
-    SHOP_JOKER_COUNT,                 # shop joker purchase
-    JOKER_SLOTS,                      # sell joker slots
-    1,                                # reroll (no index)
-    1,                                # skip blind (no index)
-    CONSUMABLE_SLOT_COUNT,            # use consumable
-    SHOP_VOUCHER_COUNT,               # buy voucher (single)
-    SHOP_PACK_COUNT,                  # buy pack
-]
-
-# Scalar 索引
+# Scalar 索引（rust-engine/src/service/observation.rs write_scalars）
 SCALAR_IDX_SCORE_PROGRESS = 0
 SCALAR_IDX_ANTE = 1
 SCALAR_IDX_BLIND_TYPE = 2
@@ -164,6 +100,8 @@ SCALAR_IDX_TAG_COUNT = 28
 SCALAR_IDX_ENDLESS_MODE = 29
 SCALAR_IDX_ENDLESS_ANTE = 30
 SCALAR_IDX_REROLL_COST = 31
+SCALAR_IDX_PACK_CHOOSE_LEFT = 32
+SCALAR_IDX_CAN_REROLL_BOSS = 33
 
 # Stage 常量
 STAGE_PRE_BLIND = 0
@@ -172,12 +110,6 @@ STAGE_POST_BLIND = 2
 STAGE_SHOP = 3
 STAGE_END = 4
 
-# Action type 名稱（用於日誌）
-ACTION_TYPE_NAMES = [
-    "SELECT", "PLAY", "DISCARD", "SELECT_BLIND", "CASH_OUT",
-    "BUY_JOKER", "NEXT_ROUND", "REROLL", "SELL_JOKER", "SKIP_BLIND",
-    "USE_CONSUMABLE", "BUY_VOUCHER", "BUY_PACK"
-]
 
 
 # ============================================================================
@@ -698,6 +630,13 @@ class JokerGymEnv(gym.Env):
             self._client.close()
 
 
+def dict_observation_space() -> spaces.Dict:
+    """Dict 觀測：每組一個 Box（見 obs_layout.GROUPS）"""
+    return spaces.Dict(
+        {g: spaces.Box(low=-np.inf, high=np.inf, shape=group_shape(g), dtype=np.float32) for g in GROUPS}
+    )
+
+
 class JokerGymDictEnv(gym.Env):
     """使用 Dict observation 的 Gym 環境，適合訓練，支援詳細 metrics 追蹤
 
@@ -715,52 +654,7 @@ class JokerGymDictEnv(gym.Env):
             print(f"Warning: Observation size mismatch. Expected {TOTAL_OBS_SIZE}, got {obs_shape[0]}")
 
         self.action_space = spaces.MultiDiscrete(ACTION_PARAM_SIZES)
-        self.observation_space = spaces.Dict(
-            {
-                "scalars": spaces.Box(
-                    low=-np.inf, high=np.inf, shape=(SCALAR_COUNT,), dtype=np.float32
-                ),
-                "selection_mask": spaces.Box(
-                    low=0.0, high=1.0, shape=(SELECTION_FEATURES,), dtype=np.float32
-                ),
-                "hand": spaces.Box(
-                    low=0.0,
-                    high=1.0,
-                    shape=(HAND_SIZE, CARD_FEATURES),
-                    dtype=np.float32,
-                ),
-                "hand_type": spaces.Box(
-                    low=0.0, high=1.0, shape=(HAND_TYPE_COUNT,), dtype=np.float32
-                ),
-                "deck": spaces.Box(
-                    low=0.0, high=1.0, shape=(DECK_FEATURES,), dtype=np.float32
-                ),
-                "jokers": spaces.Box(
-                    low=0.0, high=1.0, shape=(JOKER_SLOTS, JOKER_SINGLE_FEATURES), dtype=np.float32
-                ),
-                "shop": spaces.Box(
-                    low=0.0, high=np.inf, shape=(SHOP_JOKER_COUNT, SHOP_SINGLE_FEATURES), dtype=np.float32
-                ),
-                "boss_blind": spaces.Box(
-                    low=0.0, high=1.0, shape=(BOSS_BLIND_COUNT,), dtype=np.float32
-                ),
-                "deck_type": spaces.Box(
-                    low=0.0, high=1.0, shape=(DECK_TYPE_FEATURES,), dtype=np.float32
-                ),
-                "stake": spaces.Box(
-                    low=0.0, high=1.0, shape=(STAKE_FEATURES,), dtype=np.float32
-                ),
-                "vouchers": spaces.Box(
-                    low=0.0, high=1.0, shape=(VOUCHER_FEATURES,), dtype=np.float32
-                ),
-                "consumables": spaces.Box(
-                    low=0.0, high=1.0, shape=(CONSUMABLE_SLOT_COUNT, CONSUMABLE_FEATURES), dtype=np.float32
-                ),
-                "tags": spaces.Box(
-                    low=0.0, high=1.0, shape=(TAG_FEATURES,), dtype=np.float32
-                ),
-            }
-        )
+        self.observation_space = dict_observation_space()
         self._last_done = False
         self._last_obs = None
         self._rng: Optional[np.random.Generator] = None
@@ -917,84 +811,6 @@ def _normalize_action_mask(mask: Optional[np.ndarray]) -> np.ndarray:
     return flat > 0.5
 
 
-def _split_observation(flat: np.ndarray) -> Dict[str, np.ndarray]:
-    """將扁平化的 observation 分割成 Dict 格式"""
-    flat = np.asarray(flat, dtype=np.float32).flatten()
-
-    offset = 0
-
-    # Scalars (20)
-    scalars = flat[offset : offset + SCALAR_COUNT]
-    offset += SCALAR_COUNT
-
-    # Selection mask (8)
-    selection_mask = flat[offset : offset + SELECTION_FEATURES]
-    offset += SELECTION_FEATURES
-
-    # Hand features (8 * 21 = 168)
-    hand_flat = flat[offset : offset + HAND_FEATURES]
-    hand = hand_flat.reshape((HAND_SIZE, CARD_FEATURES))
-    offset += HAND_FEATURES
-
-    # Hand type (13)
-    hand_type = flat[offset : offset + HAND_TYPE_COUNT]
-    offset += HAND_TYPE_COUNT
-
-    # Deck (52)
-    deck = flat[offset : offset + DECK_FEATURES]
-    offset += DECK_FEATURES
-
-    # Jokers (5 * 153 = 765)
-    jokers_flat = flat[offset : offset + JOKER_FEATURES]
-    jokers = jokers_flat.reshape((JOKER_SLOTS, JOKER_SINGLE_FEATURES))
-    offset += JOKER_FEATURES
-
-    # Shop (2 * 151 = 302)
-    shop_flat = flat[offset : offset + SHOP_FEATURES]
-    shop = shop_flat.reshape((SHOP_JOKER_COUNT, SHOP_SINGLE_FEATURES))
-    offset += SHOP_FEATURES
-
-    # Boss Blind one-hot (28)
-    boss_blind = flat[offset : offset + BOSS_BLIND_COUNT]
-    offset += BOSS_BLIND_COUNT
-
-    # Deck type one-hot (16)
-    deck_type = flat[offset : offset + DECK_TYPE_FEATURES]
-    offset += DECK_TYPE_FEATURES
-
-    # Stake one-hot (8)
-    stake = flat[offset : offset + STAKE_FEATURES]
-    offset += STAKE_FEATURES
-
-    # Voucher ownership (36)
-    vouchers = flat[offset : offset + VOUCHER_FEATURES]
-    offset += VOUCHER_FEATURES
-
-    # Consumables (2 * 52 = 104)
-    consumables_flat = flat[offset : offset + CONSUMABLE_SLOT_COUNT * CONSUMABLE_FEATURES]
-    consumables = consumables_flat.reshape((CONSUMABLE_SLOT_COUNT, CONSUMABLE_FEATURES))
-    offset += CONSUMABLE_SLOT_COUNT * CONSUMABLE_FEATURES
-
-    # Tags (25)
-    tags = flat[offset : offset + TAG_FEATURES]
-
-    return {
-        "scalars": scalars,
-        "selection_mask": selection_mask,
-        "hand": hand,
-        "hand_type": hand_type,
-        "deck": deck,
-        "jokers": jokers,
-        "shop": shop,
-        "boss_blind": boss_blind,
-        "deck_type": deck_type,
-        "stake": stake,
-        "vouchers": vouchers,
-        "consumables": consumables,
-        "tags": tags,
-    }
-
-
 def _info_to_dict(info) -> Dict[str, Any]:
     """從 gRPC EnvInfo 提取所有字段"""
     if info is None:
@@ -1060,165 +876,7 @@ def _info_to_dict(info) -> Dict[str, Any]:
         # v10.0: 商店品質評估
         "shop_quality_score": info.shop_quality_score,
         "reroll_count_this_shop": info.reroll_count_this_shop,
+
+        # 0.3: 買到的商店格（0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌）
+        "shop_item_bought": info.shop_item_bought,
     }
-
-
-def _parse_action(action) -> tuple[int, int]:
-    """解析 action 為 (action_type, action_id)"""
-    if isinstance(action, (int, np.integer)):
-        return int(action), 0
-
-    action = np.asarray(action, dtype=int).flatten()
-    if action.size < 1:
-        return 0, 0
-
-    action_type = int(action[0])
-    if action_type < 0 or action_type >= ACTION_TYPE_COUNT:
-        action_type = 0
-
-    # 解析 card selection
-    card_mask = 0
-    card_flags = action[1 : 1 + HAND_SIZE]
-    for idx, flag in enumerate(card_flags):
-        if flag:
-            card_mask |= 1 << idx
-
-    # 其他 action 參數（依照 ACTION_PARAM_SIZES）
-    offset = 1 + HAND_SIZE
-    blind_choice = int(action[offset]) if action.size > offset else 0
-    offset += 1
-    shop_choice = int(action[offset]) if action.size > offset else 0
-    offset += 1
-    sell_choice = int(action[offset]) if action.size > offset else 0
-    offset += 1
-    offset += 1  # reroll (no index)
-    offset += 1  # skip blind (no index)
-    consumable_choice = int(action[offset]) if action.size > offset else 0
-    offset += 1
-    offset += 1  # voucher (single)
-    pack_choice = int(action[offset]) if action.size > offset else 0
-
-    # 根據 action_type 決定 action_id
-    if action_type == ACTION_TYPE_SELECT:
-        action_id = card_mask
-    elif action_type == ACTION_TYPE_SELECT_BLIND:
-        action_id = blind_choice
-    elif action_type == ACTION_TYPE_BUY_JOKER:
-        action_id = shop_choice
-    elif action_type == ACTION_TYPE_SELL_JOKER:
-        action_id = sell_choice
-    elif action_type == ACTION_TYPE_USE_CONSUMABLE:
-        action_id = consumable_choice
-    elif action_type == ACTION_TYPE_BUY_PACK:
-        action_id = pack_choice
-    else:
-        action_id = 0
-
-    return action_type, action_id
-
-
-def _action_mask_from_scalars(scalars: np.ndarray) -> np.ndarray:
-    """根據 scalars 構建 action mask"""
-    # scalars[3] = stage (0=PreBlind, 1=Blind, 2=PostBlind, 3=Shop, 4=End)
-    stage = scalars[SCALAR_IDX_STAGE] * 4.0  # 反正規化
-
-    in_blind = abs(stage - 1.0) < 0.5
-    in_pre_blind = stage < 0.5
-    in_post_blind = abs(stage - 2.0) < 0.5
-    in_shop = abs(stage - 3.0) < 0.5
-
-    plays_left = scalars[SCALAR_IDX_PLAYS_LEFT] > 0.01
-    discards_left = scalars[SCALAR_IDX_DISCARDS_LEFT] > 0.01
-    has_money = scalars[SCALAR_IDX_MONEY] > 0.01
-
-    return _build_action_mask(
-        in_blind=in_blind,
-        in_pre_blind=in_pre_blind,
-        in_post_blind=in_post_blind,
-        in_shop=in_shop,
-        plays_left=plays_left,
-        discards_left=discards_left,
-        has_money=has_money,
-    )
-
-
-def _build_action_mask_from_obs(obs: np.ndarray) -> np.ndarray:
-    """從扁平化 observation 構建 action mask"""
-    if obs is None or len(obs) < SCALAR_COUNT:
-        return np.ones(ACTION_TYPE_COUNT + HAND_SIZE * 2, dtype=bool)
-    scalars = obs[:SCALAR_COUNT]
-    return _action_mask_from_scalars(scalars)
-
-
-def _build_action_mask(
-    in_blind: bool,
-    in_pre_blind: bool,
-    in_post_blind: bool,
-    in_shop: bool,
-    plays_left: bool,
-    discards_left: bool,
-    has_money: bool = True,
-) -> np.ndarray:
-    """
-    構建 action mask（與 ACTION_MASK_SIZE 對齊）。
-
-    Mask 結構:
-    - [0-12]: action_type
-    - [13..29]: card selection (8 * 2)
-    - [29..32]: blind selection (3)
-    - [32..34]: shop joker (2)
-    - [34..39]: sell joker slots (5)
-    - [39]: reroll
-    - [40]: skip blind
-    - [41..43]: use consumable (2)
-    - [43]: buy voucher
-    - [44..46]: buy pack (2)
-    """
-    mask = []
-
-    # Action type mask (13)
-    mask.append(bool(in_blind))  # SELECT
-    mask.append(bool(in_blind and plays_left))  # PLAY
-    mask.append(bool(in_blind and discards_left))  # DISCARD
-    mask.append(bool(in_pre_blind))  # SELECT_BLIND
-    mask.append(bool(in_post_blind))  # CASH_OUT
-    mask.append(bool(in_shop and has_money))  # BUY_JOKER
-    mask.append(bool(in_shop))  # NEXT_ROUND
-    mask.append(bool(in_shop and has_money))  # REROLL
-    mask.append(bool(in_shop))  # SELL_JOKER
-    mask.append(bool(in_pre_blind))  # SKIP_BLIND
-    mask.append(bool(in_blind))  # USE_CONSUMABLE
-    mask.append(bool(in_shop and has_money))  # BUY_VOUCHER
-    mask.append(bool(in_shop and has_money))  # BUY_PACK
-
-    # 卡片選擇 mask - 只在 Blind 階段才能選擇
-    can_select = in_blind
-    for _ in range(HAND_SIZE):
-        mask.append(can_select)  # 不選
-        mask.append(can_select)  # 選
-
-    # Blind selection (3)
-    mask.extend([in_pre_blind] * 3)
-
-    # Shop joker purchase (2)
-    mask.extend([in_shop and has_money] * SHOP_JOKER_COUNT)
-
-    # Sell joker slots (5)
-    mask.extend([in_shop] * JOKER_SLOTS)
-
-    # Reroll (1)
-    mask.append(in_shop and has_money)
-
-    # Skip blind (1)
-    mask.append(in_pre_blind)
-
-    # Use consumable (2)
-    mask.extend([in_blind] * CONSUMABLE_SLOT_COUNT)
-
-    # Buy voucher (1)
-    mask.append(in_shop and has_money)
-
-    # Buy pack (2)
-    mask.extend([in_shop and has_money] * SHOP_PACK_COUNT)
-
-    return np.array(mask, dtype=bool)

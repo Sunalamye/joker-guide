@@ -40,7 +40,7 @@ fn i_pack_kinds_follow_the_game_weights() {
     assert!(s.first_shop_buffoon);
     let sizes: Vec<usize> = [BoosterPackType::Arcana, BoosterPackType::Spectral, BoosterPackType::Buffoon]
         .iter()
-        .map(|&t| BoosterPack { pack_type: t, cost: 4, couponed: false }.size())
+        .map(|&t| BoosterPack { pack_size: crate::service::state::PackSize::Normal, pack_type: t, cost: 4, couponed: false }.size())
         .collect();
     assert_eq!(sizes, vec![3, 2, 2]);
 }
@@ -152,9 +152,14 @@ fn i_buffoon_and_celestial_packs() {
     }
     // Celestial 卡包的 Planet 當場用掉，不佔消耗品格
     let mut s = st(5);
-    s.shop_packs = vec![BoosterPack { pack_type: BoosterPackType::Celestial, cost: 4, couponed: false }];
+    s.shop_packs = vec![BoosterPack { pack_size: crate::service::state::PackSize::Normal, pack_type: BoosterPackType::Celestial, cost: 4, couponed: false }];
     let before: u32 = (0..13).map(|h| s.hand_levels.get(h)).sum();
     execute_step_logic(&mut s, ACTION_TYPE_BUY_PACK, 0, &[]);
+    // 0.3：卡包打開後要選一張（或跳過）
+    assert!(s.open_pack.is_some());
+    assert_eq!(s.open_pack.as_ref().unwrap().cards.len(), 3);
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
+    assert!(s.open_pack.is_none());
     let after: u32 = (0..13).map(|h| s.hand_levels.get(h)).sum();
     assert!(after == before + 1 || after == before + 12, "{before} {after}"); // Black Hole 也可能
     assert!(s.consumables.items.is_empty());

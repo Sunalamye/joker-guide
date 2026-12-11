@@ -45,6 +45,8 @@ mod audit_m_tests;
 #[cfg(test)]
 mod audit_n_tests;
 #[cfg(test)]
+mod audit_o_tests;
+#[cfg(test)]
 pub(crate) mod invariant_tests;
 #[cfg(test)]
 mod regression_props;

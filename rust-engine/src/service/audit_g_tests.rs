@@ -212,7 +212,7 @@ fn g_hex_and_wheel_pick_editionless_jokers() {
         let mut s = blind(&[Consumable::Tarot(TarotId::TheWheelOfFortune)], jokers);
         s.fixed_roll = Some(roll);
         use_slot(&mut s, 0, 0);
-        s.jokers[0].edition != Edition::Base
+        s.jokers.iter().any(|j| j.edition != Edition::Base)
     };
     assert!(wheel(&[JokerId::Joker], 0.2));
     assert!(!wheel(&[JokerId::Joker], 0.3));

@@ -42,7 +42,7 @@ def main():
     m = ActorCritic(args["net_arch"], compact=compact).to(dev)
     m.load_state_dict(ck["model"])
     m.eval()
-    deck, stake = args.get("deck") or "standard", args.get("stake") or "white"
+    deck, stake = args.get("deck") or "red", args.get("stake") or "white"
     env = joker_core.BatchEnv(a.n_envs, seed=a.seed, compact=compact, deck=deck, stake=stake)
     F = {k: i for i, k in enumerate(joker_core.INT_FIELDS)}
     obs, mask, ints, _ = env.reset()

@@ -10,7 +10,7 @@ use rand::prelude::*;
 use rand::rngs::StdRng;
 
 use super::cards::{Card, standard_deck};
-use super::constants::{DISCARDS_PER_BLIND, HAND_SIZE, JOKER_SLOTS, PLAYS_PER_BLIND, STARTING_MONEY};
+use super::constants::{DISCARDS_PER_BLIND, BASE_HAND_SIZE as HAND_SIZE, BASE_JOKER_SLOTS as JOKER_SLOTS, PLAYS_PER_BLIND, STARTING_MONEY};
 
 // ============================================================================
 // Deck 定義系統
