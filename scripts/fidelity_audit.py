@@ -21,24 +21,53 @@ GAME = ROOT / "rust-engine" / "src" / "game"
 DATA = ROOT / "data"
 
 
-# engine short names -> official names (same card, different spelling)
+# engine short names -> official names: the SAME card, only spelled differently.
+# (Name-level only: whether the engine implements the effect correctly is a separate question,
+# see docs/FIDELITY_AUDIT.md.)
 ALIASES = {
     "jokers": {
         "EightBall": "8 Ball", "Ceremonial": "Ceremonial Dagger", "Delayed": "Delayed Gratification",
         "DuskJoker": "Dusk", "Faceless": "Faceless Joker", "Flash": "Flash Card", "Stencil": "Joker Stencil",
         "Merry": "Merry Andy", "Onyx": "Onyx Agate", "Selzer": "Seltzer", "Sixth": "Sixth Sense",
         "Smeared": "Smeared Joker", "Smiley": "Smiley Face", "Stone": "Stone Joker", "Walkie": "Walkie Talkie",
-        "Wee": "Wee Joker", "CloudNine": "Cloud 9", "Ticket": "Golden Ticket", "Trousers": "Spare Trousers",
-        "Square": "Square Joker", "Ring_Master": "Showman", "Caino": "Canio", "OddTodd": "Odd Todd",
-        "Odd_Todd_2": "Odd Todd", "Perkeo_2": "Perkeo", "Stuntman_2": "Stuntman", "Rough_Gem_2": "Rough Gem",
+        "Wee": "Wee Joker", "CloudNine": "Cloud 9", "Ticket": "Golden Ticket",
+        "Square": "Square Joker", "Ring_Master": "Showman", "OddTodd": "Odd Todd",
     },
     "boss_blinds": {
         "Amber": "Amber Acorn", "Cerulean": "Cerulean Bell", "Crimson": "Crimson Heart", "Verdant": "Verdant Leaf",
+        "TheDiamond": "The Window", "TheSpade": "The Goad", "TheHeart": "The Head",
     },
-    "vouchers": {},
+    "vouchers": {"GrabberPlus": "Nacho Tong", "WastefulPlus": "Recyclomancy"},
     "decks": {},
     "tags": {},
 }
+
+# placeholder ids: no effect, never offered (the engine marks them "Reserved")
+RESERVED = {"jokers": {"BluePrint", "Perkeo_2", "Stuntman_2", "Rough_Gem_2", "Cloud9"}}
+
+# ids whose name resembles a real card but whose effect is a different, invented one;
+# they are counted as non-official cards, not as aliases
+INVENTED_LOOKALIKES = {
+    "jokers": {
+        "Even_Steven": "X2 Mult if all cards are even (real Even Steven: even cards give +4 Mult)",
+        "Odd_Todd_2": "X2 Mult if all cards are odd (real Odd Todd: odd cards give +31 Chips)",
+        "Caino": "X0.1 per face card destroyed (real Canio: X1)",
+        "SquareJoker": "+4 Mult per card when the deck has exactly 52 cards (real Square Joker: +4 Chips per 4-card hand)",
+        "Trousers": "+4 Mult on Two Pair (real Spare Trousers: gains +2 Mult)",
+        "Golden_Ticket": "Gold cards give +$3 at round end (that is the Gold enhancement, not Golden Ticket)",
+    },
+    "boss_blinds": {
+        "TheHead": "hearts only playable in the first hand (the real The Head debuffs hearts: engine TheHeart)",
+    },
+}
+
+
+def canonical(cat: str, engine_id: str) -> str:
+    if engine_id in RESERVED.get(cat, set()):
+        return "reserved:" + engine_id
+    if engine_id in INVENTED_LOOKALIKES.get(cat, {}):
+        return "invented:" + engine_id
+    return norm(ALIASES.get(cat, {}).get(engine_id, engine_id))
 
 
 def norm(name: str) -> str:
@@ -104,17 +133,18 @@ def engine():
 def compare(eng, ref):
     out = {}
     for cat in ref:
-        alias = ALIASES.get(cat, {})
-        canon = [norm(alias.get(x, x)) for x in eng[cat]]
         e = {}
-        for x, c in zip(eng[cat], canon):
-            e.setdefault(c, []).append(x)
+        for x in eng[cat]:
+            e.setdefault(canonical(cat, x), []).append(x)
+        reserved = sorted(k.split(":", 1)[1] for k in e if k.startswith("reserved:"))
+        e = {k: v for k, v in e.items() if not k.startswith("reserved:")}
         r = {norm(x): x for x in ref[cat]}
         dup = sorted("/".join(v) for v in e.values() if len(v) > 1)
         out[cat] = {
             "engine_count": len(eng[cat]),
             "reference_count": len(ref[cat]),
             "engine_unique": len(e),
+            "engine_reserved": reserved,
             "engine_only": sorted("/".join(e[k]) for k in e.keys() - r.keys()),
             "reference_only": sorted(r[k] for k in r.keys() - e.keys()),
             "engine_duplicates": dup,  # several engine ids for one card
@@ -129,10 +159,9 @@ def shop_pool(ref_jokers):
         cwd=ROOT / "rust-engine", capture_output=True, text=True, check=True,
     ).stdout.strip().splitlines()[-1]
     pool = out.split(",")
-    alias = ALIASES["jokers"]
     by_card = {}
     for j in pool:
-        by_card.setdefault(norm(alias.get(j, j)), []).append(j)
+        by_card.setdefault(canonical("jokers", j), []).append(j)
     ref = {norm(r): r for r in ref_jokers}
     return {
         "shop_ids": len(pool),
@@ -140,6 +169,7 @@ def shop_pool(ref_jokers):
         "official_never_in_shop": sorted(ref[k] for k in ref.keys() - by_card.keys()),
         "non_official_in_shop": sorted("/".join(v) for k, v in by_card.items() if k not in ref),
         "double_odds_in_shop": sorted("/".join(v) for v in by_card.values() if len(v) > 1),
+        "invented_lookalike_notes": {k: v for k, v in INVENTED_LOOKALIKES["jokers"].items() if k in pool},
     }
 
 
@@ -156,8 +186,9 @@ def main():
         return
     pool = res.pop("shop_pool", None)
     for cat, r in res.items():
-        print(f"== {cat}: engine {r['engine_count']} ids ({r['engine_unique']} distinct), reference {r['reference_count']}")
-        for k in ("engine_only", "reference_only", "engine_duplicates"):
+        print(f"== {cat}: engine {r['engine_count']} ids ({r['engine_unique']} distinct cards"
+              f" + {len(r['engine_reserved'])} placeholders), reference {r['reference_count']}")
+        for k in ("engine_only", "reference_only", "engine_duplicates", "engine_reserved"):
             if r[k]:
                 print(f"   {k} ({len(r[k])}): {', '.join(r[k])}")
 
@@ -165,6 +196,10 @@ def main():
         print(f"== shop pool: {pool['shop_ids']} ids, {pool['official_in_shop']} of the official jokers can appear")
         for k in ("official_never_in_shop", "non_official_in_shop", "double_odds_in_shop"):
             print(f"   {k} ({len(pool[k])}): {', '.join(pool[k])}")
+        for j, note in pool["invented_lookalike_notes"].items():
+            print(f"   {j}: {note}")
+    print("\nName-level check only: an id that maps to a real card may still have a wrong effect "
+          "(see docs/FIDELITY_AUDIT.md).")
 
 
 if __name__ == "__main__":

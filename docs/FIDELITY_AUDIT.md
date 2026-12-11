@@ -2,7 +2,13 @@
 
 Date: 2026-12-11. Engine at the commit that added this file.
 
-The engine re-implements Balatro's rules. A win in the simulator only means something if the simulator plays like the real game, so this file records where the two are known to differ. It is a **code-level** audit against the reference data in `data/*.json` (counts and names taken from the game); it has **not** yet been checked against the live game (see the last section).
+The engine re-implements Balatro's rules. A win in the simulator only means something if the simulator plays like the real game, so this file records where the two are known to differ. It is a **code-level** audit against the reference data in `data/*.json` (counts, names and effect texts taken from the game); it has **not** yet been checked against the live game (see the last section).
+
+**Bottom line: the engine currently plays a different game from Balatro.** Every win rate measured on it — including the ones in this repository — describes this simulator, not the real game.
+
+Two passes so far:
+1. Content lists by name (`scripts/fidelity_audit.py`).
+2. A second review that also read the effect implementations: all 28 bosses, and the joker ids that share a name with a real card. It found invented effects behind real-looking names and seven wrong boss effects. The effects of the other jokers have **not** been checked one by one yet.
 
 Re-run it any time:
 
@@ -15,10 +21,11 @@ python scripts/fidelity_audit.py --shop   # plus the shop's joker pool (builds a
 
 | Area | Real game | Engine | Status |
 |------|-----------|--------|--------|
-| Jokers | 150 | 164 ids = 153 distinct cards (11 cards have two ids, 3 cards do not exist in the game) | ✗ |
-| Jokers the shop can offer | 150 | 110 official jokers + 2 non-existent ones; 4 jokers at double odds | ✗ |
+| Jokers | 150 | 164 ids = all 150 + **9 invented cards** (6 of them reuse or resemble a real card's name) + 5 empty placeholders | ✗ |
+| Jokers the shop can offer | 150 | 110 official jokers + **6 invented ones** | ✗ |
+| Joker effects | — | not yet checked card by card | ? |
 | Vouchers | 32 (16 base → 16 upgrades) | 36 (18 chains; two chains wrong, four vouchers do not exist) | ✗ |
-| Boss blinds | 28 (23 + 5 showdown) | 27; The Tooth and The Water missing | ✗ |
+| Boss blinds | 28 (23 + 5 showdown) | 27; The Tooth and The Water missing; **at least 7 effects wrong**, one invented boss | ✗ |
 | Tags | 24 | 25 (`CelestialTag` does not exist) | ✗ |
 | Decks | 15 | 16 (`Standard` does not exist; it is the Red Deck without its +1 discard) | ✗ (fixed for training: use `--deck red`) |
 | Stakes | 8 | 8 | ✓ |
@@ -29,12 +36,27 @@ python scripts/fidelity_audit.py --shop   # plus the shop's joker pool (builds a
 
 ### Jokers
 
-- **Two ids for one card** (11): Blueprint/BluePrint, Canio/Caino, Cloud 9 (CloudNine/Cloud9), Even Steven (EvenSteven/Even_Steven), Odd Todd (OddTodd/Odd_Todd_2), Perkeo/Perkeo_2, Rough Gem (RoughGem/Rough_Gem_2), Spare Trousers (Trousers/Spare_Trousers), Square Joker (Square/SquareJoker), Stuntman/Stuntman_2, Golden Ticket (Ticket/Golden_Ticket).
-- **Not in the game** (3): `Courier`, `Opal`, `SteakJoker`. `Courier` and `Opal` can be bought in the shop.
-- **Shop pool** (`JokerId::all_shop_eligible`): 116 ids. After merging duplicates, **110 of the 150 official jokers** can appear. Canio, Even Steven, Odd Todd and Spare Trousers each appear under two ids, so the shop offers them at twice the normal odds.
+Every official joker has an engine id. On top of that:
+
+- **Invented cards that look like real ones** (the engine's own comments show a different effect). Four of them can be bought in the shop, next to the real card:
+
+  | Engine id | Engine effect | Real card |
+  |-----------|---------------|-----------|
+  | `Even_Steven` | X2 Mult if all scoring cards are even | Even Steven (`EvenSteven`): even cards give +4 Mult |
+  | `Odd_Todd_2` | X2 Mult if all scoring cards are odd | Odd Todd (`OddTodd`): odd cards give +31 Chips |
+  | `Caino` | gains X0.1 Mult per face card destroyed | Canio (`Canio`): gains X1 |
+  | `Trousers` | +4 Mult if the hand has Two Pair | Spare Trousers (`Spare_Trousers`): gains +2 Mult per Two Pair |
+  | `SquareJoker` (not in shop) | +4 Mult per card when the deck has exactly 52 cards | Square Joker (`Square`) |
+  | `Golden_Ticket` (not in shop) | Gold cards give +$3 at round end (the Gold enhancement's own effect) | Golden Ticket (`Ticket`) |
+
+  In the first version of this report these pairs were wrongly listed as aliases ("two ids for one card", "double odds"). They are different cards.
+- **Invented cards** with no real counterpart: `Courier`, `Opal` (both in the shop), `SteakJoker`.
+- **Placeholders** (marked "Reserved", no effect, never offered): `BluePrint`, `Perkeo_2`, `Stuntman_2`, `Rough_Gem_2`, `Cloud9`. Harmless apart from the observation slots they take.
+- **Shop pool** (`JokerId::all_shop_eligible`): 116 ids = 110 of the 150 official jokers + the 6 invented ones above.
 - **Never offered by the shop** (40): 8 Ball, Blackboard, Bootstraps, Burglar, Business Card, Card Sharp, Certificate, Chaos the Clown, Cloud 9, Credit Card, Delayed Gratification, Diet Cola, Drunkard, Egg, Fortune Teller, Gift Card, Golden Ticket, Hallucination, Hiker, Invisible Joker, Juggler, Luchador, Marble Joker, Midas Mask, Mime, Reserved Parking, Riff-Raff, Rocket, Runner, Satellite, Séance, Showman, Space Joker, Steel Joker, Supernova, Throwback, To the Moon, Troubadour, Turtle Bean, Vagabond.
-  The shop filter keeps only jokers whose effect is defined in `joker_def.rs` (`has_implemented_effect`). Some of these 40 do have rules elsewhere (for example Drunkard, Burglar and Troubadour in `service/step.rs`, Rocket in `service/step.rs`), so for them the filter is too strict rather than the effect missing. Each needs checking.
+  The shop filter keeps only jokers whose effect is defined in `joker_def.rs` (`has_implemented_effect`). Some of these 40 do have rules elsewhere (for example Drunkard, Burglar, Troubadour and Rocket in `service/step.rs`), so for them the filter is too strict rather than the effect missing. Each needs checking.
 - **Packs use a different pool**: Buffoon packs draw from `JokerId::by_rarity`, which only drops five reserved ids. Packs can therefore contain jokers the shop never offers, including ones whose effect is not implemented.
+- **Effects of the official jokers**: not audited yet. Given the invented look-alikes above, wrong effects behind correct names are likely.
 
 ### Vouchers
 
@@ -51,7 +73,22 @@ The engine's upgrade chains differ from the game's:
 
 ### Boss blinds
 
-The Tooth (lose $1 per card played) and The Water (start with 0 discards) are missing. The suit bosses are named by suit in the engine: `TheDiamond` is The Window and `TheSpade` is The Goad. The engine has both `TheHeart` (hearts debuffed) and `TheHead`; check that they match the game's single heart boss, The Head.
+Missing: **The Tooth** (lose $1 per card played) and **The Water** (start with 0 discards).
+
+Wrong effects (engine comment vs. the game's effect text in `data/blinds.json`):
+
+| Boss | Engine | Real game |
+|------|--------|-----------|
+| The Ox | lose $1 when playing a certain hand | playing your most-played hand sets money to $0 |
+| The Head (`TheHead`) | hearts only playable in the first hand | all Heart cards are debuffed — this is what the engine's `TheHeart` does |
+| The Fish | face-down cards shuffled at the start | cards drawn face down after each hand played |
+| Crimson Heart | one fewer hand | one random Joker disabled every hand |
+| Cerulean Bell | forced to use a consumable at the start | one card is always forced to be selected |
+| Amber Acorn | consumables cannot be used | flips and shuffles all Jokers |
+| Verdant Leaf | all cards face down at the start of the round | all cards debuffed until a Joker is sold |
+| The Serpent | draw 3, discard 3 after each play | after a play or discard, always draw 3 cards |
+
+So `TheHeart` is the real The Head, and the engine's `TheHead` is an invented boss. The suit bosses are named by suit: `TheDiamond` is The Window, `TheSpade` is The Goad.
 
 ### Decks and tags
 
@@ -60,20 +97,17 @@ The Tooth (lose $1 per card played) and The Water (start with 0 discards) are mi
 
 ## What this means for results
 
-- Strategies that depend on the 40 jokers the shop never offers cannot be learned. The agent plays a smaller game than the real one.
-- A policy trained here may value Canio, Even Steven, Odd Todd and Spare Trousers wrongly, because it sees them twice as often.
-- The missing bosses (The Water in particular) make some antes easier than in the real game.
+- Strategies that depend on the 40 jokers the shop never offers cannot be learned, and the agent can learn strategies around invented jokers (for example `Even_Steven`'s X2) that do not exist in the real game.
+- Several bosses play differently (Crimson Heart, Amber Acorn, Verdant Leaf, The Ox, ...), and two are missing, so both the difficulty and the right play differ from the real game.
 
-So simulator win rates are an **upper bound** on what the same policy would do in the real game until these are fixed.
+So simulator win rates say little about the real game until these are fixed — not even whether they are too high or too low.
 
 ## Suggested fixes, in order
 
-1. **Shop and pack pools** (no change to the observation layout): one id per card, drop `Courier` / `Opal`, and use the same eligibility rule for shops and packs. Then review the 40 never-offered jokers one by one: enable the ones that are implemented elsewhere, implement the rest.
-2. **Bosses**: add The Tooth and The Water; settle `TheHeart` vs `TheHead`.
-3. **Vouchers**: restore the real chains (Telescope → Observatory, Blank → Antimatter) and drop the four invented vouchers.
-4. **Remove invented content** (`CelestialTag`, the three invented jokers, `DeckType::Standard` as a default).
-   Changing the number of joker, voucher, boss or tag ids changes the observation size, so items 2–4 break existing checkpoints; group them into one versioned release.
-5. **Live parity** (below).
+1. **Shop and pack pools** (no change to the observation size; largest effect on play): take the invented jokers out of the shop and packs, use one eligibility rule for both, then go through the 40 never-offered jokers: enable the ones implemented elsewhere, implement the rest.
+2. **Boss effects**: fix the seven wrong ones, swap `TheHeart` / `TheHead`, add The Tooth and The Water.
+3. **One versioned release** for everything that changes the number of ids, because the observation size changes and existing checkpoints stop working: correct the voucher chains, remove the invented vouchers, tag, deck, jokers and placeholders, and check every joker's effect against the game.
+4. **Live parity** with BalatroBot (below), starting with scoring.
 
 ## Checking against the live game (not done yet)
 

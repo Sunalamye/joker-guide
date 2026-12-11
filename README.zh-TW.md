@@ -26,7 +26,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 ## 目前狀態
 
 - 訓練速度：**Colab T4 上端到端每秒 18.9 萬環境步**，是同一台機器上 SB3 + gRPC 基準的 107.8 倍（細節見下方）。
-- 學習效果：訓練 3M 步後，在 1,000 局固定 seed 的評估中平均回報約 +0.3 到 +0.4、平均 ante 約 1.2–1.35；勝局仍然很少（遠低於 1%）。下一步是更長的訓練與獎勵實驗。
+- 學習效果（JG-Eval v1，Red Deck / White 難度，單一 seed，1 億步）：依設定不同，勝率 0.6–1.9%、平均 ante 1.5–1.85；大多數牌局仍輸在第 1 個 Ante，模型還不會挑出好的牌型組合。降低熵係數的效果比任何獎勵設定都大。這些數字是在目前的引擎上量的，而引擎仍與真實遊戲有差異（見下方）。
 - 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。
 
 ## 快速開始
@@ -117,7 +117,7 @@ cd python-env && pip install -e . && cd ..
 
 ## 正確性與驗證
 
-- **與真實遊戲的一致性**（[docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md)、`scripts/fidelity_audit.py`）：引擎內容還不完整——商店只會出現 150 張 Joker 中的 110 張、部分 Joker 有兩個 ID，少數 Voucher、Boss、Tag 也與遊戲不同。在修正並與真實遊戲對照之前，模擬器勝率只能視為上限。
+- **與真實遊戲的一致性**（[docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md)、`scripts/fidelity_audit.py`）：**引擎目前玩的還不是真正的 Balatro。**商店只會出現 150 張 Joker 中的 110 張，外加 6 張自創牌（有些借用真牌名稱、效果卻不同）；至少 7 個 Boss 效果錯誤、缺 2 個 Boss；部分 Voucher、一個 Tag、一副牌組是自創的。在修正並與真實遊戲對照之前，這裡量到的勝率只代表這個模擬器。
 - **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS（1,500）視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
 - **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
 - **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵在每份隨附的獎勵設定下逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。

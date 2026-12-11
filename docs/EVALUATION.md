@@ -30,6 +30,8 @@ The deck and stake default to the ones stored in the checkpoint; pass `--deck re
 
 Mean return is printed too, but it depends on the reward config, so it is only comparable between runs that use the same config.
 
+To see *where* a checkpoint loses (ante and blind, score vs. target, plays and discards left, action mix), run `scripts/diagnose_losses.py --fast <checkpoint>` with the same seed.
+
 ## Comparing training methods
 
 A single training run is not enough: runs with different seeds can differ a lot. To claim that one method is better than another, train **at least 3 seeds per method**, evaluate each with this protocol, and report the per-seed win rates plus their mean or interquartile mean with a bootstrap confidence interval (see Agarwal et al., "Deep RL at the Edge of the Statistical Precipice", NeurIPS 2021, and the `rliable` library).
