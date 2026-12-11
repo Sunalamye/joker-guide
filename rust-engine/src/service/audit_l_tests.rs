@@ -436,3 +436,26 @@ fn l_debuffed_cards_lose_seals_and_held_effects() {
     execute_step_logic(&mut s, ACTION_TYPE_DISCARD, 0, &[]);
     assert!(s.consumables.items.is_empty());
 }
+
+#[test]
+fn l_needle_applies_before_burglar() {
+    // 遊戲：The Needle 先把出牌數減到 1，Burglar 的 +3 之後才加
+    let s = boss_state(34, BossBlind::TheNeedle, &[JokerId::Burglar]);
+    assert_eq!(s.plays_left, 4);
+    assert_eq!(s.discards_left, 0);
+}
+
+#[test]
+fn l_suit_change_recomputes_the_debuff() {
+    use crate::game::{Consumable, TarotId, ACTION_TYPE_USE_CONSUMABLE};
+    // The Head：用 The Sun 把黑桃變紅心 → 立刻被 debuff
+    let mut s = boss_state(35, BossBlind::TheHead, &[]);
+    set_hand(&mut s, cards(&[(5, 0), (6, 0), (7, 0), (8, 3), (9, 3)]));
+    assert!(s.hand.iter().all(|c| !c.debuffed));
+    s.consumables.add(Consumable::Tarot(TarotId::TheSun));
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1, &[]);
+    execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
+    assert_eq!(s.hand[0].suit, 2);
+    assert!(s.hand[0].debuffed);
+    assert!(!s.hand[1].debuffed);
+}

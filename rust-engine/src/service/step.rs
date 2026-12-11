@@ -295,6 +295,12 @@ fn execute_select_blind_logic(state: &mut EnvState) {
         .count() as i32;
     plays = (plays - troubadour_count).max(1);
 
+    // The Needle（遊戲的 set_blind，在 Joker 的「設定 Blind」效果之前）：只留 1 手；Burglar 的 +3 之後才加
+    if next_blind == BlindType::Boss && state.boss_blind == Some(BossBlind::TheNeedle) {
+        state.boss_hands_sub = plays - 1;
+        plays = 1;
+    }
+
     let burglar_count = state
         .jokers
         .iter()
@@ -315,7 +321,9 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     state.boss_disabled = false;
     state.boss_triggered = false;
     state.boss_discards_sub = 0;
-    state.boss_hands_sub = 0;
+    if !(next_blind == BlindType::Boss && state.boss_blind == Some(BossBlind::TheNeedle)) {
+        state.boss_hands_sub = 0;
+    }
 
     for joker in &mut state.jokers {
         if joker.is_active() && joker.id == JokerId::Hit_The_Road {
@@ -470,10 +478,6 @@ pub fn apply_boss_blind_start_effects(state: &mut EnvState) {
         Some(BossBlind::TheWater) => {
             state.boss_discards_sub = state.discards_left;
             state.discards_left = 0;
-        }
-        Some(BossBlind::TheNeedle) => {
-            state.boss_hands_sub = (state.plays_left - 1).max(0);
-            state.plays_left -= state.boss_hands_sub;
         }
         Some(BossBlind::Amber) if !state.jokers.is_empty() => {
             for j in &mut state.jokers {
@@ -1086,6 +1090,14 @@ fn run_discard_effects(state: &mut EnvState, cards: &[Card]) {
 }
 
 pub fn execute_use_consumable(state: &mut EnvState, index: usize, in_blind: bool) {
+    use_consumable_inner(state, index, in_blind);
+    // 遊戲：改花色、改強化（set_base / set_ability）時會重新判定 Boss debuff
+    if state.stage == Stage::Blind {
+        state.refresh_card_debuffs();
+    }
+}
+
+fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) {
     let Some(preview) = state.consumables.items.get(index) else {
         return;
     };
