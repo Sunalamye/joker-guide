@@ -611,16 +611,22 @@ class RewardNormalizer:
 def train(a: argparse.Namespace) -> None:
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
-    env = make_env(a.backend, a.port, a.n_envs, a.seed)
+    out_dir = Path(a.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if a.double_buffer:
+        assert a.n_envs % 2 == 0
+        half = a.n_envs // 2
+        env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None) for k in range(2)]
+        env = None
+    else:
+        env = make_env(a.backend, a.port, a.n_envs, a.seed)
     model = ActorCritic(a.net_arch).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda")
     scaler = torch.amp.GradScaler("cuda", enabled=model.amp)
     rnorm = RewardNormalizer(a.n_envs, a.gamma)
     num_steps = 0
-    ckpt_path = Path(a.resume) if a.resume else (out / "ckpt_latest.pt")
+    ckpt_path = Path(a.resume) if a.resume else (out_dir / "ckpt_latest.pt")
     if ckpt_path.exists():
         ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
         model.load_state_dict(ck["model"])
@@ -636,7 +642,7 @@ def train(a: argparse.Namespace) -> None:
     if a.tensorboard:
         from torch.utils.tensorboard import SummaryWriter
 
-        writer = SummaryWriter(str(out / "tb"))
+        writer = SummaryWriter(str(out_dir / "tb"))
 
     T, N = a.n_steps, a.n_envs
     obs_b = torch.zeros((T, N, TOTAL_OBS_SIZE), device=dev)
@@ -651,16 +657,27 @@ def train(a: argparse.Namespace) -> None:
                None, None, val_b.view(T * N))
     adv_store = torch.zeros((T * N,), device=dev)
     ret_store = torch.zeros((T * N,), device=dev)
-    gpolicy = GraphedPolicy(model, N, a.relevant_heads, dev) if use_graph else None
+    gpolicy = GraphedPolicy(model, N // 2 if a.double_buffer else N, a.relevant_heads, dev) if use_graph else None
     gupdate = None
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
         gupdate = GraphedUpdate(model, opt, (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store,
                                              f_views[6]), a, dev)
 
-    obs_np, mask_np = env.reset()
-    obs = torch.as_tensor(obs_np, device=dev)
-    mask = torch.as_tensor(mask_np, device=dev)
+    if a.double_buffer:
+        halves_state = []
+        for e in env_halves:
+            o_, m_ = e.reset()
+            halves_state.append([torch.as_tensor(o_, device=dev), torch.as_tensor(m_, device=dev)])
+        obs = torch.cat([h[0] for h in halves_state])
+        mask = torch.cat([h[1] for h in halves_state])
+        from concurrent.futures import ThreadPoolExecutor
+
+        pool = ThreadPoolExecutor(max_workers=1)
+    else:
+        obs_np, mask_np = env.reset()
+        obs = torch.as_tensor(obs_np, device=dev)
+        mask = torch.as_tensor(mask_np, device=dev)
     next_done = torch.zeros(N, device=dev)
     recent: deque = deque(maxlen=200)
     stop = {"flag": False}
@@ -670,11 +687,79 @@ def train(a: argparse.Namespace) -> None:
     def save(tag: str) -> None:
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
               "num_timesteps": num_steps, "args": vars(a)}
-        tmp = out / "ckpt_tmp.pt"
+        tmp = out_dir / "ckpt_tmp.pt"
         torch.save(ck, tmp)
-        os.replace(tmp, out / "ckpt_latest.pt")
+        os.replace(tmp, out_dir / "ckpt_latest.pt")
         if tag:
-            torch.save(ck, out / f"ckpt_{tag}.pt")
+            torch.save(ck, out_dir / f"ckpt_{tag}.pt")
+
+    def policy_half(o: torch.Tensor, m: torch.Tensor):
+        if use_graph:
+            act_, lp_, v_ = gpolicy(o, m)
+            return act_.clone(), lp_.clone(), v_.clone()
+        with torch.no_grad():
+            dist_, v_ = policy_step(o, m)
+            act_ = dist_.sample()
+            w_ = model.head_weights(act_, a.relevant_heads)
+            return act_, (dist_.log_prob_heads(act_) * w_).sum(-1), v_
+
+    def rollout_double(t_steps: int) -> float:
+        """軟體管線：GPU 推論一半環境的同時，Rust（釋放 GIL）步進另一半；演算法與單緩衝完全相同"""
+        nonlocal obs, mask, next_done
+        H = N // 2
+        sl = [slice(0, H), slice(H, N)]
+        waited = 0.0
+        acts: List[Any] = [None, None]
+
+        def infer(k: int, t: int):
+            o, m = halves_state[k]
+            obs_b[t, sl[k]] = o
+            mask_b[t, sl[k]] = m
+            done_b[t, sl[k]] = next_done[sl[k]]
+            act_, lp_, v_ = policy_half(o, m)
+            act_b[t, sl[k]] = act_
+            logp_b[t, sl[k]] = lp_
+            val_b[t, sl[k]] = v_
+            return act_.cpu().numpy()
+
+        def handle(k: int, res, rew_full, dones_full):
+            o_, m_, r_, term_, trunc_, finished_, term_obs_ = res
+            halves_state[k] = [torch.as_tensor(o_, device=dev), torch.as_tensor(m_, device=dev)]
+            rew_full[sl[k]] = r_
+            dones_full[sl[k]] = term_ | trunc_
+            recent.extend(finished_)
+            return {i_ + sl[k].start: v for i_, v in term_obs_.items()}
+
+        acts[0] = infer(0, 0)
+        fut_a = pool.submit(env_halves[0].step, acts[0])
+        for t in range(t_steps):
+            rew_full = np.zeros(N, dtype=np.float32)
+            dones_full = np.zeros(N, dtype=bool)
+            acts[1] = infer(1, t)                      # GPU：B 半邊（與 A 半邊的 Rust 步進重疊）
+            tw = time.time()
+            res_a = fut_a.result()
+            waited += time.time() - tw
+            fut_b = pool.submit(env_halves[1].step, acts[1])
+            term_obs_all = handle(0, res_a, rew_full, dones_full)
+            if t + 1 < t_steps:
+                acts[0] = infer(0, t + 1)              # GPU：A 半邊下一步（與 B 半邊的 Rust 步進重疊）
+            tw = time.time()
+            res_b = fut_b.result()
+            waited += time.time() - tw
+            term_obs_all.update(handle(1, res_b, rew_full, dones_full))
+            if t + 1 < t_steps:
+                fut_a = pool.submit(env_halves[0].step, acts[0])
+            rn = rnorm(rew_full, dones_full)           # 整個 N 一次正規化（與單緩衝相同的統計順序）
+            if term_obs_all:
+                idx = list(term_obs_all)
+                with torch.no_grad():
+                    tv = model.value(torch.as_tensor(np.stack([term_obs_all[i_] for i_ in idx]), device=dev)).cpu().numpy()
+                rn[idx] += a.gamma * tv
+            rew_b[t] = torch.as_tensor(rn, device=dev)
+            next_done = torch.as_tensor(dones_full.astype(np.float32), device=dev)
+        obs = torch.cat([h[0] for h in halves_state])
+        mask = torch.cat([h[1] for h in halves_state])
+        return waited
 
     next_save = (num_steps // a.save_interval + 1) * a.save_interval
     t_start = time.time()
@@ -687,36 +772,39 @@ def train(a: argparse.Namespace) -> None:
         t0 = time.time()
         env_time = 0.0
         # -------------------------------------------------------- rollout
-        for t in range(T):
-            obs_b[t] = obs
-            mask_b[t] = mask
-            done_b[t] = next_done
-            if use_graph:
-                act, lp, v = gpolicy(obs, mask)
-                logp_b[t] = lp
-            else:
-                with torch.no_grad():
-                    dist, v = policy_step(obs, mask)
-                    act = dist.sample()
-                    w = model.head_weights(act, a.relevant_heads)
-                    logp_b[t] = (dist.log_prob_heads(act) * w).sum(-1)
-            val_b[t] = v
-            act_b[t] = act
-            te = time.time()
-            o, m, r, term, trunc, finished, term_obs = env.step(act.cpu().numpy())
-            env_time += time.time() - te
-            dones = term | trunc
-            rn = rnorm(r, dones)
-            if term_obs:
-                idx = list(term_obs)
-                with torch.no_grad():
-                    tv = model.value(torch.as_tensor(np.stack([term_obs[i] for i in idx]), device=dev)).cpu().numpy()
-                rn[idx] += a.gamma * tv
-            rew_b[t] = torch.as_tensor(rn, device=dev)
-            next_done = torch.as_tensor(dones.astype(np.float32), device=dev)
-            obs = torch.as_tensor(o, device=dev)
-            mask = torch.as_tensor(m, device=dev)
-            recent.extend(finished)
+        if a.double_buffer:
+            env_time += rollout_double(t_steps=T)
+        else:
+            for t in range(T):
+                obs_b[t] = obs
+                mask_b[t] = mask
+                done_b[t] = next_done
+                if use_graph:
+                    act, lp, v = gpolicy(obs, mask)
+                    logp_b[t] = lp
+                else:
+                    with torch.no_grad():
+                        dist, v = policy_step(obs, mask)
+                        act = dist.sample()
+                        w = model.head_weights(act, a.relevant_heads)
+                        logp_b[t] = (dist.log_prob_heads(act) * w).sum(-1)
+                val_b[t] = v
+                act_b[t] = act
+                te = time.time()
+                o, m, r, term, trunc, finished, term_obs = env.step(act.cpu().numpy())
+                env_time += time.time() - te
+                dones = term | trunc
+                rn = rnorm(r, dones)
+                if term_obs:
+                    idx = list(term_obs)
+                    with torch.no_grad():
+                        tv = model.value(torch.as_tensor(np.stack([term_obs[i] for i in idx]), device=dev)).cpu().numpy()
+                    rn[idx] += a.gamma * tv
+                rew_b[t] = torch.as_tensor(rn, device=dev)
+                next_done = torch.as_tensor(dones.astype(np.float32), device=dev)
+                obs = torch.as_tensor(o, device=dev)
+                mask = torch.as_tensor(m, device=dev)
+                recent.extend(finished)
         num_steps += T * N
         t1 = time.time()
         # -------------------------------------------------------- GAE
@@ -789,12 +877,12 @@ def train(a: argparse.Namespace) -> None:
             for _epoch in range(a.n_epochs):
                 perm = torch.randperm(B, device=dev)
                 for s_ in range(0, B, a.batch_size):
-                    status, out = gupdate.step(perm[s_ : s_ + a.batch_size])
+                    status, mb_out = gupdate.step(perm[s_ : s_ + a.batch_size])
                     if status == "early":
                         early = True
                         break
                     if status == "ok":
-                        sums += np.array([out[1], out[2], out[3], out[0], out[4]])
+                        sums += np.array([mb_out[1], mb_out[2], mb_out[3], mb_out[0], mb_out[4]])
                         n_mb += 1
                 if early:
                     break
@@ -828,7 +916,7 @@ def train(a: argparse.Namespace) -> None:
             save(str(num_steps))
             next_save += a.save_interval
     save(str(num_steps))
-    print(f"saved {out / 'ckpt_latest.pt'} at {num_steps:,} steps", flush=True)
+    print(f"saved {out_dir / 'ckpt_latest.pt'} at {num_steps:,} steps", flush=True)
 
 
 # ============================================================================
@@ -891,6 +979,8 @@ def main() -> None:
     p.add_argument("--relevant-heads", action="store_true",
                    help="只把被 action_type 使用的動作頭計入 log-prob/entropy（降低無關頭的梯度雜訊；預設關閉以對齊 SB3）")
     p.add_argument("--compile", action="store_true", help="torch.compile 推論路徑")
+    p.add_argument("--double-buffer", action="store_true",
+                   help="CPU/GPU 雙緩衝：兩半環境交錯，GPU 推論與 Rust 步進重疊（需要 pyo3 後端）")
     p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")
     p.add_argument("--amp", action="store_true", help="FP16 Tensor Core（僅 MLP matmul；logits/mask/loss 為 FP32）")
     p.add_argument("--kl-check-every", type=int, default=1,
