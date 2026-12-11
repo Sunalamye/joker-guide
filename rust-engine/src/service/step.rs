@@ -1091,8 +1091,9 @@ fn run_discard_effects(state: &mut EnvState, cards: &[Card]) {
 
 pub fn execute_use_consumable(state: &mut EnvState, index: usize, in_blind: bool) {
     use_consumable_inner(state, index, in_blind);
-    // 遊戲：改花色、改強化（set_base / set_ability）時會重新判定 Boss debuff
-    if state.stage == Stage::Blind {
+    // 遊戲：改花色、改強化（set_base / set_ability）時會重新判定 Boss debuff。
+    // 只在真的用掉消耗品時（last_consumable_id 是每步開頭重置的閂鎖），否則不合法的 USE 會改變狀態（不變式 I5）
+    if state.stage == Stage::Blind && state.last_consumable_id >= 0 {
         state.refresh_card_debuffs();
     }
 }
