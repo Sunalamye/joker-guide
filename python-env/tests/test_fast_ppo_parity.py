@@ -165,3 +165,21 @@ def test_gpu_action_packing_matches_numpy(rows):
     packed = pack_actions_torch(torch.as_tensor(acts)).numpy()
     np.testing.assert_array_equal(packed[:, 0], at)
     np.testing.assert_array_equal(packed[:, 1], aid)
+
+
+def test_collect_episodes_is_unbiased_per_env():
+    """評估局收集：每個環境恰好貢獻 quota 局，不會因為短局先結束而被多算"""
+    from joker_env.fast_ppo import collect_episodes
+
+    n, quota = 4, 3
+    lengths = [1, 1, 5, 9]  # env 0/1 很快結束，env 3 很慢
+    clock = {"t": 0}
+
+    def step_fn(obs, mask):
+        clock["t"] += 1
+        fin = [{"env": k, "len": lengths[k], "ret": float(k)} for k in range(n) if clock["t"] % lengths[k] == 0]
+        return obs, mask, fin
+
+    res = collect_episodes(step_fn, None, None, n * quota, n)
+    assert len(res) == n * quota
+    assert sorted(e["env"] for e in res) == sorted(list(range(n)) * quota)

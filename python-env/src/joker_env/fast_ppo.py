@@ -115,6 +115,24 @@ _HEAD_OWNER[6 + HAND_SIZE] = ACTION_TYPE_USE_CONSUMABLE
 _HEAD_OWNER[8 + HAND_SIZE] = ACTION_TYPE_BUY_PACK
 
 
+def collect_episodes(step_fn, obs, mask, episodes: int, n_envs: int) -> List[Dict[str, Any]]:
+    """無偏的評估局收集：每個環境恰好貢獻 ceil(episodes / n_envs) 局。
+    （「先完成的前 N 局」會偏向短局＝輸局；局數少時偏差很大）"""
+    quota = -(-episodes // n_envs)
+    per_env = [0] * n_envs
+    res: List[Dict[str, Any]] = []
+    while len(res) < quota * n_envs:
+        obs, mask, finished = step_fn(obs, mask)
+        for e in finished:
+            k = e.get("env")
+            if k is None:  # 舊後端沒有 env 編號：退回舊行為
+                res.append(e)
+            elif per_env[k] < quota:
+                per_env[k] += 1
+                res.append(e)
+    return res
+
+
 def entropy_coef(num_steps: int, start_steps: int, steps_this_run: int, ent_start: float, ent_final: float) -> float:
     """餘弦熵排程。與 HSM-16 相同的修正：進度用「絕對步數 / (續訓起點 + 本次步數)」，
     中斷後以剩餘步數續訓時排程接著走，而不是從 ent_start 重新開始。"""
@@ -777,7 +795,8 @@ class RustBatchEnv:
                 if trunc[i]:
                     terminal_obs[int(i)] = term_obs[k]
         finished = [
-            {"ret": float(f[0]), "len": int(f[1]), "ante": int(f[2]), "win": bool(f[3]), "truncated": bool(trunc[i])}
+            {"ret": float(f[0]), "len": int(f[1]), "ante": int(f[2]), "win": bool(f[3]), "truncated": bool(trunc[i]),
+             "env": int(i)}
             for f, i in zip(fin, done_idx)
         ]
         return obs, mask, rew, term, trunc, finished, terminal_obs
@@ -1236,14 +1255,15 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     model.eval()
     env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact)
     obs, mask = env.reset()
-    results: List[Dict[str, Any]] = []
-    while len(results) < a.episodes:
+
+    def step_fn(obs, mask):
         with torch.no_grad():
             dist, _ = model(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
             act = (dist.sample() if a.stochastic else dist.mode()).cpu().numpy()
         obs, mask, _, _, _, finished, _ = env.step(act)
-        results.extend(finished)
-    results = results[: a.episodes]
+        return obs, mask, finished
+
+    results = collect_episodes(step_fn, obs, mask, a.episodes, a.n_envs)
     antes = [r["ante"] for r in results]
     summary = {
         "checkpoint": a.eval, "num_timesteps": ck["num_timesteps"], "episodes": len(results),

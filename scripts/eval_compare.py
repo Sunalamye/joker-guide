@@ -10,18 +10,19 @@ import numpy as np
 import torch
 
 from joker_env.env import _split_observation
-from joker_env.fast_ppo import ActorCritic, RustBatchEnv
+from joker_env.fast_ppo import ActorCritic, RustBatchEnv, collect_episodes
 
 
 def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False):
     env = RustBatchEnv(n_envs, seed=seed, compact=compact)
     obs, mask = env.reset()
-    res = []
-    while len(res) < episodes:
-        acts = policy_fn(obs, mask)
-        obs, mask, _, _, _, finished, _ = env.step(acts)
-        res.extend(finished)
-    res = res[:episodes]
+
+    def step_fn(obs, mask):
+        obs, mask, _, _, _, finished, _ = env.step(policy_fn(obs, mask))
+        return obs, mask, finished
+
+    # 每個環境恰好 episodes/n_envs 局（舊版取「最先結束的 N 局」，偏向短局＝輸局；2026-12-11 前的數字用舊方法）
+    res = collect_episodes(step_fn, obs, mask, episodes, n_envs)
     antes = np.array([r["ante"] for r in res])
     return {
         "episodes": len(res),
@@ -44,6 +45,7 @@ def main():
     ap.add_argument("--deterministic", action="store_true")
     a = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    torch.manual_seed(a.seed)  # 策略取樣也固定 seed，重跑同一個 checkpoint 得到相同數字
     out = {}
     if a.sb3:
         from sb3_contrib import MaskablePPO
@@ -57,6 +59,7 @@ def main():
             return np.asarray(act)
 
         out["sb3"] = run(sb3_policy, a.episodes, a.n_envs, a.seed)
+        torch.manual_seed(a.seed)
     if a.fast:
         ck = torch.load(a.fast, map_location=dev, weights_only=False)
         compact = bool(ck["args"].get("compact_obs", False))
