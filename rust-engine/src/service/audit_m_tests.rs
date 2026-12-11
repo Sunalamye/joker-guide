@@ -8,7 +8,7 @@ use crate::service::EnvState;
 fn with(jokers: &[JokerId], roll: f64) -> EnvState {
     let mut s = EnvState::new_with_config(31, DeckType::Red, Stake::White);
     s.jokers = jokers.iter().map(|&j| JokerSlot::new(j)).collect();
-    s.consumables.items.clear();
+    s.consumables.clear();
     s.fixed_roll = Some(roll);
     s
 }
@@ -38,7 +38,7 @@ fn m_round_end_and_pack_odds_double_with_oops() {
     let tarot = |jokers: &[JokerId], roll: f64| {
         let mut s = with(jokers, roll);
         booster_opened(&mut s);
-        !s.consumables.items.is_empty()
+        !s.consumables.items().is_empty()
     };
     assert!(tarot(&[JokerId::Hallucination], 0.4));
     assert!(!tarot(&[JokerId::Hallucination], 0.6));

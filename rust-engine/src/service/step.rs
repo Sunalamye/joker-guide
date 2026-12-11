@@ -177,6 +177,9 @@ pub fn execute_step_logic(
         if state.stage == Stage::Shop && shop_price_fingerprint(state) != before {
             state.reprice_all();
         }
+        // 與一般路徑相同的步尾整理（卡包裡也會毀 Joker、拿到 Crystal Ball 之外的容量變化）
+        purge_destroyed_jokers(state);
+        state.enforce_observable_capacity();
         state.episode_step += 1;
         if state.episode_step >= MAX_STEPS {
             state.open_pack = None;
@@ -578,12 +581,7 @@ fn execute_blind_stage_logic(
 
                 let required = state.required_score();
                 if state.score >= required {
-                    result.blind_cleared = true;
-                    let boss_defeated = state.blind_type == Some(BlindType::Boss);
-                    state.end_blind_boss_state(boss_defeated);
-                    end_of_round_jokers(state);
-                    state.reward = state.calc_reward();
-                    state.stage = Stage::PostBlind;
+                    clear_blind(state, result);
                 } else if state.plays_left == 0 {
                     if state.score * 4.0 >= required {
                         if let Some(bones_idx) = state
@@ -592,12 +590,7 @@ fn execute_blind_stage_logic(
                             .position(|j| j.is_active() && j.id == JokerId::MrBones)
                         {
                             state.jokers.remove(bones_idx);
-                            result.blind_cleared = true;
-                            let boss_defeated = state.blind_type == Some(BlindType::Boss);
-                            state.end_blind_boss_state(boss_defeated);
-                            end_of_round_jokers(state);
-                            state.reward = state.calc_reward();
-                            state.stage = Stage::PostBlind;
+                            clear_blind(state, result);
                             return;
                         }
                     }
@@ -689,7 +682,7 @@ pub fn execute_use_consumable(state: &mut EnvState, index: usize, in_blind: bool
 }
 
 fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) {
-    let Some(preview) = state.consumables.items.get(index) else {
+    let Some(preview) = state.consumables.items().get(index) else {
         return;
     };
     let usable = consumable_usable(preview, state, in_blind);
@@ -1045,6 +1038,24 @@ fn execute_post_blind_logic(
 }
 
 
+/// 打過 Blind（出牌達標、Mr. Bones、或賣 Luchador / Verdant Leaf 停用 Boss 後已達標）：
+/// Boss 狀態收尾、回合結束的 Joker 與手上的牌、算獎金，然後手牌進棄牌堆（遊戲 end_round 的
+/// draw_from_hand_to_discard：結算畫面時手上沒有牌），進結算畫面
+fn clear_blind(state: &mut EnvState, result: &mut StepResult) {
+    result.blind_cleared = true;
+    let boss_defeated = state.blind_type == Some(BlindType::Boss);
+    state.end_blind_boss_state(boss_defeated);
+    end_of_round_jokers(state);
+    state.reward = state.calc_reward();
+    for mut c in state.hand.drain(..) {
+        c.face_down = false;
+        c.forced = false;
+        state.discarded.push(c);
+    }
+    state.selected_mask = 0;
+    state.stage = Stage::PostBlind;
+}
+
 /// 回合結束（打過 Blind）時 Joker 的能力，再付 Rental、算 Perishable（遊戲同一個迴圈，見 joker_events::end_of_round）
 pub fn end_of_round_jokers(state: &mut EnvState) {
     let boss = state.blind_type == Some(BlindType::Boss);
@@ -1151,18 +1162,20 @@ fn execute_pack_logic(state: &mut EnvState, action_type: i32, action_id: u32, re
             if !pack_card_pickable(state, i) {
                 return;
             }
-            let card = state.open_pack.as_mut().unwrap().cards.remove(i);
+            let Some(pack) = state.open_pack.as_mut() else { return };
+            let card = pack.cards.remove(i);
             match card {
                 PackCard::Consumable(c @ Consumable::Tarot(_)) | PackCard::Consumable(c @ Consumable::Spectral(_))
                     if !matches!(c, Consumable::Spectral(SpectralId::BlackHole)) =>
                 {
                     // 遊戲：當場在卡包的手牌上使用（不佔消耗品格）
-                    state.consumables.items.push(c);
-                    let n = state.consumables.items.len();
-                    state.consumables.negative.resize(n, false);
-                    state.consumables.extra.resize(n, 0);
+                    let at = state.consumables.add_from_pack(c);
                     let in_hand = !state.hand.is_empty();
-                    use_consumable_inner(state, n - 1, in_hand);
+                    use_consumable_inner(state, at, in_hand);
+                    if state.last_consumable_id < 0 {
+                        // 沒用成（pack_card_pickable 已先檢查，理論上不會發生）：不能留在消耗品格
+                        state.consumables.use_item(at);
+                    }
                     state.selected_mask = 0;
                 }
                 other => take_from_pack(state, vec![other], 1),
@@ -1191,7 +1204,7 @@ fn execute_pack_logic(state: &mut EnvState, action_type: i32, action_id: u32, re
 
 /// 賣消耗品（遊戲：任何時候都能賣；售價 max(1, ⌊價格/2⌋) + Gift Card 加的）
 pub fn execute_sell_consumable(state: &mut EnvState, i: usize) {
-    if i >= state.consumables.items.len() {
+    if i >= state.consumables.items().len() {
         return;
     }
     let v = state.consumable_sell_value(i);
@@ -1305,12 +1318,7 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
         if disable && state.active_boss().is_some() {
             state.disable_boss();
             if state.score >= state.required_score() {
-                state.selected_mask = 0;
-                result.blind_cleared = true;
-                state.end_blind_boss_state(true);
-                end_of_round_jokers(state);
-                state.reward = state.calc_reward();
-                state.stage = Stage::PostBlind;
+                clear_blind(state, result);
             }
         }
     }
@@ -1334,7 +1342,7 @@ fn execute_shop_logic(
 /// 會影響商店價格的狀態（持有的 Joker、錢、格數…）：變了才重新定價
 fn shop_price_fingerprint(s: &EnvState) -> (i64, Vec<(JokerId, bool)>, usize, usize, usize, i32) {
     let ids: Vec<(JokerId, bool)> = s.jokers.iter().map(|j| (j.id, j.enabled)).collect();
-    (s.money, ids, s.consumables.items.len(), s.shop.items.len(), s.shop_packs.len(), s.rerolls_this_run)
+    (s.money, ids, s.consumables.items().len(), s.shop.items.len(), s.shop_packs.len(), s.rerolls_this_run)
 }
 
 fn execute_shop_action(
@@ -1353,18 +1361,19 @@ fn execute_shop_action(
                     result.action_cost = cost;
                     state.money -= cost;
                     if let Some(bought) = state.shop.buy(index) {
-                        state.last_bought_kind = match bought.other {
+                        use crate::game::shop::{BoughtKind, ShopCard};
+                        state.last_bought = match bought.other {
                             None => {
                                 state.add_joker(bought.joker);
-                                1
+                                BoughtKind::Joker
                             }
-                            Some(crate::game::shop::ShopCard::Consumable(c)) => {
+                            Some(ShopCard::Consumable(c)) => {
                                 state.consumables.add(c);
-                                2
+                                BoughtKind::Consumable
                             }
-                            Some(crate::game::shop::ShopCard::Playing(card)) => {
+                            Some(ShopCard::Playing(card)) => {
                                 state.add_cards_to_deck(vec![card]);
-                                3
+                                BoughtKind::PlayingCard
                             }
                         };
                         // 遊戲：Astronomer 這類 Joker 進場會讓商店重新定價
@@ -1583,7 +1592,7 @@ mod state_machine_tests {
         into_blind(&mut state);
         state.deck.clear();
         state.discarded.append(&mut state.hand);
-        state.consumables.items.clear();
+        state.consumables.clear();
         let r = execute_step_logic(&mut state, ACTION_TYPE_SELECT, 1, &[]);
         assert!(r.done);
         assert!(matches!(state.stage, Stage::End(GameEnd::Lose)));

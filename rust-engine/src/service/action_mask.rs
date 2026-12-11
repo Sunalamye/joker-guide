@@ -129,7 +129,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
         alive
             && state
                 .consumables
-                .items
+                .items()
                 .get(i)
                 .map(|c| consumable_usable(c, state, in_hand_now))
                 .unwrap_or(false)
@@ -149,7 +149,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     };
     let pack_ok = |i: usize| in_shop && state.shop_packs.get(i).map(|p| state.can_afford(p.cost)).unwrap_or(false);
     let pick_ok = |i: usize| in_pack && super::step::pack_card_pickable(state, i);
-    let sell_c_ok = |i: usize| alive && i < state.consumables.items.len();
+    let sell_c_ok = |i: usize| alive && i < state.consumables.items().len();
 
     // ---- action types ----
     data[0] = if can_select { 1.0 } else { 0.0 }; // SELECT
@@ -256,7 +256,7 @@ mod tests {
         state.deal();
         state.blind_type = Some(crate::game::BlindType::Boss);
         state.boss_blind = Some(BossBlind::Amber);
-        state.consumables.items.clear();
+        state.consumables.clear();
         state.consumables.add(Consumable::Tarot(TarotId::TheFool));
 
         let data = mask_data(&state, false);
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(data[10], 0.0); // The Fool 沒有上一張可複製的消耗品
         // 遊戲的 Amber Acorn 只翻面 Joker，不擋消耗品（舊版自創的限制已移除）
         let mut s2 = state.clone();
-        s2.consumables.items.clear();
+        s2.consumables.clear();
         s2.consumables.add(Consumable::Planet(crate::game::PlanetId::Mercury));
         assert_eq!(mask_data(&s2, false)[10], 1.0);
 

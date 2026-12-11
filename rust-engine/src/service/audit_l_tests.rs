@@ -14,7 +14,7 @@ fn boss_state(seed: u64, boss: BossBlind, jokers: &[JokerId]) -> EnvState {
     s.blind_type = Some(BlindType::Big);
     s.upcoming_boss = Some(boss);
     s.jokers = jokers.iter().map(|&j| JokerSlot::new(j)).collect();
-    s.consumables.items.clear();
+    s.consumables.clear();
     execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
     assert_eq!(s.stage, Stage::Blind);
     assert_eq!(s.boss_blind, Some(boss));
@@ -435,7 +435,7 @@ fn l_debuffed_cards_lose_seals_and_held_effects() {
     set_hand(&mut s, h);
     execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1, &[]);
     execute_step_logic(&mut s, ACTION_TYPE_DISCARD, 0, &[]);
-    assert!(s.consumables.items.is_empty());
+    assert!(s.consumables.items().is_empty());
 }
 
 #[test]

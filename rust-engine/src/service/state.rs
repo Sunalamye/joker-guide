@@ -295,7 +295,7 @@ pub struct EnvState {
 
     // Joker 交易追蹤
     pub last_sold_joker_id: i32,  // 賣出的 Joker ID (-1 = 無)
-    pub last_bought_kind: i32,    // 這步買到的商店格：0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌
+    pub last_bought: crate::game::shop::BoughtKind, // 這步買到的商店格（每步開頭歸零的閂鎖）
 
     /// HSM-10 安全網實際截斷的次數（正常應永遠為 0；不變式 I17 監控「靜默刪除」）
     pub capacity_clamps: u32,
@@ -365,7 +365,7 @@ impl std::fmt::Debug for EnvState {
             .field("selected_mask", &self.selected_mask)
             .field("deck_len", &self.deck.len())
             .field("jokers", &self.jokers.iter().map(|j| j.id).collect::<Vec<_>>())
-            .field("consumables", &self.consumables.items)
+            .field("consumables", &self.consumables.items())
             .field("episode_step", &self.episode_step)
             .finish()
     }
@@ -451,13 +451,15 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
-            last_bought_kind: 0,
+            last_bought: crate::game::shop::BoughtKind::Nothing,
             capacity_clamps: 0,
             best_hand_cache: None,
             boss_appearances: [0; crate::game::BOSS_BLIND_COUNT],
         };
         state.roll_upcoming_boss();
         state.roll_ante_tags();
+        // 起始 Voucher（Magic Deck 的 Crystal Ball…）之後才算容量，reset 的觀測才對
+        state.sync_consumable_capacity();
         state
     }
 
@@ -537,7 +539,7 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
-            last_bought_kind: 0,
+            last_bought: crate::game::shop::BoughtKind::Nothing,
             capacity_clamps: 0,
             best_hand_cache: None,
             boss_appearances: [0; crate::game::BOSS_BLIND_COUNT],
@@ -573,6 +575,8 @@ impl EnvState {
 
         state.roll_upcoming_boss();
         state.roll_ante_tags();
+        // 起始 Voucher（Magic Deck 的 Crystal Ball…）之後才算容量，reset 的觀測才對
+        state.sync_consumable_capacity();
         state
     }
 
@@ -673,7 +677,7 @@ impl EnvState {
         self.last_tag_id = -1;
         self.last_consumable_id = -1;
         self.last_sold_joker_id = -1;
-        self.last_bought_kind = 0;
+        self.last_bought = crate::game::shop::BoughtKind::Nothing;
     }
 
     pub fn sanitize_selection_mask(&mut self) {
@@ -1100,7 +1104,7 @@ impl EnvState {
 
     /// 消耗品的售價：max(1, ⌊價格 / 2⌋) + Gift Card 加的值（遊戲 set_cost）
     pub fn consumable_sell_value(&self, i: usize) -> i64 {
-        let Some(c) = self.consumables.items.get(i) else { return 0 };
+        let Some(c) = self.consumables.items().get(i) else { return 0 };
         // 遊戲 set_cost：Negative 版本多 $5；Astronomer 讓 Planet 變 $0
         let extra = if self.consumables.is_negative(i) { 5 } else { 0 };
         let price = match c {
@@ -1108,7 +1112,7 @@ impl EnvState {
             Consumable::Spectral(_) => self.voucher_effects.price(4, extra),
             _ => self.voucher_effects.price(3, extra),
         };
-        (price / 2).max(1) + self.consumables.extra.get(i).copied().unwrap_or(0)
+        (price / 2).max(1) + self.consumables.extra_value(i)
     }
 
     /// 持有啟用中的 Showman（Ring_Master）：所有生成 Joker 的地方都允許重複
@@ -1122,7 +1126,7 @@ impl EnvState {
     /// 池是空的時候遊戲給 Strength / Pluto / Incantation。
     pub fn consumable_pool(&self, kind: ConsumableKind, also: &[Consumable]) -> Vec<Consumable> {
         let showman = self.has_showman();
-        let owned = |c: &Consumable| !showman && (self.consumables.items.contains(c) || also.contains(c));
+        let owned = |c: &Consumable| !showman && (self.consumables.items().contains(c) || also.contains(c));
         let mut pool: Vec<Consumable> = match kind {
             ConsumableKind::Tarot => TarotId::all().iter().map(|&t| Consumable::Tarot(t)).collect(),
             ConsumableKind::Planet => PlanetId::all()
@@ -1154,7 +1158,7 @@ impl EnvState {
     /// Planet / Spectral 0.3% 是 Black Hole（已持有或已在包裡就不會，Showman 例外）；其餘照池
     pub fn roll_pack_consumable(&mut self, kind: ConsumableKind, also: &[Consumable]) -> Consumable {
         let showman = self.has_showman();
-        let free = |s: &Self, c: Consumable| showman || !(s.consumables.items.contains(&c) || also.contains(&c));
+        let free = |s: &Self, c: Consumable| showman || !(s.consumables.items().contains(&c) || also.contains(&c));
         let mut forced = None;
         if matches!(kind, ConsumableKind::Tarot | ConsumableKind::Spectral) {
             let soul = Consumable::Spectral(SpectralId::TheSoul);
@@ -1772,6 +1776,8 @@ impl EnvState {
     /// HSM-10: 強制可觀測容量不變式（手牌 ≤ HAND_SIZE、Joker ≤ JOKER_SLOTS、消耗品 ≤ 容量）
     /// 超出的手牌放回牌庫頂（下次優先抽到），不會遺失
     pub fn enforce_observable_capacity(&mut self) {
+        // 消耗品容量由牌組與 Voucher 決定：每步結束都重算，觀測與 is_full 不會看到上一步的舊值
+        self.sync_consumable_capacity();
         while self.hand.len() > HAND_SIZE {
             if let Some(card) = self.hand.pop() {
                 self.deck.push(card);
@@ -1783,9 +1789,8 @@ impl EnvState {
             self.capacity_clamps += 1;
         }
         // 消耗品：總數不超過觀測格數（Negative 不佔「容量」，但佔觀測格）
-        if self.consumables.items.len() > crate::game::CONSUMABLE_SLOT_COUNT {
-            self.consumables.items.truncate(crate::game::CONSUMABLE_SLOT_COUNT);
-            self.consumables.negative.truncate(crate::game::CONSUMABLE_SLOT_COUNT);
+        if self.consumables.items().len() > crate::game::CONSUMABLE_SLOT_COUNT {
+            self.consumables.truncate(crate::game::CONSUMABLE_SLOT_COUNT);
             self.capacity_clamps += 1;
         }
         self.sanitize_selection_mask();

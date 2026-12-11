@@ -246,7 +246,7 @@ mod tests {
 
         let state = EnvState::new_with_config(3, DeckType::Magic, Stake::White);
         assert!(state.voucher_effects.has(VoucherId::CrystalBall));
-        assert!(state.consumables.items.len() >= 2);
+        assert!(state.consumables.items().len() >= 2);
 
         let mut state = EnvState::new_with_config(4, DeckType::Red, Stake::Gold);
         state.stage = Stage::Shop;
@@ -381,12 +381,12 @@ mod tests {
         let mut s_skip = EnvState::new(101);
         s_skip.stage = Stage::PreBlind;
         s_skip.blind_type = None;
-        s_skip.consumables.items.clear();
+        s_skip.consumables.clear();
         s_skip.jokers.push(JokerSlot::new(JokerId::Cartomancer));
         let _ = execute_step_logic(&mut s_skip, ACTION_TYPE_SKIP_BLIND, 0, &[]);
-        assert!(s_skip.consumables.items.is_empty());
+        assert!(s_skip.consumables.items().is_empty());
         let _ = execute_step_logic(&mut s_skip, ACTION_TYPE_SELECT_BLIND, 0, &[]);
-        assert_eq!(s_skip.consumables.items.len(), 1);
+        assert_eq!(s_skip.consumables.items().len(), 1);
 
         // 2) BlindSelected rng_value + is_boss_blind + is_small_or_big_blind
         let mut s_boss = EnvState::new(102);

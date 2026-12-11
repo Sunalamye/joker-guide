@@ -988,7 +988,7 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
         }
         if st.voucher_effects.has(crate::game::VoucherId::Observatory) {
             let planet = PlanetId::from_hand_type_index(hand.to_index());
-            for item in st.consumables.items.clone() {
+            for &item in st.consumables.items() {
                 if let (Consumable::Planet(pl), Some(want)) = (item, planet) {
                     if pl == want {
                         mult *= 1.5;
@@ -1079,7 +1079,7 @@ pub(crate) mod golden {
         let mut st = EnvState::new(1);
         st.deck.clear();
         st.discarded.clear();
-        st.consumables.items.clear();
+        st.consumables.clear();
         st.stage = Stage::Blind;
         st.blind_type = Some(BlindType::Small);
         st.boss_blind = None;

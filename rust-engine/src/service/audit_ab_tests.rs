@@ -241,7 +241,7 @@ fn a_deck_starting_values() {
         (DeckType::Yellow, 14, 4, 3, 5, 8, 2),
         (DeckType::Green, 4, 4, 3, 5, 8, 2),
         (DeckType::Black, 4, 3, 3, 6, 8, 2),
-        (DeckType::Magic, 4, 4, 3, 5, 8, 2),
+        (DeckType::Magic, 4, 4, 3, 5, 8, 3), // Crystal Ball：+1 消耗品格（以前 reset 時容量還沒同步，測試記成 2）
         (DeckType::Nebula, 4, 4, 3, 5, 8, 1),
         (DeckType::Ghost, 4, 4, 3, 5, 8, 2),
         (DeckType::Abandoned, 4, 4, 3, 5, 8, 2),
@@ -295,7 +295,7 @@ fn a_deck_starting_items() {
     assert!(magic.voucher_effects.owned.contains(&VoucherId::CrystalBall));
     let fools = magic
         .consumables
-        .items
+        .items()
         .iter()
         .filter(|c| matches!(c, crate::game::Consumable::Tarot(TarotId::TheFool)))
         .count();
@@ -419,7 +419,7 @@ fn a_pack_rental_sells_for_one_and_debuffed_jokers_still_count_as_owned() {
     a.sell_value = 4;
     a.debuffed = true;
     s.jokers.push(a);
-    s.consumables.items.clear();
+    s.consumables.clear();
     s.consumables.add(crate::game::Consumable::Tarot(TarotId::Temperance));
     s.stage = crate::game::Stage::Shop;
     let before = s.money;

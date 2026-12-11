@@ -17,7 +17,7 @@ use crate::service::{action_mask_from_state, execute_step_logic, observation_fro
 
 fn shop(seed: u64) -> EnvState {
     let mut s = EnvState::new_with_config(seed, DeckType::Red, Stake::White);
-    while !s.consumables.items.is_empty() {
+    while !s.consumables.items().is_empty() {
         s.consumables.use_item(0);
     }
     s.stage = Stage::Shop;
@@ -85,7 +85,7 @@ fn o_arcana_pack_deals_a_hand_and_tarots_act_on_it() {
     assert!(pack_card_pickable(&s, 0));
     execute_step_logic(&mut s, ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
     // 當場使用，不佔消耗品格；卡包關掉後手牌回到牌組
-    assert!(s.consumables.items.is_empty());
+    assert!(s.consumables.items().is_empty());
     assert!(s.open_pack.is_none() && s.hand.is_empty());
     let want = if rank == 14 { 2 } else { rank + 1 };
     let n = s.deck.iter().filter(|c| c.rank == want).count();
@@ -107,14 +107,14 @@ fn o_selling_consumables_anytime() {
     assert_eq!(s.money, money + 2);
     execute_step_logic(&mut s, ACTION_TYPE_SELL_CONSUMABLE, 0, &[]); // Tarot $3 → 賣 $1
     assert_eq!(s.money, money + 3);
-    assert!(s.consumables.items.is_empty());
+    assert!(s.consumables.items().is_empty());
     // Gift Card 的加價與 Negative 的 +$5
     let mut s = shop(5);
     s.consumables.add(Consumable::Tarot(TarotId::TheHermit));
     s.consumables.add_negative(Consumable::Tarot(TarotId::TheHermit));
-    s.consumables.extra[0] = 2;
+    s.consumables.add_extra_value_all(2);
     assert_eq!(s.consumable_sell_value(0), 3);
-    assert_eq!(s.consumable_sell_value(1), 4);
+    assert_eq!(s.consumable_sell_value(1), 6); // Negative: floor((3+5)/2) + 2
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn o_perkeo_copy_is_negative_and_takes_no_slot() {
     s.consumables.add(Consumable::Tarot(TarotId::TheHermit));
     assert!(s.consumables.is_full());
     execute_step_logic(&mut s, ACTION_TYPE_NEXT_ROUND, 0, &[]);
-    assert_eq!(s.consumables.items.len(), 3);
+    assert_eq!(s.consumables.items().len(), 3);
     assert!(s.consumables.is_negative(2));
     assert_eq!(s.consumables.used(), 2);
     let obs = observation_from_state(&s).data;
@@ -186,7 +186,7 @@ fn o_shop_has_two_card_slots_plus_overstock_and_typed_cards() {
     assert_eq!((playing, spectral), (0, 0));
     // Magic Trick：撲克牌也會出現；Ghost Deck：Spectral 也會出現，且開局有 Hex
     let mut s = EnvState::new_with_config(9, DeckType::Ghost, Stake::White);
-    assert_eq!(s.consumables.items, vec![Consumable::Spectral(SpectralId::Hex)]);
+    assert_eq!(s.consumables.items(), vec![Consumable::Spectral(SpectralId::Hex)]);
     s.voucher_effects.grant(VoucherId::Magic_Trick);
     let (mut playing, mut spectral) = (0, 0);
     for _ in 0..300 {
@@ -365,7 +365,7 @@ fn o_pack_emperor_needs_a_free_consumable_slot() {
     execute_step_logic(&mut s, ACTION_TYPE_SELL_CONSUMABLE, 0, &[]);
     assert!(pack_card_pickable(&s, 0));
     execute_step_logic(&mut s, ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
-    assert_eq!(s.consumables.items.len(), 2); // 1 張舊的 + Emperor 給的 1 張（只剩 1 格）
+    assert_eq!(s.consumables.items().len(), 2); // 1 張舊的 + Emperor 給的 1 張（只剩 1 格）
 }
 
 #[test]

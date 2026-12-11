@@ -243,7 +243,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     }
 
     for i in 0..CONSUMABLE_SLOT_COUNT {
-        let c = state.consumables.items.get(i);
+        let c = state.consumables.items().get(i);
         w.id(c.map(|c| c.to_global_index()));
         w.dense(&[
             b(c.is_some() && state.consumables.is_negative(i)),
