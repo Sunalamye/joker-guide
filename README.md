@@ -42,9 +42,16 @@ All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh)
 | + CUDA Graphs + FP16 | 88,494 | 50.4× |
 | + CPU/GPU double buffering | 98,532 | 56.1× |
 | + compact obs + zero-copy (2048 envs × 128 steps) | 128,356 | 73.1× |
-| **Learning-preserving config** (1024 envs × 16 steps = 16k samples/iteration, like SB3) + Inductor-fused update | **148,532** | **84.6×** |
+| Learning-preserving config (1024 envs × 16 steps = 16k samples/iteration, like SB3) + Inductor-fused update | 148,532 | 84.6× |
+| + faster best-hand evaluator (pruning + cache; env 608k → 895k env-steps/s) | 164,029 | 93.4× |
+| + CUDA-graphed GAE, unscale folded into grad clipping | 169,332 | 96.4× |
+| + Inductor-fused rollout inference (`--compile-policy`) + compact observation written directly in Rust (env 1.22M env-steps/s) | **189,326** | **107.8×** |
+
+Where the remaining time goes (per 16k-sample iteration, ~86 ms): PPO update 53 ms (GPU-bound: 24 minibatches × ~2.05 ms of kernels; GEMMs ~45%, fused Adam ~10% at memory bandwidth), rollout 32 ms (16 steps × 2 half-batch inferences on the GPU, overlapped with the Rust env). Rollout and update cannot overlap without making PPO off-policy.
 
 Learning-efficiency parity (same code, same steps, same evaluator & seeds, 1,000 games): at 1M steps SB3 scores mean return −0.637 / mean ante 1.125, fast_ppo with SB3's geometry −0.674 and −0.504 / 1.115 and 1.140 (two seeds). At 3M steps (fast_ppo only): SB3 geometry −0.300 / −0.013 (ante 1.171 / 1.215), **recommended 1024×16: −0.146 / −0.213 (ante 1.211 / 1.199)**, large-rollout 1024×128 (131k samples/iteration): −0.480 / −0.537 (ante 1.147 / 1.144). Large rollouts learn noticeably slower per step, so the recommended fast configuration keeps 16k samples per iteration.
+
+Final configuration (all optimizations, 189k SPS), two seeds: 1M steps −0.724 / −0.780 (ante 1.103 / 1.109), **3M steps −0.035 / −0.066 (ante 1.225 / 1.219)**, the best 3M result of all configurations tested.
 
 ```bash
 # build the in-process engine
@@ -52,7 +59,7 @@ cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/
 # train (no gRPC server needed)
 PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
   --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
-  --cuda-graph --amp --compile-update --double-buffer --compact-obs --zero-copy \
+  --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
   --timesteps 50000000 --out runs/fast1
 # evaluate / compare with an SB3 checkpoint on identical games
 PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
@@ -64,8 +71,8 @@ Colab: `notebooks/colab_train.ipynb`.
 
 - **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
 - **Game-rule fixes**: Five of a Kind / Flush House / Flush Five were unreachable; The Serpent overfilled the hand; an illegal USE_CONSUMABLE cleared the selection; SELECT/DISCARD hand-type mismatch let a one-card discard earn reward.
-- **Verification**: 19 engine invariants (I1–I19, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
-- Scoring engine is allocation-free (bitmask hand classifier); Rust step 22.2 µs → 3.98 µs.
+- **Verification**: 20 engine invariants (I1–I20, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
+- Scoring engine is allocation-free (bitmask hand classifier); Rust step 22.2 µs → 1.59 µs (best-hand evaluator 2.9 µs → 0.33 µs).
 
 > Note: the `Key Results` / `Experiment History` numbers below come from earlier local experiments. The `experiments/` directory and the E4 `game_end_reward ±2.0` cap are not part of this repository (`reward.py` still uses +5.0 / −2.0), so they cannot be reproduced from this code as-is.
 
@@ -286,7 +293,7 @@ joker-guide/
 ## Testing
 
 ```bash
-# Rust tests (239: unit, invariants I1-I19, property tests B1-B12, compact-obs, hand classifier oracles)
+# Rust tests (240: unit, invariants I1-I20, property tests B1-B12, compact-obs, hand classifier oracles)
 cd rust-engine && cargo test --release --lib
 # 6,000-game invariant hunt (prints counterexamples, if any)
 HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocapture

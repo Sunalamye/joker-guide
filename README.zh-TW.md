@@ -42,9 +42,16 @@ Rust 引擎 + Rust 獎勵（PyO3 `joker_core`，rayon 平行、釋放 GIL）
 | + CUDA Graph + FP16 | 88,494 | 50.4× |
 | + CPU/GPU 雙緩衝 | 98,532 | 56.1× |
 | + 緊湊觀測 + zero-copy（2048 環境 × 128 步） | 128,356 | 73.1× |
-| **保留學習效率的設定**（1024 環境 × 16 步 = 每輪 16k 樣本，與 SB3 相同）+ Inductor 融合更新 | **148,532** | **84.6×** |
+| 保留學習效率的設定（1024 環境 × 16 步 = 每輪 16k 樣本，與 SB3 相同）+ Inductor 融合更新 | 148,532 | 84.6× |
+| + 更快的最佳牌型判定（剪枝 + 快取；環境 608k → 895k 步/秒） | 164,029 | 93.4× |
+| + GAE 錄成 CUDA Graph、loss scale 還原併入梯度裁剪 | 169,332 | 96.4× |
+| + Inductor 融合 rollout 推論（`--compile-policy`）+ Rust 直接寫出緊湊觀測（環境 122 萬步/秒） | **189,326** | **107.8×** |
+
+剩餘時間分佈（每輪 16k 樣本，約 86 ms）：PPO 更新 53 ms（GPU 運算瓶頸：24 個 minibatch × 約 2.05 ms kernel；GEMM 約 45%、fused Adam 約 10% 已達記憶體頻寬上限），rollout 32 ms（16 步 × 2 個半批次 GPU 推論，與 Rust 環境重疊）。rollout 與更新若要重疊，PPO 就會變成 off-policy，因此不做。
 
 學習效率對齊（同程式碼、同步數、同評估器與 seed、1,000 局）：1M 步時 SB3 平均回報 −0.637 / 平均 ante 1.125；fast_ppo（SB3 相同幾何）兩個 seed 為 −0.674、−0.504 / 1.115、1.140。3M 步（僅 fast_ppo）：SB3 幾何 −0.300 / −0.013（ante 1.171 / 1.215），**建議設定 1024×16：−0.146 / −0.213（ante 1.211 / 1.199）**，大 rollout 1024×128（每輪 131k 樣本）：−0.480 / −0.537（ante 1.147 / 1.144）。每輪樣本過大時每步學得明顯較慢，因此建議的高速設定維持每輪 16k 樣本。
+
+最終設定（全部最佳化，189k SPS）兩個 seed：1M 步 −0.724 / −0.780（ante 1.103 / 1.109），**3M 步 −0.035 / −0.066（ante 1.225 / 1.219）**，是所有測試設定中 3M 步最好的結果。
 
 ```bash
 # 編譯同行程引擎
@@ -52,7 +59,7 @@ cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/
 # 訓練（不需要 gRPC 伺服器）
 PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
   --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
-  --cuda-graph --amp --compile-update --double-buffer --compact-obs --zero-copy \
+  --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
   --timesteps 50000000 --out runs/fast1
 # 評估 / 在完全相同的牌局上與 SB3 checkpoint 比較
 PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
@@ -64,8 +71,8 @@ Colab：`notebooks/colab_train.ipynb`。
 
 - **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS 視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
 - **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
-- **驗證**：19 個引擎不變式（I1–I19，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
-- 計分引擎零配置（位元遮罩牌型判定）；Rust 單步 22.2 µs → 3.98 µs。
+- **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
+- 計分引擎零配置（位元遮罩牌型判定）；Rust 單步 22.2 µs → 1.59 µs（最佳牌型判定 2.9 µs → 0.33 µs）。
 
 > 注意：下方「核心成果 / 實驗歷程」的數字來自先前的本機實驗。`experiments/` 目錄與 E4 的 `game_end_reward ±2.0` 限幅並不在此 repo 中（`reward.py` 仍為 +5.0 / −2.0），因此無法直接用這份程式碼重現。
 
@@ -286,7 +293,7 @@ joker-guide/
 ## 測試
 
 ```bash
-# Rust 測試（239 個：單元、不變式 I1-I19、性質測試 B1-B12、緊湊觀測、牌型判定 oracle）
+# Rust 測試（240 個：單元、不變式 I1-I20、性質測試 B1-B12、緊湊觀測、牌型判定 oracle）
 cd rust-engine && cargo test --release --lib
 # 6,000 局不變式搜尋（有反例會印出）
 HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocapture
