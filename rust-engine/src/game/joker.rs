@@ -566,6 +566,8 @@ pub struct JokerSlot {
     /// 被停用（Perishable 到期、Crimson Heart、Verdant Leaf…）：留在槽位、可賣，但效果不觸發。`enabled = false` 才是被摧毀
     pub debuffed: bool,
     pub sell_value: i64,
+    /// 遊戲 ability.extra_value：Egg / Gift Card 加的售價（重新定價時保留）
+    pub extra_value: i64,
     pub counter: i32,
     pub is_eternal: bool,
     pub is_negative: bool,
@@ -607,7 +609,8 @@ impl JokerSlot {
             face_down: false,
             boss_debuffed: false,
             ab: super::jokers::Ability::initial(id),
-            sell_value: id.base_cost() / 2,
+            sell_value: (id.base_cost() / 2).max(1),
+            extra_value: 0,
             counter: 0,
             is_eternal: false,
             is_negative: false,

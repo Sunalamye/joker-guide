@@ -295,6 +295,7 @@ mod tests {
         state.money = 10;
         state.shop.items.push(crate::game::shop::ShopItem::new(JokerId::Joker, 6));
         state.shop_packs.push(BoosterPack {
+            couponed: false,
             pack_type: BoosterPackType::Arcana,
             cost: 4,
         });

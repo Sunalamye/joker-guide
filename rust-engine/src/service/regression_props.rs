@@ -218,11 +218,10 @@ mod tests {
         /// B5: 商店永遠不會出現沒有實作效果的 Joker
         #[test]
         fn b5_shop_only_offers_implemented_jokers(seed: u64) {
-            let mut rng = StdRng::seed_from_u64(seed);
-            let mut shop = Shop::new();
+            let mut s = EnvState::new(seed.max(1));
             for _ in 0..50 {
-                shop.refresh(&mut rng, SHOP_JOKER_COUNT);
-                for item in &shop.items {
+                s.refresh_shop();
+                for item in &s.shop.items {
                     let j = item.joker.id;
                     prop_assert!(j.is_offerable(), "{:?}", j);
                     prop_assert!(has_implemented_effect(j.to_index()) || j.is_implemented(), "{:?}", j);

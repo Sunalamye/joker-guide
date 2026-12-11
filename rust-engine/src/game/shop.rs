@@ -12,77 +12,37 @@ use super::joker::{JokerId, JokerSlot};
 pub struct ShopItem {
     pub joker: JokerSlot,
     pub cost: i64,
+    /// Coupon Tag：這家商店免費
+    pub couponed: bool,
 }
 
 impl ShopItem {
     pub fn new(id: JokerId, cost: i64) -> Self {
         Self {
-            joker: JokerSlot::new(id).with_sell_value(cost / 2),
+            joker: JokerSlot::new(id).with_sell_value((cost / 2).max(1)),
             cost,
+            couponed: false,
         }
     }
 }
 
-/// 商店
+/// 商店（Joker 格；價格、版本、池由 EnvState 決定，見 refresh_shop_jokers）
 #[derive(Clone, Debug)]
 pub struct Shop {
     pub items: Vec<ShopItem>,
-    pub reroll_cost: i64,
+    /// 這家商店已經付費 Reroll 的次數（遊戲 reroll_cost_increase）
     pub reroll_count: i32,
+    /// D6 Tag：這家商店的 Reroll 從 $0 起算（遊戲 temp_reroll_cost）
+    pub d6_this_shop: bool,
 }
 
 impl Shop {
     pub fn new() -> Self {
         Self {
             items: Vec::new(),
-            reroll_cost: 5,
             reroll_count: 0,
+            d6_this_shop: false,
         }
-    }
-
-    /// 刷新商店物品
-    ///
-    /// Only generates Jokers that have implemented game effects (scoring, trigger,
-    /// or rule modifier). No-op Jokers are excluded to avoid wasting slots.
-    pub fn refresh(&mut self, rng: &mut StdRng, item_count: usize) {
-        self.refresh_excluding(rng, item_count, &[], false);
-    }
-
-    /// 依遊戲規則刷新：稀有度 70/25/5、Legendary 不會出現；沒有 Showman 時不給已持有或同一家商店已出現的 Joker
-    pub fn refresh_excluding(&mut self, rng: &mut StdRng, item_count: usize, owned: &[JokerId], showman: bool) {
-        self.items.clear();
-
-        let mut exclude: Vec<JokerId> = if showman { Vec::new() } else { owned.to_vec() };
-        for _ in 0..item_count {
-            if let Some(id) = JokerId::roll_offerable(rng, &exclude) {
-                if !showman {
-                    exclude.push(id);
-                }
-                let base_cost = id.base_cost();
-                // 根據稀有度調整價格
-                let cost = match id.rarity() {
-                    1 => base_cost + rng.gen_range(0..=2),
-                    2 => base_cost + rng.gen_range(1..=3),
-                    3 => base_cost + rng.gen_range(2..=4),
-                    _ => base_cost,
-                };
-                self.items.push(ShopItem::new(id, cost));
-            }
-        }
-    }
-
-    /// Reroll 商店（需要支付費用）
-    pub fn reroll(&mut self, rng: &mut StdRng, item_count: usize) -> i64 {
-        let cost = self.current_reroll_cost();
-        self.reroll_count += 1;
-        self.refresh(rng, item_count);
-        cost
-    }
-
-    /// 獲取當前 reroll 費用
-    pub fn current_reroll_cost(&self) -> i64 {
-        // 每次 reroll 費用增加 1
-        self.reroll_cost + self.reroll_count as i64
     }
 
     /// 購買指定索引的物品
@@ -94,9 +54,10 @@ impl Shop {
         }
     }
 
-    /// 重置 reroll 計數（新回合開始時）
+    /// 新商店：Reroll 次數歸零
     pub fn reset_reroll(&mut self) {
         self.reroll_count = 0;
+        self.d6_this_shop = false;
     }
 }
 
@@ -227,84 +188,23 @@ fn is_high_value_joker(joker_id: u8) -> bool {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_shop_refresh() {
-        let mut rng = StdRng::seed_from_u64(42);
-        let mut shop = Shop::new();
-        shop.refresh(&mut rng, 2);
-
-        assert_eq!(shop.items.len(), 2);
-        assert!(shop.items[0].cost > 0);
-        assert!(shop.items[1].cost > 0);
-    }
+    // 商店的生成、價格與 Reroll 在 service::audit_h_tests（遊戲規則在 EnvState）
 
     #[test]
     fn test_shop_buy() {
-        let mut rng = StdRng::seed_from_u64(42);
         let mut shop = Shop::new();
-        shop.refresh(&mut rng, 2);
-
-        let item = shop.buy(0);
-        assert!(item.is_some());
-        assert_eq!(shop.items.len(), 1);
-    }
-
-    #[test]
-    fn test_shop_only_generates_effective_jokers() {
-        let mut rng = StdRng::seed_from_u64(123);
-        let mut shop = Shop::new();
-        for _ in 0..500 {
-            shop.refresh(&mut rng, 2);
-            for item in &shop.items {
-                assert!(item.joker.id.is_offerable(), "Shop generated a joker it should not offer: {:?}", item.joker.id);
-            }
-            assert!(shop.items.len() < 2 || shop.items[0].joker.id != shop.items[1].joker.id, "duplicate in one shop");
-        }
-    }
-
-    /// 沒有 Showman：已持有的 Joker 不會再出現；有 Showman：可以重複
-    #[test]
-    fn shop_excludes_owned_jokers_unless_showman() {
-        let mut rng = StdRng::seed_from_u64(5);
-        let mut shop = Shop::new();
-        let owned: Vec<JokerId> = JokerId::offerable_by_rarity(1);
-        for _ in 0..300 {
-            shop.refresh_excluding(&mut rng, 2, &owned, false);
-            assert!(shop.items.iter().all(|it| !owned.contains(&it.joker.id)));
-        }
-        let mut seen_owned = false;
-        for _ in 0..300 {
-            shop.refresh_excluding(&mut rng, 2, &owned, true);
-            seen_owned |= shop.items.iter().any(|it| owned.contains(&it.joker.id));
-        }
-        assert!(seen_owned);
+        shop.items.push(ShopItem::new(JokerId::Joker, 2));
+        let item = shop.buy(0).unwrap();
+        assert_eq!(item.joker.id, JokerId::Joker);
+        assert!(shop.items.is_empty());
+        assert!(shop.buy(0).is_none());
     }
 
     #[test]
     fn test_shop_eligible_fewer_than_all() {
         let all = JokerId::all_available();
         let eligible = JokerId::all_shop_eligible();
-
-        assert!(eligible.len() < all.len(),
-            "Shop eligible ({}) should be fewer than all available ({})",
-            eligible.len(), all.len());
-        assert!(eligible.len() > 100,
-            "Should have >100 shop eligible Jokers, got {}", eligible.len());
-    }
-
-    #[test]
-    fn test_shop_reroll_cost() {
-        let mut rng = StdRng::seed_from_u64(42);
-        let mut shop = Shop::new();
-        shop.refresh(&mut rng, 2);
-
-        assert_eq!(shop.current_reroll_cost(), 5);
-        shop.reroll(&mut rng, 2);
-        assert_eq!(shop.current_reroll_cost(), 6);
-        shop.reroll(&mut rng, 2);
-        assert_eq!(shop.current_reroll_cost(), 7);
-
-        shop.reset_reroll();
-        assert_eq!(shop.current_reroll_cost(), 5);
+        assert!(eligible.len() < all.len());
+        assert!(eligible.len() > 100);
     }
 }

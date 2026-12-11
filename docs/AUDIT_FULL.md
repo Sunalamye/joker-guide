@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.2.0-audit.5 | audit areas H and J (shop and vouchers): game prices, sell values, editions on created jokers, joker pool gates, reroll cost, one voucher per ante, the 32 real vouchers; observation size unchanged |
 | 0.2.0-audit.4 | audit area G (consumables): usage rules, pools, Familiar / Grim / Incantation / Immolate / Cryptid / Ectoplasm / Hex / Wheel / Aura / Fool; observation size unchanged |
 | 0.2.0-audit.3 | audit areas C, D, E, F: game-faithful poker hands, scoring pipeline (f64) and all 150 jokers; interest; observation size unchanged |
 | 0.2.0-audit.2 | audit area L (all 28 bosses); jokers can be sold during a blind; face-down cards and jokers hidden in the observation; **observation 1654 → 1655** (boss one-hot 27 → 28) |
@@ -29,7 +30,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**300 items listed.** OK: 110, WRONG: 157, MISSING: 25, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **176 fixed**, **10 still open**.
+**331 items listed.** OK: 116, WRONG: 172, MISSING: 33, INVENTED: 7, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **196 fixed**, **16 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -38,8 +39,10 @@ Until the audit is done, only small training runs are made, each labelled with t
 | C | 4 | 7 | 1 | 0 | 0 |
 | D | 1 | 6 | 0 | 2 | 0 |
 | E | 2 | 8 | 2 | 0 | 0 |
-| F | 61 | 83 | 3 | 0 | 3 |
+| F | 61 | 84 | 3 | 0 | 2 |
 | G | 11 | 16 | 2 | 0 | 0 |
+| H | 2 | 6 | 4 | 1 | 0 |
+| J | 4 | 8 | 4 | 2 | 0 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
@@ -360,7 +363,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Shoot the Moon | same effect (scoring order was wrong for every joker, see E) | +13 mult per held Queen | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Driver's License | same effect (scoring order was wrong for every joker, see E) | ×3 with 16+ enhanced cards | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Cartomancer | different (see real behaviour) | Tarot on blind start (not on skip; not when it is being destroyed, even through Blueprint) | game 1.0.1o | WRONG | f_blind_start_skips_marked_jokers_and_counts_copied_burglars | #16 |
-| F | Astronomer | checked with shop prices (area H) | Planets and Celestial packs are free | game 1.0.1o | UNVERIFIED |  | |
+| F | Astronomer | Celestial packs priced normally | Planets and Celestial packs are free | game 1.0.1o | WRONG | j_paint_brush_antimatter_astronomer | #23 |
 | F | Burnt Joker | same effect (scoring order was wrong for every joker, see E) | first discard of the round levels up the discarded hand | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
 | F | Bootstraps | same effect (scoring order was wrong for every joker, see E) | +2 mult per $5 | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Canio | same effect (scoring order was wrong for every joker, see E) | +×1 per face card destroyed | game 1.0.1o | OK | e_scoring_matches_the_game |  |
@@ -369,7 +372,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Chicot | different (see real behaviour) | disables every boss | game 1.0.1o | WRONG | l_water_needle_wall_violet_and_disabling | #16 |
 | F | Perkeo | now copies a held consumable on leaving the shop, but the copy takes a slot: the engine has no Negative consumables (area G) | copy of a held consumable on leaving the shop (Negative in the game) | game 1.0.1o | WRONG | f_round_end_and_shop_events | |
 
-Open issues for C–F: #17 (Blue Seal / Gold card retriggers at round end), #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer stays UNVERIFIED until area H.
+Open issues for C–F: #17 (Blue Seal / Gold card retriggers at round end), #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer fixed in #23 (area H).
 
 ## G. Consumables
 
@@ -409,6 +412,55 @@ Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: whe
 
 Open issues for G: #19 (Negative consumables; needs more consumable slots in the observation, part of the versioned release), #21 (use during blind select).
 
-## H–K, M–O
+## H. Shop and economy
 
-Not audited yet: H (shop and economy), I (booster packs), J (vouchers), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
+Shop generation, prices, rerolls and sell values checked against the 1.0.1o shop code (create_card_for_shop, create_card, set_cost, calculate_reroll_cost).
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| H | Joker price | base cost plus a random $0–4 by rarity | base cost + edition (Foil +2, Holographic +3, Polychrome +5, Negative +5), then the discount: max(1, ⌊(cost + 0.5) × (100 − discount) / 100⌋); Rental jokers cost $1 | game 1.0.1o | INVENTED | h_joker_prices_follow_set_cost | #23 |
+| H | Sell value | half the price, no minimum; edition ignored | max(1, ⌊price / 2⌋) + extra value (Egg, Gift Card); recomputed when the discount changes | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #23 |
+| H | Shop joker editions | never | every created joker rolls an edition: Negative 0.3%, Polychrome 0.6%, Holographic 2%, Foil 4% (the last three × Hone 2 / Glow Up 4) | game 1.0.1o | MISSING | h_created_jokers_roll_editions | #23 |
+| H | Editions on other created jokers (Judgement, Riff-raff, Wraith, The Soul, tags) | never | same roll as the shop | game 1.0.1o | MISSING | h_created_jokers_roll_editions | #23 |
+| H | Shop joker pool | owned and same-shop jokers excluded; Gros Michel / Cavendish flag ignored | also the Gros Michel / Cavendish flag, and Steel Joker, Stone Joker, Lucky Cat, Golden Ticket, Glass Joker only when the deck has that enhancement | game 1.0.1o | WRONG | h_shop_pool_excludes_owned_seen_and_gated_jokers | #23 |
+| H | Rarity odds | 70 / 25 / 5 | same | game 1.0.1o | OK | roll_offerable_follows_game_odds_and_exclusions |  |
+| H | Shop cards other than jokers (Tarot, Planet, Spectral, playing cards) | jokers only | weights Joker 20, Tarot 4, Planet 4, Spectral 0 (Ghost 2), playing card 0 (Magic Trick 4) | game 1.0.1o | MISSING |  |  |
+| H | Reroll cost | $5 + rerolls − voucher discount, floored at 0 | ($5 − $2 per Reroll Surplus / Glut, or $0 for the shop after D6) + paid rerolls this shop | game 1.0.1o | WRONG | h_reroll_cost_follows_the_game | #23 |
+| H | Free rerolls (Chaos the Clown) | free, but still raised the next price | free and the next price does not go up | game 1.0.1o | WRONG | h_reroll_cost_follows_the_game | #23 |
+| H | Coupon Tag | prices set to 0 once | items and packs in that shop stay free even after repricing | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #23 |
+| H | Astronomer | Celestial packs priced normally | Planets and Celestial packs are free while Astronomer is held | game 1.0.1o | MISSING | j_paint_brush_antimatter_astronomer | #23 |
+| H | Credit Card | can go to −$20 | same | game 1.0.1o | OK | h_reroll_cost_follows_the_game |  |
+| H | Pack price | $4 (discount rounded up) | $4 for a normal pack through the same set_cost formula | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #23 |
+
+Open issues for H: #22 (shop cards other than jokers, more shop slots; part of the versioned release).
+
+## J. Vouchers
+
+The 32 vouchers in 16 base / upgrade pairs, checked against the 1.0.1o voucher table and Card:apply_to_run.
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| J | Voucher list | 36 ids: invented Nadir, Blank Plus, Antimatter Plus, Observatory Plus; Antimatter and Observatory as base vouchers | 32 vouchers; Telescope → Observatory, Blank → Antimatter; the 4 invented ids are kept as unused slots until the versioned release | game 1.0.1o | INVENTED | test_all_voucher_effects_apply | #23 |
+| J | One voucher per ante | a new random voucher in every shop | one voucher per ante, the same in every shop of that ante until bought; a new one after the boss | game 1.0.1o | WRONG | j_one_voucher_per_ante | #23 |
+| J | Voucher price | $10 with the discount rounded up | $10 through set_cost | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #23 |
+| J | Overstock / Overstock Plus | no effect | +1 shop slot each | game 1.0.1o | MISSING |  |  |
+| J | Clearance Sale / Liquidation | −25% each, rounded up | 25% / 50% off (set, not added), rounded down, minimum $1 | game 1.0.1o | WRONG | test_discount_calculation | #23 |
+| J | Hone / Glow Up | edition rate ×2 each, never used | edition rate 2 / 4 for created jokers | game 1.0.1o | WRONG | h_created_jokers_roll_editions | #23 |
+| J | Reroll Surplus / Reroll Glut | −$2 each | same | game 1.0.1o | OK | h_reroll_cost_follows_the_game |  |
+| J | Crystal Ball | +1 consumable slot, Omen Globe +1 more | Crystal Ball +1 slot; Omen Globe lets Spectral cards appear in Arcana packs | game 1.0.1o | WRONG | test_all_voucher_effects_apply | #23 |
+| J | Telescope / Observatory | planet rate ×2 (unused) / X1.5 per matching held Planet | Telescope: Celestial packs always include the planet of the most played hand (area I); Observatory: X1.5 for each held Planet of the played hand | game 1.0.1o | WRONG | e_scoring_matches_the_game | #23 |
+| J | Grabber / Nacho Tong | +1 hand each | same | game 1.0.1o | OK | test_all_voucher_effects_apply |  |
+| J | Wasteful / Recyclomancy | +1 discard each | same | game 1.0.1o | OK | test_all_voucher_effects_apply |  |
+| J | Seed Money / Money Tree | interest cap $50 / $100 | same | game 1.0.1o | OK | e_interest_follows_the_game |  |
+| J | Blank / Antimatter | +1 joker slot each (Blank Plus and Antimatter Plus invented) | Blank does nothing; Antimatter +1 joker slot | game 1.0.1o | WRONG | j_paint_brush_antimatter_astronomer | #23 |
+| J | Paint Brush / Palette | +$3 sell value on every joker | +1 hand size each | game 1.0.1o | INVENTED | j_paint_brush_antimatter_astronomer | #23 |
+| J | Tarot / Planet Merchant and Tycoon | extra tarot draw counter (unused) | shop weight of Tarots / Planets 9.6 / 32 | game 1.0.1o | MISSING |  |  |
+| J | Magic Trick / Illusion | extra shop slot counter (unused) | playing cards in the shop (Illusion: some enhanced, with editions) | game 1.0.1o | MISSING |  |  |
+| J | Director's Cut / Retcon | flags only, no action | reroll the boss for $10, once per ante / any number of times | game 1.0.1o | MISSING |  |  |
+| J | Hieroglyph / Petroglyph | see area B | see area B | game 1.0.1o | WRONG |  |  |
+
+Open issues for J: #22 (Overstock, Merchants, Magic Trick, Crystal Ball slot, boss reroll), #9 (Hieroglyph / Petroglyph).
+
+## I, K, M–O
+
+Not audited yet: I (booster packs), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
