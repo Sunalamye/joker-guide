@@ -405,6 +405,56 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    /// 參考基準：極簡貪婪策略（每次都打「牌型最高、張數最多」的組合，不棄牌；買得起就買第一個 Joker；
+    /// 其餘階段走主線）。用來判斷 RL 策略在 Ante 1 的表現是否合理。
+    /// `GREEDY_GAMES=2000 cargo test --release --lib greedy_baseline -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn greedy_baseline_report() {
+        let games: u64 = std::env::var("GREEDY_GAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(1000);
+        let mut hist = BTreeMap::new();
+        let mut deaths = BTreeMap::new();
+        let mut wins = 0;
+        for g in 0..games {
+            let mut s = EnvState::new(g + 1);
+            let mut done = false;
+            let mut steps = 0;
+            while !done && steps < 3000 {
+                steps += 1;
+                let legal = legal_actions(&s, 0);
+                let has = |t: i32| legal.iter().find(|a| a.0 == t).copied();
+                let act = if s.stage == crate::game::Stage::Blind {
+                    if s.selected_mask == 0 {
+                        (ACTION_TYPE_SELECT, best_select_mask(&s))
+                    } else {
+                        has(ACTION_TYPE_PLAY).unwrap_or(legal[0])
+                    }
+                } else if let Some(a) = has(ACTION_TYPE_BUY_JOKER) {
+                    a
+                } else if let Some(a) = has(ACTION_TYPE_SELECT_BLIND).or(has(ACTION_TYPE_CASH_OUT)).or(has(ACTION_TYPE_NEXT_ROUND)) {
+                    a
+                } else {
+                    legal[0]
+                };
+                let (ante, blind) = (s.ante.to_int(), s.blind_type.map(|b| b.to_int()).unwrap_or(-1));
+                let r = execute_step_logic(&mut s, act.0, act.1, &[]);
+                done = r.done;
+                if done {
+                    let won = matches!(s.stage, crate::game::Stage::End(crate::game::GameEnd::Win));
+                    *hist.entry(s.ante.to_int()).or_insert(0) += 1;
+                    if won {
+                        wins += 1;
+                    } else {
+                        *deaths.entry((ante, blind)).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+        let mean: f64 = hist.iter().map(|(a, c)| (*a as f64) * (*c as f64)).sum::<f64>() / games as f64;
+        println!("greedy baseline: games={games} mean_ante={mean:.3} wins={wins} ante_hist={hist:?}");
+        println!("deaths by (ante, blind 0=small 1=big 2=boss): {deaths:?}");
+    }
+
     /// 大量隨機對局的反例統計（`cargo test --release -- --ignored invariant_hunt --nocapture`）
     #[test]
     #[ignore]
