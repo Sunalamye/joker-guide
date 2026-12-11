@@ -551,10 +551,15 @@ impl HandLevels {
 
     /// 獲取等級加成（每級 +chips 和 +mult）
     pub fn bonus(&self, hand_type: usize) -> (i64, i64) {
-        let level = self.get(hand_type);
-        let extra_levels = level.saturating_sub(1) as i64;
-        // 每升一級：+10 chips, +1 mult（簡化版）
-        (extra_levels * 10, extra_levels)
+        // 舊介面：等級帶來的「額外」chips / mult（= 現值 − 1 級的值）
+        let (c, m) = self.values(hand_type);
+        let (c1, m1) = level_values(hand_type, 1);
+        (c as i64 - c1 as i64, m as i64 - m1 as i64)
+    }
+
+    /// 這個牌型現在的 (chips, mult)。遊戲：chips = max(基礎 + 每級 chips × (等級 − 1), 0)，mult 下限 1
+    pub fn values(&self, hand_type: usize) -> (f64, f64) {
+        level_values(hand_type, self.get(hand_type))
     }
 }
 
@@ -656,3 +661,27 @@ mod tests {
         assert_eq!(PlanetId::Pluto.hand_type_index(), 0);
     }
 }
+
+/// 牌型在某等級的 (chips, mult)，數值依遊戲 1.0.1o 的牌型表（基礎值與每級增加值）
+pub fn level_values(hand_type: usize, level: u32) -> (f64, f64) {
+    // (基礎 chips, 基礎 mult, 每級 chips, 每級 mult)，索引同 HandId::to_index；Royal Flush 同 Straight Flush
+    const T: [(f64, f64, f64, f64); 13] = [
+        (5.0, 1.0, 10.0, 1.0),    // High Card
+        (10.0, 2.0, 15.0, 1.0),   // Pair
+        (20.0, 2.0, 20.0, 1.0),   // Two Pair
+        (30.0, 3.0, 20.0, 2.0),   // Three of a Kind
+        (30.0, 4.0, 30.0, 3.0),   // Straight
+        (35.0, 4.0, 15.0, 2.0),   // Flush
+        (40.0, 4.0, 25.0, 2.0),   // Full House
+        (60.0, 7.0, 30.0, 3.0),   // Four of a Kind
+        (100.0, 8.0, 40.0, 4.0),  // Straight Flush
+        (100.0, 8.0, 40.0, 4.0),  // (Royal Flush = Straight Flush)
+        (120.0, 12.0, 35.0, 3.0), // Five of a Kind
+        (140.0, 14.0, 40.0, 4.0), // Flush House
+        (160.0, 16.0, 50.0, 3.0), // Flush Five
+    ];
+    let (c, m, lc, lm) = T[hand_type.min(12)];
+    let extra = level as f64 - 1.0;
+    ((c + lc * extra).max(0.0), (m + lm * extra).max(1.0))
+}
+

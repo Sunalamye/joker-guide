@@ -154,6 +154,13 @@ pub struct EnvState {
     /// The Ox 的目標：上一次打過 Boss 時最常打的牌型（遊戲開局是 High Card）
     pub ox_hand: usize,
 
+    /// 每回合的目標牌（遊戲的 current_round.ancient_card / idol_card / castle_card / mail_card，全部 Joker 共用）
+    pub targets: RoundTargets,
+    /// 開局時牌組張數（Erosion 用）
+    pub starting_deck_size: i32,
+    /// 測試用：固定所有機率擲骰的值（golden test 對齊遊戲時用）
+    pub fixed_roll: Option<f64>,
+
     // Spectral 永久效果
     pub hand_size_modifier: i32, // Ouija/Ectoplasm: 永久手牌大小修改
 
@@ -183,6 +190,26 @@ pub struct EnvState {
 
     /// 每個 Boss 已出現（被抽到）的次數：遊戲只從次數最少的 Boss 中抽
     pub boss_appearances: [u16; crate::game::BOSS_BLIND_COUNT],
+}
+
+/// 每回合的目標牌（遊戲 current_round 上的值；引擎在設定 Blind 時抽）
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoundTargets {
+    /// Ancient Joker 的花色
+    pub ancient_suit: u8,
+    /// The Idol 的點數（1..13）與花色
+    pub idol_rank: u8,
+    pub idol_suit: u8,
+    /// Castle 的花色
+    pub castle_suit: u8,
+    /// Mail-In Rebate 的點數
+    pub mail_rank: u8,
+}
+
+impl Default for RoundTargets {
+    fn default() -> Self {
+        RoundTargets { ancient_suit: 0, idol_rank: 1, idol_suit: 0, castle_suit: 0, mail_rank: 1 }
+    }
 }
 
 /// 見 `EnvState::best_hand_cache`
@@ -285,6 +312,9 @@ impl EnvState {
             boss_discards_sub: 0,
             boss_hands_sub: 0,
             ox_hand: 0,
+            targets: RoundTargets::default(),
+            starting_deck_size: 52,
+            fixed_roll: None,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -306,6 +336,7 @@ impl EnvState {
         let deck_config = DeckConfig::from_deck_type(deck_type);
         let stake_config = StakeConfig::from_stake(stake);
         let deck = deck_type.create_deck(&mut rng);
+        let deck_len = deck.len() as i32;
 
         let mut state = Self {
             rng,
@@ -353,6 +384,9 @@ impl EnvState {
             boss_discards_sub: 0,
             boss_hands_sub: 0,
             ox_hand: 0,
+            targets: RoundTargets::default(),
+            starting_deck_size: deck_len,
+            fixed_roll: None,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -862,6 +896,14 @@ impl EnvState {
         }
     }
 
+    /// 擲一次 [0, 1) 的機率骰（測試可用 fixed_roll 固定）
+    pub fn roll(&mut self) -> f64 {
+        match self.fixed_roll {
+            Some(r) => r,
+            None => self.rng.gen::<f64>(),
+        }
+    }
+
     /// 遊戲的「一般機率」：每張 Oops! All 6s 加倍
     pub fn probability_normal(&self) -> f64 {
         let n = self.jokers.iter().filter(|j| j.is_active() && j.id == JokerId::OopsAll6s).count();
@@ -891,7 +933,8 @@ impl EnvState {
             return false;
         }
         if boss == BossBlind::ThePlant {
-            return card.is_face();
+            // 遊戲的 is_face(from_boss)：不看 debuff；Stone 沒有點數；Pareidolia 時每張牌都算
+            return self.has_active_joker(JokerId::Pareidolia) || matches!(crate::game::jokers::id(card), Some(11..=13));
         }
         if boss == BossBlind::ThePillar {
             return card.played_this_ante;
@@ -920,7 +963,9 @@ impl EnvState {
         match self.active_boss() {
             Some(BossBlind::TheWheel) => self.rng.gen::<f64>() < self.probability_normal() / 7.0,
             Some(BossBlind::TheHouse) => self.hands_played_this_blind == 0 && self.discards_used_this_blind == 0,
-            Some(BossBlind::TheMark) => card.is_face(),
+            Some(BossBlind::TheMark) => {
+                self.has_active_joker(JokerId::Pareidolia) || matches!(crate::game::jokers::id(card), Some(11..=13))
+            }
             Some(BossBlind::TheFish) => self.boss_prepped,
             _ => false,
         }

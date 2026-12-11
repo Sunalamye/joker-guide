@@ -585,6 +585,8 @@ pub struct JokerSlot {
     pub face_down: bool,
     /// Crimson Heart 這一手 debuff 的 Joker（與 Perishable 到期的 `debuffed` 分開）
     pub boss_debuffed: bool,
+    /// 遊戲的 ability 數值（稽核 E/F 的計分與事件都讀寫這裡，見 game::jokers）
+    pub ab: super::jokers::Ability,
 }
 
 impl JokerSlot {
@@ -603,6 +605,7 @@ impl JokerSlot {
             debuffed: false,
             face_down: false,
             boss_debuffed: false,
+            ab: super::jokers::Ability::initial(id),
             sell_value: id.base_cost() / 2,
             counter: 0,
             is_eternal: false,

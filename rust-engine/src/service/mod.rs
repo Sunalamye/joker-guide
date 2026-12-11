@@ -6,6 +6,7 @@ pub mod action_mask;
 pub mod info;
 pub mod observation;
 pub mod scoring;
+pub mod pipeline;
 pub mod state;
 pub mod step;
 
