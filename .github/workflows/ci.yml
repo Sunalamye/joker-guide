@@ -1,0 +1,62 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust engine (cargo test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust-engine
+            rust-engine/py
+      - name: Unit, invariant and property tests
+        working-directory: rust-engine
+        run: cargo test --release --lib
+      - name: Fidelity audit runs
+        run: python3 scripts/fidelity_audit.py --shop
+
+  python:
+    name: Python (pytest, incl. Rust<->Python parity)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust-engine
+            rust-engine/py
+      - name: Build the gRPC server (used by the gRPC<->PyO3 parity tests)
+        working-directory: rust-engine
+        run: cargo build --release
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip maturin
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e "./python-env[dev]"
+      - name: Build and install joker_core
+        working-directory: rust-engine/py
+        run: |
+          maturin build --release -o dist
+          pip install dist/joker_core-*.whl
+      - name: pytest
+        working-directory: python-env
+        run: PYTHONPATH=src pytest -q tests
