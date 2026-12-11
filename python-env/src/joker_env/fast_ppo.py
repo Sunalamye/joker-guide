@@ -412,8 +412,12 @@ class GraphedUpdate:
         self.idx = torch.zeros(a.batch_size, dtype=torch.long, device=dev)
         self.ent_coef = torch.zeros((), device=dev)
         self.inv_scale = torch.ones((), device=dev)
-        self.scale_value = 2.0 ** 12 if model.amp else 1.0
+        # 動態 loss scale，語義與 torch.amp.GradScaler 預設相同（init 2^16、非有限 ×0.5、連續 2000 步有限 ×2），
+        # 但不需要額外同步：判斷所需的「梯度是否有限」本來就隨 KL 一起讀回
+        self.scale_value = (2.0 ** 16 if getattr(a, "dynamic_loss_scale", False) else 2.0 ** 12) if model.amp else 1.0
         self.inv_scale.fill_(1.0 / self.scale_value)
+        self.dynamic = bool(model.amp and getattr(a, "dynamic_loss_scale", False))
+        self.good_steps = 0
         self.params = [p for p in model.parameters() if p.requires_grad]
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
@@ -487,10 +491,17 @@ class GraphedUpdate:
         if self.a.target_kl > 0 and out[0] > 1.5 * self.a.target_kl:
             return "early", out
         if out[5] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生）
-            self.scale_value = max(1.0, self.scale_value / 2)
+            self.scale_value = max(1.0, self.scale_value / 2) if not self.dynamic else self.scale_value / 2
             self.inv_scale.fill_(1.0 / self.scale_value)
+            self.good_steps = 0
             return "skip", out
         self.opt.step()
+        if self.dynamic:
+            self.good_steps += 1
+            if self.good_steps >= 2000:
+                self.scale_value *= 2.0
+                self.inv_scale.fill_(1.0 / self.scale_value)
+                self.good_steps = 0
         return "ok", out
 
 
@@ -507,6 +518,8 @@ class GraphedEpoch(GraphedUpdate):
 
     def __init__(self, model, opt, bufs, a, dev, n_minibatches: int, compile_loss: bool = False):
         self.n_mb = n_minibatches
+        if getattr(a, "dynamic_loss_scale", False):
+            raise ValueError("--epoch-graph 目前只支援固定 loss scale（--no-dynamic-loss-scale）")
         if n_minibatches * a.batch_size != a.n_envs * a.n_steps:
             raise ValueError("--epoch-graph 需要 n_envs*n_steps 能被 batch_size 整除")
         self.perm = torch.zeros(n_minibatches * a.batch_size, dtype=torch.long, device=dev)
@@ -1314,6 +1327,8 @@ def main() -> None:
     p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")
     p.add_argument("--compile-policy", action="store_true",
                    help="用 Inductor 融合 rollout 推論的確定性部分（需 --cuda-graph；Gumbel 雜訊仍為 eager）")
+    p.add_argument("--dynamic-loss-scale", action=argparse.BooleanOptionalAction, default=False,
+                   help="FP16 動態 loss scale（GradScaler 語義：init 2^16、連續 2000 步有限就 ×2）")
     p.add_argument("--timing", action="store_true", help="在 GAE 後同步一次，log 中顯示 GAE 耗時（診斷用）")
     p.add_argument("--epoch-graph", action="store_true",
                    help="整個 epoch（含 optimizer step）錄成一個 CUDA Graph，每 epoch 只同步一次（需 --cuda-graph）")
