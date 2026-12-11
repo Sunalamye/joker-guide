@@ -142,8 +142,9 @@ mod tests {
         state.stage = Stage::Shop;
         state.refresh_shop();
 
-        // ChaosTheClown: only 1 joker in shop
-        assert_eq!(state.shop.items.len(), 1);
+        // ChaosTheClown 的遊戲效果是每家商店 1 次免費 Reroll（不是只顯示 1 個 Joker）
+        assert_eq!(state.shop.items.len(), crate::game::SHOP_JOKER_COUNT);
+        assert_eq!(state.current_reroll_cost(), 0);
         assert_eq!(state.shop_packs.len(), 2);
     }
 

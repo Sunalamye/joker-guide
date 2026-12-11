@@ -320,23 +320,15 @@ impl PackContents {
         let mut result = Vec::with_capacity(count);
 
         for _ in 0..count {
-            // 隨機稀有度: Common (60%), Uncommon (30%), Rare (10%)
-            let joker_id = {
-                let roll = rng.gen_range(0..100);
-                if roll < 60 {
-                    JokerId::random_common(rng)
-                } else if roll < 90 {
-                    // Uncommon - 使用 by_rarity(2) 並隨機選擇
-                    let uncommon = JokerId::by_rarity(2);
-                    if uncommon.is_empty() {
-                        JokerId::random_common(rng)
-                    } else {
-                        uncommon[rng.gen_range(0..uncommon.len())]
-                    }
-                } else {
-                    JokerId::random_rare(rng)
-                }
-            };
+            // Buffoon 卡包與商店用同一條規則：稀有度 70/25/5，只抽可出現的官方 Joker，同一包不重複
+            let already: Vec<JokerId> = result
+                .iter()
+                .filter_map(|it: &PackItem| match it {
+                    PackItem::Joker(j, _) => Some(*j),
+                    _ => None,
+                })
+                .collect();
+            let Some(joker_id) = JokerId::roll_offerable(rng, &already) else { break };
 
             // 隨機版本: Base (85%), Foil (7%), Holo (5%), Poly (3%)
             let edition = {

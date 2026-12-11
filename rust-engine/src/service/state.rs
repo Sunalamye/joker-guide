@@ -722,14 +722,9 @@ impl EnvState {
         self.shop.reset_reroll();
         self.sync_consumable_capacity();
 
-        // ChaosTheClown: 商店只顯示 1 個 Joker
-        let has_chaos = self
-            .jokers
-            .iter()
-            .any(|j| j.enabled && j.id == JokerId::ChaosTheClown);
-        let joker_count = if has_chaos { 1 } else { SHOP_JOKER_COUNT };
-
-        self.shop.refresh(&mut self.rng, joker_count);
+        // （Chaos the Clown 的遊戲效果是每家商店 1 次免費 Reroll，見 current_reroll_cost；
+        //  舊版「商店只顯示 1 個 Joker」是自創的，已移除）
+        self.refresh_shop_jokers();
 
         // Black Stake 及以上：商店 Joker 有 30% 機率為 Eternal
         if self.stake.has_eternal_jokers() {
@@ -761,15 +756,19 @@ impl EnvState {
         self.apply_shop_voucher_modifiers();
     }
 
+    /// 商店 Joker：不重複已持有的 Joker（有 Showman 時允許重複，與遊戲相同）
+    fn refresh_shop_jokers(&mut self) {
+        let owned: Vec<JokerId> = self.jokers.iter().map(|j| j.id).collect();
+        let showman = self.jokers.iter().any(|j| j.enabled && j.id == JokerId::Ring_Master);
+        self.shop.refresh_excluding(&mut self.rng, SHOP_JOKER_COUNT, &owned, showman);
+    }
+
     /// Reroll 商店（增加 reroll 計數並刷新 Joker）
     /// Voucher 和卡包不會被 reroll 影響
     pub fn reroll_shop(&mut self) {
         self.shop.reroll_count += 1;
 
-        // ChaosTheClown: 商店只顯示 1 個 Joker
-        let joker_count = if self.has_joker(JokerId::ChaosTheClown) { 1 } else { SHOP_JOKER_COUNT };
-
-        self.shop.refresh(&mut self.rng, joker_count);
+        self.refresh_shop_jokers();
 
         // Black Stake 及以上：商店 Joker 有 30% 機率為 Eternal
         if self.stake.has_eternal_jokers() {

@@ -152,6 +152,9 @@ def compare(eng, ref):
     return out
 
 
+LEGENDARY = {"canio", "triboulet", "yorick", "chicot", "perkeo"}
+
+
 def shop_pool(ref_jokers):
     """official jokers the shop can and cannot offer, and ids that double a card's odds"""
     out = subprocess.run(
@@ -166,7 +169,9 @@ def shop_pool(ref_jokers):
     return {
         "shop_ids": len(pool),
         "official_in_shop": len(ref.keys() & by_card.keys()),
-        "official_never_in_shop": sorted(ref[k] for k in ref.keys() - by_card.keys()),
+        # Legendary 只來自 The Soul，本來就不在商店；其餘才是「效果未實作」造成的缺口
+        "legendary_not_in_shop_by_design": sorted(ref[k] for k in ref.keys() - by_card.keys() if k in LEGENDARY),
+        "official_never_in_shop": sorted(ref[k] for k in ref.keys() - by_card.keys() if k not in LEGENDARY),
         "non_official_in_shop": sorted("/".join(v) for k, v in by_card.items() if k not in ref),
         "double_odds_in_shop": sorted("/".join(v) for v in by_card.values() if len(v) > 1),
         "invented_lookalike_notes": {k: v for k, v in INVENTED_LOOKALIKES["jokers"].items() if k in pool},

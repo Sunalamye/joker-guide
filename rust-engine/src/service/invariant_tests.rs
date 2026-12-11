@@ -9,7 +9,7 @@
 //! I4  mask 合法的 (type,param) ⇒ 執行後狀態必有變化（合法動作不是 no-op）
 //! I5  mask 不合法的 type ⇒ 執行後狀態不變（引擎與 mask 一致）
 //! I6  未結束 ⇒ 至少一個合法 action_type（無死鎖）
-//! I7  money ≥ -debt_limit
+//! I7  花錢的動作之後 money ≥ -debt_limit（賣掉 Credit Card 後停在負數是遊戲允許的）
 //! I8  Blind ⇒ blind_type 有值、plays_left > 0、score < required
 //! I9  PreBlind / Shop ⇒ 手牌、棄牌堆皆空，selected_mask = 0
 //! I10 不涉及卡牌的動作（SELECT / CASH_OUT / NEXT_ROUND / REROLL / SKIP / BUY_JOKER / SELL / VOUCHER）不改變總牌數
@@ -206,9 +206,6 @@ fn check_state(s: &EnvState, done: bool, r: &mut Report, ctx: &str) {
     if !done && !mask[..ACTION_TYPE_COUNT as usize].iter().any(|&v| v > 0.5) {
         r.hit("I6 no deadlock", || format!("{ctx} stage={:?} hand={} deck={}", s.stage, s.hand.len(), s.deck.len()));
     }
-    if s.money < -s.debt_limit() {
-        r.hit("I7 money>=-debt", || format!("{ctx} money={} debt_limit={}", s.money, s.debt_limit()));
-    }
     if s.stage == Stage::Blind {
         if s.blind_type.is_none() || s.plays_left <= 0 || s.score >= s.required_score() {
             r.hit("I8 blind consistency", || {
@@ -396,7 +393,13 @@ pub fn run_game_until(
                 .or_else(|| has(ACTION_TYPE_NEXT_ROUND))
                 .unwrap_or(legal[0])
         };
+        let money_before = s.money;
         let res = execute_step_logic(&mut s, t, aid, &[]);
+        // I7：花錢（錢減少）的動作不能讓錢低於負債上限。賣掉 Credit Card 時錢會增加但上限歸零，
+        // 遊戲允許之後停在負數（只是不能再花錢），所以不算違反
+        if s.money < money_before && s.money < -s.debt_limit() {
+            r.hit("I7 money>=-debt", || format!("{ctx} type={t} money {money_before}->{} debt_limit={}", s.money, s.debt_limit()));
+        }
         done = res.done;
         steps += 1;
         r.steps += 1;

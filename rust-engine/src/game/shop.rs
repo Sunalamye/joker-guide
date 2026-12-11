@@ -45,11 +45,19 @@ impl Shop {
     /// Only generates Jokers that have implemented game effects (scoring, trigger,
     /// or rule modifier). No-op Jokers are excluded to avoid wasting slots.
     pub fn refresh(&mut self, rng: &mut StdRng, item_count: usize) {
+        self.refresh_excluding(rng, item_count, &[], false);
+    }
+
+    /// 依遊戲規則刷新：稀有度 70/25/5、Legendary 不會出現；沒有 Showman 時不給已持有或同一家商店已出現的 Joker
+    pub fn refresh_excluding(&mut self, rng: &mut StdRng, item_count: usize, owned: &[JokerId], showman: bool) {
         self.items.clear();
 
-        let available_jokers = JokerId::all_shop_eligible();
+        let mut exclude: Vec<JokerId> = if showman { Vec::new() } else { owned.to_vec() };
         for _ in 0..item_count {
-            if let Some(&id) = available_jokers.choose(rng) {
+            if let Some(id) = JokerId::roll_offerable(rng, &exclude) {
+                if !showman {
+                    exclude.push(id);
+                }
                 let base_cost = id.base_cost();
                 // 根據稀有度調整價格
                 let cost = match id.rarity() {
@@ -243,24 +251,33 @@ mod tests {
 
     #[test]
     fn test_shop_only_generates_effective_jokers() {
-        use crate::game::joker_def::has_implemented_effect;
-
         let mut rng = StdRng::seed_from_u64(123);
         let mut shop = Shop::new();
-
-        // Generate many items to sample the pool
-        for _ in 0..50 {
+        for _ in 0..500 {
             shop.refresh(&mut rng, 2);
             for item in &shop.items {
-                let idx = item.joker.id.to_index();
-                assert!(
-                    has_implemented_effect(idx),
-                    "Shop generated no-op Joker: {:?} (index {})",
-                    item.joker.id,
-                    idx
-                );
+                assert!(item.joker.id.is_offerable(), "Shop generated a joker it should not offer: {:?}", item.joker.id);
             }
+            assert!(shop.items.len() < 2 || shop.items[0].joker.id != shop.items[1].joker.id, "duplicate in one shop");
         }
+    }
+
+    /// 沒有 Showman：已持有的 Joker 不會再出現；有 Showman：可以重複
+    #[test]
+    fn shop_excludes_owned_jokers_unless_showman() {
+        let mut rng = StdRng::seed_from_u64(5);
+        let mut shop = Shop::new();
+        let owned: Vec<JokerId> = JokerId::offerable_by_rarity(1);
+        for _ in 0..300 {
+            shop.refresh_excluding(&mut rng, 2, &owned, false);
+            assert!(shop.items.iter().all(|it| !owned.contains(&it.joker.id)));
+        }
+        let mut seen_owned = false;
+        for _ in 0..300 {
+            shop.refresh_excluding(&mut rng, 2, &owned, true);
+            seen_owned |= shop.items.iter().any(|it| owned.contains(&it.joker.id));
+        }
+        assert!(seen_owned);
     }
 
     #[test]
