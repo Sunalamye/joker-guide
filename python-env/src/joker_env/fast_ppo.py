@@ -424,10 +424,17 @@ class GraphedUpdate:
     def _body(self) -> torch.Tensor:
         loss, st = self._loss(self.idx, self.ent_coef)
         (loss / self.inv_scale).backward()
-        grads = [p.grad for p in self.params]
-        torch._foreach_mul_(grads, self.inv_scale)
-        total_norm = nn.utils.clip_grad_norm_(self.params, self.a.max_grad_norm)
+        total_norm = self._unscale_and_clip()
         return torch.cat([st, torch.isfinite(total_norm).float().unsqueeze(0)])
+
+    def _unscale_and_clip(self) -> torch.Tensor:
+        """等同「grads *= inv_scale；clip_grad_norm_(max_grad_norm)」，但只掃過梯度一次（省一次完整的 grad 讀寫）。
+        inv_scale 是 2 的冪次 ⇒ 在縮放後的梯度上算 norm 再乘 inv_scale、以及 g·(inv_scale·coef) 都與兩步版本逐位元相同。"""
+        grads = [p.grad for p in self.params]
+        total = torch.linalg.vector_norm(torch.stack(torch._foreach_norm(grads))) * self.inv_scale
+        coef = torch.clamp(self.a.max_grad_norm / (total + 1e-6), max=1.0)
+        torch._foreach_mul_(grads, coef * self.inv_scale)
+        return total
 
     def step(self, mb: torch.Tensor) -> Tuple[str, List[float]]:
         self.idx.copy_(mb)
@@ -474,9 +481,7 @@ class GraphedEpoch(GraphedUpdate):
         loss, st = self._loss(self.idx, self.ent_coef)
         torch._foreach_zero_([p.grad for p in self.params])
         (loss / self.inv_scale).backward()
-        grads = [p.grad for p in self.params]
-        torch._foreach_mul_(grads, self.inv_scale)
-        total_norm = nn.utils.clip_grad_norm_(self.params, a.max_grad_norm)
+        total_norm = self._unscale_and_clip()
         nonfinite = (~torch.isfinite(total_norm)).float()
         self.stop.copy_(torch.maximum(self.stop, (st[0] > self.kl_limit).float()))
         self.skip.copy_(torch.maximum(self.stop, nonfinite))
