@@ -104,14 +104,16 @@ const SYNERGY_GROUPS: &[&[u8]] = &[
 ///
 /// Returns: 0.0 (差) ~ 1.0 (優)
 pub fn calculate_shop_quality(shop: &Shop, owned_jokers: &[JokerSlot]) -> f32 {
-    if shop.items.is_empty() {
+    // 0.3：只算 Joker 格（消耗品 / 撲克牌的 joker 欄位只是佔位）
+    let jokers: Vec<&ShopItem> = shop.items.iter().filter(|it| it.is_joker()).collect();
+    if jokers.is_empty() {
         return 0.0;
     }
 
     let mut total_score = 0.0;
     let owned_ids: Vec<u8> = owned_jokers.iter().map(|j| j.id as u8).collect();
 
-    for item in &shop.items {
+    for item in &jokers {
         let joker_id = item.joker.id as u8;
         let rarity = item.joker.id.rarity();
         let base_cost = item.joker.id.base_cost();
@@ -146,7 +148,7 @@ pub fn calculate_shop_quality(shop: &Shop, owned_jokers: &[JokerSlot]) -> f32 {
     }
 
     // 取平均並正規化
-    (total_score / shop.items.len() as f32).clamp(0.0, 1.0)
+    (total_score / jokers.len() as f32).clamp(0.0, 1.0)
 }
 
 /// 計算單個 Joker 與已擁有 Joker 的協同分數

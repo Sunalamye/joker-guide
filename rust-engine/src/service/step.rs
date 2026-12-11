@@ -1127,7 +1127,13 @@ pub fn pack_card_pickable(state: &EnvState, i: usize) -> bool {
         }
         Some(PackCard::Playing(_)) => true,
         Some(PackCard::Consumable(c)) => {
-            consumable_usable(c, state, !state.hand.is_empty())
+            // 遊戲 can_use_consumeable：從卡包用 Emperor / High Priestess / Fool 要有消耗品空位
+            // （從消耗品格用的那張會讓出自己的格子，卡包裡的不會）
+            let makes_consumable = matches!(
+                c,
+                Consumable::Tarot(TarotId::TheEmperor | TarotId::TheHighPriestess | TarotId::TheFool)
+            );
+            (!makes_consumable || !state.consumables.is_full()) && consumable_usable(c, state, !state.hand.is_empty())
         }
     }
 }

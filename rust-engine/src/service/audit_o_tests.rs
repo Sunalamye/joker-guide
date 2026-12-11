@@ -348,3 +348,37 @@ fn o_buying_a_consumable_is_reported_as_a_purchase() {
     }
     panic!("no consumable in 200 shops");
 }
+
+#[test]
+fn o_pack_emperor_needs_a_free_consumable_slot() {
+    let mut s = shop(18);
+    open_pack(&mut s, BoosterPackType::Arcana, PackSize::Normal);
+    s.open_pack.as_mut().unwrap().cards = vec![
+        PackCard::Consumable(Consumable::Tarot(TarotId::TheEmperor)),
+        PackCard::Consumable(Consumable::Tarot(TarotId::TheHermit)),
+    ];
+    s.consumables.add(Consumable::Tarot(TarotId::TheHermit));
+    s.consumables.add(Consumable::Tarot(TarotId::TheHermit));
+    assert!(s.consumables.is_full());
+    assert!(!pack_card_pickable(&s, 0));
+    assert!(pack_card_pickable(&s, 1));
+    execute_step_logic(&mut s, ACTION_TYPE_SELL_CONSUMABLE, 0, &[]);
+    assert!(pack_card_pickable(&s, 0));
+    execute_step_logic(&mut s, ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
+    assert_eq!(s.consumables.items.len(), 2); // 1 張舊的 + Emperor 給的 1 張（只剩 1 格）
+}
+
+#[test]
+fn o_shop_quality_counts_only_jokers() {
+    let mut s = shop(19);
+    s.refresh_shop();
+    let q = crate::game::calculate_shop_quality(&s.shop, &s.jokers);
+    let mut only_cards = s.shop.clone();
+    only_cards.items.retain(|it| !it.is_joker());
+    if !only_cards.items.is_empty() {
+        assert_eq!(crate::game::calculate_shop_quality(&only_cards, &s.jokers), 0.0);
+    }
+    let mut only_jokers = s.shop.clone();
+    only_jokers.items.retain(|it| it.is_joker());
+    assert_eq!(crate::game::calculate_shop_quality(&only_jokers, &s.jokers), q);
+}

@@ -57,6 +57,7 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
             .shop
             .items
             .iter()
+            .filter(|item| item.is_joker())
             .map(|item| item.cost as i32)
             .max()
             .unwrap_or(0),
@@ -106,6 +107,7 @@ pub fn reset_env_info(state: &EnvState) -> EnvInfo {
             .shop
             .items
             .iter()
+            .filter(|item| item.is_joker())
             .map(|item| item.cost as i32)
             .max()
             .unwrap_or(0),
