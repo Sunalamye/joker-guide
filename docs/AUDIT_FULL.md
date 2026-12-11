@@ -26,11 +26,11 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**51 items listed.** OK: 21, WRONG: 16, MISSING: 10, INVENTED: 1, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **21 fixed**, **6 still open**.
+**51 items listed.** OK: 24, WRONG: 16, MISSING: 9, INVENTED: 1, UNVERIFIED: 1. Of the WRONG / MISSING / INVENTED items, **21 fixed**, **5 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
-| A | 16 | 9 | 6 | 1 | 2 |
+| A | 19 | 9 | 5 | 1 | 0 |
 | B | 5 | 7 | 4 | 0 | 1 |
 <!-- audit-summary:end -->
 
@@ -48,17 +48,17 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | A | Green Deck | $2 per remaining hand, no interest; nothing for discards | $2 per remaining hand and $1 per remaining discard at round end; no interest | game 1.0.1o | WRONG | a_green_deck_round_money | #6 |
 | A | Black Deck | +1 joker slot, −1 hand | +1 joker slot, −1 hand | game 1.0.1o | OK | a_deck_starting_values | |
 | A | Magic Deck | Crystal Ball voucher + 2 × The Fool | same | game 1.0.1o | OK | a_deck_starting_items | |
-| A | Nebula Deck | Telescope voucher, −1 consumable slot | same, and Celestial packs always contain the Planet of the most played hand | wiki Decks | MISSING | a_deck_starting_items | |
+| A | Nebula Deck | Telescope voucher, −1 consumable slot | same (what Telescope does is checked under J) | game 1.0.1o | OK | a_deck_starting_items | |
 | A | Ghost Deck | flag "×2 spectral rate", never read | Spectral cards can appear in the shop (rate 2); start with a Hex | game 1.0.1o | MISSING | | |
 | A | Abandoned Deck | 40 cards, no face cards | no face cards | wiki Decks | OK | a_deck_compositions | |
 | A | Checkered Deck | 26 Spades + 26 **Diamonds** (wrong suit id) | 26 Spades + 26 Hearts | game 1.0.1o | WRONG | a_deck_compositions | #6 |
 | A | Zodiac Deck | Tarot Merchant, Planet Merchant, Overstock | same | game 1.0.1o | OK | a_deck_starting_items | |
 | A | Painted Deck | +2 hand size, −1 joker slot | same | game 1.0.1o | OK | a_deck_starting_values | |
-| A | Anaglyph Deck | Double Tag after each Boss | same | wiki Decks | UNVERIFIED | | |
+| A | Anaglyph Deck | Double Tag after each Boss | Double Tag after each Boss only | game 1.0.1o | OK | a_anaglyph_double_tag_after_boss | |
 | A | Plasma Deck: blind size | not applied | base blind size ×2 | game 1.0.1o | MISSING | b_required_score_uses_stake_table_and_plasma | #6 |
-| A | Plasma Deck: chips/mult balancing | flag passed to scoring | chips and mult balanced when scoring | wiki Decks | UNVERIFIED | | |
+| A | Plasma Deck: chips/mult balancing | chips and mult both set to ⌊(chips+mult)/2⌋ at the end | same | game 1.0.1o | OK | a_plasma_deck_balances_chips_and_mult | |
 | A | Erratic Deck | 52 random rank/suit cards | all ranks and suits randomized | wiki Decks | OK | a_deck_compositions | |
-| A | `DeckType::Standard` | default deck for every run | does not exist (the game's default is Red Deck) | wiki Decks | INVENTED | | |
+| A | `DeckType::Standard` | default deck for every run | does not exist (the game's default is Red Deck) | game 1.0.1o | INVENTED | | |
 | A | Starting values | $4, 4 hands, 3 discards, hand size 8, 5 joker, 2 consumable slots | same | wiki Decks (implicit), game defaults | OK | a_deck_starting_values | |
 | A | Blind start: hands/discards from deck + stake | deck + stake modifiers | deck + stake modifiers | wiki Decks, Stakes | OK | a_blind_start_hands_and_discards | |
 | A | Stakes stack cumulatively | yes | yes | game 1.0.1o (run start) | OK | a_stake_effects_stack | |
@@ -77,6 +77,8 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | A | Jokers that cannot be Eternal / Perishable | no restriction | 11 jokers cannot be Eternal, 18 cannot be Perishable (per-joker flags) | game 1.0.1o | MISSING | a_sticker_odds_gold_stake | #6 |
 | A | Stickers on Buffoon-pack jokers | never | rolled the same way as shop jokers | game 1.0.1o | MISSING | a_sticker_odds_gold_stake | #6 |
 
+Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
+
 ## B. Antes and blinds
 
 | area | item | engine | real | source | verdict | test | fix |
@@ -91,13 +93,15 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | B | Cash reward Small / Big / Boss | $3 / $4 / $5 | same | game 1.0.1o | OK | b_blind_cash_rewards_and_red_stake_rule | |
 | B | Cash reward Showdown boss | $5 | $8 | game 1.0.1o | WRONG | b_blind_cash_rewards_and_red_stake_rule | #6 |
 | B | Endless scaling (ante 9+) | previous ×1.5 per ante | ante-8 value × (1.6 + (0.75k)^(1+0.2k))^k, k = ante−8, floored, then cut to 2 significant digits | game 1.0.1o (matches the wiki table) | WRONG | b_endless_scaling_matches_wiki_table | #6 |
-| B | Endless ceiling (naneinf at ante 39) | scores are i64 | chip target overflows the double range at ante 39 | wiki Blinds and Antes | MISSING | b_endless_scaling_matches_wiki_table | |
+| B | Endless ceiling (naneinf at ante 39) | scores are i64 | chip target overflows the double range at ante 39 | game 1.0.1o | MISSING | b_endless_scaling_matches_wiki_table | |
 | B | Boss minimum ante | none (any boss at any ante) | each boss has a minimum ante; 8 bosses possible at ante 1 | game 1.0.1o | MISSING | b_boss_min_antes_and_ante1_pool | #6 |
 | B | No boss repeats until all have appeared | uniform random | only the least-used eligible bosses can be drawn | game 1.0.1o | MISSING | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
 | B | Showdown bosses | ante 8 | antes that are a multiple of 8 | game 1.0.1o | WRONG | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
 | B | Win condition | beat the ante-8 boss | same | wiki Blinds and Antes | OK | b_win_after_ante_8 | |
-| B | Hieroglyph / Petroglyph | lower the ante needed to win | send you back one ante (−1 hand / −1 discard each round) | wiki Vouchers | WRONG | | |
+| B | Hieroglyph / Petroglyph | lower the ante needed to win | send you back one ante (−1 hand / −1 discard each round) | game 1.0.1o | WRONG | | |
 | B | Skipping: which tag | | | wiki Tags | UNVERIFIED | | |
+
+Open issues for B: #9 (Hieroglyph / Petroglyph, antes ≤ 0), #10 (f64 scores, endless ceiling).
 
 ## C–O
 

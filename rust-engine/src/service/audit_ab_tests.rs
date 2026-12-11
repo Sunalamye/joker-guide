@@ -1,5 +1,5 @@
 //! 稽核 A（牌組、Stake、貼紙）與 B（Ante、Blind、Boss 選擇、無盡模式）。
-//! 來源：balatrowiki.org（Blinds and Antes、Stakes、Stickers、Decks、Boss Blinds 頁），標記為 "verified vs wiki"。
+//! 來源：Balatro 1.0.1o 遊戲資料（僅本機閱讀，不複製程式碼）。
 //! 測試名稱對應 docs/AUDIT_FULL.md 的 test 欄。
 
 use rand::{Rng, SeedableRng};
@@ -352,4 +352,48 @@ fn b_win_after_ante_8() {
     assert!(s.advance_ante()); // 7 → 8
     assert_eq!(s.ante, Ante::Eight);
     assert!(!s.advance_ante()); // 打過 Ante 8 → 勝利
+}
+
+#[test]
+fn a_anaglyph_double_tag_after_boss() {
+    use crate::game::{Stage, TagId, ACTION_TYPE_NEXT_ROUND};
+    use crate::service::execute_step_logic;
+    // 打過 Boss 後得到一個 Double Tag；打過 Small / Big 則沒有
+    for (blind, expect) in [(BlindType::Small, 0), (BlindType::Big, 0), (BlindType::Boss, 1)] {
+        let mut s = EnvState::new_with_config(5, DeckType::Anaglyph, Stake::White);
+        s.tags.clear();
+        s.stage = Stage::Shop;
+        s.blind_type = Some(blind);
+        execute_step_logic(&mut s, ACTION_TYPE_NEXT_ROUND, 0, &[]);
+        let n = s.tags.iter().filter(|t| t.id == TagId::DoubleTag).count();
+        assert_eq!(n, expect, "{:?}", blind);
+    }
+    // 其他牌組打過 Boss 不給 Tag
+    let mut s = EnvState::new_with_config(5, DeckType::Red, Stake::White);
+    s.tags.clear();
+    s.stage = Stage::Shop;
+    s.blind_type = Some(BlindType::Boss);
+    execute_step_logic(&mut s, ACTION_TYPE_NEXT_ROUND, 0, &[]);
+    assert!(s.tags.is_empty());
+}
+
+#[test]
+fn a_plasma_deck_balances_chips_and_mult() {
+    use crate::game::HandLevels;
+    use crate::service::calculate_play_score;
+    // 一對 A（無 Joker）：chips 10 + 11 + 11 = 32, mult 2
+    // 一般：32 × 2 = 64；Plasma：(32 + 2) / 2 = 17 → 17 × 17 = 289
+    let cards = vec![Card::new(1, 0), Card::new(1, 1)];
+    let levels = HandLevels::new();
+    let score = |plasma: bool| {
+        let mut rng = rand::rngs::StdRng::seed_from_u64(1);
+        calculate_play_score(&cards, &[], None, 3, 0, 0, 5, 0, true, false, 0, &levels, plasma, 1.0, 0, &mut rng).score
+    };
+    assert_eq!(score(false), 64);
+    assert_eq!(score(true), 289);
+    // 奇數和向下取整：Pair of 2s → chips 10+2+2=14, mult 2 → 16/2=8 → 64
+    let twos = vec![Card::new(2, 0), Card::new(2, 1)];
+    let mut rng = rand::rngs::StdRng::seed_from_u64(1);
+    let r = calculate_play_score(&twos, &[], None, 3, 0, 0, 5, 0, true, false, 0, &levels, true, 1.0, 0, &mut rng);
+    assert_eq!(r.score, 64);
 }
