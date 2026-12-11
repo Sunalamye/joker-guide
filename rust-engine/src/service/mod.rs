@@ -10,6 +10,7 @@ pub mod pipeline;
 pub mod joker_events;
 pub mod state;
 pub mod step;
+pub mod tag_events;
 
 pub use action_mask::action_mask_from_state;
 pub use observation::observation_from_state;
@@ -37,6 +38,8 @@ mod audit_g_tests;
 mod audit_h_tests;
 #[cfg(test)]
 mod audit_i_tests;
+#[cfg(test)]
+mod audit_k_tests;
 #[cfg(test)]
 pub(crate) mod invariant_tests;
 #[cfg(test)]

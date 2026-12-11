@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.2.0-audit.7 | audit area K (tags): the 24 game tags with ante limits, tags fixed per ante, Double Tag, money tags, free packs and Boss Tag right after the skip, Uncommon / Rare in the shop, Voucher and Juggle Tags; observation size unchanged |
 | 0.2.0-audit.6 | audit area I (booster packs): game pack odds, first-shop Buffoon, pack contents (pools, The Soul / Black Hole, Omen Globe, Telescope, Standard cards), picked Planets used at once; observation size unchanged |
 | 0.2.0-audit.5 | audit areas H and J (shop and vouchers): game prices, sell values, editions on created jokers, joker pool gates, reroll cost, one voucher per ante, the 32 real vouchers; observation size unchanged |
 | 0.2.0-audit.4 | audit area G (consumables): usage rules, pools, Familiar / Grim / Incantation / Immolate / Cryptid / Ectoplasm / Hex / Wheel / Aura / Fool; observation size unchanged |
@@ -31,7 +32,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**343 items listed.** OK: 117, WRONG: 178, MISSING: 38, INVENTED: 7, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **204 fixed**, **19 still open**.
+**362 items listed.** OK: 120, WRONG: 189, MISSING: 42, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **219 fixed**, **20 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -45,6 +46,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | H | 2 | 6 | 4 | 1 | 0 |
 | I | 1 | 6 | 5 | 0 | 0 |
 | J | 4 | 8 | 4 | 2 | 0 |
+| K | 3 | 11 | 4 | 1 | 0 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
@@ -484,6 +486,34 @@ Pack kinds, sizes and contents checked against the 1.0.1o booster table, get_pac
 
 Open issues for I: #22 (pack choice and skip, pack hand, Jumbo / Mega; versioned release), #18 (Red Card).
 
-## K, M–O
+## K. Tags
 
-Not audited yet: K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
+The 24 tags checked against the 1.0.1o tag table and Tag:apply_to_run, including when each one fires.
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| K | Tag pool | 25 tags (an invented Celestial Tag), no ante limits | the 24 game tags; Negative, Standard, Meteor, Buffoon, Handy, Garbage, Ethereal, Top-up and Orbital only from ante 2 | game 1.0.1o | WRONG | k_tag_pool_is_the_games_24_with_min_ante | #25 |
+| K | Celestial Tag | a free pack of 2 planets | does not exist (kept as an unused slot until the versioned release) | game 1.0.1o | INVENTED | k_tag_pool_is_the_games_24_with_min_ante | #25 |
+| K | Which tag a skip gives | rolled at the moment of skipping | fixed for the Small and Big blind of each ante, new after the boss | game 1.0.1o | WRONG | k_blind_tags_are_fixed_for_the_ante | #25 |
+| K | Offered tag in the observation | not shown | shown before deciding to skip | game 1.0.1o | MISSING |  |  |
+| K | Double Tag | one Double Tag turns the next tag into 2 | every unused Double Tag adds one copy of the next non-Double tag | game 1.0.1o | WRONG | k_double_tags_copy_the_next_tag | #25 |
+| K | Skip Tag | +$25 | +$5 per blind skipped this run (this one included) | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
+| K | Economy Tag | +$10 | doubles money, at most +$40 | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
+| K | Handy Tag | +$4 | +$1 per hand played this run | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
+| K | Garbage Tag | +$3 | +$1 per unused discard this run | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
+| K | Orbital Tag | at the next shop, a random slot (unused and secret hands included) +3 levels | right after the skip, +3 levels to a hand fixed when the tag is gained (only visible hands) | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
+| K | Top-up Tag | at the next shop, any common jokers | right after the skip, up to 2 commons from the joker pool | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
+| K | Charm / Meteor / Ethereal / Standard / Buffoon Tag | at the next shop: 2 Tarots / 2 Planets / 1 Spectral into slots, 3 plain cards, 1 joker | right after the skip, a free Mega Arcana / Mega Celestial / Spectral / Mega Standard / Mega Buffoon pack | game 1.0.1o | WRONG | k_pack_tags_open_mega_packs_right_away | #25 |
+| K | Boss Tag | no effect | rerolls the boss right after the skip | game 1.0.1o | MISSING | k_pack_tags_open_mega_packs_right_away | #25 |
+| K | Uncommon / Rare Tag | the joker goes straight into the joker slots | the next shop card becomes a free Uncommon / Rare joker (Rare waits if all Rares are owned); also after rerolls | game 1.0.1o | WRONG | k_shop_tags | #25 |
+| K | Foil / Holographic / Polychrome / Negative Tag | the next editionless shop joker | same | game 1.0.1o | OK | h_edition_tags_pick_editionless_jokers_and_wait |  |
+| K | Coupon Tag / D6 Tag | initial shop cards and packs free / rerolls from $0 | same | game 1.0.1o | OK | h_reroll_cost_follows_the_game |  |
+| K | Voucher Tag | no effect | an extra voucher in that shop (the engine shows it after the first one is bought; two at once needs the versioned release) | game 1.0.1o | MISSING | k_shop_tags | #25 |
+| K | Juggle Tag | no effect | +3 hand size for the next round | game 1.0.1o | MISSING | k_juggle_tag_is_one_round | #25 |
+| K | Investment Tag | +$25 after the boss | same | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+
+Open issues for K: #22 (offered tag in the observation, two vouchers at once, choosing from tag packs).
+
+## M–O
+
+Not audited yet: M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.

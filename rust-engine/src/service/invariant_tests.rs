@@ -303,9 +303,9 @@ fn check_transition(s: &EnvState, r: &mut Report, select_choice: u32, ctx: &str)
                 | ACTION_TYPE_SELL_JOKER
                 | ACTION_TYPE_BUY_VOUCHER
         );
-        // 例外：進商店（CASH_OUT）時 StandardTag 合法地加入 3 張牌
-        let standard_tags = s.tags.iter().filter(|g| !g.used && g.id == crate::game::TagId::StandardTag).count();
-        let allowed = if t == ACTION_TYPE_CASH_OUT { 3 * standard_tags } else { 0 };
+        // 例外：跳過 Blind 時 Standard Tag 開 Mega Standard 卡包，合法地加入 2 張牌（遊戲：跳過後立刻開）
+        let used_std = |x: &EnvState| x.tags.iter().filter(|g| g.used && g.id == crate::game::TagId::StandardTag).count();
+        let allowed = if t == ACTION_TYPE_SKIP_BLIND { 2 * (used_std(&c) - used_std(s)) } else { 0 };
         if card_neutral && total_cards(&c) != before_cards + allowed {
             r.hit("I10 card conservation", || {
                 format!("{ctx} type={t} cards {before_cards}->{} jokers={:?}", total_cards(&c),

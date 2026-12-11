@@ -101,9 +101,12 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     data[4] = if in_post_blind { 1.0 } else { 0.0 }; // CASH_OUT
 
     let effective_joker_slots = state.effective_joker_slot_limit();
-    let has_buyable_joker = in_shop
-        && state.jokers.len() < effective_joker_slots
-        && state.shop.items.iter().any(|item| state.can_afford(item.cost));
+    // 遊戲：Negative Joker 自帶一格，Joker 滿了也能買（但不超過觀測的格數）
+    let can_buy_item = |item: &crate::game::shop::ShopItem| {
+        state.can_afford(item.cost)
+            && state.jokers.len() < (effective_joker_slots + usize::from(item.joker.is_negative)).min(JOKER_SLOTS)
+    };
+    let has_buyable_joker = in_shop && state.shop.items.iter().any(|item| can_buy_item(item));
     data[5] = if has_buyable_joker { 1.0 } else { 0.0 }; // BUY_JOKER
     data[6] = if in_shop { 1.0 } else { 0.0 }; // NEXT_ROUND
     let can_reroll = in_shop && state.can_afford(state.current_reroll_cost());
@@ -156,14 +159,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
 
     // Shop joker purchase (2)
     for i in 0..SHOP_JOKER_COUNT {
-        let can_buy = in_shop
-            && state
-                .shop
-                .items
-                .get(i)
-                .map(|item| state.can_afford(item.cost))
-                .unwrap_or(false)
-            && state.jokers.len() < effective_joker_slots;
+        let can_buy = in_shop && state.shop.items.get(i).map(|item| can_buy_item(item)).unwrap_or(false);
         data[offset + i] = if can_buy { 1.0 } else { 0.0 };
     }
     offset += SHOP_JOKER_COUNT;
