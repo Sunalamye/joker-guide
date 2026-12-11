@@ -329,7 +329,7 @@ impl EnvState {
             ante: Ante::One,
             round: 1,
             plays_left: PLAYS_PER_BLIND,
-            discards_left: DISCARDS_PER_BLIND,
+            discards_left: DISCARDS_PER_BLIND + DeckType::Red.discards_per_blind_modifier(), // 預設 Red Deck
             score: 0.0,
             played_hand_types: Vec::new(),
             first_hand_type: None,
@@ -352,7 +352,7 @@ impl EnvState {
             hands_played_run: 0,
             juggle_hand_size: 0,
             shop_packs: Vec::new(),
-            deck_type: DeckType::Standard,
+            deck_type: DeckType::Red,
             stake: Stake::White,
             episode_step: 0,
             rerolls_this_run: 0,

@@ -145,7 +145,7 @@ struct Setup {
 
 impl Setup {
     fn new_state(&self, seed: u64) -> EnvState {
-        if self.deck == DeckType::Standard && self.stake == Stake::White {
+        if self.deck == DeckType::Red && self.stake == Stake::White {
             EnvState::new(seed)
         } else {
             EnvState::new_with_config(seed, self.deck, self.stake)
@@ -160,7 +160,11 @@ fn norm_name(s: &str, suffix: &str) -> String {
 }
 
 fn parse_setup(deck: &str, stake: &str) -> PyResult<Setup> {
-    let want_deck = norm_name(deck, "deck");
+    // "standard"：舊版的自創牌組，0.3 版起對應遊戲的預設 Red Deck
+    let mut want_deck = norm_name(deck, "deck");
+    if want_deck == "standard" {
+        want_deck = "red".to_string();
+    }
     let deck_t = DeckType::all()
         .iter()
         .copied()

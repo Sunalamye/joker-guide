@@ -28,10 +28,13 @@ def test_unknown_names_rejected(deck, stake):
 
 
 def test_red_deck_has_one_more_discard_and_blue_stake_one_fewer():
-    _, _, std_i, _ = joker_core.BatchEnv(1, seed=5).reset()
+    # 遊戲的預設牌組是 Red Deck（0.3 版移除了自創的 Standard Deck，"standard" 等於 "red"）
+    _, _, std_i, _ = joker_core.BatchEnv(1, seed=5, deck="yellow").reset()  # Yellow：棄牌數不變
     _, _, red_i, _ = joker_core.BatchEnv(1, seed=5, deck="red").reset()
-    _, _, blue_i, _ = joker_core.BatchEnv(1, seed=5, stake="blue").reset()
+    _, _, def_i, _ = joker_core.BatchEnv(1, seed=5).reset()
+    _, _, blue_i, _ = joker_core.BatchEnv(1, seed=5, deck="yellow", stake="blue").reset()
     assert red_i[0, DISCARDS] == std_i[0, DISCARDS] + 1
+    assert def_i[0, DISCARDS] == red_i[0, DISCARDS]
     assert blue_i[0, DISCARDS] == std_i[0, DISCARDS] - 1
     assert red_i[0, PLAYS] == std_i[0, PLAYS]
 
@@ -40,7 +43,7 @@ def test_setup_survives_auto_reset():
     """一局結束、在 step 內自動重開時仍沿用同一個牌組"""
     n = 4
     env = joker_core.BatchEnv(n, seed=9, deck="red")
-    std_discards = int(joker_core.BatchEnv(1, seed=9).reset()[2][0, DISCARDS])
+    std_discards = int(joker_core.BatchEnv(1, seed=9, deck="yellow").reset()[2][0, DISCARDS])
     _, mask, _, _ = env.reset()
     rng = np.random.default_rng(0)
     restarted = None

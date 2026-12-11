@@ -246,7 +246,7 @@ mod tests {
         assert!(state.voucher_effects.has(VoucherId::CrystalBall));
         assert!(state.consumables.items.len() >= 2);
 
-        let mut state = EnvState::new_with_config(4, DeckType::Standard, Stake::Gold);
+        let mut state = EnvState::new_with_config(4, DeckType::Red, Stake::Gold);
         state.stage = Stage::Shop;
         state.refresh_shop();
         assert!(state.shop.items.len() > 0);

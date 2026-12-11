@@ -93,9 +93,7 @@ pub enum JokerId {
     Bloodstone = 54,    // 1/2 chance X1.5 Mult for Hearts scored
     Arrowhead = 55,     // Spades give +50 Chips
     Onyx = 56,          // Clubs give +80 Mult
-    Opal = 57,          // Diamonds give +1.5 X Mult
     Drunkard = 58,      // +1 discard each round
-    SteakJoker = 59,    // X2 Mult, loses $1 sell per round
 
     // ========================================================================
     // Tier 2: Conditional/Complex Jokers (索引 60-99)
@@ -150,8 +148,6 @@ pub enum JokerId {
     Hack = 103,            // Retrigger 2/3/4/5 cards
     Pareidolia = 104,      // All cards count as Face cards
     Gros_Michel = 105,     // +15 Mult, 1/15 chance to self-destruct
-    Even_Steven = 106,     // X2 Mult if hand only contains evens
-    Odd_Todd_2 = 107,      // X2 Mult if hand only contains odds
     Juggler = 108,         // +1 hand size
     DriversLicense = 109,  // X3 Mult if you have 16+ enhanced cards
     Hit_The_Road = 110,    // X0.5 Mult, gains X0.5 for each Jack discarded
@@ -163,29 +159,20 @@ pub enum JokerId {
     Stencil = 116,         // X1 Mult for each empty Joker slot
     Perkeo = 117,          // Creates Negative copy of 1 consumable at end of shop
     Flower_Pot = 118,      // X3 Mult if hand has Diamond/Club/Heart/Spade
-    BluePrint = 119,       // Reserved
     Canio = 120,           // X1 Mult, gains X1 for every face card destroyed
     Triboulet = 121,       // Kings and Queens give X2 Mult
     Yorick = 122,          // X1 Mult, gains X1 for every 23 cards discarded
     Chicot = 123,          // Disables Boss Blind effects
-    Perkeo_2 = 124,        // Reserved
     Seeing_Double = 125,   // X2 Mult if hand has Club AND another suit
     Matador = 126,         // +$8 when Boss Blind ability triggers
-    Stuntman_2 = 127,      // Reserved
     Stone = 128,           // +25 Chips for each Stone card in deck
     Lucky_Cat = 129,       // X0.25 Mult for each Lucky card triggered
     Obelisk = 130,         // X0.2 Mult per consecutive hand without most played type
     Runner = 131,          // +15 Chips if hand is Straight
-    Courier = 132,         // +25 Chips per card below Ace in hand
-    Cloud9 = 133,          // Reserved
     Spare_Trousers = 134,  // +2 Mult if hand has Two Pair
     Ring_Master = 135,     // Jokers can appear multiple times
-    Golden_Ticket = 136,   // Gold cards give +$3 at round end
-    Rough_Gem_2 = 137,     // Reserved
     Bootstraps = 138,      // +2 Mult for each $5 above $0
-    Caino = 139,           // X1 Mult, gains X0.1 for every face card destroyed
     Flash = 140,           // +2 Mult per reroll used
-    Trousers = 141,        // +4 Mult if hand has Two Pair
     LoyaltyCard = 142,     // 每 6 手 X4 Mult
     Blackboard = 143,      // 全黑牌 X3 Mult
     TurtleBean = 144,      // +5 手牌大小，每輪 -1
@@ -204,7 +191,6 @@ pub enum JokerId {
     MidasMask = 157,       // 打出人頭牌時變為 Gold 增強
     OopsAll6s = 158,       // 所有 6 算作每種花色（用於 Flush）
     TheIdol = 159,         // 特定牌（每回合隨機選擇）X2 Mult
-    SquareJoker = 160,     // 牌組正好 52 張時，每張打出的牌 +4 Mult
     DietCola = 161,        // 賣出時 +$100（實際獲得售價 + $100）
     ChaosTheClown = 162,   // 每回合 1 次免費 reroll
     Hallucination = 163,   // 開包時有機率生成 Tarot 卡
@@ -288,89 +274,77 @@ impl JokerId {
     /// 從索引創建 JokerId
     pub fn from_index(index: usize) -> Option<Self> {
         // Lookup table: safe alternative to transmute that survives enum reordering.
-        const TABLE: [JokerId; JOKER_COUNT] = [
-            JokerId::Joker, JokerId::GreedyJoker, JokerId::LustyJoker,
-            JokerId::WrathfulJoker, JokerId::GluttonousJoker, JokerId::JollyJoker,
-            JokerId::ZanyJoker, JokerId::MadJoker, JokerId::CrazyJoker,
-            JokerId::DrollJoker, JokerId::SlyJoker, JokerId::WilyJoker,
-            JokerId::CleverJoker, JokerId::DeviousJoker, JokerId::CraftyJoker,
-            JokerId::HalfJoker, JokerId::Banner, JokerId::MysticSummit,
-            JokerId::Misprint, JokerId::AbstractJoker,
+        const TABLE: [Option<JokerId>; JOKER_COUNT] = [
+            Some(JokerId::Joker), Some(JokerId::GreedyJoker), Some(JokerId::LustyJoker),
+            Some(JokerId::WrathfulJoker), Some(JokerId::GluttonousJoker), Some(JokerId::JollyJoker),
+            Some(JokerId::ZanyJoker), Some(JokerId::MadJoker), Some(JokerId::CrazyJoker),
+            Some(JokerId::DrollJoker), Some(JokerId::SlyJoker), Some(JokerId::WilyJoker),
+            Some(JokerId::CleverJoker), Some(JokerId::DeviousJoker), Some(JokerId::CraftyJoker),
+            Some(JokerId::HalfJoker), Some(JokerId::Banner), Some(JokerId::MysticSummit),
+            Some(JokerId::Misprint), Some(JokerId::AbstractJoker),
             // 20-39
-            JokerId::RideTheBus, JokerId::SteelJoker, JokerId::GlassJoker,
-            JokerId::Hologram, JokerId::FourFingers, JokerId::Shortcut,
-            JokerId::Splash, JokerId::Photograph, JokerId::GreenJoker,
-            JokerId::SuperPosition, JokerId::DuskJoker, JokerId::Fibonacci,
-            JokerId::ScaryFace, JokerId::EvenSteven, JokerId::OddTodd,
-            JokerId::Scholar, JokerId::BusinessCard, JokerId::Supernova,
-            JokerId::Erosion, JokerId::ToTheMoon,
+            Some(JokerId::RideTheBus), Some(JokerId::SteelJoker), Some(JokerId::GlassJoker),
+            Some(JokerId::Hologram), Some(JokerId::FourFingers), Some(JokerId::Shortcut),
+            Some(JokerId::Splash), Some(JokerId::Photograph), Some(JokerId::GreenJoker),
+            Some(JokerId::SuperPosition), Some(JokerId::DuskJoker), Some(JokerId::Fibonacci),
+            Some(JokerId::ScaryFace), Some(JokerId::EvenSteven), Some(JokerId::OddTodd),
+            Some(JokerId::Scholar), Some(JokerId::BusinessCard), Some(JokerId::Supernova),
+            Some(JokerId::Erosion), Some(JokerId::ToTheMoon),
             // 40-59
-            JokerId::GoldenJoker, JokerId::Bull, JokerId::Egg,
-            JokerId::Cartomancer, JokerId::Astronomer, JokerId::Rocket,
-            JokerId::FortuneTeller, JokerId::Faceless, JokerId::SpaceJoker,
-            JokerId::Vagabond, JokerId::Stuntman, JokerId::Brainstorm,
-            JokerId::Satellite, JokerId::ShootTheMoon, JokerId::Bloodstone,
-            JokerId::Arrowhead, JokerId::Onyx, JokerId::Opal,
-            JokerId::Drunkard, JokerId::SteakJoker,
+            Some(JokerId::GoldenJoker), Some(JokerId::Bull), Some(JokerId::Egg),
+            Some(JokerId::Cartomancer), Some(JokerId::Astronomer), Some(JokerId::Rocket),
+            Some(JokerId::FortuneTeller), Some(JokerId::Faceless), Some(JokerId::SpaceJoker),
+            Some(JokerId::Vagabond), Some(JokerId::Stuntman), Some(JokerId::Brainstorm),
+            Some(JokerId::Satellite), Some(JokerId::ShootTheMoon), Some(JokerId::Bloodstone),
+            Some(JokerId::Arrowhead), Some(JokerId::Onyx), None,
+            Some(JokerId::Drunkard), None,
             // 60-99
-            JokerId::IceCream, JokerId::DNA, JokerId::BlueJoker,
-            JokerId::Sixth, JokerId::Constellation, JokerId::Hiker,
-            JokerId::CloudNine, JokerId::Popcorn, JokerId::AncientJoker,
-            JokerId::Ramen, JokerId::Walkie, JokerId::Selzer,
-            JokerId::Castle, JokerId::Smiley, JokerId::Campfire,
-            JokerId::Ticket, JokerId::MrBones, JokerId::Acrobat,
-            JokerId::SockAndBuskin, JokerId::Swashbuckler, JokerId::Troubadour,
-            JokerId::Certificate, JokerId::Smeared, JokerId::Throwback,
-            JokerId::HangingChad, JokerId::RoughGem, JokerId::Mime,
-            JokerId::CreditCard, JokerId::Ceremonial, JokerId::Blueprint,
-            JokerId::Wee, JokerId::Merry, JokerId::RedCard,
-            JokerId::Madness, JokerId::Square, JokerId::Seance,
-            JokerId::RiffRaff, JokerId::Vampire, JokerId::InvisibleJoker,
-            JokerId::Baron,
+            Some(JokerId::IceCream), Some(JokerId::DNA), Some(JokerId::BlueJoker),
+            Some(JokerId::Sixth), Some(JokerId::Constellation), Some(JokerId::Hiker),
+            Some(JokerId::CloudNine), Some(JokerId::Popcorn), Some(JokerId::AncientJoker),
+            Some(JokerId::Ramen), Some(JokerId::Walkie), Some(JokerId::Selzer),
+            Some(JokerId::Castle), Some(JokerId::Smiley), Some(JokerId::Campfire),
+            Some(JokerId::Ticket), Some(JokerId::MrBones), Some(JokerId::Acrobat),
+            Some(JokerId::SockAndBuskin), Some(JokerId::Swashbuckler), Some(JokerId::Troubadour),
+            Some(JokerId::Certificate), Some(JokerId::Smeared), Some(JokerId::Throwback),
+            Some(JokerId::HangingChad), Some(JokerId::RoughGem), Some(JokerId::Mime),
+            Some(JokerId::CreditCard), Some(JokerId::Ceremonial), Some(JokerId::Blueprint),
+            Some(JokerId::Wee), Some(JokerId::Merry), Some(JokerId::RedCard),
+            Some(JokerId::Madness), Some(JokerId::Square), Some(JokerId::Seance),
+            Some(JokerId::RiffRaff), Some(JokerId::Vampire), Some(JokerId::InvisibleJoker),
+            Some(JokerId::Baron),
             // 100-149
-            JokerId::Cavendish, JokerId::Card_Sharp, JokerId::Delayed,
-            JokerId::Hack, JokerId::Pareidolia, JokerId::Gros_Michel,
-            JokerId::Even_Steven, JokerId::Odd_Todd_2, JokerId::Juggler,
-            JokerId::DriversLicense, JokerId::Hit_The_Road, JokerId::The_Duo,
-            JokerId::The_Trio, JokerId::The_Family, JokerId::The_Order,
-            JokerId::The_Tribe, JokerId::Stencil, JokerId::Perkeo,
-            JokerId::Flower_Pot, JokerId::BluePrint, JokerId::Canio,
-            JokerId::Triboulet, JokerId::Yorick, JokerId::Chicot,
-            JokerId::Perkeo_2, JokerId::Seeing_Double, JokerId::Matador,
-            JokerId::Stuntman_2, JokerId::Stone, JokerId::Lucky_Cat,
-            JokerId::Obelisk, JokerId::Runner, JokerId::Courier,
-            JokerId::Cloud9, JokerId::Spare_Trousers, JokerId::Ring_Master,
-            JokerId::Golden_Ticket, JokerId::Rough_Gem_2, JokerId::Bootstraps,
-            JokerId::Caino, JokerId::Flash, JokerId::Trousers,
-            JokerId::LoyaltyCard, JokerId::Blackboard, JokerId::TurtleBean,
-            JokerId::Burglar, JokerId::GiftCard, JokerId::Luchador,
-            JokerId::ReservedParking, JokerId::TradingCard,
+            Some(JokerId::Cavendish), Some(JokerId::Card_Sharp), Some(JokerId::Delayed),
+            Some(JokerId::Hack), Some(JokerId::Pareidolia), Some(JokerId::Gros_Michel),
+            None, None, Some(JokerId::Juggler),
+            Some(JokerId::DriversLicense), Some(JokerId::Hit_The_Road), Some(JokerId::The_Duo),
+            Some(JokerId::The_Trio), Some(JokerId::The_Family), Some(JokerId::The_Order),
+            Some(JokerId::The_Tribe), Some(JokerId::Stencil), Some(JokerId::Perkeo),
+            Some(JokerId::Flower_Pot), None, Some(JokerId::Canio),
+            Some(JokerId::Triboulet), Some(JokerId::Yorick), Some(JokerId::Chicot),
+            None, Some(JokerId::Seeing_Double), Some(JokerId::Matador),
+            None, Some(JokerId::Stone), Some(JokerId::Lucky_Cat),
+            Some(JokerId::Obelisk), Some(JokerId::Runner), None,
+            None, Some(JokerId::Spare_Trousers), Some(JokerId::Ring_Master),
+            None, None, Some(JokerId::Bootstraps),
+            None, Some(JokerId::Flash), None,
+            Some(JokerId::LoyaltyCard), Some(JokerId::Blackboard), Some(JokerId::TurtleBean),
+            Some(JokerId::Burglar), Some(JokerId::GiftCard), Some(JokerId::Luchador),
+            Some(JokerId::ReservedParking), Some(JokerId::TradingCard),
             // 150-163
-            JokerId::MarbleJoker, JokerId::MailInRebate, JokerId::BaseballCard,
-            JokerId::RaisedFist, JokerId::EightBall, JokerId::ToDoList,
-            JokerId::BurntJoker, JokerId::MidasMask, JokerId::OopsAll6s,
-            JokerId::TheIdol, JokerId::SquareJoker, JokerId::DietCola,
-            JokerId::ChaosTheClown, JokerId::Hallucination,
+            Some(JokerId::MarbleJoker), Some(JokerId::MailInRebate), Some(JokerId::BaseballCard),
+            Some(JokerId::RaisedFist), Some(JokerId::EightBall), Some(JokerId::ToDoList),
+            Some(JokerId::BurntJoker), Some(JokerId::MidasMask), Some(JokerId::OopsAll6s),
+            Some(JokerId::TheIdol), None, Some(JokerId::DietCola),
+            Some(JokerId::ChaosTheClown), Some(JokerId::Hallucination),
         ];
-        TABLE.get(index).copied()
+        TABLE.get(index).copied().flatten()
     }
 
     /// 所有可用的 Joker 列表（排除保留位）
     pub fn all_available() -> Vec<JokerId> {
-        (0..JOKER_COUNT)
-            .filter_map(|i| JokerId::from_index(i))
-            .filter(|j| {
-                !matches!(
-                    j,
-                    // 保留位：這些是用於內部測試或尚未實現的 Joker
-                    JokerId::BluePrint
-                        | JokerId::Perkeo_2
-                        | JokerId::Stuntman_2
-                        | JokerId::Cloud9
-                        | JokerId::Rough_Gem_2
-                )
-            })
-            .collect()
+        // 自創與保留位已在 0.3 版移除：剩下的就是遊戲的 150 張
+        (0..JOKER_COUNT).filter_map(JokerId::from_index).collect()
     }
 
     /// Shop-eligible Jokers (excludes reserved AND no-op Jokers)
@@ -622,7 +596,7 @@ impl JokerSlot {
             // 根據 Joker 類型初始化統一狀態
             state: match id {
                 // X Mult Accumulators (起始 X1.0)
-                JokerId::Vampire | JokerId::Canio | JokerId::Caino | JokerId::Lucky_Cat |
+                JokerId::Vampire | JokerId::Canio | JokerId::Lucky_Cat |
                 JokerId::Hologram | JokerId::Constellation |
                 JokerId::Yorick | JokerId::GlassJoker | JokerId::Hit_The_Road |
                 JokerId::Campfire | JokerId::Wee | JokerId::Merry |
@@ -759,8 +733,6 @@ impl JokerSlot {
     pub fn update_canio_on_face_destroyed(&mut self, face_cards_destroyed: i32) {
         if self.id == JokerId::Canio {
             self.state.add_x_mult(face_cards_destroyed as f32);
-        } else if self.id == JokerId::Caino {
-            self.state.add_x_mult(face_cards_destroyed as f32 * 0.1);
         }
     }
 
@@ -1728,7 +1700,7 @@ mod tests {
         let mut counts = [0usize; 5];
         let mut official = 0;
         for i in 0..JOKER_COUNT {
-            let j = JokerId::from_index(i).unwrap();
+            let Some(j) = JokerId::from_index(i) else { continue };
             if j.is_official() {
                 official += 1;
                 counts[j.rarity() as usize] += 1;
@@ -1745,12 +1717,9 @@ mod tests {
         for j in &pool {
             assert!(j.is_official() && j.is_implemented() && (1..=3).contains(&j.rarity()), "{:?}", j);
         }
-        for invented in [
-            JokerId::Caino, JokerId::Courier, JokerId::Even_Steven, JokerId::Golden_Ticket, JokerId::Odd_Todd_2,
-            JokerId::Opal, JokerId::SquareJoker, JokerId::SteakJoker, JokerId::Trousers, JokerId::BluePrint,
-        ] {
-            assert!(!pool.contains(&invented), "{:?}", invented);
-        }
+        // 0.3 版起 JokerId 只有遊戲的 150 張
+        assert_eq!(JokerId::all_available().len(), 150);
+        assert!(JokerId::all_available().iter().all(|j| j.is_official()));
         for legendary in [JokerId::Canio, JokerId::Triboulet, JokerId::Yorick, JokerId::Chicot, JokerId::Perkeo] {
             assert!(!pool.contains(&legendary));
         }
@@ -1907,66 +1876,6 @@ mod tests {
         let ctx = ScoringContext::new(&cards, HandId::HighCard);
         let bonus = test_joker_effect(JokerId::OddTodd, &ctx, 0);
         assert_eq!(bonus.chip_bonus, 31); // Only 3 is odd (rank <= 9), J and K are excluded
-    }
-
-    #[test]
-    fn test_even_steven_x2_all_even() {
-        // Even_Steven (#138): X2 Mult if ALL scoring cards are even (2, 4, 6, 8, 10)
-        // Cards: 2, 4, 6 (all even)
-        let cards = make_cards(&[(2, 0), (4, 0), (6, 0)]);
-        let ctx = ScoringContext::new(&cards, HandId::HighCard);
-        let bonus = test_joker_effect(JokerId::Even_Steven, &ctx, 0);
-        assert_eq!(bonus.mul_mult, 2.0);
-    }
-
-    #[test]
-    fn test_even_steven_x2_not_all_even() {
-        // Even_Steven (#138): NO X2 if any card is not even
-        // Cards: 2, 4, 5 (5 is odd, so no X2)
-        let cards = make_cards(&[(2, 0), (4, 0), (5, 0)]);
-        let ctx = ScoringContext::new(&cards, HandId::HighCard);
-        let bonus = test_joker_effect(JokerId::Even_Steven, &ctx, 0);
-        assert_eq!(bonus.mul_mult, 1.0); // No X2 because 5 is odd
-    }
-
-    #[test]
-    fn test_even_steven_x2_face_card_breaks() {
-        // Even_Steven (#138): Face cards (J, Q, K) should break the "all even" condition
-        // Cards: 2, 4, Q(12) - Q is rank > 10, so not considered even
-        let cards = make_cards(&[(2, 0), (4, 0), (12, 0)]);
-        let ctx = ScoringContext::new(&cards, HandId::HighCard);
-        let bonus = test_joker_effect(JokerId::Even_Steven, &ctx, 0);
-        assert_eq!(bonus.mul_mult, 1.0); // No X2 because Q is not a valid even card
-    }
-
-    #[test]
-    fn test_odd_todd_2_x2_all_odd() {
-        // Odd_Todd_2 (#139): X2 Mult if ALL scoring cards are odd (A, 3, 5, 7, 9)
-        // Cards: A(1), 3, 5 (all odd)
-        let cards = make_cards(&[(1, 0), (3, 0), (5, 0)]);
-        let ctx = ScoringContext::new(&cards, HandId::HighCard);
-        let bonus = test_joker_effect(JokerId::Odd_Todd_2, &ctx, 0);
-        assert_eq!(bonus.mul_mult, 2.0);
-    }
-
-    #[test]
-    fn test_odd_todd_2_x2_not_all_odd() {
-        // Odd_Todd_2 (#139): NO X2 if any card is not odd
-        // Cards: A(1), 3, 4 (4 is even, so no X2)
-        let cards = make_cards(&[(1, 0), (3, 0), (4, 0)]);
-        let ctx = ScoringContext::new(&cards, HandId::HighCard);
-        let bonus = test_joker_effect(JokerId::Odd_Todd_2, &ctx, 0);
-        assert_eq!(bonus.mul_mult, 1.0); // No X2 because 4 is even
-    }
-
-    #[test]
-    fn test_odd_todd_2_x2_face_card_breaks() {
-        // Odd_Todd_2 (#139): Face cards (J, K) should break the "all odd" condition
-        // Cards: A(1), 3, J(11) - J is rank > 9, so not considered odd
-        let cards = make_cards(&[(1, 0), (3, 0), (11, 0)]);
-        let ctx = ScoringContext::new(&cards, HandId::HighCard);
-        let bonus = test_joker_effect(JokerId::Odd_Todd_2, &ctx, 0);
-        assert_eq!(bonus.mul_mult, 1.0); // No X2 because J is not a valid odd card
     }
 
     #[test]
