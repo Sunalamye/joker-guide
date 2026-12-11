@@ -615,6 +615,7 @@ fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("OBS_SIZE", OBS)?;
     m.add("ACTION_MASK_SIZE", MASK)?;
     m.add("INT_FIELDS", INT_FIELDS.to_vec())?;
+    m.add("ENGINE_VERSION", joker_env::ENGINE_VERSION)?;
     m.add("FLOAT_FIELDS", FLOAT_FIELDS.to_vec())?;
     Ok(())
 }

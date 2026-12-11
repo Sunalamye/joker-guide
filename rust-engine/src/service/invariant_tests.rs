@@ -397,7 +397,9 @@ pub fn run_game_until(
         let res = execute_step_logic(&mut s, t, aid, &[]);
         // I7：花錢（錢減少）的動作不能讓錢低於負債上限。賣掉 Credit Card 時錢會增加但上限歸零，
         // 遊戲允許之後停在負數（只是不能再花錢），所以不算違反
-        if s.money < money_before && s.money < -s.debt_limit() {
+        // Rental 的租金在回合結束一定扣（遊戲允許因此變負數），所以有 Rental Joker 時不檢查
+        let has_rental = s.jokers.iter().any(|j| j.is_rental);
+        if !has_rental && s.money < money_before && s.money < -s.debt_limit() {
             r.hit("I7 money>=-debt", || format!("{ctx} type={t} money {money_before}->{} debt_limit={}", s.money, s.debt_limit()));
         }
         done = res.done;

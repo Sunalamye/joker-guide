@@ -1,4 +1,4 @@
-"""data/joker-rarity.json → rust-engine/src/game/joker_rarity.rs（官方稀有度表）
+"""data/joker-meta.json → rust-engine/src/game/joker_rarity.rs（官方 Joker 資料：稀有度、價格、貼紙 / Blueprint 相容性）
 
     python scripts/gen_joker_rarity.py          # 重新生成
     python scripts/gen_joker_rarity.py --check  # CI：生成結果必須與檔案相同
@@ -16,28 +16,34 @@ RARITY = {"common": 1, "uncommon": 2, "rare": 3, "legendary": 4}
 
 
 def render() -> str:
-    data = json.loads((ROOT / "data" / "joker-rarity.json").read_text(encoding="utf-8"))
-    official = {fa.norm(name): RARITY[r] for name, r in data["rarity"].items()}
-    arms = []
-    seen = set()
+    data = json.loads((ROOT / "data" / "joker-meta.json").read_text(encoding="utf-8"))
+    official = {fa.norm(name): v for name, v in data["jokers"].items()}
+    by_id = {}
     for engine_id in fa.joker_table():
         canon = fa.canonical("jokers", engine_id)
         if canon in official:
-            if canon in seen:
+            if canon in {fa.canonical("jokers", e) for e in by_id}:
                 raise SystemExit(f"two engine ids map to the same official joker: {canon}")
-            seen.add(canon)
-            arms.append(f"        JokerId::{engine_id} => Some({official[canon]}),")
-    missing = sorted(set(official) - seen)
+            by_id[engine_id] = official[canon]
+    missing = sorted(set(official) - {fa.canonical("jokers", e) for e in by_id})
     if missing:
         raise SystemExit(f"official jokers without an engine id: {missing}")
+
+    def table(fn: str, ty: str, field: str, fmt) -> str:
+        arms = "\n".join(f"        JokerId::{e} => Some({fmt(v[field])})," for e, v in by_id.items())
+        return f"pub fn {fn}(id: JokerId) -> Option<{ty}> {{\n    match id {{\n{arms}\n        _ => None,\n    }}\n}}\n"
+
+    b = lambda x: "true" if x else "false"
     return (
-        "//! 官方 Joker 稀有度（1 = Common, 2 = Uncommon, 3 = Rare, 4 = Legendary）。\n"
-        "//! 由 scripts/gen_joker_rarity.py 從 data/joker-rarity.json 生成，請勿手改。\n"
-        f"//! 來源：{data['source']}（{data['retrieved']}）\n"
+        "//! 官方 Joker 資料（遊戲 " + data["version"] + "）：稀有度 1–4、基礎價格、能否 Eternal / Perishable、Blueprint 相容。\n"
+        "//! 由 scripts/gen_joker_rarity.py 從 data/joker-meta.json 生成，請勿手改。\n"
         "//! None = 遊戲裡不存在的 id（自創牌或保留位），永遠不會出現在商店或卡包。\n"
         "use super::JokerId;\n\n"
-        "pub fn official_rarity(id: JokerId) -> Option<u8> {\n"
-        "    match id {\n" + "\n".join(arms) + "\n        _ => None,\n    }\n}\n"
+        + table("official_rarity", "u8", "rarity", str) + "\n"
+        + table("official_cost", "i64", "cost", str) + "\n"
+        + table("eternal_compat", "bool", "eternal_compat", b) + "\n"
+        + table("perishable_compat", "bool", "perishable_compat", b) + "\n"
+        + table("blueprint_compat", "bool", "blueprint_compat", b)
     )
 
 

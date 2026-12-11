@@ -95,6 +95,11 @@ def main():
             return (d.mode() if a.deterministic else d.sample()).cpu().numpy()
 
         out["fast"] = run(fast_policy, a.episodes, a.n_envs, a.seed, compact=compact, deck=deck, stake=stake)
+    from joker_env.fast_ppo import engine_version
+
+    out["engine_version"] = engine_version()  # 評估時的引擎規則版本
+    if a.fast:
+        out["checkpoint_engine_version"] = ck.get("engine_version", "unknown (before 0.2.0)")
     print(json.dumps(out, indent=2))
 
 

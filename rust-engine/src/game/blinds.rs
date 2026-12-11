@@ -36,6 +36,14 @@ impl BlindType {
         }
     }
 
+    /// 過關現金：Showdown Boss 給 $8（遊戲），其餘同 reward()
+    pub fn reward_for(&self, boss: Option<BossBlind>) -> i64 {
+        match (self, boss) {
+            (BlindType::Boss, Some(b)) if b.is_showdown() => 8,
+            _ => self.reward(),
+        }
+    }
+
     pub fn score_multiplier(&self) -> f32 {
         match self {
             BlindType::Small => 1.0,
@@ -110,6 +118,7 @@ impl BossBlind {
         match self {
             BossBlind::TheWall => 4.0,
             BossBlind::VioletVessel => 6.0,
+            BossBlind::TheNeedle => 1.0, // 遊戲：The Needle 只有 1x（只能出 1 手）
             _ => 2.0,
         }
     }
@@ -176,6 +185,27 @@ impl BossBlind {
     }
 
     /// Ante 8 專屬 Boss 列表
+    /// 遊戲中這個 Boss 最早出現的 Ante（balatrowiki Boss Blinds 表；"Any" = 1）
+    pub fn min_ante(&self) -> i32 {
+        match self {
+            BossBlind::TheHook | BossBlind::TheClub | BossBlind::ThePsychic | BossBlind::TheSpade
+            | BossBlind::TheDiamond | BossBlind::TheManacle | BossBlind::ThePillar | BossBlind::TheHeart => 1,
+            BossBlind::TheEye => 3,
+            BossBlind::ThePlant => 4,
+            BossBlind::TheSerpent => 5,
+            BossBlind::TheOx => 6,
+            // TheHead 是引擎自創的 Boss（遊戲的 The Head = 引擎 TheHeart）；暫給 1，版本化發布時移除
+            BossBlind::TheHead => 1,
+            BossBlind::VioletVessel | BossBlind::Crimson | BossBlind::Cerulean | BossBlind::Amber
+            | BossBlind::Verdant => 8,
+            _ => 2, // House, Wall, Wheel, Arm, Fish, Mouth, Needle, Flint, Mark
+        }
+    }
+
+    pub fn is_showdown(&self) -> bool {
+        Self::showdown_bosses().contains(self)
+    }
+
     pub fn showdown_bosses() -> &'static [BossBlind] {
         &[
             BossBlind::VioletVessel,
@@ -280,6 +310,39 @@ impl Ante {
 // ============================================================================
 // 單元測試
 // ============================================================================
+
+/// Ante 的基礎 chips（遊戲：balatrowiki Blinds and Antes 表，含 Green / Purple Stake 的加速表）。
+/// `scaling`：0 = White/Red，1 = Green/Black/Blue（Green 起），2 = Purple 起。
+/// Ante ≤ 0 為 100；Ante 9 起為無盡公式（見 endless_base_chips）。回傳 f64：Ante 39 起超過 f64 上限 → inf。
+pub fn ante_base_chips(ante: i32, scaling: u8) -> f64 {
+    const TABLE: [[f64; 8]; 3] = [
+        [300.0, 800.0, 2_000.0, 5_000.0, 11_000.0, 20_000.0, 35_000.0, 50_000.0],
+        [300.0, 900.0, 2_600.0, 8_000.0, 20_000.0, 36_000.0, 60_000.0, 100_000.0],
+        [300.0, 1_000.0, 3_200.0, 9_000.0, 25_000.0, 60_000.0, 110_000.0, 200_000.0],
+    ];
+    let row = &TABLE[(scaling as usize).min(2)];
+    if ante < 1 {
+        100.0
+    } else if ante <= 8 {
+        row[(ante - 1) as usize]
+    } else {
+        endless_base_chips(row[7], ante)
+    }
+}
+
+/// 無盡模式（Ante 9 起）：ante8 × (1.6 + (0.75·k)^(1 + 0.2·k))^k，k = ante − 8，
+/// 再「截斷」到兩位有效數字（例：Ante 9 = 115,400 → 110,000；Ante 12 ≈ 3.0e8）。
+/// 超過 f64 上限時回傳 inf（遊戲顯示 naneinf，Ante 39）。
+pub fn endless_base_chips(ante8: f64, ante: i32) -> f64 {
+    let k = (ante - 8) as f64;
+    let raw = ante8 * (1.6 + (0.75 * k).powf(1.0 + 0.2 * k)).powf(k);
+    if !raw.is_finite() {
+        return f64::INFINITY;
+    }
+    let digits = raw.log10().floor();
+    let unit = 10f64.powf(digits - 1.0);
+    (raw / unit).floor() * unit
+}
 
 #[cfg(test)]
 mod tests {

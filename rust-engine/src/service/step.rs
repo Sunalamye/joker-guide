@@ -287,21 +287,21 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     let drunkard_count = state
         .jokers
         .iter()
-        .filter(|j| j.enabled && j.id == JokerId::Drunkard)
+        .filter(|j| j.is_active() && j.id == JokerId::Drunkard)
         .count() as i32;
     discards += drunkard_count;
 
     let troubadour_count = state
         .jokers
         .iter()
-        .filter(|j| j.enabled && j.id == JokerId::Troubadour)
+        .filter(|j| j.is_active() && j.id == JokerId::Troubadour)
         .count() as i32;
     plays = (plays - troubadour_count).max(1);
 
     let burglar_count = state
         .jokers
         .iter()
-        .filter(|j| j.enabled && j.id == JokerId::Burglar)
+        .filter(|j| j.is_active() && j.id == JokerId::Burglar)
         .count() as i32;
     if burglar_count > 0 {
         plays += 3 * burglar_count;
@@ -318,7 +318,7 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     state.pillar_played_cards.clear();
 
     for joker in &mut state.jokers {
-        if joker.enabled && joker.id == JokerId::Hit_The_Road {
+        if joker.is_active() && joker.id == JokerId::Hit_The_Road {
             if let JokerState::Accumulator { x_mult, .. } = &mut joker.state {
                 *x_mult = 1.0;
             }
@@ -328,7 +328,7 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     let marble_joker_count = state
         .jokers
         .iter()
-        .filter(|j| j.enabled && j.id == JokerId::MarbleJoker)
+        .filter(|j| j.is_active() && j.id == JokerId::MarbleJoker)
         .count();
     if marble_joker_count > 0 {
         let stones: Vec<Card> = (0..marble_joker_count)
@@ -348,7 +348,7 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     let riff_raff_count = state
         .jokers
         .iter()
-        .filter(|j| j.enabled && j.id == JokerId::RiffRaff)
+        .filter(|j| j.is_active() && j.id == JokerId::RiffRaff)
         .count();
     if riff_raff_count > 0 {
         let common_jokers: Vec<JokerId> = JokerId::all_shop_eligible()
@@ -438,7 +438,7 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     let certificate_count = state
         .jokers
         .iter()
-        .filter(|j| j.enabled && j.id == JokerId::Certificate)
+        .filter(|j| j.is_active() && j.id == JokerId::Certificate)
         .count();
     for _ in 0..certificate_count {
         let rank = state.rng.gen_range(1..=13) as u8;
@@ -613,7 +613,7 @@ fn execute_blind_stage_logic(
                 let selzer_charges = state
                     .jokers
                     .iter()
-                    .find(|j| j.enabled && j.id == JokerId::Selzer)
+                    .find(|j| j.is_active() && j.id == JokerId::Selzer)
                     .map(|j| j.get_selzer_charges())
                     .unwrap_or(0);
 
@@ -621,7 +621,7 @@ fn execute_blind_stage_logic(
                     let matador_money = state
                         .jokers
                         .iter()
-                        .filter(|j| j.enabled && j.id == JokerId::Matador)
+                        .filter(|j| j.is_active() && j.id == JokerId::Matador)
                         .count() as i64
                         * 8;
                     super::scoring::CardScoreResult {
@@ -701,7 +701,7 @@ fn execute_blind_stage_logic(
                 if !violated_boss_rule {
                     if score_result.selzer_charges_used > 0 {
                         for joker in &mut state.jokers {
-                            if joker.enabled && joker.id == JokerId::Selzer {
+                            if joker.is_active() && joker.id == JokerId::Selzer {
                                 if joker.use_selzer_charges(score_result.selzer_charges_used) {
                                     joker.enabled = false;
                                 }
@@ -719,7 +719,7 @@ fn execute_blind_stage_logic(
                     let space_joker_count = state
                         .jokers
                         .iter()
-                        .filter(|j| j.enabled && j.id == JokerId::SpaceJoker)
+                        .filter(|j| j.is_active() && j.id == JokerId::SpaceJoker)
                         .count();
                     for _ in 0..space_joker_count {
                         if state.rng.gen_range(0..4) == 0 {
@@ -750,7 +750,7 @@ fn execute_blind_stage_logic(
                         let vagabond_count = state
                             .jokers
                             .iter()
-                            .filter(|j| j.enabled && j.id == JokerId::Vagabond)
+                            .filter(|j| j.is_active() && j.id == JokerId::Vagabond)
                             .count();
                         for _ in 0..vagabond_count {
                             if !state.consumables.is_full() {
@@ -765,7 +765,7 @@ fn execute_blind_stage_logic(
                         let eight_ball_count = state
                             .jokers
                             .iter()
-                            .filter(|j| j.enabled && j.id == JokerId::EightBall)
+                            .filter(|j| j.is_active() && j.id == JokerId::EightBall)
                             .count();
                         for _ in 0..eight_ball_count {
                             if state.rng.gen_range(0..4) == 0 && !state.consumables.is_full() {
@@ -787,7 +787,7 @@ fn execute_blind_stage_logic(
                     if let Some(v_idx) = state
                         .jokers
                         .iter()
-                        .position(|j| j.enabled && j.id == JokerId::Vampire)
+                        .position(|j| j.is_active() && j.id == JokerId::Vampire)
                     {
                         let mut enhancements_absorbed = 0;
                         for (idx, card) in state.hand.iter_mut().enumerate() {
@@ -807,7 +807,7 @@ fn execute_blind_stage_logic(
                     let hiker_count = state
                         .jokers
                         .iter()
-                        .filter(|j| j.enabled && j.id == JokerId::Hiker)
+                        .filter(|j| j.is_active() && j.id == JokerId::Hiker)
                         .count() as i64;
                     if hiker_count > 0 {
                         for (idx, card) in state.hand.iter_mut().enumerate() {
@@ -837,7 +837,7 @@ fn execute_blind_stage_logic(
                         let seance_count = state
                             .jokers
                             .iter()
-                            .filter(|j| j.enabled && j.id == JokerId::Seance)
+                            .filter(|j| j.is_active() && j.id == JokerId::Seance)
                             .count();
                         for _ in 0..seance_count {
                             if !state.consumables.is_full() {
@@ -872,7 +872,7 @@ fn execute_blind_stage_logic(
                 }
 
                 for joker in &mut state.jokers {
-                    if joker.enabled && joker.id == JokerId::IceCream && joker.state.get_chips() <= 0 {
+                    if joker.is_active() && joker.id == JokerId::IceCream && joker.state.get_chips() <= 0 {
                         joker.enabled = false;
                     }
                 }
@@ -910,7 +910,7 @@ fn execute_blind_stage_logic(
                     surviving_play_mask = new_play_mask;
 
                     for joker in &mut state.jokers {
-                        if joker.enabled {
+                        if joker.is_active() {
                             joker.update_glass_on_break(glass_broken_count);
                             if face_cards_destroyed > 0 {
                                 joker.update_canio_on_face_destroyed(face_cards_destroyed);
@@ -935,6 +935,7 @@ fn execute_blind_stage_logic(
                     state.selected_mask = 0;
 
                     result.blind_cleared = true;
+                    state.end_of_round_stickers();
                     state.reward = state.calc_reward();
                     state.stage = Stage::PostBlind;
                 } else if state.plays_left == 0 {
@@ -942,11 +943,12 @@ fn execute_blind_stage_logic(
                         if let Some(bones_idx) = state
                             .jokers
                             .iter()
-                            .position(|j| j.enabled && j.id == JokerId::MrBones)
+                            .position(|j| j.is_active() && j.id == JokerId::MrBones)
                         {
                             state.jokers.remove(bones_idx);
                             state.selected_mask = 0;
                             result.blind_cleared = true;
+                            state.end_of_round_stickers();
                             state.reward = state.calc_reward();
                             state.stage = Stage::PostBlind;
                             return;
@@ -1191,6 +1193,7 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
             }
         }
         TarotId::Temperance => {
+            // 遊戲：所有持有 Joker 的售價總和（含被 debuff 的）
             let total_sell_value: i64 = state
                 .jokers
                 .iter()
@@ -1435,7 +1438,7 @@ fn execute_post_blind_logic(
         let reserved_parking_count = state
             .jokers
             .iter()
-            .filter(|j| j.enabled && j.id == JokerId::ReservedParking)
+            .filter(|j| j.is_active() && j.id == JokerId::ReservedParking)
             .count();
         let mime_mult = if state.has_joker(JokerId::Mime) { 2 } else { 1 };
         for _ in 0..(face_cards_in_hand * reserved_parking_count * mime_mult) {
@@ -1458,17 +1461,22 @@ fn execute_post_blind_logic(
         let gift_card_count = state
             .jokers
             .iter()
-            .filter(|j| j.enabled && j.id == JokerId::GiftCard)
+            .filter(|j| j.is_active() && j.id == JokerId::GiftCard)
             .count() as i64;
         for joker in state.jokers.iter_mut() {
             if !joker.enabled {
                 continue;
             }
-            if joker.id == JokerId::Egg {
-                joker.sell_value += 3;
-            }
+            // Gift Card 給所有持有的 Joker 加售價（含被 debuff 的）
             if gift_card_count > 0 {
                 joker.sell_value += gift_card_count;
+            }
+            // 以下是 Joker 自己的能力，被 debuff 時不觸發
+            if joker.debuffed {
+                continue;
+            }
+            if joker.id == JokerId::Egg {
+                joker.sell_value += 3;
             }
             if joker.id == JokerId::SteakJoker {
                 joker.sell_value -= 1;
@@ -1510,7 +1518,7 @@ fn execute_post_blind_logic(
             }
         }
         for joker in &mut state.jokers {
-            if joker.enabled && joker.id == JokerId::Popcorn && joker.state.get_mult() <= 0 {
+            if joker.is_active() && joker.id == JokerId::Popcorn && joker.state.get_mult() <= 0 {
                 joker.enabled = false;
             }
         }
@@ -1743,7 +1751,7 @@ fn execute_shop_logic(
             let perkeo_count = state
                 .jokers
                 .iter()
-                .filter(|j| j.enabled && j.id == JokerId::Perkeo)
+                .filter(|j| j.is_active() && j.id == JokerId::Perkeo)
                 .count();
             for _ in 0..perkeo_count {
                 let items_len = state.consumables.items.len();
@@ -1758,7 +1766,7 @@ fn execute_shop_logic(
             let current_blind = state.blind_type.unwrap_or(BlindType::Small);
             if current_blind == BlindType::Boss {
                 for joker in &mut state.jokers {
-                    if joker.enabled && joker.id == JokerId::Campfire {
+                    if joker.is_active() && joker.id == JokerId::Campfire {
                         joker.state = JokerState::accumulator(0, 0, 1.0);
                     }
                 }
@@ -1787,38 +1795,14 @@ fn execute_shop_logic(
                 state.round += 1;
             }
 
-            for joker in &mut state.jokers {
-                if joker.is_perishable {
-                    joker.perishable_rounds -= 1;
-                }
-            }
-            state.jokers.retain(|j| !j.is_perishable || j.perishable_rounds > 0);
-
-            let rental_cost = 3i64;
-            let rental_count = state.jokers.iter().filter(|j| j.is_rental).count() as i64;
-            let total_rental_cost = rental_count * rental_cost;
-            if state.can_afford(total_rental_cost) {
-                state.money -= total_rental_cost;
-            } else {
-                while state.jokers.iter().any(|j| j.is_rental) {
-                    let current_rental = state.jokers.iter().filter(|j| j.is_rental).count() as i64;
-                    let current_cost = current_rental * rental_cost;
-                    if state.can_afford(current_cost) {
-                        state.money -= current_cost;
-                        break;
-                    }
-                    if let Some(idx) = state.jokers.iter().position(|j| j.is_rental) {
-                        state.jokers.remove(idx);
-                    }
-                }
-            }
+            // （Perishable / Rental 在回合結束時處理：EnvState::end_of_round_stickers，遊戲的 end_round）
         }
 
         ACTION_TYPE_REROLL => {
             let chaos_free_reroll = state
                 .jokers
                 .iter()
-                .any(|j| j.enabled && j.has_chaos_free_reroll());
+                .any(|j| j.is_active() && j.has_chaos_free_reroll());
             let reroll_cost = state.current_reroll_cost();
 
             if state.can_afford(reroll_cost) {
@@ -1858,7 +1842,7 @@ fn execute_shop_logic(
                         .jokers
                         .iter()
                         .enumerate()
-                        .filter(|(_, j)| j.enabled)
+                        .filter(|(_, j)| j.is_active())
                         .map(|(i, _)| i)
                         .collect();
                     if !enabled_jokers.is_empty()
@@ -1959,6 +1943,7 @@ fn execute_shop_logic(
                                 if state.jokers.len() < effective_joker_slots {
                                     let mut new_joker = JokerSlot::new(joker_id);
                                     new_joker.edition = edition;
+                                    state.roll_pack_joker_stickers(&mut new_joker);
                                     state.jokers.push(new_joker);
                                 }
                             }

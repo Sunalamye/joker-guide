@@ -170,6 +170,9 @@ pub struct EnvState {
     /// 只在 &mut 路徑（SELECT / DISCARD 回報牌型）寫入，唯讀路徑（觀測、info）只查詢。
     /// 不變式 I20 在隨機對局中檢查快取結果 == 直接計算。
     pub best_hand_cache: Option<BestHandCache>,
+
+    /// 每個 Boss 已出現（被抽到）的次數：遊戲只從次數最少的 Boss 中抽
+    pub boss_appearances: [u16; crate::game::BOSS_BLIND_COUNT],
 }
 
 /// 見 `EnvState::best_hand_cache`
@@ -275,6 +278,7 @@ impl EnvState {
             last_sold_joker_id: -1,
             capacity_clamps: 0,
             best_hand_cache: None,
+            boss_appearances: [0; crate::game::BOSS_BLIND_COUNT],
         };
         state.roll_upcoming_boss();
         state
@@ -337,6 +341,7 @@ impl EnvState {
             last_sold_joker_id: -1,
             capacity_clamps: 0,
             best_hand_cache: None,
+            boss_appearances: [0; crate::game::BOSS_BLIND_COUNT],
         };
 
         // === Deck 特定初始效果 ===
@@ -392,7 +397,7 @@ impl EnvState {
     }
 
     pub fn current_reroll_cost(&self) -> i64 {
-        if self.jokers.iter().any(|j| j.enabled && j.has_chaos_free_reroll()) {
+        if self.jokers.iter().any(|j| j.is_active() && j.has_chaos_free_reroll()) {
             0
         } else {
             self.voucher_effects.actual_reroll_cost(self.shop.current_reroll_cost())
@@ -539,24 +544,17 @@ impl EnvState {
     }
 
     pub fn required_score(&self) -> i64 {
-        let base = self.ante.base_score();
+        // 遊戲：Ante 基礎 chips（依 Stake 選表；Ante 9 起無盡公式）× Blind 倍數 × Plasma Deck 的 X2
+        let ante = self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 };
+        let base = crate::game::blinds::ante_base_chips(ante, self.stake.ante_scaling());
         let blind_mult = if self.blind_type == Some(BlindType::Boss) {
             self.boss_blind.map(|b| b.score_multiplier()).unwrap_or(2.0)
         } else {
             self.blind_type.map(|b| b.score_multiplier()).unwrap_or(1.0)
-        };
-
-        // Green Stake 及以上: +25% 分數需求
-        let stake_mult = self.stake.score_multiplier();
-
-        // 無盡模式的額外倍數（每額外 Ante +50%）
-        let endless_mult = if self.endless_mode && self.endless_ante > 0 {
-            1.5f32.powi(self.endless_ante)
-        } else {
-            1.0
-        };
-
-        (base as f32 * blind_mult * stake_mult * endless_mult) as i64
+        } as f64;
+        let deck_mult = if self.deck_type.uses_plasma_scoring() { 2.0 } else { 1.0 };
+        // 分數目前仍是 i64：超過 i64 上限（無盡 Ante ~20 起）時飽和；改成 f64 是計分管線稽核的一部分
+        (base * blind_mult * deck_mult).floor() as i64
     }
 
     /// 進入下一個 Ante（支援無盡模式和 Voucher ante 減免）
@@ -604,7 +602,7 @@ impl EnvState {
         let base = if blind == BlindType::Small && !self.stake.small_blind_gives_reward() {
             0
         } else {
-            blind.reward()
+            blind.reward_for(self.boss_blind)
         };
 
         // 利息（10%，最高 $5）
@@ -621,6 +619,8 @@ impl EnvState {
         // Green Deck: 每剩餘手牌 +$2（預設 $1）
         let money_per_hand = self.deck_type.money_per_remaining_hand();
         let hand_bonus = self.plays_left as i64 * money_per_hand;
+        // Green Deck：另外每剩餘一次棄牌 +$1（遊戲）
+        let discard_bonus = if self.deck_type == DeckType::Green { self.discards_left.max(0) as i64 } else { 0 };
 
         // Gold 卡加成（手牌中每張 Gold 卡 +$3）
         let gold_bonus = self.gold_card_money();
@@ -628,7 +628,7 @@ impl EnvState {
         // Joker 金幣加成（TODO: 實作更多金幣 Joker）
         let joker_bonus = self.calc_joker_money_bonus();
 
-        base + interest + hand_bonus + gold_bonus + joker_bonus
+        base + interest + hand_bonus + discard_bonus + gold_bonus + joker_bonus
     }
 
     /// 計算 Joker 金幣加成（回合結束時）
@@ -647,7 +647,7 @@ impl EnvState {
         let mut bonus = 0i64;
 
         for joker in &self.jokers {
-            if !joker.enabled {
+            if !joker.is_active() {
                 continue;
             }
             match joker.id {
@@ -724,24 +724,7 @@ impl EnvState {
         //  舊版「商店只顯示 1 個 Joker」是自創的，已移除）
         self.refresh_shop_jokers();
 
-        // Black Stake 及以上：商店 Joker 有 30% 機率為 Eternal
-        if self.stake.has_eternal_jokers() {
-            for item in &mut self.shop.items {
-                if self.rng.gen_range(0..10) < 3 {
-                    item.joker.is_eternal = true;
-                }
-            }
-        }
-
-        // Orange Stake 及以上：非 Eternal 的 Joker 有 30% 機率為 Perishable
-        if self.stake.has_perishable_jokers() {
-            for item in &mut self.shop.items {
-                if !item.joker.is_eternal && self.rng.gen_range(0..10) < 3 {
-                    item.joker.is_perishable = true;
-                    item.joker.perishable_rounds = 5;
-                }
-            }
-        }
+        self.apply_shop_stickers();
 
         // 生成 Voucher（如果還有可購買的）
         self.shop_voucher = VoucherId::random_available(&mut self.rng, &self.voucher_effects.owned);
@@ -754,6 +737,42 @@ impl EnvState {
         self.apply_shop_voucher_modifiers();
     }
 
+    /// 商店 Joker 的貼紙（遊戲 create_card）：Black 起 Eternal、Orange 起 Perishable（同一次擲骰：>0.7 Eternal、
+    /// 0.4–0.7 Perishable，互斥，且要該 Joker 相容），Gold 起另擲 Rental（>0.7；Rental 售價 $1，每回合結束 -$3）
+    fn apply_shop_stickers(&mut self) {
+        for i in 0..self.shop.items.len() {
+            let mut joker = self.shop.items[i].joker.clone();
+            let rental = roll_stickers(&mut self.rng, self.stake, &mut joker);
+            self.shop.items[i].joker = joker;
+            if rental {
+                self.shop.items[i].cost = 1;
+            }
+        }
+    }
+
+    /// Buffoon 卡包裡拿到的 Joker 也會擲貼紙（遊戲對商店與卡包的 Joker 都擲）
+    pub fn roll_pack_joker_stickers(&mut self, joker: &mut JokerSlot) {
+        if roll_stickers(&mut self.rng, self.stake, joker) {
+            // Rental 的價格是 $1，售價跟著價格算：max(1, ⌊1/2⌋) = $1
+            joker.sell_value = (1 / 2 + self.voucher_effects.joker_sell_bonus).max(1);
+        }
+    }
+
+    /// 回合結束（打過 Blind、結算前）的貼紙效果，與遊戲的 end_round 相同：
+    /// Rental 每張 -$3（可以變成負數，不會摧毀）；Perishable 倒數，歸零時停用（留在槽位，不是摧毀）
+    pub fn end_of_round_stickers(&mut self) {
+        let rentals = self.jokers.iter().filter(|j| j.enabled && j.is_rental).count() as i64;
+        self.money -= 3 * rentals;
+        for j in &mut self.jokers {
+            if j.enabled && j.is_perishable && j.perishable_rounds > 0 {
+                j.perishable_rounds -= 1;
+                if j.perishable_rounds == 0 {
+                    j.debuffed = true;
+                }
+            }
+        }
+    }
+
     /// 商店 Joker：不重複已持有的 Joker（有 Showman 時允許重複，與遊戲相同）
     fn refresh_shop_jokers(&mut self) {
         let owned: Vec<JokerId> = self.jokers.iter().map(|j| j.id).collect();
@@ -763,7 +782,7 @@ impl EnvState {
 
     /// 持有啟用中的 Showman（Ring_Master）：所有生成 Joker 的地方都允許重複
     pub fn has_showman(&self) -> bool {
-        self.jokers.iter().any(|j| j.enabled && j.id == JokerId::Ring_Master)
+        self.jokers.iter().any(|j| j.is_active() && j.id == JokerId::Ring_Master)
     }
 
     /// 隨機生成 Joker 時要排除的 id：已持有的（加上 `extra`），有 Showman 時不排除
@@ -782,24 +801,7 @@ impl EnvState {
 
         self.refresh_shop_jokers();
 
-        // Black Stake 及以上：商店 Joker 有 30% 機率為 Eternal
-        if self.stake.has_eternal_jokers() {
-            for item in &mut self.shop.items {
-                if self.rng.gen_range(0..10) < 3 {
-                    item.joker.is_eternal = true;
-                }
-            }
-        }
-
-        // Orange Stake 及以上：非 Eternal 的 Joker 有 30% 機率為 Perishable
-        if self.stake.has_perishable_jokers() {
-            for item in &mut self.shop.items {
-                if !item.joker.is_eternal && self.rng.gen_range(0..10) < 3 {
-                    item.joker.is_perishable = true;
-                    item.joker.perishable_rounds = 5;
-                }
-            }
-        }
+        self.apply_shop_stickers();
         for item in &mut self.shop.items {
             item.cost = self.voucher_effects.apply_discount(item.cost).max(1);
             item.joker.sell_value = (item.cost / 2 + self.voucher_effects.joker_sell_bonus).max(1);
@@ -846,12 +848,21 @@ impl EnvState {
 
     /// HSM-9: 為當前 Ante 抽選 Boss（Ante 開始時呼叫；只影響觀測，不啟用效果）
     pub fn roll_upcoming_boss(&mut self) {
-        let bosses = if self.ante == Ante::Eight {
-            BossBlind::showdown_bosses()
+        // 遊戲：Ante 為 8 的倍數時抽 Showdown Boss，其餘抽「最低 Ante ≤ 目前 Ante」的一般 Boss；
+        // 只從「出現次數最少」的 Boss 中抽，所以全部出現過一次之前不會重複
+        let ante = self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 };
+        let pool: Vec<BossBlind> = if ante >= 8 && ante % 8 == 0 {
+            BossBlind::showdown_bosses().to_vec()
         } else {
-            BossBlind::regular_bosses()
+            BossBlind::regular_bosses().iter().copied().filter(|b| b.min_ante() <= ante.max(1)).collect()
         };
-        self.upcoming_boss = bosses.choose(&mut self.rng).copied();
+        let fewest = pool.iter().map(|b| self.boss_appearances[b.to_int() as usize]).min().unwrap_or(0);
+        let candidates: Vec<BossBlind> =
+            pool.into_iter().filter(|b| self.boss_appearances[b.to_int() as usize] == fewest).collect();
+        self.upcoming_boss = candidates.choose(&mut self.rng).copied();
+        if let Some(b) = self.upcoming_boss {
+            self.boss_appearances[b.to_int() as usize] += 1;
+        }
     }
 
     /// 啟用本 Ante 的 Boss（進入 Boss Blind 時呼叫）；若尚未抽選則先抽選
@@ -974,7 +985,7 @@ impl EnvState {
         let mut modifier: i32 = 0;
 
         for joker in &self.jokers {
-            if !joker.enabled {
+            if !joker.is_active() {
                 continue;
             }
             let delta = match joker.id {
@@ -1066,7 +1077,7 @@ impl EnvState {
         // 更新 Joker 狀態（Canio/Caino）
         if face_cards_destroyed > 0 {
             for joker in &mut self.jokers {
-                if joker.enabled {
+                if joker.is_active() {
                     joker.update_canio_on_face_destroyed(face_cards_destroyed);
                 }
             }
@@ -1090,7 +1101,7 @@ impl EnvState {
         // 更新 Joker 狀態（Hologram）
         if count > 0 {
             for joker in &mut self.jokers {
-                if joker.enabled {
+                if joker.is_active() {
                     joker.update_hologram_on_card_added(count as i32);
                 }
             }
@@ -1250,13 +1261,13 @@ impl EnvState {
 
     /// 檢查是否擁有指定 ID 的啟用 Joker
     pub fn has_joker(&self, id: JokerId) -> bool {
-        self.jokers.iter().any(|j| j.enabled && j.id == id)
+        self.jokers.iter().any(|j| j.is_active() && j.id == id)
     }
 
     /// 更新所有指定 ID 的啟用 Joker
     pub fn update_jokers(&mut self, id: JokerId, mut f: impl FnMut(&mut JokerSlot)) {
         for joker in &mut self.jokers {
-            if joker.enabled && joker.id == id {
+            if joker.is_active() && joker.id == id {
                 f(joker);
             }
         }
@@ -1264,7 +1275,7 @@ impl EnvState {
 
     /// 更新第一個指定 ID 的啟用 Joker
     pub fn update_first_joker(&mut self, id: JokerId, f: impl FnOnce(&mut JokerSlot)) {
-        if let Some(joker) = self.jokers.iter_mut().find(|j| j.enabled && j.id == id) {
+        if let Some(joker) = self.jokers.iter_mut().find(|j| j.is_active() && j.id == id) {
             f(joker);
         }
     }
@@ -1306,4 +1317,26 @@ mod tests {
         let h2: Vec<(u8, u8)> = s2.hand.iter().map(|c| (c.rank, c.suit)).collect();
         assert_eq!(h1, h2, "non-zero seed must remain deterministic");
     }
+}
+
+/// 擲一張 Joker 的貼紙；回傳是否為 Rental（呼叫端把售價設為 $1）
+pub fn roll_stickers(rng: &mut StdRng, stake: Stake, joker: &mut JokerSlot) -> bool {
+    use crate::game::joker_rarity::{eternal_compat, perishable_compat};
+    let poll: f64 = rng.gen();
+    if stake.has_eternal_jokers() && poll > 0.7 {
+        if eternal_compat(joker.id).unwrap_or(true) {
+            joker.is_eternal = true;
+        }
+    } else if stake.has_perishable_jokers() && poll > 0.4 && poll <= 0.7 && perishable_compat(joker.id).unwrap_or(true) {
+        joker.is_perishable = true;
+        joker.perishable_rounds = 5;
+    }
+    if stake.has_rental_jokers() {
+        let r: f64 = rng.gen();
+        if r > 0.7 {
+            joker.is_rental = true;
+            return true;
+        }
+    }
+    false
 }

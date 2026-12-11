@@ -29,8 +29,10 @@ jobs:
         run: cargo test --release --lib
       - name: Fidelity audit runs
         run: python3 scripts/fidelity_audit.py --shop
-      - name: Joker rarity table matches data/joker-rarity.json
+      - name: Joker rarity table matches data/joker-meta.json
         run: python3 scripts/gen_joker_rarity.py --check
+      - name: Audit ledger summary is current (docs/AUDIT_FULL.md)
+        run: python3 scripts/audit_summary.py --check
 
   python:
     name: Python (pytest, incl. Rust<->Python parity)

@@ -133,6 +133,16 @@ def collect_episodes(step_fn, obs, mask, episodes: int, n_envs: int) -> List[Dic
     return res
 
 
+def engine_version() -> str:
+    """遊戲規則版本（joker_core.ENGINE_VERSION）；寫進 checkpoint 與結果檔，不同版本的結果不可比較"""
+    try:
+        import joker_core
+
+        return str(getattr(joker_core, "ENGINE_VERSION", "unknown"))
+    except ImportError:
+        return "unknown"
+
+
 def entropy_coef(num_steps: int, start_steps: int, steps_this_run: int, ent_start: float, ent_final: float) -> float:
     """餘弦熵排程。與 HSM-16 相同的修正：進度用「絕對步數 / (續訓起點 + 本次步數)」，
     中斷後以剩餘步數續訓時排程接著走，而不是從 ent_start 重新開始。"""
@@ -1015,7 +1025,7 @@ def train(a: argparse.Namespace) -> None:
     def save(tag: str) -> None:
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
               "num_timesteps": num_steps, "args": vars(a),
-              "reward_config": reward_text}
+              "reward_config": reward_text, "engine_version": engine_version()}
         tmp = out_dir / "ckpt_tmp.pt"
         torch.save(ck, tmp)
         os.replace(tmp, out_dir / "ckpt_latest.pt")

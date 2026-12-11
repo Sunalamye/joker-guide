@@ -44,7 +44,7 @@ impl JokerRules {
     /// 從 Joker 列表構建規則
     pub fn from_jokers(jokers: &[super::joker::JokerSlot]) -> Self {
         let mut rules = Self::new();
-        for joker in jokers.iter().filter(|j| j.enabled) {
+        for joker in jokers.iter().filter(|j| j.is_active()) {
             match joker.id {
                 JokerId::FourFingers => rules.four_fingers = true,
                 JokerId::Shortcut => rules.shortcut = true,
