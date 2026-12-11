@@ -2,6 +2,8 @@
 name = "joker_env"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+description = "Balatro-like game engine and gRPC environment server for RL (unofficial fan project)"
 
 [dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
@@ -15,6 +17,7 @@ tokio-stream = "0.1"
 
 [build-dependencies]
 tonic-build = "0.11"
+protoc-bin-vendored = "3"
 
 [dev-dependencies]
 proptest = "1.0"

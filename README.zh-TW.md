@@ -2,6 +2,8 @@
 
 [English Version](README.md)
 
+> **非官方粉絲專案。** 與 LocalThunk、Playstack 無關，也未經其認可。Balatro 是他們的遊戲；本 repo 為研究目的重新實作遊戲規則，不含任何遊戲程式碼或素材。請支持正版。
+
 Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端進行。兩邊有兩種接法：
 
 ```
@@ -25,7 +27,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 - 訓練速度：**Colab T4 上端到端每秒 18.9 萬環境步**，是同一台機器上 SB3 + gRPC 基準的 107.8 倍（細節見下方）。
 - 學習效果：訓練 3M 步後，在 1,000 局固定 seed 的評估中平均回報約 +0.3 到 +0.4、平均 ante 約 1.2–1.35；勝局仍然很少（遠低於 1%）。下一步是更長的訓練與獎勵實驗。
-- 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。修正前的結果列在[歷史結果](#歷史結果)，無法直接比較。
+- 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。
 
 ## 快速開始
 
@@ -35,12 +37,12 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 ```bash
 pip install maturin
-pip install -e python-env            # torch、gymnasium、sb3、grpcio 等
+pip install -e ./python-env           # torch、gymnasium、sb3、grpcio 等
 # 編譯同行程引擎
 cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
 
 # 訓練（不需要 gRPC 伺服器）
-PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
+PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 --deck red --stake white \
   --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
   --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
   --timesteps 50000000 --out runs/fast1
@@ -53,10 +55,26 @@ PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_
 
 Colab：`notebooks/colab_train.ipynb`（使用 `fast_ppo`）。
 
+### 當成 Gymnasium 環境使用（搭配你自己的演算法）
+
+依上面的步驟安裝 `joker_core` 之後：
+
+```python
+import gymnasium as gym
+import joker_env  # 註冊 JokerGuide/Balatro-v0
+
+env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # 可選：reward_config="configs/reward/minimal.json"
+obs, info = env.reset(seed=0)
+mask = info["action_mask"]           # 46 個布林值：17 個動作頭的遮罩串接；也可用 env.action_masks()
+obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
+```
+
+可直接搭配 sb3-contrib 的 `MaskablePPO`。一局結束時，`info` 裡有 `win`、`ante`、`episode_return` 與 `episode_length`。
+
 ### gRPC 路徑（SB3 MaskablePPO）
 
 ```bash
-./scripts/setup.sh                   # 檢查 Python/Rust/protoc、編譯引擎、安裝 python-env
+./scripts/setup.sh                   # 檢查 Python/Rust、編譯引擎、安裝 python-env
 # 或手動：
 cd rust-engine && cargo build --release && cd ..
 cd python-env && pip install -e . && cd ..
@@ -99,6 +117,7 @@ cd python-env && pip install -e . && cd ..
 
 ## 正確性與驗證
 
+- **與真實遊戲的一致性**（[docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md)、`scripts/fidelity_audit.py`）：引擎內容還不完整——商店只會出現 150 張 Joker 中的 110 張、部分 Joker 有兩個 ID，少數 Voucher、Boss、Tag 也與遊戲不同。在修正並與真實遊戲對照之前，模擬器勝率只能視為上限。
 - **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS（1,500）視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
 - **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
 - **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵在每份隨附的獎勵設定下逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
@@ -180,7 +199,7 @@ PLAY 和 DISCARD 作用在先用 SELECT 選好的牌上。打贏 Ante 8 的 Boss
 | 檔案 | 內容 |
 |------|------|
 | `default.json` | 目前的獎勵：勝利 +5.0、失敗 −2.0 + 1.5 × ante/8、所有通道 1.0（與不給設定完全相同） |
-| `e4_cap2.json` | 歷史實驗 E4：勝利獎勵限制為 +2.0，shaping 不變 |
+| `e4_cap2.json` | 勝利獎勵限制為 +2.0，shaping 不變 |
 | `minimal.json` | 勝利 +2.0；只保留終端、Blind 過關與 Ante 進度獎勵，其他通道全關 |
 
 欄位：`win_reward`、`lose_base`、`lose_progress`，以及 `scale` 底下的 `blind_clear`、`play`、`discard`、`shop`、`skip_blind`、`consumable`、`cash_out`、`ante_progress`、`joker_shortage`、`idle_penalty`、`boss_tiebreak`。未知欄位會直接報錯。`fast_ppo` 用 `--reward-config` 指定；gRPC/SB3 路徑讀 `JOKER_REWARD_CONFIG` 環境變數指向的檔案。
@@ -203,6 +222,7 @@ PLAY 和 DISCARD 作用在先用 SELECT 選好的牌上。打贏 Ante 8 的 Boss
 | `--cuda-graph`、`--amp`、`--compile-update`、`--compile-policy`、`--double-buffer`、`--compact-obs`、`--zero-copy` | 關 | 上方速度表用到的加速選項（緊湊觀測與 zero-copy 需要 `pyo3`） |
 | `--epoch-graph`、`--dynamic-loss-scale` | 關 | 選用：整個 epoch（含 optimizer step）錄成一個 CUDA Graph（需 `--cuda-graph`）；FP16 的 GradScaler 式動態 loss scale |
 | `--timing` | 關 | 每輪耗時細項 |
+| `--deck` / `--stake` | standard / white | 起始牌組與難度名稱（`red`、`blue` 等 / `white` 到 `gold`）；會存進 checkpoint；需要 `pyo3` |
 | `--reward-config` | 無 | 獎勵設定 JSON |
 | `--eval CKPT` | — | 評估模式（`--episodes`，預設 300） |
 
@@ -264,6 +284,7 @@ joker-guide/
 │   ├── src/joker_env/
 │   │   ├── fast_ppo.py          # 高速 PPO 訓練器（PyO3 / gRPC 後端、CUDA Graph、FP16）
 │   │   ├── reward.py            # 獎勵（v10.1）+ RewardConfig
+│   │   ├── core_env.py          # 同行程引擎的 Gymnasium 環境（JokerGuide/Balatro-v0）
 │   │   ├── env.py               # Gymnasium 包裝（gRPC）
 │   │   ├── batch_vec_env.py     # 給 SB3 用的批次 gRPC VecEnv
 │   │   ├── client.py            # gRPC 客戶端
@@ -276,7 +297,8 @@ joker-guide/
 ├── proto/joker_guide.proto      # gRPC 協定
 ├── scripts/                     # 安裝、proto 生成、eval_compare、evaluate、基準測試、對拍檢查、效能分析
 ├── notebooks/                   # Colab notebook（+ 生成腳本）
-├── docs/STATE_MACHINE_AUDIT.md  # 狀態機審查（HSM-*）
+├── docs/                        # EVALUATION（評估規範）、FIDELITY_AUDIT（引擎與真實遊戲的差異）、
+│                                #   STATE_MACHINE_AUDIT（HSM-*）、history/（早期設計筆記）
 ├── data/                        # 遊戲參考資料（JSON）
 └── train.sh                     # gRPC + SB3 訓練啟動腳本
 ```
@@ -291,27 +313,14 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani 證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
 cargo kani --lib
 
-# Python 測試（172 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試）
+# Python 測試（186 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試、Gymnasium 環境、牌組/難度選項）
 # 需要已安裝 joker_core；其中 4 個 gRPC<->PyO3 對拍測試另需伺服器執行檔（cargo build --release）
 cd python-env && PYTHONPATH=src pytest tests/
 ```
 
+每次 push 與 PR 都會自動跑這兩組測試（`.github/workflows/ci.yml`）；推送 `v*` 版本標籤時會為 Linux、macOS、Windows 建置 `joker_core` wheel（`.github/workflows/wheels.yml`）。
+
 只能在 GPU 上跑的檢查放在 `scripts/`：`gpu_graph_parity.py`（CUDA Graph vs eager）、`epoch_graph_compiled_parity.py`，以及基準測試 `env_throughput.py`、`gpu_microbench.py`、`update_profile.py`。
-
-## 歷史結果
-
-以下數字來自**狀態機審查與規則修正之前**的本機實驗，當時的引擎與評估方式都不同。產生這些數字的 `experiments/` 記錄不在此 repo 中，也無法與目前的結果比較。
-
-| 實驗 | 修改內容 | avg_ante |
-|------|---------|----------|
-| E1 | 基線（reward v5.0） | 3.57 |
-| E2 | 凍結主觀獎勵 | 4.72 |
-| E3 | 修復 sell_joker 不對稱性 | 5.55 |
-| E4 | 限制 game_end_reward 為 ±2.0 | 8.42 |
-
-E4 的設定現在可以用 `configs/reward/e4_cap2.json` 重跑。avg_ante 8.42 超過目前引擎可能的上限（打贏 Ante 8 的 Boss 遊戲就結束），所以那個指標和現在的 `mean_ante` 量的不是同一件事。E4 背後的想法——過大的終端獎勵（±5.0）被 VecNormalize 壓縮後會蓋過中間信號——還沒有在目前的引擎上重新驗證。
-
-更早之前，SB3 + gRPC 路徑的吞吐量優化（protobuf raw_data zero-copy、向量化觀測切分、`torch.compile`、action mask f64→f32）在本機上把 FPS 從 665 提升到 18,184。這個數字不能直接和速度表中 1,756 SPS 的 SB3 基準比較，後者是在 Colab T4 上用 512-512-256 網路與 `n_epochs=3` 量測的。
 
 ## 重新生成 Proto
 
@@ -321,9 +330,13 @@ E4 的設定現在可以用 `configs/reward/e4_cap2.json` 重跑。avg_ante 8.42
 ./scripts/gen_proto.sh
 ```
 
+## 授權
+
+MIT，見 [LICENSE](LICENSE)。授權只涵蓋本 repo 的程式碼，不包括 Balatro 本身。
+
 ## 需求
 
-- Rust：近期的 stable 版本（光 `Cargo.toml` 就需要 1.74+）；gRPC 建置需要 `protoc`
+- Rust：近期的 stable 版本（光 `Cargo.toml` 就需要 1.74+）；`protoc` 已內建（要用自己的可設定 `PROTOC`）
 - Python 3.10+
 - Python 套件：`torch`、`gymnasium`、`numpy`、`stable-baselines3`、`sb3-contrib`、`grpcio`、`grpcio-tools`、`protobuf`、`tensorboard`（見 `python-env/pyproject.toml`）
 - 高速路徑：編譯 `joker_core` 需要 `maturin`；`--cuda-graph` / `--amp` 需要 CUDA GPU

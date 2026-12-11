@@ -2,6 +2,8 @@
 
 [繁體中文版本](README.zh-TW.md)
 
+> **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
+
 A reinforcement-learning project for Balatro. The game runs in a Rust engine; training runs in Python. There are two ways to connect them:
 
 ```
@@ -25,7 +27,7 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 
 - Training speed: **189k env-steps/s end to end on a Colab T4**, 107.8× the SB3 + gRPC baseline measured on the same machine (details below).
 - Learning: after 3M steps, agents reach a mean return of about +0.3 to +0.4 and a mean ante of about 1.2–1.35 on 1,000 fixed-seed games; wins are still rare (well under 1%). Longer runs and reward experiments are the next step.
-- The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Results produced before those fixes are listed under [Historical results](#historical-results) and are not comparable.
+- The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI).
 
 ## Quick start
 
@@ -35,12 +37,12 @@ Needs Rust, Python 3.10+, PyTorch and [maturin](https://www.maturin.rs/). A CUDA
 
 ```bash
 pip install maturin
-pip install -e python-env            # torch, gymnasium, sb3, grpcio, ...
+pip install -e ./python-env           # torch, gymnasium, sb3, grpcio, ...
 # build the in-process engine
 cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
 
 # train (no gRPC server needed)
-PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
+PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 --deck red --stake white \
   --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
   --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
   --timesteps 50000000 --out runs/fast1
@@ -53,10 +55,26 @@ Output goes to `--out`: `ckpt_latest.pt` (training resumes from it automatically
 
 Colab: `notebooks/colab_train.ipynb` (uses `fast_ppo`).
 
+### As a Gymnasium environment (bring your own algorithm)
+
+After installing `joker_core` as above:
+
+```python
+import gymnasium as gym
+import joker_env  # registers JokerGuide/Balatro-v0
+
+env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # optional: reward_config="configs/reward/minimal.json"
+obs, info = env.reset(seed=0)
+mask = info["action_mask"]           # 46 bools: the 17 heads' masks concatenated; also env.action_masks()
+obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
+```
+
+It works with sb3-contrib's `MaskablePPO` as is. At the end of a game `info` holds `win`, `ante`, `episode_return` and `episode_length`.
+
 ### gRPC path (SB3 MaskablePPO)
 
 ```bash
-./scripts/setup.sh                   # checks Python/Rust/protoc, builds the engine, installs python-env
+./scripts/setup.sh                   # checks Python/Rust, builds the engine, installs python-env
 # or by hand:
 cd rust-engine && cargo build --release && cd ..
 cd python-env && pip install -e . && cd ..
@@ -99,6 +117,7 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Correctness and verification
 
+- **Fidelity to the real game** ([docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md), `scripts/fidelity_audit.py`): the engine's content is not yet complete — the shop can offer 110 of the 150 jokers, some jokers have two ids, and a few vouchers, bosses and tags differ from the game. Simulator win rates are therefore an upper bound until these are fixed and checked against the live game.
 - **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS (1,500) treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
 - **Game-rule fixes**: Five of a Kind / Flush House / Flush Five were unreachable; The Serpent overfilled the hand; an illegal USE_CONSUMABLE cleared the selection; SELECT/DISCARD hand-type mismatch let a one-card discard earn reward.
 - **Verification**: 20 engine invariants (I1–I20, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical under every shipped reward config, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
@@ -180,7 +199,7 @@ Notes:
 | File | Content |
 |------|---------|
 | `default.json` | the reward as shipped: win +5.0, loss −2.0 + 1.5 × ante/8, every channel at 1.0 (identical to running without a config) |
-| `e4_cap2.json` | historical experiment E4: win reward capped at +2.0, shaping unchanged |
+| `e4_cap2.json` | win reward capped at +2.0, shaping unchanged |
 | `minimal.json` | win +2.0; only terminal, blind-clear and ante-progress rewards; every other channel off |
 
 Keys: `win_reward`, `lose_base`, `lose_progress`, and `scale` for `blind_clear`, `play`, `discard`, `shop`, `skip_blind`, `consumable`, `cash_out`, `ante_progress`, `joker_shortage`, `idle_penalty`, `boss_tiebreak`. Unknown keys are rejected. `fast_ppo` takes `--reward-config`; the gRPC/SB3 path reads the file named in the `JOKER_REWARD_CONFIG` environment variable.
@@ -203,6 +222,7 @@ Keys: `win_reward`, `lose_base`, `lose_progress`, and `scale` for `blind_clear`,
 | `--cuda-graph`, `--amp`, `--compile-update`, `--compile-policy`, `--double-buffer`, `--compact-obs`, `--zero-copy` | off | speed options used in the table above (compact obs and zero-copy need `pyo3`) |
 | `--epoch-graph`, `--dynamic-loss-scale` | off | optional: whole epoch incl. optimizer step in one CUDA graph (needs `--cuda-graph`); GradScaler-style dynamic loss scale for FP16 |
 | `--timing` | off | per-iteration timing breakdown |
+| `--deck` / `--stake` | standard / white | starting deck and stake by name (`red`, `blue`, ... / `white` ... `gold`); stored in the checkpoint; needs `pyo3` |
 | `--reward-config` | none | reward config JSON |
 | `--eval CKPT` | — | evaluation mode (`--episodes`, default 300) |
 
@@ -264,6 +284,7 @@ joker-guide/
 │   ├── src/joker_env/
 │   │   ├── fast_ppo.py          # fast PPO trainer (PyO3 / gRPC backends, CUDA Graphs, FP16)
 │   │   ├── reward.py            # reward (v10.1) + RewardConfig
+│   │   ├── core_env.py          # Gymnasium env on the in-process engine (JokerGuide/Balatro-v0)
 │   │   ├── env.py               # Gymnasium wrapper (gRPC)
 │   │   ├── batch_vec_env.py     # batched gRPC VecEnv for SB3
 │   │   ├── client.py            # gRPC client
@@ -276,7 +297,8 @@ joker-guide/
 ├── proto/joker_guide.proto      # gRPC protocol
 ├── scripts/                     # setup, proto generation, eval_compare, evaluate, benchmarks, parity checks, profiling
 ├── notebooks/                   # Colab notebook (+ generator)
-├── docs/STATE_MACHINE_AUDIT.md  # state-machine audit (HSM-*)
+├── docs/                        # EVALUATION (protocol), FIDELITY_AUDIT (engine vs. real game),
+│                                #   STATE_MACHINE_AUDIT (HSM-*), history/ (early design notes)
 ├── data/                        # game reference data (JSON)
 └── train.sh                     # gRPC + SB3 training launcher
 ```
@@ -291,27 +313,14 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani proofs K1-K5 (requires `cargo install kani-verifier && cargo kani setup`)
 cargo kani --lib
 
-# Python tests (172: reward, P1-P10 on the Python AND Rust reward, parity tests).
+# Python tests (186: reward, P1-P10 on the Python AND Rust reward, parity tests, Gymnasium env, deck/stake options).
 # Needs joker_core installed; the 4 gRPC<->PyO3 parity tests also need the server binary (cargo build --release).
 cd python-env && PYTHONPATH=src pytest tests/
 ```
 
+Both suites run on every push and pull request (`.github/workflows/ci.yml`); version tags `v*` build `joker_core` wheels for Linux, macOS and Windows (`.github/workflows/wheels.yml`).
+
 GPU-only checks live in `scripts/`: `gpu_graph_parity.py` (CUDA graph vs eager), `epoch_graph_compiled_parity.py`, and the benchmarks `env_throughput.py`, `gpu_microbench.py`, `update_profile.py`.
-
-## Historical results
-
-These numbers come from local experiments made **before** the state-machine audit and rule fixes above, with an older engine and evaluation. The `experiments/` logs they came from are not in this repository, and they are not comparable with the current results.
-
-| Experiment | Modification | avg_ante |
-|------------|-------------|----------|
-| E1 | Baseline (reward v5.0) | 3.57 |
-| E2 | Freeze opinion rewards | 4.72 |
-| E3 | Fix sell_joker asymmetry | 5.55 |
-| E4 | Cap game_end_reward at ±2.0 | 8.42 |
-
-The E4 setting can now be run with `configs/reward/e4_cap2.json`. An avg_ante of 8.42 is above what the current engine allows (the game ends when the ante-8 boss is cleared), so that metric did not measure the same thing as today's `mean_ante`. The idea behind E4 — a large terminal reward (±5.0) gets squeezed by VecNormalize and drowns out intermediate signals — has not been re-tested on the current engine.
-
-Earlier SB3 + gRPC throughput work (raw-data zero-copy protobuf, vectorized observation splitting, `torch.compile`, f64→f32 action mask) took that path from 665 to 18,184 FPS on a local machine. That figure is not directly comparable with the 1,756 SPS SB3 baseline in the speed table, which was measured on the Colab T4 with a 512-512-256 network and `n_epochs=3`.
 
 ## Proto regeneration
 
@@ -321,9 +330,13 @@ After changing `proto/joker_guide.proto` (update the Rust and Python sides toget
 ./scripts/gen_proto.sh
 ```
 
+## License
+
+MIT — see [LICENSE](LICENSE). The license covers this repository's code only, not Balatro itself.
+
 ## Requirements
 
-- Rust: a recent stable toolchain (`Cargo.toml` alone needs 1.74+); `protoc` for the gRPC build
+- Rust: a recent stable toolchain (`Cargo.toml` alone needs 1.74+); `protoc` is bundled (set `PROTOC` to use your own)
 - Python 3.10+
 - Python packages: `torch`, `gymnasium`, `numpy`, `stable-baselines3`, `sb3-contrib`, `grpcio`, `grpcio-tools`, `protobuf`, `tensorboard` (see `python-env/pyproject.toml`)
 - Fast path: `maturin` to build `joker_core`; a CUDA GPU for `--cuda-graph` / `--amp`
