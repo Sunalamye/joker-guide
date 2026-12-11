@@ -32,7 +32,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**362 items listed.** OK: 120, WRONG: 189, MISSING: 42, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **219 fixed**, **20 still open**.
+**374 items listed.** OK: 131, WRONG: 190, MISSING: 42, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **220 fixed**, **20 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -48,6 +48,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | J | 4 | 8 | 4 | 2 | 0 |
 | K | 3 | 11 | 4 | 1 | 0 |
 | L | 7 | 21 | 8 | 1 | 0 |
+| M | 11 | 1 | 0 | 0 | 0 |
 <!-- audit-summary:end -->
 
 Verdicts: **OK** engine matches the source; **WRONG** engine differs; **MISSING** the game has it, the engine does not; **INVENTED** the engine has something the game does not; **UNVERIFIED** not checked yet. A WRONG / MISSING / INVENTED row with a PR in the last column is fixed; without one it is open (and has a GitHub issue).
@@ -514,6 +515,25 @@ The 24 tags checked against the 1.0.1o tag table and Tag:apply_to_run, including
 
 Open issues for K: #22 (offered tag in the observation, two vouchers at once, choosing from tag packs).
 
-## M–O
+## M. Probabilities
 
-Not audited yet: M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
+Every chance in the game is "probabilities.normal in n", and each Oops! All 6s that is in play and not debuffed doubles probabilities.normal. Checked site by site against the 1.0.1o source. The scoring-time chances are compared with the game's own scoring code: the oracle now models Oops! All 6s, and 40 golden cases combine it with these effects.
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| M | Oops! All 6s | doubles every listed chance; debuffed copies do not count | same | game 1.0.1o | OK | m_round_end_and_pack_odds_double_with_oops |  |
+| M | Lucky card | 1 in 5 +20 mult, 1 in 15 +$20 | same | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| M | Glass card | breaks 1 in 4 | same | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| M | 8 Ball / Business Card / Space Joker / Bloodstone | 1 in 4 / 1 in 2 / 1 in 4 / 1 in 2 | same | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| M | Gros Michel / Cavendish | 1 in 6 / 1 in 1000 at round end | same | game 1.0.1o | OK | m_round_end_and_pack_odds_double_with_oops |  |
+| M | Hallucination | 1 in 2 per pack opened | same | game 1.0.1o | OK | m_round_end_and_pack_odds_double_with_oops |  |
+| M | The Wheel of Fortune (Tarot) | 1 in 4 | same | game 1.0.1o | OK | g_hex_and_wheel_pick_editionless_jokers |  |
+| M | The Wheel (boss) | each card 1 in 7 face down | same | game 1.0.1o | OK | l_house_mark_fish_wheel_face_down_rules |  |
+| M | Misprint | +0 to +23 mult, not affected by Oops | same | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| M | Joker rarity, editions, stickers | see areas A and H | same | game 1.0.1o | OK | h_created_jokers_roll_editions |  |
+| M | Pack and tag odds | see areas I and K | same | game 1.0.1o | OK | i_pack_kinds_follow_the_game_weights |  |
+| M | Oracle coverage of Oops! All 6s | the oracle stub ignored Oops (add_to_deck is stubbed) | the oracle sets the doubled base itself | game 1.0.1o | WRONG | e_scoring_matches_the_game | #26 |
+
+## N–O
+
+Not audited yet: N (state machine), O (observation and mask). Each gets its own section when audited.

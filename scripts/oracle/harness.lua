@@ -260,6 +260,11 @@ function score_play(play, held, jokers, opts)
   if opts.tarots_used then G.GAME.consumeable_usage_total = { tarot = opts.tarots_used } end
   if opts.skips then G.GAME.skips = opts.skips end
   for i, j in ipairs(jokers or {}) do G.jokers:emplace(make_joker(j, i)) end
+  -- Oops! All 6s doubles the base probability while it is in play and not debuffed (add_to_deck is stubbed)
+  G.GAME.probabilities.normal = 1
+  for _, j in ipairs(G.jokers.cards) do
+    if j.config.center.key == 'j_oops' and not j.debuff then G.GAME.probabilities.normal = G.GAME.probabilities.normal * 2 end
+  end
   for i, s in ipairs(held or {}) do G.hand:emplace(make_card(s, i)) end
   for i, s in ipairs(play) do G.play:emplace(make_card(s, i)) end
   if opts.deck then
