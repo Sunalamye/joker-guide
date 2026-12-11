@@ -2,38 +2,73 @@
 
 [繁體中文版本](README.zh-TW.md)
 
-A Balatro reinforcement learning training project using **Rust + Python separated architecture**.
+A reinforcement-learning project for Balatro. The game runs in a Rust engine; training runs in Python. There are two ways to connect them:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Training Loop                             │
-│  ┌──────────────┐    gRPC     ┌──────────────────────────────┐  │
-│  │  Rust Engine │◄───────────►│       Python Environment      │  │
-│  │              │             │                                │  │
-│  │ • Game State │  ────────►  │ • Reward Calculation          │  │
-│  │ • Action Mask│  StepResp   │ • Policy Network              │  │
-│  │ • Validation │             │ • Training Algorithm          │  │
-│  └──────────────┘             └──────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
+1) Fast path (recommended)                      2) gRPC path (original)
+┌──────────────────────────────────────┐        ┌──────────────┐   gRPC   ┌───────────────────────┐
+│ Python process                        │        │ Rust engine  │◄────────►│ Python                │
+│  fast_ppo.py (PyTorch PPO, CUDA)      │        │ (joker_env   │          │  env.py / batch_vec_  │
+│      ▲  zero-copy buffers             │        │  binary)     │          │  env.py (Gymnasium)   │
+│      ▼                                │        │ game rules,  │          │  reward.py            │
+│  joker_core (PyO3 extension)          │        │ action mask  │          │  train_sb3.py         │
+│   Rust engine + Rust reward,          │        │ (reward = 0) │          │  (SB3 MaskablePPO)    │
+│   rayon threads, GIL released         │        └──────────────┘          └───────────────────────┘
+└──────────────────────────────────────┘
 ```
 
-- **Rust Engine** (`rust-engine/`): Pure game environment - state management, action validation, action mask generation
-- **Python Environment** (`python-env/`): Reward calculation, Gymnasium wrapper, MaskablePPO training
+- **Rust engine** (`rust-engine/`): game rules, state, action validation, action masks. Built two ways: the `joker_env` gRPC server binary, and the `joker_core` Python extension (`rust-engine/py/`, PyO3) that runs the engine in-process.
+- **Rewards**: `python-env/src/joker_env/reward.py` (used by the gRPC path) and `rust-engine/src/reward.rs` (used by `joker_core`) implement the same reward, kept bit-identical by parity tests. Terminal values and per-channel scales come from a shared JSON config (`configs/reward/*.json`).
+- **Training**: `fast_ppo.py` (own PPO in PyTorch, MaskablePPO semantics, CUDA Graphs/FP16) or `train_sb3.py` (Stable-Baselines3 MaskablePPO).
 
-## Fast training path (branch `fix/state-machines`, 2026-12-11)
+## Current status
 
-A second, much faster training path now lives next to the original gRPC + SB3 one:
+- Training speed: **189k env-steps/s end to end on a Colab T4**, 107.8× the SB3 + gRPC baseline measured on the same machine (details below).
+- Learning: after 3M steps, agents reach a mean return of about +0.3 to +0.4 and a mean ante of about 1.2–1.35 on 1,000 fixed-seed games; wins are still rare (well under 1%). Longer runs and reward experiments are the next step.
+- The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Results produced before those fixes are listed under [Historical results](#historical-results) and are not comparable.
 
+## Quick start
+
+### Fast path (in-process engine, PyTorch)
+
+Needs Rust, Python 3.10+, PyTorch and [maturin](https://www.maturin.rs/). A CUDA GPU is needed for `--cuda-graph` / `--amp`; without one, drop those flags and training runs on CPU.
+
+```bash
+pip install maturin
+pip install -e python-env            # torch, gymnasium, sb3, grpcio, ...
+# build the in-process engine
+cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
+
+# train (no gRPC server needed)
+PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
+  --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
+  --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
+  --timesteps 50000000 --out runs/fast1
+
+# evaluate / compare with an SB3 checkpoint on identical games
+PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
 ```
-Rust engine + Rust reward (PyO3 `joker_core`, rayon, GIL released)
-   └─ zero-copy pinned buffers, compact 232-dim observation
-        └─ fast_ppo.py: fused 17-head masked distribution, CUDA Graphs (rollout + update),
-           FP16 matmuls, Inductor-fused loss, CPU/GPU double-buffered rollout
+
+Output goes to `--out`: `ckpt_latest.pt` (training resumes from it automatically), `ckpt_<steps>.pt` every `--save-interval` steps (default 1,048,576), and TensorBoard logs in `tb/`. Use `--reward-config configs/reward/<name>.json` to train with another reward config; the config is stored in the checkpoint.
+
+Colab: `notebooks/colab_train.ipynb` (uses `fast_ppo`).
+
+### gRPC path (SB3 MaskablePPO)
+
+```bash
+./scripts/setup.sh                   # checks Python/Rust/protoc, builds the engine, installs python-env
+# or by hand:
+cd rust-engine && cargo build --release && cd ..
+cd python-env && pip install -e . && cd ..
+
+./train.sh 4 --timesteps 100000
 ```
 
-### Speed (end-to-end SPS including the PPO update, dedicated Colab T4, 4C/8T Xeon 2.0 GHz)
+`setup.sh` does not build `joker_core`; for the fast path use the maturin step above. See [INSTALL.md](INSTALL.md) for installation details and troubleshooting.
 
-All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh), `n_epochs=3`, `batch_size=2048`.
+## Training speed
+
+End-to-end SPS including the PPO update, dedicated Colab T4, 4C/8T Xeon 2.0 GHz. All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh), `n_epochs=3`, `batch_size=2048`.
 
 | Configuration | SPS | vs SB3 |
 |---|---|---|
@@ -49,7 +84,11 @@ All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh)
 
 Where the remaining time goes (per 16k-sample iteration, ~86 ms): PPO update 53 ms (GPU-bound: 24 minibatches × ~2.05 ms of kernels; GEMMs ~45%, fused Adam ~10% at memory bandwidth), rollout 32 ms (16 steps × 2 half-batch inferences on the GPU, overlapped with the Rust env). Rollout and update cannot overlap without making PPO off-policy.
 
-Learning-efficiency parity (red line: same learning per environment step as SB3's settings). Evaluation: `scripts/eval_compare.py`, 1,000 games on fixed seeds, every env contributes exactly 10 games (an earlier version took the first 1,000 games to finish, which over-weights short losing games; numbers from that version are not used here). Run-to-run variance is large (the same seed differs by up to ±0.5 return because GPU training is not bit-deterministic), so the comparison uses many seeds:
+What the fast path does: Rust engine and Rust reward in-process (rayon, GIL released) → zero-copy pinned buffers and a lossless 232-dim compact observation → `fast_ppo.py` with one fused masked distribution over the 17 action heads, CUDA Graphs for rollout inference, GAE and the update, FP16 matmuls, Inductor-fused loss and inference, and CPU/GPU double-buffered rollout.
+
+### Learning-efficiency parity
+
+The speed-ups must not reduce learning per environment step compared with SB3's settings. Evaluation: `scripts/eval_compare.py`, 1,000 games on fixed seeds, every env contributes exactly 10 games (an earlier version took the first 1,000 games to finish, which over-weights short losing games; numbers from that version are not used here). Run-to-run variance is large (the same seed differs by up to ±0.5 return because GPU training is not bit-deterministic), so the comparison uses many seeds:
 
 | Mean return (1,000 games) | SB3 geometry: 64 envs × 256 steps, FP32 | Fast config: 1024 × 16, FP16 + all optimizations¹ | Difference (95% CI) |
 |---|---|---|---|
@@ -58,81 +97,23 @@ Learning-efficiency parity (red line: same learning per environment step as SB3'
 
 ¹ 2 of the 8 seeds ran without the two Inductor flags (`--compile-update`, `--compile-policy`), which change only floating-point rounding. SB3 itself (1 seed, 1M steps): −0.188. Same-geometry fast_ppo was also checked against SB3 at the level of the action distribution, encoder and reward normaliser (`test_fast_ppo_parity.py`). Very large rollouts (1024 × 128 = 131k samples per iteration) do learn more slowly per step, so the recommended configuration keeps 16k samples per iteration like SB3.
 
-```bash
-# build the in-process engine
-cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
-# train (no gRPC server needed)
-PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
-  --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
-  --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
-  --timesteps 50000000 --out runs/fast1
-# evaluate / compare with an SB3 checkpoint on identical games
-PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
-```
+## Correctness and verification
 
-Colab: `notebooks/colab_train.ipynb`.
-
-### Correctness work on this branch
-
-- **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
+- **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS (1,500) treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
 - **Game-rule fixes**: Five of a Kind / Flush House / Flush Five were unreachable; The Serpent overfilled the hand; an illegal USE_CONSUMABLE cleared the selection; SELECT/DISCARD hand-type mismatch let a one-card discard earn reward.
-- **Verification**: 20 engine invariants (I1–I20, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
+- **Verification**: 20 engine invariants (I1–I20, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical under every shipped reward config, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
 - Scoring engine is allocation-free (bitmask hand classifier); Rust step 22.2 µs → 1.59 µs (best-hand evaluator 2.9 µs → 0.33 µs).
 
-> Note: the `Key Results` / `Experiment History` numbers below come from earlier local experiments. The `experiments/` directory and the E4 `game_end_reward ±2.0` cap are not part of this repository (`reward.py` still uses +5.0 / −2.0), so they cannot be reproduced from this code as-is.
+## Environment
 
-## Key Results
-
-| Metric | Value |
-|--------|-------|
-| **Best avg_ante** | 8.42 (E4 experiment) |
-| **Baseline → Best** | 3.57 → 8.42 (+136%) |
-| **Training FPS** | 18,184 (27.3x from initial 665) |
-| **Core Finding** | Reward simplification > reward engineering |
-
-### Experiment History
-
-| Experiment | Modification | avg_ante | Δ |
-|------------|-------------|----------|---|
-| E1 | Baseline (reward v5.0) | 3.57 | — |
-| E2 | Freeze opinion rewards | 4.72 | +32% |
-| E3 | Fix sell_joker asymmetry | 5.55 | +55% |
-| E4 | Cap game_end_reward ±2.0 | 8.42 | +136% |
-
-**Key insight**: VecNormalize scale dominance — a large terminal reward (±5.0) compressed all intermediate signals into noise. Capping it to ±2.0 restored learning across all reward channels.
-
-## Quick Start
-
-**One-click setup** (recommended):
-```bash
-chmod +x scripts/setup.sh
-./scripts/setup.sh
-```
-
-Or manually:
-```bash
-# 1. Build Rust engine
-cd rust-engine && cargo build --release && cd ..
-
-# 2. Install Python dependencies
-cd python-env && pip install . && cd ..
-
-# 3. Start training
-./train.sh 4 --timesteps 100000 --checkpoint python-env/models/my_model
-```
-
-See [INSTALL.md](INSTALL.md) for detailed installation instructions, GPU setup, and troubleshooting.
-
-## Architecture Overview
-
-### Observation Vector (1,654 dimensions; compact form: 232)
+### Observation (1,654 dims; compact form: 232)
 
 | Component | Dims | Description |
 |-----------|------|-------------|
-| Scalars | 32 | Game state (score, ante, stage, money, etc.) |
+| Scalars | 32 | Game state (score progress, ante, stage, plays/discards, money, hand levels, ...) |
 | Selection | 8 | Hand card selection mask |
-| Hand | 168 | 8 cards × 21 features (rank, suit, enhancement, seal, edition) |
-| Hand Type | 13 | Poker hand type one-hot |
+| Hand | 168 | 8 cards × 21 features (13 rank + 4 suit + enhancement, seal, edition, face-down) |
+| Hand Type | 13 | Best hand type one-hot (incl. Five of a Kind, Flush House, Flush Five) |
 | Deck | 52 | Remaining card counts |
 | Jokers | 835 | 5 slots × 167 features (164 ID one-hot + 3 flags) |
 | Shop | 330 | 2 shop jokers × 165 features (164 ID one-hot + cost) |
@@ -143,9 +124,11 @@ See [INSTALL.md](INSTALL.md) for detailed installation instructions, GPU setup, 
 | Consumables | 104 | 2 slots × 52 types |
 | Tags | 25 | Tag counts |
 
-### Action Space
+The compact form (`--compact-obs`, fast path only) replaces one-hot blocks with integer IDs (0 = empty) and is decoded into the same features on the GPU; a property test checks that it is lossless.
 
-MultiDiscrete action space with **46-dimensional action mask**:
+### Actions
+
+`MultiDiscrete` with 17 heads (action type, 8 card-select bits, blind, shop joker, sell slot, reroll, skip, consumable slot, voucher, pack) and a **46-dim action mask**:
 
 | ID | Action | ID | Action |
 |----|--------|----|--------|
@@ -157,62 +140,99 @@ MultiDiscrete action space with **46-dimensional action mask**:
 | 5 | BUY_JOKER | 12 | BUY_PACK |
 | 6 | NEXT_ROUND | | |
 
-### Key Design Principles
+PLAY and DISCARD act on the cards chosen with SELECT. A game is won by clearing the ante-8 boss (earlier with the Hieroglyph/Petroglyph vouchers); episodes are truncated at 1,500 steps.
 
-- **164 Jokers** with declarative effect definition system (`joker_def.rs`)
-- **Reward separation**: Rust provides delta info, Python calculates rewards (no recompilation needed)
-- **Multi-session support**: Single Rust engine serves multiple Python environments via gRPC session IDs
+### Game coverage
 
-## Concurrent Training (Recommended)
+164 Jokers in a declarative effect system (`rust-engine/src/game/joker_def.rs`), 27 boss blinds, 16 decks, 8 stakes, 36 vouchers, 25 tags, tarot/planet/spectral consumables and booster packs.
 
-Use `train.sh` for automated concurrent training:
+## Reward system (v10.1)
+
+The same reward is implemented in `python-env/src/joker_env/reward.py` and `rust-engine/src/reward.rs`. Changing reward *logic* means changing both (the parity tests fail otherwise); changing terminal values or channel scales only needs a config file.
+
+| Event | Per-step range | Notes |
+|-------|----------------|-------|
+| Game win | +5.0 | `win_reward` in the config |
+| Game loss | −2.0 + 1.5 × ante / 8 (−1.81 … −0.5) | `lose_base`, `lose_progress` |
+| Ante progress | +0.44 … +2.44 | 0.12·a² + 0.08·a, plus milestones +0.3 / +0.4 / +0.5 / +0.8 on reaching ante 3 / 4 / 5 / 7 |
+| Blind clear | +0.20 … +2.50 | base 0.20 / 0.30 / 1.30 (small / big / boss) + 0.02 per play left, × (1 + 0.2·(ante−1)), capped at 2.5 |
+| Boss clear extra | +0.0 … +0.15 | difficulty bonus for hard bosses (Wall, Needle, Violet, ...) |
+| Big blind cleared with money | +0.04 / +0.08 | $6+ / $10+ going into the boss |
+| Play hand | ≈ −0.05 … +0.50 | progress toward the blind, hand-type bonus, efficiency, Joker contribution (≤ 0.08), score efficiency (≤ 0.06), build match; sum capped at 0.5 |
+| Discard | −0.05 / −0.02, plus shaping | empty discard −0.05; first two discards in a row also get hand-improvement and potential-change shaping; from the third in a row −0.02 per extra discard |
+| Buy Joker | ≈ −0.04 … +0.80 | phase-weighted, larger for the first Jokers; failed purchase −0.05 |
+| Sell Joker | −0.50 … −0.02 | heavily penalised when few Jokers are held |
+| Skip blind | −0.25 … +0.30 | tag value vs. opportunity cost (shop quality, Joker count, money) |
+| Reroll | −0.15 … +0.05 | shop-quality aware; rerolls beyond the second in one shop visit are penalised increasingly |
+| Use consumable | +0.09 … +0.22 | |
+| Buy voucher / pack | voucher +0.02 … +0.19, pack +0.05 | failed purchase −0.05 / −0.03 |
+| Cash out | money 0 … +0.175, Joker holding −0.08 … +0.08, synergy 0 … +0.08 | |
+| Leaving the shop short of Jokers | −0.27 … 0 | charged once per shop visit |
+| No-op PLAY/DISCARD, repeated SELECT | −0.03 | reward-hacking guard |
+
+Notes:
+- Shaping is not small next to the terminal reward: blind-clear and ante rewards over a full run add up to well over the +5.0 win reward.
+- Shop quality (used by skip and reroll) is computed in Rust (`calculate_shop_quality`): rarity 40%, synergy 30%, cost efficiency 20%, special Jokers 10%.
+- Joker contribution weights: xMult 0.5, mult 0.3, chips 0.2.
+
+### Reward configs (`configs/reward/`)
+
+| File | Content |
+|------|---------|
+| `default.json` | the reward as shipped: win +5.0, loss −2.0 + 1.5 × ante/8, every channel at 1.0 (identical to running without a config) |
+| `e4_cap2.json` | historical experiment E4: win reward capped at +2.0, shaping unchanged |
+| `minimal.json` | win +2.0; only terminal, blind-clear and ante-progress rewards; every other channel off |
+
+Keys: `win_reward`, `lose_base`, `lose_progress`, and `scale` for `blind_clear`, `play`, `discard`, `shop`, `skip_blind`, `consumable`, `cash_out`, `ante_progress`, `joker_shortage`, `idle_penalty`, `boss_tiebreak`. Unknown keys are rejected. `fast_ppo` takes `--reward-config`; the gRPC/SB3 path reads the file named in the `JOKER_REWARD_CONFIG` environment variable.
+
+## Training scripts
+
+### `fast_ppo.py`
+
+`python -m joker_env.fast_ppo --help` lists all options. Main ones:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--backend` | `auto` | `pyo3` (in-process engine + Rust reward), `pyo3-pyreward` (in-process engine + Python reward), `grpc`; `auto` picks `pyo3` when `joker_core` is installed |
+| `--n-envs` / `--n-steps` | 128 / 256 | recommended 1024 / 16 (16k samples per iteration) |
+| `--batch-size` / `--n-epochs` | 4096 / 3 | recommended 2048 / 3 |
+| `--net-arch` | 512 512 256 | MLP hidden layers |
+| `--gamma` / `--gae-lambda` | 0.99 / 0.95 | |
+| `--ent-coef` → `--ent-final` | 0.06 → 0.025 | entropy schedule (continues correctly on resume) |
+| `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
+| `--cuda-graph`, `--amp`, `--compile-update`, `--compile-policy`, `--double-buffer`, `--compact-obs`, `--zero-copy` | off | speed options used in the table above (compact obs and zero-copy need `pyo3`) |
+| `--epoch-graph`, `--dynamic-loss-scale` | off | optional: whole epoch incl. optimizer step in one CUDA graph (needs `--cuda-graph`); GradScaler-style dynamic loss scale for FP16 |
+| `--timing` | off | per-iteration timing breakdown |
+| `--reward-config` | none | reward config JSON |
+| `--eval CKPT` | — | evaluation mode (`--episodes`, default 300) |
+
+### `train.sh` (gRPC + SB3)
 
 ```bash
-# 120 batch environments, 10M timesteps (high-performance mode)
-./train.sh 120 --timesteps 10000000 --batch-env --batch-size 512 --n-steps 512
-
-# 4 parallel environments, 1M timesteps (lightweight mode)
-./train.sh 4 --timesteps 1000000 --checkpoint python-env/models/v1
-
-# Disable TensorBoard
-./train.sh 4 --timesteps 1000000 --no-tensorboard
+./train.sh 4 --timesteps 1000000              # 4 environments
+./train.sh 120 --timesteps 10000000           # 120 environments
+./train.sh 4 --timesteps 1000000 --checkpoint 10   # 10 checkpoints instead of 5
+./train.sh 4 --timesteps 1000000 --no-tensorboard --no-checkpoint
 ```
 
-The script automatically:
-1. Starts the Rust engine
-2. Waits for gRPC server ready
-3. Creates timestamped log directory (`python-env/logs/run_YYYYMMDD_HHMMSS`)
-4. Starts TensorBoard on http://localhost:6006
-5. Launches parallel Python training
-6. Handles graceful shutdown on Ctrl+C (stops all processes)
+The first argument is the number of environments. The script starts one Rust engine on port 50051 (all environments share it through gRPC sessions), starts TensorBoard on http://localhost:6006, and runs **one** `train_sb3` process with `--batch-env --net-arch 512 512 256 --batch-size 512 --n-steps 512 --n-epochs 3`; any other arguments are passed through and override these. `--checkpoint N` sets the *number* of checkpoints (default 5, spread evenly and aligned to rollouts) — it is not a path. Logs and checkpoints go to `python-env/logs/run_YYYYMMDD_HHMMSS/` (`model*`). Ctrl+C stops everything. `--profile-every`, `--py-profile-every` and `--grpc-profile-every` enable profiling.
 
-## Manual Training
-
-### Start Rust Server
+### `train_sb3.py` (manual)
 
 ```bash
-cd rust-engine && cargo run --release
+cd rust-engine && cargo run --release     # gRPC server on 127.0.0.1:50051
+PYTHONPATH=python-env/src python -m joker_env.train_sb3 --n-envs 8 --batch-env \
+  --timesteps 100000 --checkpoint python-env/models/ppo --tensorboard-log python-env/logs/ppo
 ```
-
-gRPC service listens on `127.0.0.1:50051`.
-
-### Training with MaskablePPO (Recommended)
-
-```bash
-PYTHONPATH=python-env/src python -m joker_env.train_sb3 \
-  --timesteps 100000 \
-  --checkpoint python-env/models/ppo \
-  --tensorboard-log python-env/logs/ppo
-```
-
-Key parameters (v10.1):
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `--timesteps` | 50000 | Total training steps |
-| `--checkpoint` | - | Model save path |
+| `--checkpoint` | — | Model save path |
+| `--resume` | — | Checkpoint to resume from |
 | `--save-interval` | 25000 | Checkpoint interval |
 | `--n-envs` | 1 | Parallel environments |
+| `--batch-env` | off | Use `JokerBatchVecEnv` (one batched gRPC call per step) |
 | `--n-steps` | 512 | Rollout length per env |
 | `--batch-size` | 256 | Minibatch size |
 | `--learning-rate` | 3e-4 | Learning rate |
@@ -223,76 +243,42 @@ Key parameters (v10.1):
 | `--clip-range-vf` | 0.2 | Value function clip range |
 | `--target-kl` | 0.02 | Early stopping KL threshold |
 | `--net-arch` | 128 128 | MLP hidden layers |
-| `--batch-env` | off | Use JokerBatchVecEnv for high FPS |
+| `--seed` | — | Random seed |
 
-Full parameter list: `python -m joker_env.train_sb3 --help`
+Full list: `python -m joker_env.train_sb3 --help`. Each saved checkpoint is also logged to `python-env/experiments/checkpoints.jsonl`; `python scripts/checkpoint_report.py --tail 10` summarises it.
 
-## Reward System (v10.0)
-
-Rewards are calculated in Python (`python-env/src/joker_env/reward.py`):
-
-| Event | Range | Description |
-|-------|-------|-------------|
-| Game Win | +5.0 | Terminal goal, highest reward |
-| Game Lose | -2.0 ~ -0.5 | Penalty scaled by progress |
-| Ante Progress | +0.48 ~ +2.27 | Progressive scaling (0.15×a^1.5) |
-| Blind Clear | +0.25 ~ +0.75 | Ante-adjusted bonus |
-| Boss Clear | +0.0 ~ +0.15 | Difficulty-based bonus (v7.0) |
-| Play Hand | +0.02 ~ +0.17 | Base bonus + normalized score reward |
-| Discard | -0.05 ~ -0.02 | Increased cost to prevent discard loops |
-| Buy Joker | -0.3 ~ +0.3 | Phase-weighted with economy penalty |
-| Skip Blind | -0.2 ~ +0.25 | State-aware with dynamic opportunity cost (v10.0) |
-| Reroll | variable | Shop quality-aware reroll budget (v10.0) |
-| Joker Synergy | +0.0 ~ +0.12 | Synergy group and build alignment (v7.0) |
-| Score Efficiency | +0.0 ~ +0.06 | Bonus for exceeding expected score (v6.9) |
-
-Key features:
-- **Terminal reward dominance**: Win reward (5.0) outweighs all intermediate rewards
-- **Reward hacking protection**: Empty discard (-0.05), failed purchase (-0.05), no-op (-0.03)
-- **Shop quality scoring**: Rarity (40%), synergy (30%), cost-efficiency (20%), specials (10%)
-- **Reroll budget tracking**: First 2 rerolls normal, diminishing returns after 3rd
-- **Joker contribution tracking**: xMult weighted highest (0.5), chips lowest (0.2)
-
-## FPS Optimization History
-
-| Phase | FPS | Speedup | Technique |
-|-------|-----|---------|-----------|
-| Initial | 665 | 1.0x | Basic gRPC |
-| Proto zero-copy | — | — | raw_data zero-copy deserialization |
-| Vectorized obs | — | — | Batch observation splitting |
-| torch.compile | — | — | JIT-compiled policy network |
-| f64→f32 fix | — | — | Action mask dtype correction |
-| **Final** | **18,184** | **27.3x** | All optimizations combined |
-
-## Project Structure
+## Project structure
 
 ```
 joker-guide/
-├── rust-engine/src/
-│   ├── main.rs              # gRPC service entry
-│   ├── game/                # Core game logic
-│   │   ├── joker_def.rs     # Declarative Joker effects (164 Jokers)
-│   │   ├── joker.rs         # Joker implementation
-│   │   ├── scoring.rs       # Scoring engine
-│   │   ├── blinds.rs        # Blind/Boss/Ante
-│   │   ├── cards.rs         # Card/Enhancement/Seal/Edition
-│   │   └── ...              # Other game systems
-│   └── service/             # gRPC service layer
-│       ├── state.rs         # Game state management
-│       ├── observation.rs   # Observation vector building
-│       └── action_mask.rs   # Legal action generation
-├── python-env/src/joker_env/
-│   ├── env.py               # Gymnasium environment wrapper
-│   ├── reward.py            # Reward calculation (v10.0)
-│   ├── callbacks.py         # Training callbacks
-│   ├── train_sb3.py         # MaskablePPO training
-│   ├── batch_vec_env.py     # High-performance vectorized environment
-│   └── train.py             # Basic REINFORCE training
-├── proto/
-│   └── joker_guide.proto    # gRPC protocol definition
-├── data/                    # Game data (JSON reference files)
-├── experiments/             # Experiment logs and research notes
-└── train.sh                 # Concurrent training script
+├── rust-engine/
+│   ├── src/
+│   │   ├── main.rs              # gRPC server (joker_env binary)
+│   │   ├── reward.rs            # Rust port of reward.py (used by joker_core)
+│   │   ├── game/                # rules: cards, scoring, jokers (joker_def.rs), blinds, shop, packs, ...
+│   │   └── service/             # state, step, observation (full + compact), action mask, info,
+│   │                            #   invariant / regression / integration tests
+│   ├── py/                      # joker_core: PyO3 extension (in-process batched engine)
+│   └── examples/                # step_profile, hand_bench, rng_cost micro-benchmarks
+├── python-env/
+│   ├── src/joker_env/
+│   │   ├── fast_ppo.py          # fast PPO trainer (PyO3 / gRPC backends, CUDA Graphs, FP16)
+│   │   ├── reward.py            # reward (v10.1) + RewardConfig
+│   │   ├── env.py               # Gymnasium wrapper (gRPC)
+│   │   ├── batch_vec_env.py     # batched gRPC VecEnv for SB3
+│   │   ├── client.py            # gRPC client
+│   │   ├── train_sb3.py         # SB3 MaskablePPO training
+│   │   ├── callbacks.py         # SB3 callbacks (metrics, entropy schedule)
+│   │   ├── train.py             # basic REINFORCE baseline
+│   │   └── proto/               # generated gRPC code
+│   └── tests/                   # reward, Rust-reward parity, regression properties, state machines, fast_ppo parity, ...
+├── configs/reward/              # reward configs shared by Rust and Python
+├── proto/joker_guide.proto      # gRPC protocol
+├── scripts/                     # setup, proto generation, eval_compare, evaluate, benchmarks, parity checks, profiling
+├── notebooks/                   # Colab notebook (+ generator)
+├── docs/STATE_MACHINE_AUDIT.md  # state-machine audit (HSM-*)
+├── data/                        # game reference data (JSON)
+└── train.sh                     # gRPC + SB3 training launcher
 ```
 
 ## Testing
@@ -305,30 +291,31 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani proofs K1-K5 (requires `cargo install kani-verifier && cargo kani setup`)
 cargo kani --lib
 
-# Python tests (160: reward, P1-P10 on Python AND Rust reward, parity tests)
+# Python tests (172: reward, P1-P10 on the Python AND Rust reward, parity tests).
+# Needs joker_core installed; the 4 gRPC<->PyO3 parity tests also need the server binary (cargo build --release).
 cd python-env && PYTHONPATH=src pytest tests/
 ```
 
-### Test Coverage
+GPU-only checks live in `scripts/`: `gpu_graph_parity.py` (CUDA graph vs eager), `epoch_graph_compiled_parity.py`, and the benchmarks `env_throughput.py`, `gpu_microbench.py`, `update_profile.py`.
 
-| Module | Content |
-|--------|---------|
-| `game/joker.rs` | Joker effect calculations, state accumulation |
-| `game/scoring.rs` | Scoring engine, hand type recognition |
-| `service/action_mask.rs` | State-gating, legal action generation |
-| `reward.py` | 70 reward function unit tests |
+## Historical results
 
-## Experiment Tracking
+These numbers come from local experiments made **before** the state-machine audit and rule fixes above, with an older engine and evaluation. The `experiments/` logs they came from are not in this repository, and they are not comparable with the current results.
 
-- **TensorBoard**: Auto-starts with `train.sh` at http://localhost:6006
-- **Log directory**: `python-env/logs/run_YYYYMMDD_HHMMSS/` (timestamped)
-- **Checkpoints**: Saved to `python-env/experiments/checkpoints.jsonl`
-- **Report script**: `python scripts/checkpoint_report.py --tail 10`
-- **Experiment logs**: `experiments/autoresearch_log.md`, `experiments/daily_log_*.md`
+| Experiment | Modification | avg_ante |
+|------------|-------------|----------|
+| E1 | Baseline (reward v5.0) | 3.57 |
+| E2 | Freeze opinion rewards | 4.72 |
+| E3 | Fix sell_joker asymmetry | 5.55 |
+| E4 | Cap game_end_reward at ±2.0 | 8.42 |
 
-## Proto Regeneration
+The E4 setting can now be run with `configs/reward/e4_cap2.json`. An avg_ante of 8.42 is above what the current engine allows (the game ends when the ante-8 boss is cleared), so that metric did not measure the same thing as today's `mean_ante`. The idea behind E4 — a large terminal reward (±5.0) gets squeezed by VecNormalize and drowns out intermediate signals — has not been re-tested on the current engine.
 
-After modifying `proto/joker_guide.proto`:
+Earlier SB3 + gRPC throughput work (raw-data zero-copy protobuf, vectorized observation splitting, `torch.compile`, f64→f32 action mask) took that path from 665 to 18,184 FPS on a local machine. That figure is not directly comparable with the 1,756 SPS SB3 baseline in the speed table, which was measured on the Colab T4 with a 512-512-256 network and `n_epochs=3`.
+
+## Proto regeneration
+
+After changing `proto/joker_guide.proto` (update the Rust and Python sides together):
 
 ```bash
 ./scripts/gen_proto.sh
@@ -336,6 +323,7 @@ After modifying `proto/joker_guide.proto`:
 
 ## Requirements
 
-- Rust 1.70+
+- Rust: a recent stable toolchain (`Cargo.toml` alone needs 1.74+); `protoc` for the gRPC build
 - Python 3.10+
-- Dependencies: `gymnasium`, `torch`, `stable-baselines3`, `sb3-contrib`, `grpcio`
+- Python packages: `torch`, `gymnasium`, `numpy`, `stable-baselines3`, `sb3-contrib`, `grpcio`, `grpcio-tools`, `protobuf`, `tensorboard` (see `python-env/pyproject.toml`)
+- Fast path: `maturin` to build `joker_core`; a CUDA GPU for `--cuda-graph` / `--amp`

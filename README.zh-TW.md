@@ -2,38 +2,73 @@
 
 [English Version](README.md)
 
-Balatro 強化學習訓練專案，採用 **Rust + Python 分離架構**。
+Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端進行。兩邊有兩種接法：
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Training Loop                             │
-│  ┌──────────────┐    gRPC     ┌──────────────────────────────┐  │
-│  │  Rust Engine │◄───────────►│       Python Environment      │  │
-│  │              │             │                                │  │
-│  │ • Game State │  ────────►  │ • Reward Calculation          │  │
-│  │ • Action Mask│  StepResp   │ • Policy Network              │  │
-│  │ • Validation │             │ • Training Algorithm          │  │
-│  └──────────────┘             └──────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
+1) 高速路徑（推薦）                              2) gRPC 路徑（原始架構）
+┌──────────────────────────────────────┐        ┌──────────────┐   gRPC   ┌───────────────────────┐
+│ Python 行程                           │        │ Rust 引擎     │◄────────►│ Python                │
+│  fast_ppo.py（PyTorch PPO、CUDA）     │        │ (joker_env   │          │  env.py / batch_vec_  │
+│      ▲  zero-copy buffer              │        │  執行檔)      │          │  env.py（Gymnasium）  │
+│      ▼                                │        │ 遊戲規則、    │          │  reward.py            │
+│  joker_core（PyO3 擴充模組）          │        │ action mask  │          │  train_sb3.py         │
+│   Rust 引擎 + Rust 獎勵，             │        │ (reward = 0) │          │  (SB3 MaskablePPO)    │
+│   rayon 多執行緒、釋放 GIL            │        └──────────────┘          └───────────────────────┘
+└──────────────────────────────────────┘
 ```
 
-- **Rust Engine** (`rust-engine/`): 純遊戲環境，負責狀態管理、動作驗證、Action Mask 生成
-- **Python Environment** (`python-env/`): 獎勵計算、Gymnasium 包裝、MaskablePPO 訓練
+- **Rust 引擎**（`rust-engine/`）：遊戲規則、狀態、動作驗證、action mask。有兩種建置方式：`joker_env` gRPC 伺服器執行檔，以及在同一個行程內執行引擎的 Python 擴充模組 `joker_core`（`rust-engine/py/`，PyO3）。
+- **獎勵**：`python-env/src/joker_env/reward.py`（gRPC 路徑使用）與 `rust-engine/src/reward.rs`（`joker_core` 使用）實作同一套獎勵，由對拍測試保證逐位元相同。終端獎勵值與各通道縮放來自共用的 JSON 設定（`configs/reward/*.json`）。
+- **訓練**：`fast_ppo.py`（自寫的 PyTorch PPO，語義同 MaskablePPO，支援 CUDA Graph / FP16）或 `train_sb3.py`（Stable-Baselines3 MaskablePPO）。
 
-## 高速訓練路徑（`fix/state-machines` 分支，2026-12-11）
+## 目前狀態
 
-原本的 gRPC + SB3 路徑之外，新增一條快很多的訓練路徑：
+- 訓練速度：**Colab T4 上端到端每秒 18.9 萬環境步**，是同一台機器上 SB3 + gRPC 基準的 107.8 倍（細節見下方）。
+- 學習效果：訓練 3M 步後，在 1,000 局固定 seed 的評估中平均回報約 +0.3 到 +0.4、平均 ante 約 1.2–1.35；勝局仍然很少（遠低於 1%）。下一步是更長的訓練與獎勵實驗。
+- 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。修正前的結果列在[歷史結果](#歷史結果)，無法直接比較。
 
+## 快速開始
+
+### 高速路徑（同行程引擎、PyTorch）
+
+需要 Rust、Python 3.10+、PyTorch 與 [maturin](https://www.maturin.rs/)。`--cuda-graph` / `--amp` 需要 CUDA GPU；沒有 GPU 時拿掉這兩個旗標即可用 CPU 訓練。
+
+```bash
+pip install maturin
+pip install -e python-env            # torch、gymnasium、sb3、grpcio 等
+# 編譯同行程引擎
+cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
+
+# 訓練（不需要 gRPC 伺服器）
+PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
+  --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
+  --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
+  --timesteps 50000000 --out runs/fast1
+
+# 評估 / 在完全相同的牌局上與 SB3 checkpoint 比較
+PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
 ```
-Rust 引擎 + Rust 獎勵（PyO3 `joker_core`，rayon 平行、釋放 GIL）
-   └─ zero-copy pinned buffer、232 維緊湊觀測
-        └─ fast_ppo.py：17 個動作頭融合遮罩分佈、CUDA Graph（推論 + 更新）、
-           FP16 矩陣乘法、Inductor 融合 loss、CPU/GPU 雙緩衝 rollout
+
+輸出都在 `--out` 目錄：`ckpt_latest.pt`（再次執行時自動從這裡接續）、每 `--save-interval` 步（預設 1,048,576）一個 `ckpt_<步數>.pt`，以及 `tb/` 底下的 TensorBoard 記錄。用 `--reward-config configs/reward/<名稱>.json` 可換一套獎勵設定，設定內容會存進 checkpoint。
+
+Colab：`notebooks/colab_train.ipynb`（使用 `fast_ppo`）。
+
+### gRPC 路徑（SB3 MaskablePPO）
+
+```bash
+./scripts/setup.sh                   # 檢查 Python/Rust/protoc、編譯引擎、安裝 python-env
+# 或手動：
+cd rust-engine && cargo build --release && cd ..
+cd python-env && pip install -e . && cd ..
+
+./train.sh 4 --timesteps 100000
 ```
 
-### 速度（端到端 SPS，含 PPO 更新；Colab T4 專用機，4 核 8 緒 Xeon 2.0 GHz）
+`setup.sh` 不會編譯 `joker_core`；高速路徑請用上面的 maturin 步驟。安裝細節與疑難排解請見 [INSTALL.md](INSTALL.md)。
 
-所有設定的更新比例都與 SB3 基準相同：網路 `512-512-256`（Tanh）、`n_epochs=3`、`batch_size=2048`。
+## 訓練速度
+
+端到端 SPS（含 PPO 更新），Colab T4 專用機，4 核 8 緒 Xeon 2.0 GHz。所有設定的更新比例都與 SB3 基準相同：網路 `512-512-256`（Tanh）、`n_epochs=3`、`batch_size=2048`。
 
 | 設定 | SPS | 相對 SB3 |
 |---|---|---|
@@ -49,7 +84,11 @@ Rust 引擎 + Rust 獎勵（PyO3 `joker_core`，rayon 平行、釋放 GIL）
 
 剩餘時間分佈（每輪 16k 樣本，約 86 ms）：PPO 更新 53 ms（GPU 運算瓶頸：24 個 minibatch × 約 2.05 ms kernel；GEMM 約 45%、fused Adam 約 10% 已達記憶體頻寬上限），rollout 32 ms（16 步 × 2 個半批次 GPU 推論，與 Rust 環境重疊）。rollout 與更新若要重疊，PPO 就會變成 off-policy，因此不做。
 
-學習效率對齊（紅線：每個環境步的學習量要與 SB3 設定相同）。評估：`scripts/eval_compare.py`，固定 seed 1,000 局、每個環境恰好 10 局（舊版取「最先結束的 1,000 局」，會偏向短的輸局；舊數字不再使用）。同一個 seed 重跑也會差到 ±0.5 回報（GPU 訓練不是逐位元決定性的），所以用多個 seed 比較：
+高速路徑做了什麼：Rust 引擎與 Rust 獎勵在同一個行程內執行（rayon、釋放 GIL）→ zero-copy pinned buffer 與無損的 232 維緊湊觀測 → `fast_ppo.py`：17 個動作頭融合成一個遮罩分佈、rollout 推論 / GAE / 更新都錄成 CUDA Graph、FP16 矩陣乘法、Inductor 融合 loss 與推論、CPU/GPU 雙緩衝 rollout。
+
+### 學習效率對齊
+
+加速不能讓「每個環境步的學習量」比 SB3 設定差。評估：`scripts/eval_compare.py`，固定 seed 1,000 局、每個環境恰好 10 局（舊版取「最先結束的 1,000 局」，會偏向短的輸局；舊數字不再使用）。同一個 seed 重跑也會差到 ±0.5 回報（GPU 訓練不是逐位元決定性的），所以用多個 seed 比較：
 
 | 平均回報（1,000 局） | SB3 幾何：64 環境 × 256 步，FP32 | 高速設定：1024 × 16，FP16 + 全部最佳化¹ | 差距（95% 信賴區間） |
 |---|---|---|---|
@@ -58,284 +97,233 @@ Rust 引擎 + Rust 獎勵（PyO3 `joker_core`，rayon 平行、釋放 GIL）
 
 ¹ 8 個 seed 中有 2 個沒開兩個 Inductor 旗標（`--compile-update`、`--compile-policy`），兩者只改變浮點捨入。SB3 本身（1 seed，1M 步）：−0.188。SB3 幾何的 fast_ppo 也在動作分佈、encoder 與獎勵正規化層級和 SB3 對拍過（`test_fast_ppo_parity.py`）。rollout 過大（1024 × 128 = 每輪 131k 樣本）每步確實學得較慢，因此建議設定維持與 SB3 相同的每輪 16k 樣本。
 
-```bash
-# 編譯同行程引擎
-cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
-# 訓練（不需要 gRPC 伺服器）
-PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
-  --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
-  --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy \
-  --timesteps 50000000 --out runs/fast1
-# 評估 / 在完全相同的牌局上與 SB3 checkpoint 比較
-PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
-```
+## 正確性與驗證
 
-Colab：`notebooks/colab_train.ipynb`。
-
-### 這個分支的正確性工作
-
-- **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS 視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
+- **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS（1,500）視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
 - **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
-- **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
+- **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵在每份隨附的獎勵設定下逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
 - 計分引擎零配置（位元遮罩牌型判定）；Rust 單步 22.2 µs → 1.59 µs（最佳牌型判定 2.9 µs → 0.33 µs）。
 
-> 注意：下方「核心成果 / 實驗歷程」的數字來自先前的本機實驗。`experiments/` 目錄與 E4 的 `game_end_reward ±2.0` 限幅並不在此 repo 中（`reward.py` 仍為 +5.0 / −2.0），因此無法直接用這份程式碼重現。
-
-## 核心成果
-
-| 指標 | 數值 |
-|------|------|
-| **最佳 avg_ante** | 8.42（E4 實驗） |
-| **基線 → 最佳** | 3.57 → 8.42（+136%） |
-| **訓練 FPS** | 18,184（初始 665 的 27.3 倍） |
-| **核心發現** | 獎勵簡化 > 獎勵工程 |
-
-### 實驗歷程
-
-| 實驗 | 修改內容 | avg_ante | 變化 |
-|------|---------|----------|------|
-| E1 | 基線（reward v5.0） | 3.57 | — |
-| E2 | 凍結主觀獎勵 | 4.72 | +32% |
-| E3 | 修復 sell_joker 不對稱性 | 5.55 | +55% |
-| E4 | 限制 game_end_reward ±2.0 | 8.42 | +136% |
-
-**關鍵發現**：VecNormalize scale dominance — 過大的終端獎勵（±5.0）將所有中間信號壓縮為雜訊。將其限制在 ±2.0 後，所有獎勵通道恢復正常學習。
-
-## 快速開始
-
-**一鍵安裝**（推薦）：
-```bash
-chmod +x scripts/setup.sh
-./scripts/setup.sh
-```
-
-或手動安裝：
-```bash
-# 1. 編譯 Rust 引擎
-cd rust-engine && cargo build --release && cd ..
-
-# 2. 安裝 Python 依賴
-cd python-env && pip install . && cd ..
-
-# 3. 開始訓練
-./train.sh 4 --timesteps 100000 --checkpoint python-env/models/my_model
-```
-
-詳細安裝說明、GPU 設置和疑難排解請參閱 [INSTALL.md](INSTALL.md)。
-
-## 架構概覽
+## 環境
 
 ### 觀測向量（1,654 維；緊湊版 232 維）
 
 | 區塊 | 維度 | 說明 |
 |------|------|------|
-| Scalars | 32 | 遊戲狀態（分數、Ante、階段、金幣等） |
-| Selection | 8 | 手牌選擇遮罩 |
-| Hand | 168 | 8 張牌 × 21 特徵（點數、花色、增強、封印、版本） |
-| Hand Type | 13 | 牌型 one-hot 編碼 |
-| Deck | 52 | 剩餘牌組計數 |
-| Jokers | 835 | 5 槽位 × 167 特徵（164 ID one-hot + 3 旗標） |
-| Shop | 330 | 2 商店 Joker × 165 特徵（164 ID one-hot + 成本） |
-| Boss Blind | 27 | Boss Blind 類型 one-hot |
-| Deck Type | 16 | 起始牌組類型 |
-| Stake | 8 | 難度等級 |
-| Vouchers | 36 | 已擁有 Voucher 旗標 |
-| Consumables | 104 | 2 槽位 × 52 類型 |
-| Tags | 25 | Tag 計數 |
+| 標量 | 32 | 遊戲狀態（分數進度、ante、階段、出牌/棄牌次數、金錢、牌型等級等） |
+| 選牌 | 8 | 手牌選取遮罩 |
+| 手牌 | 168 | 8 張牌 × 21 特徵（13 點數 + 4 花色 + 強化、封蠟、版本、背面朝上） |
+| 牌型 | 13 | 最佳牌型 one-hot（含 Five of a Kind、Flush House、Flush Five） |
+| 牌組 | 52 | 剩餘卡牌計數 |
+| Joker | 835 | 5 槽位 × 167 特徵（164 ID one-hot + 3 旗標） |
+| 商店 | 330 | 2 個商店 Joker × 165 特徵（164 ID one-hot + 價格） |
+| Boss Blind | 27 | Boss 類型 one-hot |
+| 牌組類型 | 16 | 起始牌組 |
+| 難度 | 8 | Stake 等級 |
+| Voucher | 36 | 已擁有 Voucher 旗標 |
+| 消耗品 | 104 | 2 槽位 × 52 種 |
+| Tag | 25 | Tag 計數 |
 
-### 動作空間
+緊湊版（`--compact-obs`，僅高速路徑）把 one-hot 區塊改成整數 ID（0 = 空），在 GPU 上還原成完全相同的特徵；有性質測試確認無損。
 
-MultiDiscrete 動作空間，**46 維動作遮罩**：
+### 動作
+
+`MultiDiscrete`，17 個動作頭（動作類型、8 個選牌位元、Blind、商店 Joker、賣出槽位、Reroll、Skip、消耗品槽位、Voucher、卡包），搭配 **46 維 action mask**：
 
 | ID | 動作 | ID | 動作 |
 |----|------|----|------|
-| 0 | SELECT（選擇） | 7 | REROLL（重整商店） |
-| 1 | PLAY（出牌） | 8 | SELL_JOKER（賣出 Joker） |
-| 2 | DISCARD（棄牌） | 9 | SKIP_BLIND（跳過 Blind） |
-| 3 | SELECT_BLIND（選擇 Blind） | 10 | USE_CONSUMABLE（使用消耗品） |
-| 4 | CASH_OUT（結算） | 11 | BUY_VOUCHER（購買 Voucher） |
-| 5 | BUY_JOKER（購買 Joker） | 12 | BUY_PACK（購買卡包） |
-| 6 | NEXT_ROUND（下一回合） | | |
+| 0 | SELECT | 7 | REROLL |
+| 1 | PLAY | 8 | SELL_JOKER |
+| 2 | DISCARD | 9 | SKIP_BLIND |
+| 3 | SELECT_BLIND | 10 | USE_CONSUMABLE |
+| 4 | CASH_OUT | 11 | BUY_VOUCHER |
+| 5 | BUY_JOKER | 12 | BUY_PACK |
+| 6 | NEXT_ROUND | | |
 
-### 核心設計原則
+PLAY 和 DISCARD 作用在先用 SELECT 選好的牌上。打贏 Ante 8 的 Boss 即獲勝（有 Hieroglyph/Petroglyph Voucher 時更早）；每局最多 1,500 步，超過即截斷。
 
-- **164 個 Joker**，採用聲明式效果定義系統（`joker_def.rs`）
-- **獎勵分離**：Rust 提供 delta 資訊，Python 計算獎勵（無需重新編譯）
-- **多 Session 支援**：單一 Rust 引擎透過 gRPC session ID 服務多個 Python 環境
+### 遊戲內容
 
-## 並發訓練（推薦）
+164 張 Joker（宣告式效果系統，`rust-engine/src/game/joker_def.rs`）、27 種 Boss Blind、16 種牌組、8 種難度、36 種 Voucher、25 種 Tag、塔羅/星球/幻靈消耗品與卡包。
 
-使用 `train.sh` 進行自動化並發訓練：
+## 獎勵系統（v10.1）
+
+同一套獎勵同時實作在 `python-env/src/joker_env/reward.py` 與 `rust-engine/src/reward.rs`。改獎勵*邏輯*要兩邊一起改（否則對拍測試會失敗）；只改終端獎勵值或各通道縮放的話，改設定檔就好。
+
+| 事件 | 單步範圍 | 說明 |
+|------|----------|------|
+| 遊戲勝利 | +5.0 | 設定中的 `win_reward` |
+| 遊戲失敗 | −2.0 + 1.5 × ante / 8（−1.81 … −0.5） | `lose_base`、`lose_progress` |
+| Ante 進度 | +0.44 … +2.44 | 0.12·a² + 0.08·a，另有里程碑：進入 Ante 3 / 4 / 5 / 7 各 +0.3 / +0.4 / +0.5 / +0.8 |
+| Blind 過關 | +0.20 … +2.50 | 基礎 0.20 / 0.30 / 1.30（Small / Big / Boss）+ 每剩一次出牌 0.02，× (1 + 0.2·(ante−1))，上限 2.5 |
+| Boss 過關額外 | +0.0 … +0.15 | 困難 Boss（Wall、Needle、Violet 等）的難度獎勵 |
+| 帶錢過 Big Blind | +0.04 / +0.08 | 進入 Boss 前有 $6+ / $10+ |
+| 出牌 | ≈ −0.05 … +0.50 | 對 Blind 的進度、牌型獎勵、效率、Joker 貢獻（≤ 0.08）、分數效率（≤ 0.06）、build 匹配；總和上限 0.5 |
+| 棄牌 | −0.05 / −0.02，另有 shaping | 空棄牌 −0.05；連續前兩次棄牌另有手牌改善與潛力變化 shaping；連續第三次起每多一次 −0.02 |
+| 買 Joker | ≈ −0.04 … +0.80 | 依遊戲階段加權，前幾張 Joker 較高；購買失敗 −0.05 |
+| 賣 Joker | −0.50 … −0.02 | Joker 少時重罰 |
+| 跳過 Blind | −0.25 … +0.30 | Tag 價值對比機會成本（商店品質、Joker 數、金錢） |
+| Reroll | −0.15 … +0.05 | 依商店品質；同一次商店中第二次之後的 Reroll 懲罰遞增 |
+| 使用消耗品 | +0.09 … +0.22 | |
+| 買 Voucher / 卡包 | Voucher +0.02 … +0.19、卡包 +0.05 | 購買失敗 −0.05 / −0.03 |
+| 結算（Cash out） | 金錢 0 … +0.175、Joker 持有 −0.08 … +0.08、協同 0 … +0.08 | |
+| Joker 不足就離開商店 | −0.27 … 0 | 每次商店只結算一次 |
+| 無效 PLAY/DISCARD、重複 SELECT | −0.03 | 防 reward hacking |
+
+備註：
+- Shaping 相對終端獎勵並不小：一整局的 Blind 過關與 Ante 獎勵加起來遠超過勝利的 +5.0。
+- 商店品質（Skip 與 Reroll 會用到）在 Rust 端計算（`calculate_shop_quality`）：稀有度 40%、協同 30%、性價比 20%、特殊 Joker 10%。
+- Joker 貢獻權重：xMult 0.5、mult 0.3、chips 0.2。
+
+### 獎勵設定（`configs/reward/`）
+
+| 檔案 | 內容 |
+|------|------|
+| `default.json` | 目前的獎勵：勝利 +5.0、失敗 −2.0 + 1.5 × ante/8、所有通道 1.0（與不給設定完全相同） |
+| `e4_cap2.json` | 歷史實驗 E4：勝利獎勵限制為 +2.0，shaping 不變 |
+| `minimal.json` | 勝利 +2.0；只保留終端、Blind 過關與 Ante 進度獎勵，其他通道全關 |
+
+欄位：`win_reward`、`lose_base`、`lose_progress`，以及 `scale` 底下的 `blind_clear`、`play`、`discard`、`shop`、`skip_blind`、`consumable`、`cash_out`、`ante_progress`、`joker_shortage`、`idle_penalty`、`boss_tiebreak`。未知欄位會直接報錯。`fast_ppo` 用 `--reward-config` 指定；gRPC/SB3 路徑讀 `JOKER_REWARD_CONFIG` 環境變數指向的檔案。
+
+## 訓練腳本
+
+### `fast_ppo.py`
+
+完整選項見 `python -m joker_env.fast_ppo --help`。主要選項：
+
+| 選項 | 預設 | 說明 |
+|------|------|------|
+| `--backend` | `auto` | `pyo3`（同行程引擎 + Rust 獎勵）、`pyo3-pyreward`（同行程引擎 + Python 獎勵）、`grpc`；`auto` 在有安裝 `joker_core` 時選 `pyo3` |
+| `--n-envs` / `--n-steps` | 128 / 256 | 建議 1024 / 16（每輪 16k 樣本） |
+| `--batch-size` / `--n-epochs` | 4096 / 3 | 建議 2048 / 3 |
+| `--net-arch` | 512 512 256 | MLP 隱藏層 |
+| `--gamma` / `--gae-lambda` | 0.99 / 0.95 | |
+| `--ent-coef` → `--ent-final` | 0.06 → 0.025 | entropy 排程（resume 時正確接續） |
+| `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
+| `--cuda-graph`、`--amp`、`--compile-update`、`--compile-policy`、`--double-buffer`、`--compact-obs`、`--zero-copy` | 關 | 上方速度表用到的加速選項（緊湊觀測與 zero-copy 需要 `pyo3`） |
+| `--epoch-graph`、`--dynamic-loss-scale` | 關 | 選用：整個 epoch（含 optimizer step）錄成一個 CUDA Graph（需 `--cuda-graph`）；FP16 的 GradScaler 式動態 loss scale |
+| `--timing` | 關 | 每輪耗時細項 |
+| `--reward-config` | 無 | 獎勵設定 JSON |
+| `--eval CKPT` | — | 評估模式（`--episodes`，預設 300） |
+
+### `train.sh`（gRPC + SB3）
 
 ```bash
-# 120 個批次環境，1000 萬步（高效能模式）
-./train.sh 120 --timesteps 10000000 --batch-env --batch-size 512 --n-steps 512
-
-# 4 個並行環境，100 萬步（輕量模式）
-./train.sh 4 --timesteps 1000000 --checkpoint python-env/models/v1
-
-# 關閉 TensorBoard
-./train.sh 4 --timesteps 1000000 --no-tensorboard
+./train.sh 4 --timesteps 1000000              # 4 個環境
+./train.sh 120 --timesteps 10000000           # 120 個環境
+./train.sh 4 --timesteps 1000000 --checkpoint 10   # 存 10 個 checkpoint（預設 5 個）
+./train.sh 4 --timesteps 1000000 --no-tensorboard --no-checkpoint
 ```
 
-腳本自動處理：
-1. 啟動 Rust 引擎
-2. 等待 gRPC 服務就緒
-3. 建立時間戳 log 目錄（`python-env/logs/run_YYYYMMDD_HHMMSS`）
-4. 啟動 TensorBoard（http://localhost:6006）
-5. 啟動並行 Python 訓練
-6. Ctrl+C 時優雅關閉所有進程
+第一個參數是環境數。腳本會在 port 50051 啟動一個 Rust 引擎（所有環境透過 gRPC session 共用）、在 http://localhost:6006 啟動 TensorBoard，然後執行**一個** `train_sb3` 行程，參數為 `--batch-env --net-arch 512 512 256 --batch-size 512 --n-steps 512 --n-epochs 3`；其他參數會原樣傳入並覆蓋這些值。`--checkpoint N` 設定的是 checkpoint 的*個數*（預設 5，平均分佈並對齊 rollout），不是路徑。記錄與 checkpoint 存在 `python-env/logs/run_YYYYMMDD_HHMMSS/`（`model*`）。Ctrl+C 會停止所有行程。`--profile-every`、`--py-profile-every`、`--grpc-profile-every` 可開啟效能分析。
 
-## 手動訓練
-
-### 啟動 Rust 伺服器
+### `train_sb3.py`（手動）
 
 ```bash
-cd rust-engine && cargo run --release
+cd rust-engine && cargo run --release     # gRPC 伺服器，127.0.0.1:50051
+PYTHONPATH=python-env/src python -m joker_env.train_sb3 --n-envs 8 --batch-env \
+  --timesteps 100000 --checkpoint python-env/models/ppo --tensorboard-log python-env/logs/ppo
 ```
-
-gRPC 服務監聽 `127.0.0.1:50051`。
-
-### 使用 MaskablePPO 訓練（推薦）
-
-```bash
-PYTHONPATH=python-env/src python -m joker_env.train_sb3 \
-  --timesteps 100000 \
-  --checkpoint python-env/models/ppo \
-  --tensorboard-log python-env/logs/ppo
-```
-
-常用參數（v10.1）：
 
 | 參數 | 預設值 | 說明 |
 |------|--------|------|
 | `--timesteps` | 50000 | 總訓練步數 |
-| `--checkpoint` | - | 模型儲存路徑 |
-| `--save-interval` | 25000 | 檢查點間隔 |
+| `--checkpoint` | — | 模型儲存路徑 |
+| `--resume` | — | 從 checkpoint 接續 |
+| `--save-interval` | 25000 | Checkpoint 間隔 |
 | `--n-envs` | 1 | 並行環境數 |
-| `--n-steps` | 512 | 每環境 rollout 長度 |
+| `--batch-env` | 關 | 使用 `JokerBatchVecEnv`（每步一次批次 gRPC 呼叫） |
+| `--n-steps` | 512 | 每個環境的 rollout 長度 |
 | `--batch-size` | 256 | Minibatch 大小 |
 | `--learning-rate` | 3e-4 | 學習率 |
-| `--ent-coef` | 0.06 | Entropy 係數 |
+| `--ent-coef` | 0.06 | 熵係數 |
 | `--gamma` | 0.95 | 折扣因子 |
 | `--gae-lambda` | 0.92 | GAE lambda |
-| `--n-epochs` | 3 | 每 rollout PPO 更新次數 |
-| `--clip-range-vf` | 0.2 | Value function 裁剪範圍 |
-| `--target-kl` | 0.02 | 提前停止 KL 閾值 |
+| `--n-epochs` | 3 | 每次 rollout 的 PPO epoch 數 |
+| `--clip-range-vf` | 0.2 | 價值函數裁剪範圍 |
+| `--target-kl` | 0.02 | KL 提前停止閾值 |
 | `--net-arch` | 128 128 | MLP 隱藏層 |
-| `--batch-env` | 關閉 | 使用 JokerBatchVecEnv 高效能模式 |
+| `--seed` | — | 隨機種子 |
 
-完整參數列表：`python -m joker_env.train_sb3 --help`
-
-## 獎勵系統（v10.0）
-
-獎勵計算在 Python 端（`python-env/src/joker_env/reward.py`）：
-
-| 事件 | 範圍 | 說明 |
-|------|------|------|
-| 遊戲勝利 | +5.0 | 終端目標，最高獎勵 |
-| 遊戲失敗 | -2.0 ~ -0.5 | 依進度調整懲罰 |
-| Ante 進度 | +0.48 ~ +2.27 | 漸進式增長（0.15×a^1.5） |
-| 過關 | +0.25 ~ +0.75 | Ante 調整加成 |
-| Boss 過關 | +0.0 ~ +0.15 | 依 Boss 難度加成（v7.0） |
-| 出牌 | +0.02 ~ +0.17 | 基礎獎勵 + 正規化分數獎勵 |
-| 棄牌 | -0.05 ~ -0.02 | 加重成本，防止棄牌循環 |
-| 購買 Joker | -0.3 ~ +0.3 | 階段權重 + 經濟懲罰 |
-| 跳過 Blind | -0.2 ~ +0.25 | 狀態感知 + 動態機會成本（v10.0） |
-| 重整商店 | 動態 | 商店品質感知的 Reroll 預算（v10.0） |
-| Joker 協同 | +0.0 ~ +0.12 | 協同群組 + Build 對齊（v7.0） |
-| 分數效率 | +0.0 ~ +0.06 | 超額分數獎勵（v6.9） |
-
-核心特性：
-- **終端獎勵主導**：勝利獎勵（5.0）壓過所有中間獎勵累積
-- **Reward Hacking 防護**：空棄牌（-0.05）、購買失敗（-0.05）、no-op（-0.03）
-- **商店品質評分**：稀有度（40%）、協同（30%）、成本效益（20%）、特殊加成（10%）
-- **Reroll 預算追蹤**：前 2 次正常，第 3 次起遞減獎勵
-- **Joker 貢獻追蹤**：xMult 權重最高（0.5）、chips 最低（0.2）
-
-## FPS 優化歷程
-
-| 階段 | FPS | 加速比 | 技術 |
-|------|-----|--------|------|
-| 初始 | 665 | 1.0x | 基礎 gRPC |
-| Proto 零拷貝 | — | — | raw_data 零拷貝反序列化 |
-| 向量化觀測 | — | — | 批次觀測分割 |
-| torch.compile | — | — | JIT 編譯策略網路 |
-| f64→f32 修復 | — | — | Action mask dtype 修正 |
-| **最終** | **18,184** | **27.3x** | 所有優化結合 |
+完整列表：`python -m joker_env.train_sb3 --help`。每次存 checkpoint 也會記錄到 `python-env/experiments/checkpoints.jsonl`；`python scripts/checkpoint_report.py --tail 10` 可列出摘要。
 
 ## 專案結構
 
 ```
 joker-guide/
-├── rust-engine/src/
-│   ├── main.rs              # gRPC 服務入口
-│   ├── game/                # 遊戲核心邏輯
-│   │   ├── joker_def.rs     # 聲明式 Joker 效果（164 個）
-│   │   ├── joker.rs         # Joker 實現
-│   │   ├── scoring.rs       # 計分引擎
-│   │   ├── blinds.rs        # Blind/Boss/Ante
-│   │   ├── cards.rs         # Card/Enhancement/Seal/Edition
-│   │   └── ...              # 其他遊戲系統
-│   └── service/             # gRPC 服務層
-│       ├── state.rs         # 遊戲狀態管理
-│       ├── observation.rs   # 觀測向量構建
-│       └── action_mask.rs   # 合法動作生成
-├── python-env/src/joker_env/
-│   ├── env.py               # Gymnasium 環境包裝
-│   ├── reward.py            # 獎勵計算（v10.0）
-│   ├── callbacks.py         # 訓練 Callbacks
-│   ├── train_sb3.py         # MaskablePPO 訓練
-│   ├── batch_vec_env.py     # 高效能向量化環境
-│   └── train.py             # 基礎 REINFORCE 訓練
-├── proto/
-│   └── joker_guide.proto    # gRPC 協議定義
-├── data/                    # 遊戲資料（JSON 參考檔）
-├── experiments/             # 實驗記錄與研究筆記
-└── train.sh                 # 並發訓練腳本
+├── rust-engine/
+│   ├── src/
+│   │   ├── main.rs              # gRPC 伺服器（joker_env 執行檔）
+│   │   ├── reward.rs            # reward.py 的 Rust 版（joker_core 使用）
+│   │   ├── game/                # 規則：卡牌、計分、Joker（joker_def.rs）、Blind、商店、卡包等
+│   │   └── service/             # 狀態、step、觀測（完整 + 緊湊）、action mask、info、
+│   │                            #   不變式 / 回歸 / 整合測試
+│   ├── py/                      # joker_core：PyO3 擴充模組（同行程批次引擎）
+│   └── examples/                # step_profile、hand_bench、rng_cost 微基準
+├── python-env/
+│   ├── src/joker_env/
+│   │   ├── fast_ppo.py          # 高速 PPO 訓練器（PyO3 / gRPC 後端、CUDA Graph、FP16）
+│   │   ├── reward.py            # 獎勵（v10.1）+ RewardConfig
+│   │   ├── env.py               # Gymnasium 包裝（gRPC）
+│   │   ├── batch_vec_env.py     # 給 SB3 用的批次 gRPC VecEnv
+│   │   ├── client.py            # gRPC 客戶端
+│   │   ├── train_sb3.py         # SB3 MaskablePPO 訓練
+│   │   ├── callbacks.py         # SB3 callbacks（指標、entropy 排程）
+│   │   ├── train.py             # 基本 REINFORCE 基準
+│   │   └── proto/               # 生成的 gRPC 程式碼
+│   └── tests/                   # 獎勵、Rust 獎勵對拍、回歸性質、狀態機、fast_ppo 對拍等
+├── configs/reward/              # Rust 與 Python 共用的獎勵設定
+├── proto/joker_guide.proto      # gRPC 協定
+├── scripts/                     # 安裝、proto 生成、eval_compare、evaluate、基準測試、對拍檢查、效能分析
+├── notebooks/                   # Colab notebook（+ 生成腳本）
+├── docs/STATE_MACHINE_AUDIT.md  # 狀態機審查（HSM-*）
+├── data/                        # 遊戲參考資料（JSON）
+└── train.sh                     # gRPC + SB3 訓練啟動腳本
 ```
 
 ## 測試
 
 ```bash
-# Rust 測試（240 個：單元、不變式 I1-I20、性質測試 B1-B12、緊湊觀測、牌型判定 oracle）
+# Rust 測試（240 個：單元測試、不變式 I1-I20、性質測試 B1-B12、緊湊觀測、牌型判定 oracle）
 cd rust-engine && cargo test --release --lib
-# 6,000 局不變式搜尋（有反例會印出）
+# 6,000 局不變式搜尋（若有反例會印出）
 HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocapture
-# Kani 形式證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
+# Kani 證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
 cargo kani --lib
 
-# Python 測試（160 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試）
+# Python 測試（172 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試）
+# 需要已安裝 joker_core；其中 4 個 gRPC<->PyO3 對拍測試另需伺服器執行檔（cargo build --release）
 cd python-env && PYTHONPATH=src pytest tests/
 ```
 
-### 測試覆蓋
+只能在 GPU 上跑的檢查放在 `scripts/`：`gpu_graph_parity.py`（CUDA Graph vs eager）、`epoch_graph_compiled_parity.py`，以及基準測試 `env_throughput.py`、`gpu_microbench.py`、`update_profile.py`。
 
-| 模組 | 內容 |
-|------|------|
-| `game/joker.rs` | Joker 效果計算、狀態累積 |
-| `game/scoring.rs` | 計分引擎、牌型識別 |
-| `service/action_mask.rs` | 狀態門控、合法動作生成 |
-| `reward.py` | 70 個獎勵函數單元測試 |
+## 歷史結果
 
-## 實驗追蹤
+以下數字來自**狀態機審查與規則修正之前**的本機實驗，當時的引擎與評估方式都不同。產生這些數字的 `experiments/` 記錄不在此 repo 中，也無法與目前的結果比較。
 
-- **TensorBoard**：`train.sh` 自動啟動，訪問 http://localhost:6006
-- **Log 目錄**：`python-env/logs/run_YYYYMMDD_HHMMSS/`（時間戳命名）
-- **檢查點**：儲存至 `python-env/experiments/checkpoints.jsonl`
-- **報告腳本**：`python scripts/checkpoint_report.py --tail 10`
-- **實驗記錄**：`experiments/autoresearch_log.md`、`experiments/daily_log_*.md`
+| 實驗 | 修改內容 | avg_ante |
+|------|---------|----------|
+| E1 | 基線（reward v5.0） | 3.57 |
+| E2 | 凍結主觀獎勵 | 4.72 |
+| E3 | 修復 sell_joker 不對稱性 | 5.55 |
+| E4 | 限制 game_end_reward 為 ±2.0 | 8.42 |
 
-## Proto 重新生成
+E4 的設定現在可以用 `configs/reward/e4_cap2.json` 重跑。avg_ante 8.42 超過目前引擎可能的上限（打贏 Ante 8 的 Boss 遊戲就結束），所以那個指標和現在的 `mean_ante` 量的不是同一件事。E4 背後的想法——過大的終端獎勵（±5.0）被 VecNormalize 壓縮後會蓋過中間信號——還沒有在目前的引擎上重新驗證。
 
-修改 `proto/joker_guide.proto` 後：
+更早之前，SB3 + gRPC 路徑的吞吐量優化（protobuf raw_data zero-copy、向量化觀測切分、`torch.compile`、action mask f64→f32）在本機上把 FPS 從 665 提升到 18,184。這個數字不能直接和速度表中 1,756 SPS 的 SB3 基準比較，後者是在 Colab T4 上用 512-512-256 網路與 `n_epochs=3` 量測的。
+
+## 重新生成 Proto
+
+修改 `proto/joker_guide.proto` 後（Rust 與 Python 兩端要一起更新）：
 
 ```bash
 ./scripts/gen_proto.sh
 ```
 
-## 系統需求
+## 需求
 
-- Rust 1.70+
+- Rust：近期的 stable 版本（光 `Cargo.toml` 就需要 1.74+）；gRPC 建置需要 `protoc`
 - Python 3.10+
-- 依賴套件：`gymnasium`、`torch`、`stable-baselines3`、`sb3-contrib`、`grpcio`
+- Python 套件：`torch`、`gymnasium`、`numpy`、`stable-baselines3`、`sb3-contrib`、`grpcio`、`grpcio-tools`、`protobuf`、`tensorboard`（見 `python-env/pyproject.toml`）
+- 高速路徑：編譯 `joker_core` 需要 `maturin`；`--cuda-graph` / `--amp` 需要 CUDA GPU
