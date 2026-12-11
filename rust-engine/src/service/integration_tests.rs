@@ -348,7 +348,6 @@ mod tests {
         use crate::service::{execute_step_logic, purge_destroyed_jokers};
 
         let mut state = EnvState::new(15);
-        let mut state = EnvState::new(15);
         state.jokers.push(JokerSlot::new(JokerId::Joker));
         state.jokers.push(JokerSlot::new(JokerId::GreedyJoker));
         state.jokers[1].enabled = false;

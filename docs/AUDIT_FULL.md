@@ -28,7 +28,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**271 items listed.** OK: 102, WRONG: 138, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **154 fixed**, **11 still open**.
+**271 items listed.** OK: 102, WRONG: 138, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **157 fixed**, **8 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -100,7 +100,7 @@ Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
 | B | Cash reward Small / Big / Boss | $3 / $4 / $5 | same | game 1.0.1o | OK | b_blind_cash_rewards_and_red_stake_rule | |
 | B | Cash reward Showdown boss | $5 | $8 | game 1.0.1o | WRONG | b_blind_cash_rewards_and_red_stake_rule | #6 |
 | B | Endless scaling (ante 9+) | previous ×1.5 per ante | ante-8 value × (1.6 + (0.75k)^(1+0.2k))^k, k = ante−8, floored, then cut to 2 significant digits | game 1.0.1o (matches the wiki table) | WRONG | b_endless_scaling_matches_wiki_table | #6 |
-| B | Endless ceiling (naneinf at ante 39) | scores are i64 | chip target overflows the double range at ante 39 | game 1.0.1o | MISSING | b_endless_scaling_matches_wiki_table | |
+| B | Endless ceiling (naneinf at ante 39) | scores are i64 | chip target overflows the double range at ante 39 | game 1.0.1o | MISSING | b_endless_scaling_matches_wiki_table | #16 |
 | B | Boss minimum ante | none (any boss at any ante) | each boss has a minimum ante; 8 bosses possible at ante 1 | game 1.0.1o | MISSING | b_boss_min_antes_and_ante1_pool | #6 |
 | B | No boss repeats until all have appeared | uniform random | only the least-used eligible bosses can be drawn | game 1.0.1o | MISSING | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
 | B | Showdown bosses | ante 8 | antes that are a multiple of 8 | game 1.0.1o | WRONG | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
@@ -108,7 +108,7 @@ Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
 | B | Hieroglyph / Petroglyph | lower the ante needed to win | send you back one ante (−1 hand / −1 discard each round) | game 1.0.1o | WRONG | | |
 | B | Skipping: which tag | | | wiki Tags | UNVERIFIED | | |
 
-Open issues for B: #9 (Hieroglyph / Petroglyph, antes ≤ 0), #10 (f64 scores, endless ceiling).
+Open issues for B: #9 (Hieroglyph / Petroglyph, antes ≤ 0). #10 (f64 scores, endless ceiling) is fixed by #16.
 
 ## L. Boss blinds
 
@@ -151,10 +151,10 @@ All 28 bosses checked against the 1.0.1o blind table and blind behaviour. Effect
 | L | Disabling when the score is already met | — | the blind is won at once | game 1.0.1o | MISSING | l_disabling_a_boss_clears_the_blind_when_the_score_is_already_met | #14 |
 | L | Debuffed Luchador | — | no boss disable | game 1.0.1o | OK | l_debuffed_luchador_does_not_disable_the_boss |  |
 | L | Observation: per-card debuff and forced flags | — | the game shows both | game 1.0.1o | MISSING |  |  |
-| L | Pareidolia with The Plant / The Mark | — | every card is a face card | game 1.0.1o | MISSING |  |  |
-| L | Oops! All 6s and boss odds | — | doubles The Wheel's odds (done); rest of the card is area F | game 1.0.1o | MISSING |  |  |
+| L | Pareidolia with The Plant / The Mark | — | every card is a face card | game 1.0.1o | MISSING | l_pareidolia_makes_the_plant_debuff_every_card | #16 |
+| L | Oops! All 6s and boss odds | — | doubles The Wheel's odds (done); rest of the card is area F | game 1.0.1o | MISSING | l_oops_all_sixes_doubles_joker_odds | #16 |
 
-Open issues for L: #11 (observation flags), #12 (Pareidolia), #13 (Oops! All 6s).
+Open issues for L: #11 (observation flags). #12 (Pareidolia) and #13 (Oops! All 6s) are fixed by #16.
 
 ## C. Cards
 
@@ -367,7 +367,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Chicot | different (see real behaviour) | disables every boss | game 1.0.1o | WRONG | l_water_needle_wall_violet_and_disabling | #16 |
 | F | Perkeo | now copies a held consumable on leaving the shop, but the copy takes a slot: the engine has no Negative consumables (area G) | copy of a held consumable on leaving the shop (Negative in the game) | game 1.0.1o | WRONG | f_round_end_and_shop_events | |
 
-Open issues for C–F: see the list below the summary.
+Open issues for C–F: #17 (Blue Seal / Gold card retriggers at round end), #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer stays UNVERIFIED until area H.
 
 ## G–K, M–O
 

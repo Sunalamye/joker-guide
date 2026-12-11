@@ -504,3 +504,34 @@ fn copy_jokers_stop_at_a_debuffed_neighbour() {
     // Blueprint 看緊鄰的（被 debuff 的）Joker → 沒有效果，不會跳去複製 Stuntman
     assert_eq!(with_bp.chip_bonus, without_bp.chip_bonus);
 }
+
+#[test]
+fn l_pareidolia_makes_the_plant_debuff_every_card() {
+    // 沒有 Pareidolia：一對 2 照常計分
+    let mut s = boss_state(30, BossBlind::ThePlant, &[]);
+    set_hand(&mut s, cards(&[(2, 0), (2, 1), (5, 2), (6, 3), (8, 0), (9, 1)]));
+    assert!(s.hand.iter().all(|c| !c.debuffed));
+    play(&mut s, 0b11);
+    assert_eq!(s.score, ((10 + 2 + 2) * 2) as f64);
+    // 有 Pareidolia：每張都是人頭牌，全部被 The Plant 削弱
+    let mut s = boss_state(30, BossBlind::ThePlant, &[JokerId::Pareidolia]);
+    set_hand(&mut s, cards(&[(2, 0), (2, 1), (5, 2), (6, 3), (8, 0), (9, 1)]));
+    assert!(s.hand.iter().all(|c| c.debuffed));
+    play(&mut s, 0b11);
+    assert_eq!(s.score, (10 * 2) as f64);
+}
+
+#[test]
+fn l_oops_all_sixes_doubles_joker_odds() {
+    // Bloodstone：1/2 機率 ×1.5；骰 0.6 時只有 Oops! All 6s（2/2）會觸發
+    let run = |jokers: &[JokerId]| {
+        let mut s = boss_state(31, BossBlind::TheHook, jokers);
+        s.fixed_roll = Some(0.6);
+        set_hand(&mut s, cards(&[(2, 2), (2, 2), (5, 0), (6, 3), (8, 0), (9, 1)]));
+        s.boss_blind = None; // 不讓 The Hook 棄牌
+        play(&mut s, 0b11);
+        s.score
+    };
+    assert_eq!(run(&[JokerId::Bloodstone]), ((10 + 2 + 2) * 2) as f64);
+    assert_eq!(run(&[JokerId::Bloodstone, JokerId::OopsAll6s]), (14.0 * 2.0 * 1.5 * 1.5));
+}
