@@ -480,6 +480,7 @@ fn o_reset_info_reports_the_starting_state() {
     assert_eq!((i.joker_slot_limit, i.last_action_type, i.boss_blind_id, i.tag_id), (5, -1, -1, -1));
     assert_eq!(i.blind_target as f64, s.required_score());
     assert_eq!(i.shop_item_bought, 0);
+    assert_eq!((i.consumable_id, i.joker_sold_id, i.hand_type), (-1, -1, -1));
 }
 
 #[test]

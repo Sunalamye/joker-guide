@@ -327,9 +327,7 @@ pub fn end_of_round(st: &mut EnvState, boss: bool) {
     let prob = st.probability_normal();
     let gift = st.jokers.iter().filter(|j| j.is_active() && j.id == JokerId::GiftCard).count() as i64;
     // Gift Card：消耗品的售價也 +1
-    if gift > 0 {
-        st.consumables.add_extra_value_all(gift);
-    }
+    st.consumables.add_extra_value_all(gift);
     let mut j = 0;
     while j < st.jokers.len() {
         let mut destroy = false;

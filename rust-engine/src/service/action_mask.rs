@@ -99,7 +99,8 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     }
 
     let in_pack = state.open_pack.is_some();
-    let in_blind = !in_pack && state.stage == Stage::Blind;
+    // 卡包只在商店與選 Blind 的畫面打開，Blind 裡不會有卡包
+    let in_blind = state.stage == Stage::Blind;
     let in_pre_blind = !in_pack && state.stage == Stage::PreBlind;
     let in_post_blind = !in_pack && state.stage == Stage::PostBlind;
     let in_shop = !in_pack && state.stage == Stage::Shop;
@@ -124,7 +125,8 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
         state.can_afford(item.cost) && super::step::shop_item_has_room(state, item)
     };
     let sellable = |i: usize| alive && i < state.jokers.len() && state.jokers[i].enabled && !state.jokers[i].is_eternal;
-    let in_hand_now = in_blind || (in_pack && !state.hand.is_empty());
+    // 有手牌（Blind 中，或 Arcana / Spectral 卡包發的手牌）時，要手牌的消耗品才可能能用
+    let in_hand_now = !state.hand.is_empty();
     let usable = |i: usize| {
         alive
             && state

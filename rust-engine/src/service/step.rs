@@ -174,9 +174,7 @@ pub fn execute_step_logic(
         let before = shop_price_fingerprint(state);
         execute_pack_logic(state, action_type, action_id, &mut result);
         // 商店裡開的卡包：拿到 / 毀掉 Astronomer 之類會改變商店價格
-        if state.stage == Stage::Shop && shop_price_fingerprint(state) != before {
-            state.reprice_all();
-        }
+        reprice_if_changed(state, &before);
     } else {
         execute_stage_logic(state, action_type, action_id, &mut result);
     }
@@ -1322,15 +1320,21 @@ fn execute_shop_logic(
 ) {
     let before = shop_price_fingerprint(state);
     execute_shop_action(state, action_type, action_id, result);
-    // 遊戲 set_cost 隨時反映持有的牌（Astronomer 從 Judgement、卡包得到或被 Hex 摧毀也一樣）。
-    // 只在動作真的改了東西時重新定價（不合法的動作必須什麼都不變）
-    if state.stage == Stage::Shop && shop_price_fingerprint(state) != before {
+    reprice_if_changed(state, &before);
+}
+
+/// 遊戲 set_cost 隨時反映持有的牌（Astronomer 從 Judgement、卡包得到或被 Hex 摧毀也一樣）。
+/// 只在商店裡、且動作真的改了東西時重新定價（不合法的動作必須什麼都不變）
+fn reprice_if_changed(state: &mut EnvState, before: &ShopPriceFingerprint) {
+    if state.stage == Stage::Shop && shop_price_fingerprint(state) != *before {
         state.reprice_all();
     }
 }
 
 /// 會影響商店價格的狀態（持有的 Joker、錢、格數…）：變了才重新定價
-fn shop_price_fingerprint(s: &EnvState) -> (i64, Vec<(JokerId, bool)>, usize, usize, usize, i32) {
+type ShopPriceFingerprint = (i64, Vec<(JokerId, bool)>, usize, usize, usize, i32);
+
+fn shop_price_fingerprint(s: &EnvState) -> ShopPriceFingerprint {
     let ids: Vec<(JokerId, bool)> = s.jokers.iter().map(|j| (j.id, j.enabled)).collect();
     (s.money, ids, s.consumables.items().len(), s.shop.items.len(), s.shop_packs.len(), s.rerolls_this_run)
 }
