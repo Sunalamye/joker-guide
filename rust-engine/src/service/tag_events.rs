@@ -14,7 +14,7 @@ use crate::game::{JokerId, Tag, TagId, VoucherId};
 
 /// 遊戲 get_next_tag_key：官方 24 種、符合 min_ante 的 Tag 中均勻抽
 pub fn roll_tag(st: &mut EnvState) -> TagId {
-    let ante = st.ante.to_int();
+    let ante = st.ante_num();
     let pool: Vec<TagId> = TagId::all().iter().copied().filter(|t| t.is_official() && t.min_ante() <= ante).collect();
     *pool.choose(&mut st.rng).unwrap_or(&TagId::EconomyTag)
 }

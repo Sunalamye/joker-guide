@@ -114,7 +114,8 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
 
     let has_sellable_joker = state.jokers.iter().any(|j| j.enabled && !j.is_eternal);
     // 遊戲在 Blind 中也能賣 Joker（Luchador / Verdant Leaf 靠這個停用 Boss）
-    data[8] = if (in_shop || in_blind) && has_sellable_joker {
+    // 遊戲在選 Blind、結算畫面也能賣 Joker、用不需要手牌的消耗品
+    data[8] = if (in_shop || in_blind || in_pre_blind || in_post_blind) && has_sellable_joker {
         1.0
     } else {
         0.0
@@ -124,7 +125,8 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     let mut consumable_slot_mask = [false; CONSUMABLE_SLOT_COUNT];
     for i in 0..CONSUMABLE_SLOT_COUNT {
         if let Some(c) = state.consumables.items.get(i) {
-            consumable_slot_mask[i] = (in_blind || in_shop) && consumable_usable(c, state, in_blind);
+            consumable_slot_mask[i] =
+                (in_blind || in_shop || in_pre_blind || in_post_blind) && consumable_usable(c, state, in_blind);
         }
     }
     let any_usable_consumable = consumable_slot_mask.iter().any(|&u| u);
@@ -166,7 +168,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
 
     // Sell joker slots (5)
     for i in 0..JOKER_SLOTS {
-        let can_sell = (in_shop || in_blind)
+        let can_sell = (in_shop || in_blind || in_pre_blind || in_post_blind)
             && i < state.jokers.len()
             && state.jokers[i].enabled
             && !state.jokers[i].is_eternal;

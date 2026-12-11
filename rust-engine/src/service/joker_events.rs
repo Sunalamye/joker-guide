@@ -654,3 +654,43 @@ mod golden {
         assert!(bad.is_empty());
     }
 }
+
+/// 回合結束時手上的牌（遊戲 end_round 的 get_end_of_round_effect）：Gold 牌 +$3、Blue Seal 給上一手牌型的 Planet（有空位時）。
+/// 有效果的牌會被 Red Seal 與 Mime（含被 Blueprint / Brainstorm 複製）重觸發；被 debuff 的牌沒有效果
+pub fn held_cards_end_of_round(st: &mut EnvState) {
+    let mimes = (0..st.jokers.len())
+        .filter(|&j| st.jokers[j].is_active())
+        .filter(|&j| {
+            let t = match st.jokers[j].id {
+                JokerId::Blueprint | JokerId::Brainstorm => copy_target(st, j),
+                _ => Some(j),
+            };
+            t.map(|t| st.jokers[t].id == JokerId::Mime).unwrap_or(false)
+        })
+        .count();
+    let last = st.played_hand_types.last().copied();
+    for i in 0..st.hand.len() {
+        let c = st.hand[i];
+        if c.debuffed {
+            continue;
+        }
+        let gold = c.enhancement == Enhancement::Gold;
+        let blue = c.seal == Seal::Blue;
+        // 第一次：有沒有效果決定要不要重觸發
+        let has_effect = gold || (blue && !st.consumables.is_full());
+        if !has_effect {
+            continue;
+        }
+        let reps = 1 + usize::from(c.seal == Seal::Red) + mimes;
+        for _ in 0..reps {
+            if gold {
+                st.money += 3;
+            }
+            if blue && !st.consumables.is_full() {
+                if let Some(p) = last.and_then(PlanetId::from_hand_type_index) {
+                    st.consumables.add(Consumable::Planet(p));
+                }
+            }
+        }
+    }
+}

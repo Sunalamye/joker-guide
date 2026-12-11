@@ -27,7 +27,7 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
         chips: state.score as i64,
         mult: 1,
         blind_target,
-        ante: state.ante.to_int(),
+        ante: state.ante_num(),
         stage: match state.stage {
             Stage::PreBlind => 0,
             Stage::Blind => 1,
@@ -81,7 +81,7 @@ pub fn reset_env_info(state: &EnvState) -> EnvInfo {
         chips: state.score as i64,
         mult: 1,
         blind_target: state.required_score() as i64,
-        ante: state.ante.to_int(),
+        ante: state.ante_num(),
         stage: 0,
         blind_type: -1,
         plays_left: state.plays_left,
