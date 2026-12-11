@@ -95,29 +95,7 @@ pub fn evaluate_best_hand_type(state: &EnvState) -> i32 {
         return -1;
     }
     let rules = JokerRules::from_jokers(&state.jokers);
-    if state.hand.len() <= 5 {
-        return score_hand_with_rules(&state.hand, &rules).id.to_index() as i32;
-    }
-    let n = state.hand.len().min(HAND_SIZE);
-    let mut best_idx = 0usize;
-    let mut buf = Vec::with_capacity(5);
-    for mask in 1u32..(1u32 << n) {
-        let ones = mask.count_ones();
-        if ones > MAX_SELECTED as u32 {
-            continue;
-        }
-        buf.clear();
-        for i in 0..n {
-            if ((mask >> i) & 1) == 1 {
-                buf.push(state.hand[i]);
-            }
-        }
-        let idx = score_hand_with_rules(&buf, &rules).id.to_index();
-        if idx > best_idx {
-            best_idx = idx;
-        }
-    }
-    best_idx as i32
+    crate::game::scoring::best_hand_type(&state.hand, &rules).to_index() as i32
 }
 
 /// 清除所有已自毀或被摧毀（`enabled == false`）的小丑，防止殭屍槽位佔位與屍體賣錢

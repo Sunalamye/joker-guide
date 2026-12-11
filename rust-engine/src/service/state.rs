@@ -396,23 +396,8 @@ impl EnvState {
                 return crate::game::score_hand_with_rules(&selected, &rules).id.to_index() as i32;
             }
         }
-        // 未選牌時評估當前手牌最佳至多 5 張組合
-        let n = self.hand.len();
-        if n <= 5 {
-            return crate::game::score_hand_with_rules(&self.hand, &rules).id.to_index() as i32;
-        }
-        let mut best_idx = 0usize;
-        for mask in 1u32..(1u32 << n) {
-            let cnt = mask.count_ones();
-            if cnt == 5 {
-                let sub = super::scoring::build_selected_hand(&self.hand, mask);
-                let idx = crate::game::score_hand_with_rules(&sub, &rules).id.to_index();
-                if idx > best_idx {
-                    best_idx = idx;
-                }
-            }
-        }
-        best_idx as i32
+        // 未選牌時評估當前手牌最佳至多 5 張組合（與 SELECT/DISCARD 回報同一個函數）
+        crate::game::scoring::best_hand_type(&self.hand, &rules).to_index() as i32
     }
 
     pub fn clear_step_latches(&mut self) {
