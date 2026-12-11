@@ -109,21 +109,24 @@ pub fn reset_round_targets(st: &mut EnvState) {
 }
 
 /// 設定 Blind 時（遊戲 setting_blind）。回傳 Chicot 是否停用這個 Boss
+///
+/// 遊戲在這個迴圈裡只「標記」要被摧毀的 Joker（之後的事件才移除），新 Joker 也是事件裡才加入：
+/// 被標記的 Joker 不再觸發，新加入的 Joker 不參加這次的事件；Riff-raff 的空位算進待處理的增減。
 pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> bool {
     let mut chicot = false;
-    let mut j = 0;
-    while j < st.jokers.len() {
-        if !st.jokers[j].is_active() {
-            j += 1;
+    let n0 = st.jokers.len();
+    let mut sliced = vec![false; n0];
+    let mut buffer: i64 = 0;
+    let mut new_jokers = 0usize;
+    let limit = st.effective_joker_slot_limit() as i64;
+    for j in 0..n0 {
+        if !st.jokers[j].is_active() || sliced[j] {
             continue;
         }
         let (t, bp) = match st.jokers[j].id {
             JokerId::Blueprint | JokerId::Brainstorm => match copy_target(st, j) {
                 Some(t) => (t, true),
-                None => {
-                    j += 1;
-                    continue;
-                }
+                None => continue,
             },
             _ => (j, false),
         };
@@ -131,32 +134,27 @@ pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> bool {
             JokerId::Chicot if !bp && is_boss => chicot = true,
             JokerId::Madness if !bp && !is_boss => {
                 st.jokers[t].ab.x_mult += 0.5;
-                let victims: Vec<usize> =
-                    (0..st.jokers.len()).filter(|&k| k != t && !st.jokers[k].is_eternal && st.jokers[k].enabled).collect();
+                let victims: Vec<usize> = (0..n0)
+                    .filter(|&k| k != t && !st.jokers[k].is_eternal && st.jokers[k].enabled && !sliced[k])
+                    .collect();
                 if let Some(&v) = victims.choose(&mut st.rng) {
-                    st.jokers.remove(v);
-                    if v < j {
-                        j -= 1;
-                    }
-                    j += 1;
-                    continue;
+                    sliced[v] = true;
                 }
             }
             JokerId::RiffRaff => {
-                let room = st.effective_joker_slot_limit().saturating_sub(st.jokers.len()).min(2);
-                for _ in 0..room {
-                    let commons: Vec<JokerId> =
-                        JokerId::all_shop_eligible().into_iter().filter(|x| x.rarity() == 1).collect();
-                    if let Some(&c) = commons.choose(&mut st.rng) {
-                        st.add_joker(JokerSlot::new(c));
-                    }
+                let used = n0 as i64 + buffer;
+                if used < limit {
+                    let create = (limit - used).min(2);
+                    buffer += create;
+                    new_jokers += create as usize;
                 }
             }
             JokerId::Cartomancer => add_tarot(st),
             JokerId::Ceremonial if !bp => {
-                if t + 1 < st.jokers.len() && !st.jokers[t + 1].is_eternal {
-                    let victim = st.jokers.remove(t + 1);
-                    st.jokers[t].ab.mult += 2.0 * victim.sell_value as f64;
+                if t + 1 < n0 && !st.jokers[t + 1].is_eternal && !sliced[t + 1] {
+                    sliced[t + 1] = true;
+                    buffer -= 1;
+                    st.jokers[t].ab.mult += 2.0 * st.jokers[t + 1].sell_value as f64;
                 }
             }
             JokerId::MarbleJoker => {
@@ -167,7 +165,23 @@ pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> bool {
             }
             _ => {}
         }
-        j += 1;
+    }
+    // 事件：移除被標記的 Joker，再加入 Riff-raff 的普通 Joker
+    for k in (0..n0).rev() {
+        if sliced[k] {
+            st.jokers.remove(k);
+        }
+    }
+    for _ in 0..new_jokers {
+        // 遊戲的 Joker 池：已持有的不再出現（Showman 例外），每張產生後重算
+        let excluded = st.joker_exclusions(&[]);
+        let commons: Vec<JokerId> = JokerId::all_shop_eligible()
+            .into_iter()
+            .filter(|x| x.rarity() == 1 && !excluded.contains(x))
+            .collect();
+        if let Some(&c) = commons.choose(&mut st.rng) {
+            st.add_joker(JokerSlot::new(c));
+        }
     }
     chicot
 }

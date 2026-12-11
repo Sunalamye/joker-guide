@@ -147,6 +147,13 @@ def build(n, seed):
             out.append(case(rng, rng.randint(0, 3), boss=rng.choice(BOSSES)))
         else:
             out.append(case(rng, rng.randint(1, 5)))
+    # DNA announces its copy to the other jokers at once (Hologram grows before it scores)
+    for _ in range(4):
+        c = case(rng, rng.randint(0, 2))
+        c["play"] = [card(rng)]
+        c["jokers"] += [joker(rng, "j_dna"), joker(rng, "j_hologram")]
+        rng.shuffle(c["jokers"])
+        out.append(c)
     return out
 
 

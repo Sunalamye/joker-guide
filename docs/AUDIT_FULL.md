@@ -28,7 +28,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**271 items listed.** OK: 102, WRONG: 138, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **157 fixed**, **8 still open**.
+**271 items listed.** OK: 101, WRONG: 139, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **158 fixed**, **8 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -37,7 +37,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | C | 4 | 7 | 1 | 0 | 0 |
 | D | 1 | 6 | 0 | 2 | 0 |
 | E | 2 | 8 | 2 | 0 | 0 |
-| F | 64 | 80 | 3 | 0 | 3 |
+| F | 63 | 81 | 3 | 0 | 3 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
@@ -236,7 +236,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Four Fingers | same effect (scoring order was wrong for every joker, see E) | flushes and straights with 4 cards | game 1.0.1o | OK | d_poker_hands_match_the_game |  |
 | F | Mime | different (see real behaviour) | retrigger held cards that have an effect | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Credit Card | same effect (scoring order was wrong for every joker, see E) | may go to −$20 | game 1.0.1o | OK | f_passive_jokers |  |
-| F | Ceremonial Dagger | different (see real behaviour) | on blind start, destroys the joker to its right and gains 2× its sell value as mult | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Ceremonial Dagger | different (see real behaviour) | on blind start, destroys the joker to its right and gains 2× its sell value as mult | game 1.0.1o | WRONG | f_blind_start_marks_removals_and_adds_new_jokers_afterwards | #16 |
 | F | Banner | same effect (scoring order was wrong for every joker, see E) | +30 chips per remaining discard | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Mystic Summit | same effect (scoring order was wrong for every joker, see E) | +15 mult with 0 discards left | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Marble Joker | same effect (scoring order was wrong for every joker, see E) | adds a Stone card to the deck on blind start | game 1.0.1o | OK | f_round_end_and_shop_events |  |
@@ -266,7 +266,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Blackboard | different (see real behaviour) | ×3 if all held cards are ♠/♣ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Runner | different (see real behaviour) | +15 chips each time a hand contains a Straight (before scoring) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Ice Cream | different (see real behaviour) | +100 chips, −5 after each hand | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
-| F | DNA | different (see real behaviour) | first hand of a round with 1 card: copy it into the hand | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | DNA | different (see real behaviour) | first hand of a round with 1 card: copy it into the hand at once (it counts as held this hand; other jokers hear of the new card) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Splash | same effect (scoring order was wrong for every joker, see E) | every played card scores | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Blue Joker | same effect (scoring order was wrong for every joker, see E) | +2 chips per card left in the deck | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Sixth Sense | same effect (scoring order was wrong for every joker, see E) | first hand, a single 6: destroy it and give a Spectral | game 1.0.1o | OK | e_scoring_matches_the_game |  |
@@ -279,10 +279,10 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Cavendish | different (see real behaviour) | ×3; 1 in 1000 to go extinct; appears only after Gros Michel | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
 | F | Card Sharp | different (see real behaviour) | ×3 if this hand was already played this round | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Red Card | grows only when a pack is skipped; the engine cannot skip a pack (area I) | +3 mult per booster pack skipped | game 1.0.1o | MISSING |  | |
-| F | Madness | different (see real behaviour) | on Small/Big blind start: +×0.5 and destroy another joker | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Madness | different (see real behaviour) | on Small/Big blind start: +×0.5 and destroy another joker | game 1.0.1o | WRONG | f_blind_start_marks_removals_and_adds_new_jokers_afterwards | #16 |
 | F | Square Joker | different (see real behaviour) | +4 chips each time exactly 4 cards are played | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Seance | same effect (scoring order was wrong for every joker, see E) | Spectral if the hand contains a Straight Flush | game 1.0.1o | OK | e_scoring_matches_the_game |  |
-| F | Riff-raff | same effect (scoring order was wrong for every joker, see E) | 2 Common jokers on blind start if room | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Riff-raff | new jokers took part in the same blind start and could repeat owned jokers | 2 Common jokers on blind start if room, added after the event, not already owned | game 1.0.1o | WRONG | f_blind_start_marks_removals_and_adds_new_jokers_afterwards | #16 |
 | F | Vampire | different (see real behaviour) | before scoring: removes enhancements of scoring cards, +×0.1 each | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Shortcut | different (see real behaviour) | straights may skip single ranks | game 1.0.1o | WRONG | test_shortcut_with_two_gaps_fails | #16 |
 | F | Hologram | same effect (scoring order was wrong for every joker, see E) | +×0.25 per card added to the deck | game 1.0.1o | OK | f_round_end_and_shop_events |  |

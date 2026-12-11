@@ -58,6 +58,10 @@ for _, name in ipairs({ "stop_use", "draw_card",
   'set_hand_usage', 'discover_card', 'unlock_card', 'attention_text', 'save_run', 'add_round_eval_row',
   'ease_colour', 'ease_background_colour',
 }) do _G[name] = noop end
+-- the status-text helper is also where the game announces created playing cards (DNA) to the jokers
+card_eval_status_text = function(card, kind, amt, percent, dir, extra)
+  if extra and extra.playing_cards_created then playing_card_joker_effects(extra.playing_cards_created) end
+end
 localize = function(a) if type(a) == 'table' then return a.key or '' end return tostring(a) end
 -- like the game, money changes land in a queued event (jokers in the same hand read dollars + dollar_buffer)
 ease_dollars = function(mod)
@@ -91,7 +95,7 @@ G.FILES = G.FILES or {}
 G.PROFILES = G.PROFILES or { [1] = {} }
 G:init_item_prototypes()
 -- like the game, events run after the code that queued them (so e.g. a joker removed by an event is still
--- there for the rest of the scoring loop, and DNA's copy reaches the hand only after scoring)
+-- there for the rest of the scoring loop)
 G.E_MANAGER = { queue = {}, add_event = function(self, e) self.queue[#self.queue + 1] = e end, clear_queue = noop }
 function flush_events()
   local guard = 0

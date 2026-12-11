@@ -209,3 +209,36 @@ fn f_mr_bones_saves_at_a_quarter() {
     execute_step_logic(&mut s, ACTION_TYPE_PLAY, 0, &[]);
     assert!(matches!(s.stage, Stage::End(_)));
 }
+
+#[test]
+fn f_blind_start_marks_removals_and_adds_new_jokers_afterwards() {
+    // 新產生的 Joker 不參加這次的 setting_blind（Showman 讓 Riff-raff 可能產生 Riff-raff）
+    for seed in 0..200 {
+        let mut s = with(&[JokerId::RiffRaff, JokerId::Ring_Master]);
+        s.rng = rand::SeedableRng::seed_from_u64(seed);
+        setting_blind(&mut s, false);
+        assert_eq!(s.jokers.len(), 4, "seed {seed}");
+    }
+    // 兩張 Riff-raff 共用空位：2 + 2 + 1 = 5
+    let mut s = with(&[JokerId::RiffRaff, JokerId::RiffRaff]);
+    setting_blind(&mut s, false);
+    assert_eq!(s.jokers.len(), 5);
+    // 沒有 Showman：產生的普通 Joker 不重複已持有的
+    let mut ids: Vec<JokerId> = s.jokers[2..].iter().map(|j| j.id).collect();
+    ids.sort_by_key(|j| *j as usize);
+    ids.dedup();
+    assert_eq!(ids.len(), 3);
+    assert!(!ids.contains(&JokerId::RiffRaff));
+    // Ceremonial Dagger 切掉的 Joker 先算成空位；Dagger 拿到它售價的兩倍
+    let mut s = with(&[JokerId::Ceremonial, JokerId::Joker, JokerId::RiffRaff, JokerId::Egg]);
+    let sell = s.jokers[1].sell_value;
+    setting_blind(&mut s, false);
+    assert_eq!(s.jokers.len(), 3 + 2);
+    assert_eq!(s.jokers[0].ab.mult, 2.0 * sell as f64);
+    assert_eq!(s.jokers[1].id, JokerId::RiffRaff);
+    // Madness 摧毀的 Joker 不釋出這次的空位
+    let mut s = with(&[JokerId::Madness, JokerId::Joker, JokerId::RiffRaff, JokerId::Egg, JokerId::Banner]);
+    setting_blind(&mut s, false);
+    assert_eq!(s.jokers.len(), 4);
+    assert_eq!(s.jokers[0].ab.x_mult, 1.5);
+}

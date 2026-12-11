@@ -26,6 +26,7 @@ use crate::game::jokers::{id, is_face, is_suit, is_suit_bypass, nominal};
 use crate::game::poker::{evaluate, PokerResult, PokerRules};
 use crate::game::BossBlind;
 
+use super::joker_events;
 use super::state::EnvState;
 
 /// 這一手打出的牌
@@ -456,6 +457,8 @@ fn before(st: &mut EnvState, play: &mut Play, j: usize, me: JokerId, bp: bool, p
             } else {
                 st.deck.push(copy);
             }
+            // 遊戲回傳 playing_cards_created，馬上通知所有 Joker（Hologram +0.25，這一手就算）
+            joker_events::playing_cards_added(st, 1);
             Eff::some()
         }
         JokerId::RideTheBus if !bp => {
