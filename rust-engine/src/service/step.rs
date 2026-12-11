@@ -169,28 +169,46 @@ pub fn execute_step_logic(
     let score_before = state.score;
     let money_before = state.money;
 
-    // 0.3：打開卡包時只處理卡包的動作（遊戲的卡包狀態）
     if state.open_pack.is_some() {
+        // 0.3：打開卡包時只處理卡包的動作（遊戲的卡包狀態）
         let before = shop_price_fingerprint(state);
         execute_pack_logic(state, action_type, action_id, &mut result);
         // 商店裡開的卡包：拿到 / 毀掉 Astronomer 之類會改變商店價格
         if state.stage == Stage::Shop && shop_price_fingerprint(state) != before {
             state.reprice_all();
         }
-        // 與一般路徑相同的步尾整理（卡包裡也會毀 Joker、拿到 Crystal Ball 之外的容量變化）
-        purge_destroyed_jokers(state);
-        state.enforce_observable_capacity();
-        state.episode_step += 1;
-        if state.episode_step >= MAX_STEPS {
-            state.open_pack = None;
-            state.stage = Stage::End(GameEnd::Lose);
-            result.done = true;
-        }
-        result.score_delta = (state.score - score_before) as i64;
-        result.money_delta = state.money - money_before;
-        return result;
+    } else {
+        execute_stage_logic(state, action_type, action_id, &mut result);
     }
 
+    // 步尾整理（卡包與一般階段共用）
+    purge_destroyed_jokers(state);
+    // HSM-10: 維持「agent 看得到的就是全部」不變式
+    state.enforce_observable_capacity();
+
+    // HSM-11: 死鎖偵測 —— Blind 階段若沒有任何合法 action_type（手牌與牌庫皆空、無可用消耗品），
+    // agent 只能送出 no-op 直到 MAX_STEPS；直接判定失敗結束本局
+    if !result.done && state.stage == Stage::Blind && !has_any_legal_action_type(state) {
+        state.selected_mask = 0;
+        state.stage = Stage::End(GameEnd::Lose);
+        result.done = true;
+    }
+
+    state.episode_step += 1;
+    if !result.done && state.episode_step >= MAX_STEPS {
+        state.open_pack = None;
+        state.stage = Stage::End(GameEnd::Lose);
+        result.done = true;
+    }
+
+    result.score_delta = (state.score - score_before) as i64;
+    result.money_delta = state.money - money_before;
+
+    result
+}
+
+/// 一般階段（沒有打開的卡包）的動作
+fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
     match state.stage {
         Stage::PreBlind => match action_type {
             ACTION_TYPE_SELECT_BLIND => {
@@ -198,7 +216,7 @@ pub fn execute_step_logic(
             }
             // 遊戲：選 Blind 時也能賣 Joker / 消耗品、用不需要手牌的消耗品、重抽 Boss
             ACTION_TYPE_SELL_JOKER => {
-                execute_sell_joker(state, action_id as usize, &mut result);
+                execute_sell_joker(state, action_id as usize, result);
             }
             ACTION_TYPE_SELL_CONSUMABLE => execute_sell_consumable(state, action_id as usize),
             ACTION_TYPE_REROLL_BOSS => {
@@ -225,50 +243,27 @@ pub fn execute_step_logic(
         },
 
         Stage::Blind => {
-            execute_blind_stage_logic(state, action_type, action_id, &mut result);
+            execute_blind_stage_logic(state, action_type, action_id, result);
         }
 
         Stage::PostBlind => {
             match action_type {
                 // 遊戲：結算畫面也能賣 Joker、用不需要手牌的消耗品
-                ACTION_TYPE_SELL_JOKER => execute_sell_joker(state, action_id as usize, &mut result),
+                ACTION_TYPE_SELL_JOKER => execute_sell_joker(state, action_id as usize, result),
                 ACTION_TYPE_SELL_CONSUMABLE => execute_sell_consumable(state, action_id as usize),
                 ACTION_TYPE_USE_CONSUMABLE => execute_use_consumable(state, action_id as usize, false),
-                _ => execute_post_blind_logic(state, action_type, &mut result),
+                _ => execute_post_blind_logic(state, action_type, result),
             }
         }
 
         Stage::Shop => {
-            execute_shop_logic(state, action_type, action_id, &mut result);
+            execute_shop_logic(state, action_type, action_id, result);
         }
 
         Stage::End(_) => {
             result.done = true;
         }
     }
-
-    purge_destroyed_jokers(state);
-    // HSM-10: 維持「agent 看得到的就是全部」不變式
-    state.enforce_observable_capacity();
-
-    // HSM-11: 死鎖偵測 —— Blind 階段若沒有任何合法 action_type（手牌與牌庫皆空、無可用消耗品），
-    // agent 只能送出 no-op 直到 MAX_STEPS；直接判定失敗結束本局
-    if !result.done && state.stage == Stage::Blind && !has_any_legal_action_type(state) {
-        state.selected_mask = 0;
-        state.stage = Stage::End(GameEnd::Lose);
-        result.done = true;
-    }
-
-    state.episode_step += 1;
-    if !result.done && state.episode_step >= MAX_STEPS {
-        state.stage = Stage::End(GameEnd::Lose);
-        result.done = true;
-    }
-
-    result.score_delta = (state.score - score_before) as i64;
-    result.money_delta = state.money - money_before;
-
-    result
 }
 
 /// 是否存在任何合法的 action_type（與 action mask 前 ACTION_TYPE_COUNT 位一致）

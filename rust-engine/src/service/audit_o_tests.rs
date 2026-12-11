@@ -561,3 +561,19 @@ fn o_shop_card_prices() {
     assert_eq!(s.shop_item_price(&planet), 0);
     assert_eq!(s.consumable_sell_value(0), 1);
 }
+
+#[test]
+fn o_pack_steps_count_and_report_deltas() {
+    let mut s = shop(31);
+    s.consumables.add(Consumable::Spectral(SpectralId::Hex));
+    open_pack(&mut s, BoosterPackType::Buffoon, PackSize::Normal);
+    let step = s.episode_step;
+    let r = execute_step_logic(&mut s, ACTION_TYPE_SELL_CONSUMABLE, 0, &[]);
+    assert_eq!(s.episode_step, step + 1);
+    assert_eq!(r.money_delta, 2);
+    assert_eq!(r.score_delta, 0);
+    // 步數上限在卡包裡也會結束這局（不留著打開的卡包）
+    s.episode_step = crate::game::MAX_STEPS - 1;
+    let r = execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0, &[]);
+    assert!(r.done && matches!(s.stage, Stage::End(_)) && s.open_pack.is_none());
+}
