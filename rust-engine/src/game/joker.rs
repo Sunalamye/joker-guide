@@ -1069,7 +1069,7 @@ pub fn compute_joker_bonus(
             }
             JokerId::Brainstorm => {
                 // Brainstorm: 複製最左邊第一個非複製類 Joker 的能力
-                if let Some(target) = find_copy_target_leftmost(jokers) {
+                if let Some(target) = find_copy_target_leftmost_from(jokers, original_idx) {
                     compute_joker_effect_with_state(target, ctx, rng_val)
                 } else {
                     JokerBonus::new() // 沒有可複製的 Joker
@@ -1083,24 +1083,38 @@ pub fn compute_joker_bonus(
     total
 }
 
-/// 找到 Blueprint 複製的目標（右邊第一個非複製類 Joker）
-fn find_copy_target_right(jokers: &[JokerSlot], start_idx: usize) -> Option<&JokerSlot> {
-    for joker in jokers.iter().skip(start_idx + 1) {
-        if joker.is_active() && !is_copy_joker(joker.id) {
-            return Some(joker);
+/// Blueprint / Brainstorm 實際複製到的 Joker（遊戲 1.0.1o）：
+/// Blueprint 看緊鄰右邊那張、Brainstorm 看最左邊那張；目標若又是 Blueprint / Brainstorm 就沿著繼續找
+///（最多 Joker 數 + 1 步）。路上任何一張被 debuff 或摧毀時就沒有效果（不會跳過它找下一張）
+fn resolve_copy_target(jokers: &[JokerSlot], copier_idx: usize) -> Option<&JokerSlot> {
+    let mut cur = copier_idx;
+    for _ in 0..=jokers.len() {
+        let next = match jokers.get(cur)?.id {
+            JokerId::Blueprint => cur + 1,
+            JokerId::Brainstorm => 0,
+            _ => return None,
+        };
+        if next == cur {
+            return None;
         }
+        let target = jokers.get(next)?;
+        if !target.is_active() {
+            return None;
+        }
+        if !is_copy_joker(target.id) {
+            return Some(target);
+        }
+        cur = next;
     }
     None
 }
 
-/// 找到 Brainstorm 複製的目標（最左邊第一個非複製類 Joker）
-fn find_copy_target_leftmost(jokers: &[JokerSlot]) -> Option<&JokerSlot> {
-    for joker in jokers.iter() {
-        if joker.is_active() && !is_copy_joker(joker.id) {
-            return Some(joker);
-        }
-    }
-    None
+fn find_copy_target_right(jokers: &[JokerSlot], start_idx: usize) -> Option<&JokerSlot> {
+    resolve_copy_target(jokers, start_idx)
+}
+
+fn find_copy_target_leftmost_from(jokers: &[JokerSlot], start_idx: usize) -> Option<&JokerSlot> {
+    resolve_copy_target(jokers, start_idx)
 }
 
 /// 判斷是否為複製類 Joker
@@ -1194,7 +1208,7 @@ pub fn compute_joker_bonus_v2(
             }
             JokerId::Brainstorm => {
                 // Brainstorm: 複製最左邊第一個非複製類 Joker 的能力
-                if let Some(target) = find_copy_target_leftmost(jokers) {
+                if let Some(target) = find_copy_target_leftmost_from(jokers, original_idx) {
                     compute_joker_effect_with_state_v2(target, ctx, rng_val)
                 } else {
                     JokerBonus::new()

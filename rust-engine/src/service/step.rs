@@ -936,6 +936,7 @@ fn execute_blind_stage_logic(
                     result.blind_cleared = true;
                     let boss_defeated = state.blind_type == Some(BlindType::Boss);
                     state.end_blind_boss_state(boss_defeated);
+                    end_of_round_jokers(state);
                     state.end_of_round_stickers();
                     state.reward = state.calc_reward();
                     state.stage = Stage::PostBlind;
@@ -951,7 +952,8 @@ fn execute_blind_stage_logic(
                             result.blind_cleared = true;
                             let boss_defeated = state.blind_type == Some(BlindType::Boss);
                             state.end_blind_boss_state(boss_defeated);
-                            state.end_of_round_stickers();
+                            end_of_round_jokers(state);
+                    state.end_of_round_stickers();
                             state.reward = state.calc_reward();
                             state.stage = Stage::PostBlind;
                             return;
@@ -1214,7 +1216,10 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
             if selected_indices.len() >= 2 {
                 let left = selected_indices[0];
                 let right = selected_indices[1];
+                // 遊戲：Death 複製牌的內容，不會搬動 Cerulean Bell 的強制選取
+                let forced = state.hand[left].forced;
                 state.hand[left] = state.hand[right];
+                state.hand[left].forced = forced;
             }
         }
         TarotId::Judgement => {
@@ -1457,40 +1462,6 @@ fn execute_post_blind_logic(
             state.money += inv_bonus;
         }
 
-        let gift_card_count = state
-            .jokers
-            .iter()
-            .filter(|j| j.is_active() && j.id == JokerId::GiftCard)
-            .count() as i64;
-        for joker in state.jokers.iter_mut() {
-            if !joker.enabled {
-                continue;
-            }
-            // Gift Card 給所有持有的 Joker 加售價（含被 debuff 的）
-            if gift_card_count > 0 {
-                joker.sell_value += gift_card_count;
-            }
-            // 以下是 Joker 自己的能力，被 debuff 時不觸發
-            if joker.debuffed {
-                continue;
-            }
-            if joker.id == JokerId::Egg {
-                joker.sell_value += 3;
-            }
-            if joker.id == JokerId::SteakJoker {
-                joker.sell_value -= 1;
-                if joker.sell_value <= 0 {
-                    joker.enabled = false;
-                }
-            }
-            if joker.id == JokerId::TurtleBean && joker.update_turtle_bean_on_round() {
-                joker.enabled = false;
-            }
-            if joker.id == JokerId::InvisibleJoker {
-                joker.counter += 1;
-            }
-        }
-
         let blue_seal_count = state.hand.iter().filter(|c| c.seal == Seal::Blue && !c.debuffed).count();
         if blue_seal_count > 0 {
             if let Some(&last_hand_type) = state.played_hand_types.last() {
@@ -1504,24 +1475,6 @@ fn execute_post_blind_logic(
             }
         }
 
-        let trigger_ctx = TriggerContext {
-            rng_value: state.rng.gen(),
-            ..Default::default()
-        };
-        let trigger_result =
-            trigger_joker_slot_events(GameEvent::RoundEnded, &mut state.jokers, &trigger_ctx);
-
-        for &idx in &trigger_result.jokers_to_destroy {
-            if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
-                state.jokers[idx].enabled = false;
-            }
-        }
-        for joker in &mut state.jokers {
-            if joker.is_active() && joker.id == JokerId::Popcorn && joker.state.get_mult() <= 0 {
-                joker.enabled = false;
-            }
-        }
-        purge_destroyed_jokers(state);
 
         state.deck.append(&mut state.hand);
         state.deck.append(&mut state.discarded);
@@ -1534,6 +1487,64 @@ fn execute_post_blind_logic(
         state.refresh_shop();
         execute_tag_effects(state);
     }
+}
+
+
+/// 回合結束（打過 Blind）時 Joker 自己的能力：Gift Card、Egg、Turtle Bean、Invisible Joker、Popcorn…。
+/// 遊戲在同一個回合結束迴圈裡，每張 Joker 先做自己的能力，再算 Rental / Perishable，所以要在 end_of_round_stickers 之前
+pub fn end_of_round_jokers(state: &mut EnvState) {
+    let gift_card_count = state
+        .jokers
+        .iter()
+        .filter(|j| j.is_active() && j.id == JokerId::GiftCard)
+        .count() as i64;
+    for joker in state.jokers.iter_mut() {
+        if !joker.enabled {
+            continue;
+        }
+        // Gift Card 給所有持有的 Joker 加售價（含被 debuff 的）
+        if gift_card_count > 0 {
+            joker.sell_value += gift_card_count;
+        }
+        // 以下是 Joker 自己的能力，被 debuff 時不觸發
+        if joker.debuffed {
+            continue;
+        }
+        if joker.id == JokerId::Egg {
+            joker.sell_value += 3;
+        }
+        if joker.id == JokerId::SteakJoker {
+            joker.sell_value -= 1;
+            if joker.sell_value <= 0 {
+                joker.enabled = false;
+            }
+        }
+        if joker.id == JokerId::TurtleBean && joker.update_turtle_bean_on_round() {
+            joker.enabled = false;
+        }
+        if joker.id == JokerId::InvisibleJoker {
+            joker.counter += 1;
+        }
+    }
+
+    let trigger_ctx = TriggerContext {
+        rng_value: state.rng.gen(),
+        ..Default::default()
+    };
+    let trigger_result =
+        trigger_joker_slot_events(GameEvent::RoundEnded, &mut state.jokers, &trigger_ctx);
+
+    for &idx in &trigger_result.jokers_to_destroy {
+        if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
+            state.jokers[idx].enabled = false;
+        }
+    }
+    for joker in &mut state.jokers {
+        if joker.is_active() && joker.id == JokerId::Popcorn && joker.state.get_mult() <= 0 {
+            joker.enabled = false;
+        }
+    }
+    purge_destroyed_jokers(state);
 }
 
 fn execute_tag_effects(state: &mut EnvState) {
@@ -1753,6 +1764,8 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
     let _ = trigger_joker_slot_events(GameEvent::JokerSold, &mut state.jokers, &trigger_ctx);
 
     if state.stage == Stage::Blind {
+        // 持有的 Joker 變了（例如賣掉 Smeared Joker），牌的 debuff 要重算
+        state.refresh_card_debuffs();
         let disable = (had_ability && sold_joker.id == JokerId::Luchador)
             || state.active_boss() == Some(BossBlind::Verdant);
         if disable && state.active_boss().is_some() {
@@ -1761,7 +1774,8 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
                 state.selected_mask = 0;
                 result.blind_cleared = true;
                 state.end_blind_boss_state(true);
-                state.end_of_round_stickers();
+                end_of_round_jokers(state);
+                    state.end_of_round_stickers();
                 state.reward = state.calc_reward();
                 state.stage = Stage::PostBlind;
             }

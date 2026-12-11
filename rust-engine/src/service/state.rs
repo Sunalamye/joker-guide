@@ -855,7 +855,7 @@ impl EnvState {
 
     /// 目前生效的 Boss（在 Boss Blind 裡且沒被停用）
     pub fn active_boss(&self) -> Option<BossBlind> {
-        if self.boss_disabled || self.blind_type != Some(BlindType::Boss) {
+        if self.boss_disabled || self.blind_type != Some(BlindType::Boss) || self.stage != Stage::Blind {
             None
         } else {
             self.boss_blind
@@ -1063,7 +1063,7 @@ impl EnvState {
             }
             self.ox_hand = best;
         }
-        self.boss_disabled = false;
+        // boss_disabled 留到下一個 Blind 設定時才清：結算時的目標分數（停用後的 Wall ×2）要跟過關時一致
         self.boss_triggered = false;
         self.boss_prepped = false;
         self.boss_discards_sub = 0;
