@@ -132,3 +132,6 @@ def test_generated_schema_matches_joker_core():
     assert [tuple(f) for f in jc.OBS_SCHEMA] == [tuple(f) for f in SCHEMA]
     assert (jc.OBS_SIZE, jc.COMPACT_OBS_SIZE, jc.ACTION_MASK_SIZE) == (FULL_SIZE, COMPACT_SIZE, ACTION_MASK_SIZE)
     assert (jc.HAND_SLOTS, jc.JOKER_SLOTS) == (HAND_SIZE, JOKER_SLOTS)
+    from joker_env.obs_schema import ENGINE_VERSION
+
+    assert jc.ENGINE_VERSION == ENGINE_VERSION

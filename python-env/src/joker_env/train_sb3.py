@@ -78,7 +78,9 @@ def _engine_version() -> str:
 
         return str(joker_core.ENGINE_VERSION)
     except ImportError:
-        return "unknown"
+        from joker_env.obs_schema import ENGINE_VERSION
+
+        return ENGINE_VERSION
 
 
 def _record_checkpoint(

@@ -199,3 +199,24 @@ def test_checkpoints_from_another_engine_release_are_refused(monkeypatch):
             fast_ppo.check_engine_compatible({"engine_version": old}, "resume")
     with pytest.raises(SystemExit):
         fast_ppo.check_engine_compatible({}, "eval")
+    # 有版面指紋時以指紋為準（gRPC 後端、版本未知也能續訓）
+    fast_ppo.check_engine_compatible({"engine_version": "unknown", "layout": fast_ppo.layout_fingerprint()}, "resume")
+    with pytest.raises(SystemExit):
+        fast_ppo.check_engine_compatible({"engine_version": "0.3.0", "layout": "0" * 16}, "resume")
+
+
+def test_engine_version_without_joker_core(monkeypatch):
+    import builtins
+
+    from joker_env import fast_ppo
+    from joker_env.obs_schema import ENGINE_VERSION
+
+    real = builtins.__import__
+
+    def no_core(name, *a, **k):
+        if name == "joker_core":
+            raise ImportError
+        return real(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", no_core)
+    assert fast_ppo.engine_version() == ENGINE_VERSION != "unknown"
