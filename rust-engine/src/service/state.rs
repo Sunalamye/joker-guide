@@ -135,6 +135,8 @@ pub struct EnvState {
     // 無盡模式
     pub endless_mode: bool,
     pub endless_ante: i32, // Ante 8 之後的額外等級
+    /// Hieroglyph / Petroglyph 退回的 Ante（≤ 0），之後打過 Boss 時先補回
+    pub ante_shift: i32,
 
     // 消耗品
     pub consumables: ConsumableSlots,
@@ -336,6 +338,7 @@ impl EnvState {
             tags: Vec::new(),
             endless_mode: false,
             endless_ante: 0,
+            ante_shift: 0,
             consumables: ConsumableSlots::new(),
             hand_levels: HandLevels::new(),
             voucher_effects: VoucherEffects::new(),
@@ -418,6 +421,7 @@ impl EnvState {
             tags: Vec::new(),
             endless_mode: false,
             endless_ante: 0,
+            ante_shift: 0,
             consumables: ConsumableSlots::new(),
             hand_levels: HandLevels::new(),
             voucher_effects: VoucherEffects::new(),
@@ -645,7 +649,7 @@ impl EnvState {
 
     pub fn required_score(&self) -> f64 {
         // 遊戲：Ante 基礎 chips（依 Stake 選表；Ante 9 起無盡公式）× Blind 倍數 × Plasma Deck 的 X2
-        let ante = self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 };
+        let ante = self.ante_num();
         let base = crate::game::blinds::ante_base_chips(ante, self.stake.ante_scaling());
         let blind_mult = if self.blind_type == Some(BlindType::Boss) {
             self.boss_blind
@@ -659,28 +663,28 @@ impl EnvState {
         (base * blind_mult * deck_mult).floor()
     }
 
-    /// 進入下一個 Ante（支援無盡模式和 Voucher ante 減免）
-    pub fn advance_ante(&mut self) -> bool {
-        // 計算目標 Ante（考慮 Hieroglyph/Petroglyph 減免）
-        // 正常: 需要通過 Ante 8
-        // -1 減免: 只需通過 Ante 7
-        // -2 減免: 只需通過 Ante 6
-        let target_ante = (8 - self.voucher_effects.ante_reduction).max(1);
+    /// 遊戲的 Ante 數字（round_resets.ante）：Ante 列舉 + 無盡模式的額外等級 + Hieroglyph / Petroglyph 的退回（可以到 0 或以下）
+    pub fn ante_num(&self) -> i32 {
+        self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 } + self.ante_shift
+    }
 
-        if self.ante.to_int() >= target_ante && !self.endless_mode {
-            // 已達到目標 Ante，遊戲勝利
+    /// 打過 Boss 後進入下一個 Ante。遊戲：打過 Ante 8 的 Boss 就贏（Hieroglyph / Petroglyph 只是把 Ante 往回撥，
+    /// 要贏還是得打到 Ante 8）。回傳 false 代表這局贏了
+    pub fn advance_ante(&mut self) -> bool {
+        if self.ante_num() >= 8 && !self.endless_mode {
             return false;
         }
-
-        if let Some(next_ante) = self.ante.next() {
+        if self.ante_shift < 0 {
+            // 先補回 Hieroglyph / Petroglyph 退掉的 Ante
+            self.ante_shift += 1;
+            true
+        } else if let Some(next_ante) = self.ante.next() {
             self.ante = next_ante;
             true
         } else if self.endless_mode {
-            // 無盡模式：保持 Ante 8，但增加 endless_ante
             self.endless_ante += 1;
             true
         } else {
-            // 遊戲勝利
             false
         }
     }
@@ -738,13 +742,10 @@ impl EnvState {
         // Green Deck：另外每剩餘一次棄牌 +$1（遊戲）
         let discard_bonus = if self.deck_type == DeckType::Green { self.discards_left.max(0) as i64 } else { 0 };
 
-        // Gold 卡加成（手牌中每張 Gold 卡 +$3）
-        let gold_bonus = self.gold_card_money();
-
-        // Joker 金幣加成（TODO: 實作更多金幣 Joker）
+        // （Gold 牌的 $3 在回合結束時直接給，見 joker_events::held_cards_end_of_round）
         let joker_bonus = self.calc_joker_money_bonus();
 
-        base + interest + hand_bonus + discard_bonus + gold_bonus + joker_bonus
+        base + interest + hand_bonus + discard_bonus + joker_bonus
     }
 
     /// 計算 Joker 金幣加成（回合結束時）
@@ -1395,7 +1396,7 @@ impl EnvState {
     pub fn roll_upcoming_boss(&mut self) {
         // 遊戲：Ante 為 8 的倍數時抽 Showdown Boss，其餘抽「最低 Ante ≤ 目前 Ante」的一般 Boss；
         // 只從「出現次數最少」的 Boss 中抽，所以全部出現過一次之前不會重複
-        let ante = self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 };
+        let ante = self.ante_num();
         let pool: Vec<BossBlind> = if ante >= 8 && ante % 8 == 0 {
             BossBlind::showdown_bosses().to_vec()
         } else {

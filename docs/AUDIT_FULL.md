@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.2.0-audit.8 | audit area N (state machine): sell and use consumables before a blind and at cash-out, held cards at round end with retriggers (before interest), Hieroglyph / Petroglyph step the ante back; observation size unchanged |
 | 0.2.0-audit.7 | audit area K (tags): the 24 game tags with ante limits, tags fixed per ante, Double Tag, money tags, free packs and Boss Tag right after the skip, Uncommon / Rare in the shop, Voucher and Juggle Tags; observation size unchanged |
 | 0.2.0-audit.6 | audit area I (booster packs): game pack odds, first-shop Buffoon, pack contents (pools, The Soul / Black Hole, Omen Globe, Telescope, Standard cards), picked Planets used at once; observation size unchanged |
 | 0.2.0-audit.5 | audit areas H and J (shop and vouchers): game prices, sell values, editions on created jokers, joker pool gates, reroll cost, one voucher per ante, the 32 real vouchers; observation size unchanged |
@@ -32,7 +33,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**374 items listed.** OK: 131, WRONG: 190, MISSING: 42, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **220 fixed**, **20 still open**.
+**382 items listed.** OK: 133, WRONG: 193, MISSING: 45, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **230 fixed**, **16 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -49,6 +50,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | K | 3 | 11 | 4 | 1 | 0 |
 | L | 7 | 21 | 8 | 1 | 0 |
 | M | 11 | 1 | 0 | 0 | 0 |
+| N | 2 | 3 | 3 | 0 | 0 |
 <!-- audit-summary:end -->
 
 Verdicts: **OK** engine matches the source; **WRONG** engine differs; **MISSING** the game has it, the engine does not; **INVENTED** the engine has something the game does not; **UNVERIFIED** not checked yet. A WRONG / MISSING / INVENTED row with a PR in the last column is fixed; without one it is open (and has a GitHub issue).
@@ -103,7 +105,7 @@ Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
 | B | Base chips, ante 1–8, White/Red | 300, 800, 2k, 5k, 11k, 20k, 35k, 50k | same | game 1.0.1o | OK | b_ante_base_chips_white_green_purple | |
 | B | Base chips, Green stake and up | White table ×1.25 | 300, 900, 2.6k, 8k, 20k, 36k, 60k, 100k | game 1.0.1o | WRONG | b_ante_base_chips_white_green_purple | #6 |
 | B | Base chips, Purple stake and up | White table ×1.25 | 300, 1k, 3.2k, 9k, 25k, 60k, 110k, 200k | game 1.0.1o | WRONG | b_ante_base_chips_white_green_purple | #6 |
-| B | Ante 0 and below | not representable | 100 chips | game 1.0.1o | MISSING | b_ante_base_chips_white_green_purple | |
+| B | Ante 0 and below | not representable | 100 chips | game 1.0.1o | MISSING | n_hieroglyph_steps_the_ante_back | #27 |
 | B | Small / Big multiplier | ×1 / ×1.5 | same | game 1.0.1o | OK | b_blind_multipliers | |
 | B | Boss multiplier: The Needle | ×2 | ×1 | game 1.0.1o | WRONG | b_blind_multipliers | #6 |
 | B | Boss multiplier: Wall ×4, Violet Vessel ×6, others ×2 | same | same | game 1.0.1o | OK | b_blind_multipliers | |
@@ -115,10 +117,10 @@ Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
 | B | No boss repeats until all have appeared | uniform random | only the least-used eligible bosses can be drawn | game 1.0.1o | MISSING | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
 | B | Showdown bosses | ante 8 | antes that are a multiple of 8 | game 1.0.1o | WRONG | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
 | B | Win condition | beat the ante-8 boss | same | wiki Blinds and Antes | OK | b_win_after_ante_8 | |
-| B | Hieroglyph / Petroglyph | lower the ante needed to win | send you back one ante (−1 hand / −1 discard each round) | game 1.0.1o | WRONG | | |
+| B | Hieroglyph / Petroglyph | lower the ante needed to win | send you back one ante (−1 hand / −1 discard each round) | game 1.0.1o | WRONG | n_hieroglyph_steps_the_ante_back | #27 |
 | B | Skipping: which tag | | | wiki Tags | UNVERIFIED | | |
 
-Open issues for B: #9 (Hieroglyph / Petroglyph, antes ≤ 0). #10 (f64 scores, endless ceiling) is fixed by #16.
+Open issues for B: none (#9 fixed by #27). #10 (f64 scores, endless ceiling) is fixed by #16.
 
 ## L. Boss blinds
 
@@ -182,7 +184,7 @@ Enhancements, editions and seals, checked with the game's own scoring code (`scr
 | C | Gold Seal | $3 when scored | same (not when debuffed) | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | C | Red Seal | retrigger | retrigger played cards; held cards only if they have an effect | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | C | Purple Seal | Tarot on discard, even when debuffed | Tarot on discard if there is room and the card is not debuffed | game 1.0.1o | WRONG | f_discard_jokers_match_the_game | #16 |
-| C | Blue Seal / Gold card with Mime or Red Seal at round end | one trigger each | retriggered by Red Seal and Mime | game 1.0.1o | MISSING |  |  |
+| C | Blue Seal / Gold card with Mime or Red Seal at round end | one trigger each, Gold money paid at cash-out (after interest) | retriggered by Red Seal and Mime (Blueprint / Brainstorm too); paid at round end, before interest | game 1.0.1o | MISSING | n_held_cards_at_round_end_are_retriggered | #27 |
 | C | Permanent chips (Hiker) | added to all played cards after scoring | +5 to each scoring card while it scores (counts from its next trigger) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 
 ## D. Poker hands
@@ -377,7 +379,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Chicot | different (see real behaviour) | disables every boss | game 1.0.1o | WRONG | l_water_needle_wall_violet_and_disabling | #16 |
 | F | Perkeo | now copies a held consumable on leaving the shop, but the copy takes a slot: the engine has no Negative consumables (area G) | copy of a held consumable on leaving the shop (Negative in the game) | game 1.0.1o | WRONG | f_round_end_and_shop_events | |
 
-Open issues for C–F: #17 (Blue Seal / Gold card retriggers at round end), #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer fixed in #23 (area H).
+Open issues for C–F: #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer fixed in #23 (area H).
 
 ## G. Consumables
 
@@ -388,7 +390,7 @@ Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: whe
 | G | Selection limits | every Tarot took 1–3 selected cards, Death 2 or more, Spectrals 1 or more | per card: Lovers / Chariot / Justice / Devil / Tower 1; Magician / Empress / Hierophant / Strength / Hanged Man 1–2; suit Tarots 1–3; Death exactly 2; Talisman / Déjà Vu / Trance / Medium / Cryptid exactly 1 | game 1.0.1o | WRONG | g_selection_limits_follow_the_game | #20 |
 | G | Cards that need a hand | Sigil / Ouija / Immolate with any hand, Familiar / Grim / Incantation with a selected card | only while choosing a hand, with more than 1 card in hand; no selection needed | game 1.0.1o | WRONG | g_selection_limits_follow_the_game | #20 |
 | G | Use in the shop | Hermit, Temperance, Emperor, High Priestess, Planets, Black Hole, Judgement, Wraith, Soul, Wheel, Ankh, Hex, Ectoplasm, Fool | same set; card-selection cards only with a hand | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
-| G | Use during blind select | not allowed | the cards that need no hand can be used | game 1.0.1o | MISSING |  |  |
+| G | Use during blind select | not allowed | the cards that need no hand can be used | game 1.0.1o | MISSING | n_sell_and_use_before_a_blind_and_at_cash_out | #27 |
 | G | Enhancement Tarots | set the enhancement | same (edition and seal kept) | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
 | G | Suit Tarots (Star, Moon, Sun, World) | set the suit | same | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
 | G | Strength | rank +1, King → Ace, Ace → 2 | same | game 1.0.1o | OK | g_strength_death_hermit_temperance |  |
@@ -415,7 +417,7 @@ Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: whe
 | G | Wraith / The Soul | random Rare / Legendary, owned ones included | pool without owned jokers (Showman allows repeats); Wraith sets money to $0 | game 1.0.1o | WRONG | g_black_hole_wraith_soul | #20 |
 | G | Negative consumables | not modelled | Perkeo copies and Negative consumables take no slot | game 1.0.1o | MISSING |  |  |
 
-Open issues for G: #19 (Negative consumables; needs more consumable slots in the observation, part of the versioned release), #21 (use during blind select).
+Open issues for G: #19 (Negative consumables; needs more consumable slots in the observation, part of the versioned release), #21 fixed by #27.
 
 ## H. Shop and economy
 
@@ -462,9 +464,9 @@ The 32 vouchers in 16 base / upgrade pairs, checked against the 1.0.1o voucher t
 | J | Tarot / Planet Merchant and Tycoon | extra tarot draw counter (unused) | shop weight of Tarots / Planets 9.6 / 32 | game 1.0.1o | MISSING |  |  |
 | J | Magic Trick / Illusion | extra shop slot counter (unused) | playing cards in the shop (Illusion: some enhanced, with editions) | game 1.0.1o | MISSING |  |  |
 | J | Director's Cut / Retcon | flags only, no action | reroll the boss for $10, once per ante / any number of times | game 1.0.1o | MISSING |  |  |
-| J | Hieroglyph / Petroglyph | see area B | see area B | game 1.0.1o | WRONG |  |  |
+| J | Hieroglyph / Petroglyph | see area B | see area B | game 1.0.1o | WRONG | n_hieroglyph_steps_the_ante_back | #27 |
 
-Open issues for J: #22 (Overstock, Merchants, Magic Trick, Crystal Ball slot, boss reroll), #9 (Hieroglyph / Petroglyph).
+Open issues for J: #22 (Overstock, Merchants, Magic Trick, Crystal Ball slot, boss reroll) (#9 Hieroglyph / Petroglyph fixed by #27).
 
 ## I. Booster packs
 
@@ -534,6 +536,23 @@ Every chance in the game is "probabilities.normal in n", and each Oops! All 6s t
 | M | Pack and tag odds | see areas I and K | same | game 1.0.1o | OK | i_pack_kinds_follow_the_game_weights |  |
 | M | Oracle coverage of Oops! All 6s | the oracle stub ignored Oops (add_to_deck is stubbed) | the oracle sets the doubled base itself | game 1.0.1o | WRONG | e_scoring_matches_the_game | #26 |
 
-## N–O
+## N. State machine
 
-Not audited yet: N (state machine), O (observation and mask). Each gets its own section when audited.
+What each stage allows, the order of the round end and how the ante moves, checked against the 1.0.1o state functions (end_round, can_use_consumeable, the skip and cash-out buttons).
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| N | Blind select | select or skip only | also sell jokers and use consumables that need no hand | game 1.0.1o | MISSING | n_sell_and_use_before_a_blind_and_at_cash_out | #27 |
+| N | Cash-out screen | cash out only | also sell jokers and use consumables that need no hand | game 1.0.1o | MISSING | n_sell_and_use_before_a_blind_and_at_cash_out | #27 |
+| N | Round end order | Gold card money and Blue Seal planets at cash-out | jokers, then held cards (Gold, Blue Seal, with retriggers), all before the round reward and interest | game 1.0.1o | WRONG | n_held_cards_at_round_end_are_retriggered | #27 |
+| N | Ante after Hieroglyph / Petroglyph | win target lowered | the ante goes back one step (can reach 0 or below, 100 chips); the run is still won at ante 8 | game 1.0.1o | WRONG | n_hieroglyph_steps_the_ante_back | #27 |
+| N | Skip | the tag and its effects at the next shop | tag gained at once, immediate tags and free packs right after the skip (area K) | game 1.0.1o | WRONG | k_pack_tags_open_mega_packs_right_away | #25 |
+| N | The boss cannot be skipped | same | same | game 1.0.1o | OK | test_step_state_machine_skip_boss_blocked_and_deck_conservation |  |
+| N | Lose / win | lose when no hands are left below the target (Mr. Bones saves at 25%); win after the ante 8 boss | same | game 1.0.1o | OK | f_mr_bones_saves_at_a_quarter |  |
+| N | Pack opening as its own stage | packs resolve inside the buy action | packs are a stage with their own choices (and a hand for Arcana / Spectral) | game 1.0.1o | MISSING |  |  |
+
+Open issues for N: #22 (pack stage, versioned release).
+
+## O
+
+Not audited yet: O (observation and mask). Each gets its own section when audited.

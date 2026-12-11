@@ -173,6 +173,13 @@ pub fn execute_step_logic(
             ACTION_TYPE_SELECT_BLIND => {
                 execute_select_blind_logic(state);
             }
+            // 遊戲：選 Blind 時也能賣 Joker、用不需要手牌的消耗品
+            ACTION_TYPE_SELL_JOKER => {
+                execute_sell_joker(state, action_id as usize, &mut result);
+            }
+            ACTION_TYPE_USE_CONSUMABLE => {
+                execute_use_consumable(state, action_id as usize, false);
+            }
             ACTION_TYPE_SKIP_BLIND => {
                 if state.skip_blind().is_some() {
                     // 遊戲：跳過 Blind 時沒有 Joker 立刻反應（Throwback 的 ×Mult 由跳過次數即時算）
@@ -190,7 +197,12 @@ pub fn execute_step_logic(
         }
 
         Stage::PostBlind => {
-            execute_post_blind_logic(state, action_type, &mut result);
+            match action_type {
+                // 遊戲：結算畫面也能賣 Joker、用不需要手牌的消耗品
+                ACTION_TYPE_SELL_JOKER => execute_sell_joker(state, action_id as usize, &mut result),
+                ACTION_TYPE_USE_CONSUMABLE => execute_use_consumable(state, action_id as usize, false),
+                _ => execute_post_blind_logic(state, action_type, &mut result),
+            }
         }
 
         Stage::Shop => {
@@ -987,20 +999,6 @@ fn execute_post_blind_logic(
             state.money += inv_bonus;
         }
 
-        let blue_seal_count = state.hand.iter().filter(|c| c.seal == Seal::Blue && !c.debuffed).count();
-        if blue_seal_count > 0 {
-            if let Some(&last_hand_type) = state.played_hand_types.last() {
-                if let Some(planet_id) = PlanetId::from_hand_type_index(last_hand_type) {
-                    for _ in 0..blue_seal_count {
-                        if !state.consumables.is_full() {
-                            state.consumables.add(Consumable::Planet(planet_id));
-                        }
-                    }
-                }
-            }
-        }
-
-
         state.deck.append(&mut state.hand);
         state.deck.append(&mut state.discarded);
         for card in &mut state.deck {
@@ -1022,6 +1020,8 @@ pub fn end_of_round_jokers(state: &mut EnvState) {
     state.unused_discards += state.discards_left;
     state.juggle_hand_size = 0;
     super::joker_events::end_of_round(state, boss);
+    // 遊戲 end_round：Joker 之後是手上的牌（Gold、Blue Seal，含重觸發），都在結算之前
+    super::joker_events::held_cards_end_of_round(state);
     purge_destroyed_jokers(state);
 }
 
@@ -1273,6 +1273,10 @@ fn execute_shop_action(
                     state.shop_voucher =
                         if state.tag_vouchers.is_empty() { None } else { Some(state.tag_vouchers.remove(0)) };
                     state.sync_consumable_capacity();
+                    // Hieroglyph / Petroglyph：Ante 立刻 −1（遊戲 ease_ante(-1)）
+                    if matches!(voucher_id, VoucherId::Hieroglyph | VoucherId::Petroglyph) {
+                        state.ante_shift -= 1;
+                    }
                     // 折扣讓所有牌重新定價（遊戲 set_cost）
                     if matches!(voucher_id, VoucherId::ClearanceSale | VoucherId::Liquidation) {
                         state.reprice_all();

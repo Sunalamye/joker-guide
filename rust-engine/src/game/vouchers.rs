@@ -397,6 +397,7 @@ impl VoucherEffects {
             VoucherId::SeedMoney | VoucherId::MoneyTree => self.interest_cap_bonus += 25,
             VoucherId::PaintBrush | VoucherId::Palette => self.hand_size_bonus += 1,
             VoucherId::Antimatter => self.joker_slot_bonus += 1,
+            // Ante −1（EnvState 在購買時處理 ante_shift）；之後每回合出牌 / 棄牌 −1
             VoucherId::Hieroglyph => {
                 self.ante_reduction += 1;
                 self.extra_hands -= 1;

@@ -264,7 +264,7 @@ fn write_scalars(state: &EnvState, out: &mut [f32; SCALAR_COUNT]) {
     // ============================================================================
     // 0: 分數進度（目標無限大時為 0）
     push(if required.is_finite() { (state.score / required) as f32 } else { 0.0 });
-    push(state.ante.to_int() as f32 / 8.0); // 1: Ante 進度
+    push(state.ante_num() as f32 / 8.0); // 1: Ante 進度（遊戲的 Ante 數字，Hieroglyph 可以讓它變小）
     push(state.blind_type.map(|b| b.to_int()).unwrap_or(-1) as f32 / 2.0); // 2: Blind 類型
     push(
         match state.stage {
