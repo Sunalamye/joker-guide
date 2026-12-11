@@ -220,6 +220,7 @@ pub const IMPLEMENTED_IN_SERVICE: &[JokerId] = &[
     JokerId::MarbleJoker, JokerId::MidasMask, JokerId::Mime, JokerId::ReservedParking, JokerId::RiffRaff,
     JokerId::Rocket, JokerId::Satellite, JokerId::Seance, JokerId::SpaceJoker, JokerId::ToTheMoon,
     JokerId::Troubadour, JokerId::TurtleBean, JokerId::Vagabond, JokerId::Ring_Master,
+    JokerId::GoldenJoker, // 回合結束 +$4（calc_joker_money_bonus）
 ];
 
 impl JokerId {
@@ -499,6 +500,14 @@ pub struct ScoringContext<'a> {
     pub enhanced_cards_in_deck: i32,
     /// Mime: 手中持有牌的能力是否重觸發
     pub has_mime: bool,
+    /// 完整牌組張數（Erosion）
+    pub full_deck_size: i32,
+    /// 完整牌組中 Steel 牌數（Steel Joker）
+    pub steel_cards_in_full_deck: i32,
+    /// 這次打出的牌型本局累計次數，含這一手（Supernova）
+    pub hand_type_times_played_run: i32,
+    /// 這次打出的牌型本回合是否已經打過（Card Sharp）
+    pub hand_type_already_played_round: bool,
 }
 
 impl<'a> ScoringContext<'a> {
@@ -535,6 +544,10 @@ impl<'a> ScoringContext<'a> {
             uncommon_joker_count: 0,
             enhanced_cards_in_deck: 0,
             has_mime: false,
+            full_deck_size: 52,
+            steel_cards_in_full_deck: 0,
+            hand_type_times_played_run: 1,
+            hand_type_already_played_round: false,
         }
     }
 }
@@ -588,7 +601,8 @@ impl JokerSlot {
                 JokerId::Yorick | JokerId::GlassJoker | JokerId::Hit_The_Road |
                 JokerId::Campfire | JokerId::Wee | JokerId::Merry |
                 JokerId::GreenJoker | JokerId::RideTheBus |
-                JokerId::Ceremonial | JokerId::RedCard | JokerId::Flash => JokerState::Accumulator {
+                JokerId::Ceremonial | JokerId::RedCard | JokerId::Flash |
+                JokerId::Runner | JokerId::Square => JokerState::Accumulator {
                     chips: 0,
                     mult: 0,
                     x_mult: 1.0,
@@ -1099,6 +1113,12 @@ fn scoring_to_compute_context<'a>(ctx: &'a ScoringContext<'a>) -> ComputeContext
         stone_cards_in_deck: ctx.stone_cards_in_deck,
         boss_ability_triggered: ctx.boss_ability_triggered,
         has_mime: ctx.has_mime,
+        tarots_used_this_run: ctx.tarots_used_this_run,
+        blinds_skipped: ctx.blinds_skipped,
+        full_deck_size: ctx.full_deck_size,
+        steel_cards_in_full_deck: ctx.steel_cards_in_full_deck,
+        hand_type_times_played_run: ctx.hand_type_times_played_run,
+        hand_type_already_played_round: ctx.hand_type_already_played_round,
     }
 }
 
@@ -1329,7 +1349,9 @@ mod tests {
         let cards = make_cards(&[(5, 1), (6, 1), (7, 1)]); // 3 diamonds
         let ctx = ScoringContext::new(&cards, HandId::HighCard);
         let bonus = test_joker_effect(JokerId::GreedyJoker, &ctx, 0);
-        assert_eq!(bonus.money_bonus, 9);
+        // 遊戲效果：打出的方塊牌各 +3 Mult（舊版誤寫成 +$3）
+        assert_eq!(bonus.add_mult, 9);
+        assert_eq!(bonus.money_bonus, 0);
     }
 
     #[test]
@@ -1692,10 +1714,82 @@ mod tests {
         for legendary in [JokerId::Canio, JokerId::Triboulet, JokerId::Yorick, JokerId::Chicot, JokerId::Perkeo] {
             assert!(!pool.contains(&legendary));
         }
-        // 150 張官方 − 5 張 Legendary − 10 張效果尚未實作（見 docs/FIDELITY_AUDIT.md）
-        assert_eq!(pool.len(), 135);
+        // 150 張官方 − 5 張 Legendary（全部 145 張都已實作）
+        assert_eq!(pool.len(), 145);
         let mut seen = std::collections::HashSet::new();
         assert!(pool.iter().all(|j| seen.insert(*j)), "duplicate id in the pool");
+    }
+
+    /// 補上的 10 張 Joker（遊戲效果）
+    #[test]
+    fn previously_missing_jokers_follow_the_game() {
+        use crate::game::Enhancement;
+        let held_dark = make_cards(&[(5, 0), (9, 3)]); // 黑桃、梅花
+        let held_mixed = make_cards(&[(5, 0), (9, 2)]); // 混入紅心
+        let pair = make_cards(&[(5, 1), (5, 2)]);
+
+        // Blackboard：手上留的牌全黑 → X3；混入紅心 → 無；手上沒牌也成立
+        let ctx = ScoringContext::with_hand(&pair, &held_dark, HandId::Pair);
+        assert_eq!(test_joker_effect(JokerId::Blackboard, &ctx, 0).mul_mult, 3.0);
+        let ctx = ScoringContext::with_hand(&pair, &held_mixed, HandId::Pair);
+        assert_eq!(test_joker_effect(JokerId::Blackboard, &ctx, 0).mul_mult, 1.0);
+        let ctx = ScoringContext::with_hand(&pair, &[], HandId::Pair);
+        assert_eq!(test_joker_effect(JokerId::Blackboard, &ctx, 0).mul_mult, 3.0);
+
+        let mut ctx = ScoringContext::new(&pair, HandId::Pair);
+        // Bootstraps：每 $5 +2 Mult；負債時 0
+        ctx.money_held = 23;
+        assert_eq!(test_joker_effect(JokerId::Bootstraps, &ctx, 0).add_mult, 8);
+        ctx.money_held = -5;
+        assert_eq!(test_joker_effect(JokerId::Bootstraps, &ctx, 0).add_mult, 0);
+        // Fortune Teller：每用過一張 Tarot +1 Mult
+        ctx.tarots_used_this_run = 7;
+        assert_eq!(test_joker_effect(JokerId::FortuneTeller, &ctx, 0).add_mult, 7);
+        // Throwback：每跳過一個 Blind X0.25
+        ctx.blinds_skipped = 3;
+        assert!((test_joker_effect(JokerId::Throwback, &ctx, 0).mul_mult - 1.75).abs() < 1e-6);
+        // Steel Joker：完整牌組每張 Steel X0.2
+        ctx.steel_cards_in_full_deck = 5;
+        assert!((test_joker_effect(JokerId::SteelJoker, &ctx, 0).mul_mult - 2.0).abs() < 1e-6);
+        // Supernova：+這個牌型本局打過的次數（含這手）
+        ctx.hand_type_times_played_run = 4;
+        assert_eq!(test_joker_effect(JokerId::Supernova, &ctx, 0).add_mult, 4);
+        // Card Sharp：這個牌型本回合打過 → X3
+        assert_eq!(test_joker_effect(JokerId::Card_Sharp, &ctx, 0).mul_mult, 1.0);
+        ctx.hand_type_already_played_round = true;
+        assert_eq!(test_joker_effect(JokerId::Card_Sharp, &ctx, 0).mul_mult, 3.0);
+
+        // Golden Ticket：打出的 Gold 牌各 +$4
+        let mut golds = make_cards(&[(5, 1), (5, 2), (9, 0)]);
+        golds[0].enhancement = Enhancement::Gold;
+        golds[1].enhancement = Enhancement::Gold;
+        let ctx = ScoringContext::new(&golds, HandId::Pair);
+        assert_eq!(test_joker_effect(JokerId::Ticket, &ctx, 0).money_bonus, 8);
+
+        // Business Card：人頭牌各 1/2 機率 +$2（rng 位元：1 = 中）
+        let faces = make_cards(&[(11, 0), (12, 1), (13, 2), (5, 3)]);
+        let ctx = ScoringContext::new(&faces, HandId::HighCard);
+        assert_eq!(test_joker_effect(JokerId::BusinessCard, &ctx, 0b000).money_bonus, 0);
+        assert_eq!(test_joker_effect(JokerId::BusinessCard, &ctx, 0b101).money_bonus, 4);
+        assert_eq!(test_joker_effect(JokerId::BusinessCard, &ctx, 0b111).money_bonus, 6);
+
+        // Runner / Square Joker：讀累積的 chips（成長由 step 在計分前做）
+        let mut runner = JokerSlot::new(JokerId::Runner);
+        runner.state.add_chips(30);
+        let ctx = ScoringContext::new(&pair, HandId::Straight);
+        assert_eq!(compute_joker_bonus_v2(&[runner], &ctx, &[0]).chip_bonus, 30);
+    }
+
+    /// 這些 Joker 都已經可以出現在商店
+    #[test]
+    fn previously_missing_jokers_are_offerable() {
+        for j in [
+            JokerId::Blackboard, JokerId::Bootstraps, JokerId::BusinessCard, JokerId::Card_Sharp,
+            JokerId::FortuneTeller, JokerId::Ticket, JokerId::Runner, JokerId::SteelJoker, JokerId::Supernova,
+            JokerId::Throwback, JokerId::GoldenJoker,
+        ] {
+            assert!(j.is_offerable(), "{:?}", j);
+        }
     }
 
     /// 抽 Joker 的稀有度比例接近 70 / 25 / 5，且 exclude 內的不會被抽到

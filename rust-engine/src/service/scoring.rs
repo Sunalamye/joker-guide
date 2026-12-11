@@ -38,9 +38,19 @@ pub struct CardScoreResult {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ExtendedScoreEnv {
     pub money_held: i64,
+    /// 牌組（抽牌堆）剩餘張數（Blue Joker）
     pub deck_size: i32,
+    /// 完整牌組中的 Stone 牌數（Stone Joker）
     pub stone_cards_in_deck: i32,
     pub boss_ability_triggered: bool,
+    /// 完整牌組張數：牌組 + 手牌 + 棄牌堆（Erosion）
+    pub full_deck_size: i32,
+    pub steel_cards_in_full_deck: i32,
+    pub tarots_used_this_run: i32,
+    /// 這次打出的牌型本局累計次數，含這一手（Supernova）
+    pub hand_type_times_played_run: i32,
+    /// 這次打出的牌型本回合是否已經打過（Card Sharp）
+    pub hand_type_already_played_round: bool,
 }
 
 /// 計算出牌分數（完整上下文版本）
@@ -91,6 +101,11 @@ pub fn calculate_play_score_ext(
     ctx.deck_size = ext.deck_size;
     ctx.stone_cards_in_deck = ext.stone_cards_in_deck;
     ctx.boss_ability_triggered = ext.boss_ability_triggered;
+    ctx.full_deck_size = ext.full_deck_size;
+    ctx.steel_cards_in_full_deck = ext.steel_cards_in_full_deck;
+    ctx.tarots_used_this_run = ext.tarots_used_this_run;
+    ctx.hand_type_times_played_run = ext.hand_type_times_played_run;
+    ctx.hand_type_already_played_round = ext.hand_type_already_played_round;
 
     // 生成隨機值給需要隨機效果的 Joker（如 Misprint）
     let rng_values: Vec<u8> = (0..jokers.len()).map(|_| rng.gen()).collect();
@@ -101,7 +116,8 @@ pub fn calculate_play_score_ext(
     let mut total_chips = hand_score.base_chips + level_chips + bonus.chip_bonus;
     let mut total_mult = hand_score.base_mult + level_mult + bonus.add_mult;
     let mut x_mult = bonus.mul_mult;
-    let mut money_gained: i64 = 0;
+    // Joker 計分時給的錢（Rough Gem、To Do List、Business Card、Golden Ticket…）。舊版從未加進 money_gained
+    let mut money_gained: i64 = bonus.money_bonus;
     let mut glass_to_break = Vec::new();
     let mut selzer_charges_remaining = selzer_charges;
     let mut selzer_charges_used: i32 = 0;
@@ -295,6 +311,8 @@ pub fn calculate_play_score_with_held(
         planet_used_hand_types,
         ExtendedScoreEnv {
             deck_size: 52,
+            full_deck_size: 52,
+            hand_type_times_played_run: 1,
             ..Default::default()
         },
         rng,

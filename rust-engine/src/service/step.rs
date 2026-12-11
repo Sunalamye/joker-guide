@@ -6,7 +6,7 @@
 use rand::Rng;
 
 use super::action_mask::{consumable_usable_in_blind, consumable_usable_in_shop};
-use super::scoring::{build_held_hand, build_selected_hand, calculate_play_score_with_held};
+use super::scoring::{build_held_hand, build_selected_hand};
 use super::state::EnvState;
 use crate::game::{
     joker_def::JokerState, score_hand, score_hand_with_rules, trigger_joker_slot_events, BlindType,
@@ -636,9 +636,28 @@ fn execute_blind_stage_logic(
                         joker_xmult_contrib: 0.0,
                     }
                 } else {
+                    // 計分前先成長的 Joker（遊戲裡同一手就吃到加成）
+                    if matches!(preview_hand_id, crate::game::HandId::Straight | crate::game::HandId::StraightFlush | crate::game::HandId::RoyalFlush) {
+                        state.update_jokers(JokerId::Runner, |j| j.state.add_chips(15));
+                    }
+                    if selected_count == 4 {
+                        state.update_jokers(JokerId::Square, |j| j.state.add_chips(4));
+                    }
+                    let full_deck = || state.deck.iter().chain(state.hand.iter()).chain(state.discarded.iter());
+                    let ext = super::scoring::ExtendedScoreEnv {
+                        money_held: state.money,
+                        deck_size: state.deck.len() as i32,
+                        stone_cards_in_deck: full_deck().filter(|c| c.enhancement == Enhancement::Stone).count() as i32,
+                        boss_ability_triggered: false,
+                        full_deck_size: full_deck().count() as i32,
+                        steel_cards_in_full_deck: full_deck().filter(|c| c.enhancement == Enhancement::Steel).count() as i32,
+                        tarots_used_this_run: state.tarots_used_this_run,
+                        hand_type_times_played_run: state.hand_type_counts[hand_type_idx] + 1,
+                        hand_type_already_played_round: state.played_hand_types.contains(&hand_type_idx),
+                    };
                     let jokers_clone = state.jokers.clone();
                     let hand_levels_clone = state.hand_levels.clone();
-                    calculate_play_score_with_held(
+                    super::scoring::calculate_play_score_ext(
                         &selected,
                         &held_hand,
                         &jokers_clone,
@@ -655,6 +674,7 @@ fn execute_blind_stage_logic(
                         state.deck_type.uses_plasma_scoring(),
                         state.voucher_effects.observatory_x_mult,
                         state.planet_used_hand_types,
+                        ext,
                         &mut state.rng,
                     )
                 };
@@ -1918,7 +1938,9 @@ fn execute_shop_logic(
                     }
 
                     let full_pack_type = pack.pack_type.to_pack_type();
-                    let contents = PackContents::generate(full_pack_type, &mut state.rng);
+                    let owned: Vec<JokerId> = state.jokers.iter().map(|j| j.id).collect();
+                    let showman = state.has_showman();
+                    let contents = PackContents::generate_excluding(full_pack_type, &mut state.rng, &owned, showman);
                     let pick_count = full_pack_type.pick_count();
                     let effective_joker_slots = state.effective_joker_slot_limit();
 
