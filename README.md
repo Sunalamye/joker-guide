@@ -20,6 +20,55 @@ A Balatro reinforcement learning training project using **Rust + Python separate
 - **Rust Engine** (`rust-engine/`): Pure game environment - state management, action validation, action mask generation
 - **Python Environment** (`python-env/`): Reward calculation, Gymnasium wrapper, MaskablePPO training
 
+## Fast training path (branch `fix/state-machines`, 2026-12-11)
+
+A second, much faster training path now lives next to the original gRPC + SB3 one:
+
+```
+Rust engine + Rust reward (PyO3 `joker_core`, rayon, GIL released)
+   └─ zero-copy pinned buffers, compact 232-dim observation
+        └─ fast_ppo.py: fused 17-head masked distribution, CUDA Graphs (rollout + update),
+           FP16 matmuls, Inductor-fused loss, CPU/GPU double-buffered rollout
+```
+
+### Speed (end-to-end SPS including the PPO update, dedicated Colab T4, 4C/8T Xeon 2.0 GHz)
+
+All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh), `n_epochs=3`, `batch_size=2048`.
+
+| Configuration | SPS | vs SB3 |
+|---|---|---|
+| SB3 MaskablePPO baseline (gRPC, 64 envs) | 1,756 | 1× |
+| fast_ppo + PyO3 + Rust reward (1024 envs) | 52,325 | 29.8× |
+| + CUDA Graphs + FP16 | 88,494 | 50.4× |
+| + CPU/GPU double buffering | 98,532 | 56.1× |
+| + compact obs + zero-copy (2048 envs × 128 steps) | 128,356 | 73.1× |
+| **Learning-preserving config** (1024 envs × 16 steps = 16k samples/iteration, like SB3) + Inductor-fused update | **148,532** | **84.6×** |
+
+Learning-efficiency parity (same code, same steps, same evaluator & seeds, 1,000 games): at 1M steps SB3 scores mean return −0.637 / mean ante 1.125, fast_ppo with SB3's geometry −0.674 and −0.504 / 1.115 and 1.140 (two seeds). Large rollouts (131k samples/iteration) learn noticeably slower per step, so the recommended fast configuration keeps 16k samples per iteration.
+
+```bash
+# build the in-process engine
+cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
+# train (no gRPC server needed)
+PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
+  --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
+  --cuda-graph --amp --compile-update --double-buffer --compact-obs --zero-copy \
+  --timesteps 50000000 --out runs/fast1
+# evaluate / compare with an SB3 checkpoint on identical games
+PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
+```
+
+Colab: `notebooks/colab_train.ipynb`.
+
+### Correctness work on this branch
+
+- **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
+- **Game-rule fixes**: Five of a Kind / Flush House / Flush Five were unreachable; The Serpent overfilled the hand; an illegal USE_CONSUMABLE cleared the selection; SELECT/DISCARD hand-type mismatch let a one-card discard earn reward.
+- **Verification**: 19 engine invariants (I1–I19, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
+- Scoring engine is allocation-free (bitmask hand classifier); Rust step 22.2 µs → 3.98 µs.
+
+> Note: the `Key Results` / `Experiment History` numbers below come from earlier local experiments. The `experiments/` directory and the E4 `game_end_reward ±2.0` cap are not part of this repository (`reward.py` still uses +5.0 / −2.0), so they cannot be reproduced from this code as-is.
+
 ## Key Results
 
 | Metric | Value |
@@ -64,7 +113,7 @@ See [INSTALL.md](INSTALL.md) for detailed installation instructions, GPU setup, 
 
 ## Architecture Overview
 
-### Observation Vector (1,556 dimensions)
+### Observation Vector (1,654 dimensions; compact form: 232)
 
 | Component | Dims | Description |
 |-----------|------|-------------|
@@ -73,8 +122,8 @@ See [INSTALL.md](INSTALL.md) for detailed installation instructions, GPU setup, 
 | Hand | 168 | 8 cards × 21 features (rank, suit, enhancement, seal, edition) |
 | Hand Type | 13 | Poker hand type one-hot |
 | Deck | 52 | Remaining card counts |
-| Jokers | 765 | 5 slots × 153 features (150 ID one-hot + 3 flags) |
-| Shop | 302 | 2 shop jokers × 151 features (150 ID one-hot + cost) |
+| Jokers | 835 | 5 slots × 167 features (164 ID one-hot + 3 flags) |
+| Shop | 330 | 2 shop jokers × 165 features (164 ID one-hot + cost) |
 | Boss Blind | 27 | Boss blind type one-hot |
 | Deck Type | 16 | Starting deck type |
 | Stake | 8 | Difficulty level |
@@ -237,11 +286,15 @@ joker-guide/
 ## Testing
 
 ```bash
-# Rust tests (195 tests)
-cd rust-engine && cargo test
+# Rust tests (239: unit, invariants I1-I19, property tests B1-B12, compact-obs, hand classifier oracles)
+cd rust-engine && cargo test --release --lib
+# 6,000-game invariant hunt (prints counterexamples, if any)
+HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocapture
+# Kani proofs K1-K5 (requires `cargo install kani-verifier && cargo kani setup`)
+cargo kani --lib
 
-# Python reward tests
-cd python-env && pytest tests/
+# Python tests (158: reward, P1-P10 on Python AND Rust reward, parity tests)
+cd python-env && PYTHONPATH=src pytest tests/
 ```
 
 ### Test Coverage

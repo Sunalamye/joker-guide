@@ -20,6 +20,55 @@ Balatro 強化學習訓練專案，採用 **Rust + Python 分離架構**。
 - **Rust Engine** (`rust-engine/`): 純遊戲環境，負責狀態管理、動作驗證、Action Mask 生成
 - **Python Environment** (`python-env/`): 獎勵計算、Gymnasium 包裝、MaskablePPO 訓練
 
+## 高速訓練路徑（`fix/state-machines` 分支，2026-12-11）
+
+原本的 gRPC + SB3 路徑之外，新增一條快很多的訓練路徑：
+
+```
+Rust 引擎 + Rust 獎勵（PyO3 `joker_core`，rayon 平行、釋放 GIL）
+   └─ zero-copy pinned buffer、232 維緊湊觀測
+        └─ fast_ppo.py：17 個動作頭融合遮罩分佈、CUDA Graph（推論 + 更新）、
+           FP16 矩陣乘法、Inductor 融合 loss、CPU/GPU 雙緩衝 rollout
+```
+
+### 速度（端到端 SPS，含 PPO 更新；Colab T4 專用機，4 核 8 緒 Xeon 2.0 GHz）
+
+所有設定的更新比例都與 SB3 基準相同：網路 `512-512-256`（Tanh）、`n_epochs=3`、`batch_size=2048`。
+
+| 設定 | SPS | 相對 SB3 |
+|---|---|---|
+| SB3 MaskablePPO 基準（gRPC，64 環境） | 1,756 | 1× |
+| fast_ppo + PyO3 + Rust 獎勵（1024 環境） | 52,325 | 29.8× |
+| + CUDA Graph + FP16 | 88,494 | 50.4× |
+| + CPU/GPU 雙緩衝 | 98,532 | 56.1× |
+| + 緊湊觀測 + zero-copy（2048 環境 × 128 步） | 128,356 | 73.1× |
+| **保留學習效率的設定**（1024 環境 × 16 步 = 每輪 16k 樣本，與 SB3 相同）+ Inductor 融合更新 | **148,532** | **84.6×** |
+
+學習效率對齊（同程式碼、同步數、同評估器與 seed、1,000 局）：1M 步時 SB3 平均回報 −0.637 / 平均 ante 1.125；fast_ppo（SB3 相同幾何）兩個 seed 為 −0.674、−0.504 / 1.115、1.140。每輪樣本過大（131k）時每步學得明顯較慢，因此建議的高速設定維持每輪 16k 樣本。
+
+```bash
+# 編譯同行程引擎
+cd rust-engine/py && maturin build --release -o /tmp/wheels && pip install /tmp/wheels/joker_core-*.whl && cd ../..
+# 訓練（不需要 gRPC 伺服器）
+PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 \
+  --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 \
+  --cuda-graph --amp --compile-update --double-buffer --compact-obs --zero-copy \
+  --timesteps 50000000 --out runs/fast1
+# 評估 / 在完全相同的牌局上與 SB3 checkpoint 比較
+PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_latest.pt --episodes 1000
+```
+
+Colab：`notebooks/colab_train.ipynb`。
+
+### 這個分支的正確性工作
+
+- **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS 視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
+- **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
+- **驗證**：19 個引擎不變式（I1–I19，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
+- 計分引擎零配置（位元遮罩牌型判定）；Rust 單步 22.2 µs → 3.98 µs。
+
+> 注意：下方「核心成果 / 實驗歷程」的數字來自先前的本機實驗。`experiments/` 目錄與 E4 的 `game_end_reward ±2.0` 限幅並不在此 repo 中（`reward.py` 仍為 +5.0 / −2.0），因此無法直接用這份程式碼重現。
+
 ## 核心成果
 
 | 指標 | 數值 |
@@ -64,7 +113,7 @@ cd python-env && pip install . && cd ..
 
 ## 架構概覽
 
-### 觀測向量（1,556 維）
+### 觀測向量（1,654 維；緊湊版 232 維）
 
 | 區塊 | 維度 | 說明 |
 |------|------|------|
@@ -73,8 +122,8 @@ cd python-env && pip install . && cd ..
 | Hand | 168 | 8 張牌 × 21 特徵（點數、花色、增強、封印、版本） |
 | Hand Type | 13 | 牌型 one-hot 編碼 |
 | Deck | 52 | 剩餘牌組計數 |
-| Jokers | 765 | 5 槽位 × 153 特徵（150 ID one-hot + 3 旗標） |
-| Shop | 302 | 2 商店 Joker × 151 特徵（150 ID one-hot + 成本） |
+| Jokers | 835 | 5 槽位 × 167 特徵（164 ID one-hot + 3 旗標） |
+| Shop | 330 | 2 商店 Joker × 165 特徵（164 ID one-hot + 成本） |
 | Boss Blind | 27 | Boss Blind 類型 one-hot |
 | Deck Type | 16 | 起始牌組類型 |
 | Stake | 8 | 難度等級 |
@@ -237,11 +286,15 @@ joker-guide/
 ## 測試
 
 ```bash
-# Rust 測試（195 個）
-cd rust-engine && cargo test
+# Rust 測試（239 個：單元、不變式 I1-I19、性質測試 B1-B12、緊湊觀測、牌型判定 oracle）
+cd rust-engine && cargo test --release --lib
+# 6,000 局不變式搜尋（有反例會印出）
+HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocapture
+# Kani 形式證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
+cargo kani --lib
 
-# Python 獎勵測試
-cd python-env && pytest tests/
+# Python 測試（158 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試）
+cd python-env && PYTHONPATH=src pytest tests/
 ```
 
 ### 測試覆蓋
