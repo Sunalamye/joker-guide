@@ -876,4 +876,7 @@ def _info_to_dict(info) -> Dict[str, Any]:
         # v10.0: 商店品質評估
         "shop_quality_score": info.shop_quality_score,
         "reroll_count_this_shop": info.reroll_count_this_shop,
+
+        # 0.3: 買到的商店格（0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌）
+        "shop_item_bought": info.shop_item_bought,
     }

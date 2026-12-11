@@ -318,7 +318,11 @@ fn check_transition(s: &EnvState, r: &mut Report, select_choice: u32, ctx: &str)
         let mut c = s.clone();
         let before_cards = total_cards(&c);
         let res = execute_step_logic(&mut c, t, aid, &[]);
-        if fingerprint(&c) == fp && !res.done {
+        // 卡包裡重選成同樣的牌是合法的空動作（遊戲裡點同一組牌也什麼都不變）
+        let same_pack_selection = t == crate::game::ACTION_TYPE_SELECT
+            && s.open_pack.is_some()
+            && crate::game::rules::clamp_selection(aid, s.hand.len()) == s.selected_mask;
+        if fingerprint(&c) == fp && !res.done && !same_pack_selection {
             r.hit("I4 legal=>effect", || format!("{ctx} type={t} id={aid} stage={:?}", s.stage));
         }
         let card_neutral = matches!(

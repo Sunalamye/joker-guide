@@ -22,11 +22,12 @@ const OBS: usize = OBS_SIZE as usize;
 const MASK: usize = ACTION_MASK_SIZE as usize;
 
 /// EnvInfo 整數欄位（順序即 info_i 的欄位順序；blind_cleared 以 0/1 表示）
-const INT_FIELDS: [&str; 26] = [
+const INT_FIELDS: [&str; 27] = [
     "episode_step", "chips", "mult", "blind_target", "ante", "stage", "blind_type", "plays_left",
     "discards_left", "money", "score_delta", "money_delta", "last_action_type", "last_action_cost",
     "joker_count", "joker_slot_limit", "game_end", "blind_cleared", "cards_played", "cards_discarded",
     "hand_type", "tag_id", "consumable_id", "joker_sold_id", "best_shop_joker_cost", "boss_blind_id",
+    "shop_item_bought",
 ];
 /// EnvInfo 浮點欄位
 const FLOAT_FIELDS: [&str; 9] = [
@@ -44,6 +45,7 @@ fn write_info(i: &EnvInfo, ints: &mut [i64], floats: &mut [f32]) {
         i.joker_slot_limit as i64, i.game_end as i64, i.blind_cleared as i64, i.cards_played as i64,
         i.cards_discarded as i64, i.hand_type as i64, i.tag_id as i64, i.consumable_id as i64,
         i.joker_sold_id as i64, i.best_shop_joker_cost as i64, i.boss_blind_id as i64,
+        i.shop_item_bought as i64,
     ];
     ints.copy_from_slice(&v);
     let f: [f32; KF] = [
@@ -91,6 +93,7 @@ fn step_info(i: &EnvInfo) -> StepInfo {
         boss_blind_id: i.boss_blind_id as i64,
         shop_quality_score: i.shop_quality_score as f64,
         reroll_count_this_shop: i.reroll_count_this_shop as i64,
+        shop_item_bought: i.shop_item_bought as i64,
     }
 }
 
@@ -605,6 +608,7 @@ impl PyRewardCalculator {
             boss_blind_id: get_i(d, "boss_blind_id", -1)?,
             shop_quality_score: get_f(d, "shop_quality_score", 0.5)?,
             reroll_count_this_shop: get_i(d, "reroll_count_this_shop", 0)?,
+            shop_item_bought: get_i(d, "shop_item_bought", -1)?,
         };
         Ok(self.inner.calculate(&si))
     }

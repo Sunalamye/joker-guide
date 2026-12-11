@@ -206,9 +206,8 @@ pub fn shop_opened(st: &mut EnvState) {
             TagId::VoucherTag => {
                 // 這家商店多一張 Voucher（疊加的 Tag 各一張，不重複；最多 SHOP_VOUCHER_COUNT 張）
                 if st.shop_vouchers.len() < crate::game::SHOP_VOUCHER_COUNT {
-                    let mut owned = st.voucher_effects.owned.clone();
-                    owned.extend(st.shop_vouchers.iter().copied());
-                    if let Some(v) = VoucherId::random_available(&mut st.rng, &owned) {
+                    let shown = st.shop_vouchers.clone();
+                    if let Some(v) = VoucherId::random_available_excluding(&mut st.rng, &st.voucher_effects.owned, &shown) {
                         st.shop_vouchers.push(v);
                     }
                     st.tags[i].used = true;

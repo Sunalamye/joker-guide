@@ -116,8 +116,8 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
         state.plays_left,
         state.discards_left,
     );
-    // 卡包裡（Arcana / Spectral 的手牌）也能選牌給 Tarot 用；同樣是兩段式（選了就要用或拿）
-    let pack_select = in_pack && !state.hand.is_empty() && state.selected_mask == 0;
+    // 卡包裡（Arcana / Spectral 的手牌）也能選牌給 Tarot 用；沒有出牌 / 棄牌可以清掉選牌，所以隨時能重選
+    let pack_select = in_pack && !state.hand.is_empty();
     let can_select = (in_blind && core_select) || pack_select;
 
     let can_buy_item = |item: &crate::game::shop::ShopItem| {
@@ -139,7 +139,12 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
             && state
                 .shop_vouchers
                 .get(i)
-                .map(|v| state.can_afford(state.voucher_effects.apply_discount(v.cost())))
+                .map(|v| {
+                    // 升級版要先買過前置（遊戲：Voucher Tag 不會在前置還沒買時給升級版）
+                    v.prerequisite().map_or(true, |p| state.voucher_effects.has(p))
+                        && !state.voucher_effects.has(*v)
+                        && state.can_afford(state.voucher_effects.apply_discount(v.cost()))
+                })
                 .unwrap_or(false)
     };
     let pack_ok = |i: usize| in_shop && state.shop_packs.get(i).map(|p| state.can_afford(p.cost)).unwrap_or(false);

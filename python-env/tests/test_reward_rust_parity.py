@@ -24,7 +24,7 @@ info_strategy = st.fixed_dictionaries({
     "money": st.integers(-30, 200),
     "score_delta": st.integers(-5, 10**7),
     "money_delta": st.integers(-30, 30),
-    "last_action_type": st.integers(-1, 12),
+    "last_action_type": st.integers(-1, 16),
     "last_action_cost": st.integers(0, 20),
     "joker_count": st.integers(0, 6),
     "joker_slot_limit": st.integers(1, 6),
@@ -47,6 +47,7 @@ info_strategy = st.fixed_dictionaries({
     "boss_blind_id": st.integers(-1, 28),
     "shop_quality_score": st.floats(0, 1, width=32),
     "reroll_count_this_shop": st.integers(0, 8),
+    "shop_item_bought": st.integers(-1, 3),
 })
 
 

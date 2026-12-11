@@ -171,7 +171,12 @@ pub fn execute_step_logic(
 
     // 0.3：打開卡包時只處理卡包的動作（遊戲的卡包狀態）
     if state.open_pack.is_some() {
+        let before = shop_price_fingerprint(state);
         execute_pack_logic(state, action_type, action_id, &mut result);
+        // 商店裡開的卡包：拿到 / 毀掉 Astronomer 之類會改變商店價格
+        if state.stage == Stage::Shop && shop_price_fingerprint(state) != before {
+            state.reprice_all();
+        }
         state.episode_step += 1;
         if state.episode_step >= MAX_STEPS {
             state.open_pack = None;
@@ -1130,7 +1135,8 @@ pub fn pack_card_pickable(state: &EnvState, i: usize) -> bool {
 /// 卡包的動作：選手牌、拿一張、跳過，也能賣 Joker / 消耗品、用消耗品
 fn execute_pack_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
     match action_type {
-        ACTION_TYPE_SELECT if !state.hand.is_empty() && state.selected_mask == 0 => {
+        ACTION_TYPE_SELECT if !state.hand.is_empty() => {
+            // 卡包裡沒有出牌 / 棄牌可以清掉選牌，所以隨時可以重選（遊戲：點牌選取 / 取消）
             let mask = crate::game::rules::clamp_selection(action_id, state.hand.len());
             state.selected_mask = mask;
         }
@@ -1310,17 +1316,19 @@ fn execute_shop_logic(
     action_id: u32,
     result: &mut StepResult,
 ) {
-    let fp = |s: &EnvState| {
-        let ids: Vec<(JokerId, bool)> = s.jokers.iter().map(|j| (j.id, j.enabled)).collect();
-        (s.money, ids, s.consumables.items.len(), s.shop.items.len(), s.shop_packs.len(), s.rerolls_this_run)
-    };
-    let before = fp(state);
+    let before = shop_price_fingerprint(state);
     execute_shop_action(state, action_type, action_id, result);
     // 遊戲 set_cost 隨時反映持有的牌（Astronomer 從 Judgement、卡包得到或被 Hex 摧毀也一樣）。
     // 只在動作真的改了東西時重新定價（不合法的動作必須什麼都不變）
-    if state.stage == Stage::Shop && fp(state) != before {
+    if state.stage == Stage::Shop && shop_price_fingerprint(state) != before {
         state.reprice_all();
     }
+}
+
+/// 會影響商店價格的狀態（持有的 Joker、錢、格數…）：變了才重新定價
+fn shop_price_fingerprint(s: &EnvState) -> (i64, Vec<(JokerId, bool)>, usize, usize, usize, i32) {
+    let ids: Vec<(JokerId, bool)> = s.jokers.iter().map(|j| (j.id, j.enabled)).collect();
+    (s.money, ids, s.consumables.items.len(), s.shop.items.len(), s.shop_packs.len(), s.rerolls_this_run)
 }
 
 fn execute_shop_action(
@@ -1339,15 +1347,20 @@ fn execute_shop_action(
                     result.action_cost = cost;
                     state.money -= cost;
                     if let Some(bought) = state.shop.buy(index) {
-                        match bought.other {
-                            None => state.add_joker(bought.joker),
+                        state.last_bought_kind = match bought.other {
+                            None => {
+                                state.add_joker(bought.joker);
+                                1
+                            }
                             Some(crate::game::shop::ShopCard::Consumable(c)) => {
                                 state.consumables.add(c);
+                                2
                             }
                             Some(crate::game::shop::ShopCard::Playing(card)) => {
                                 state.add_cards_to_deck(vec![card]);
+                                3
                             }
-                        }
+                        };
                         // 遊戲：Astronomer 這類 Joker 進場會讓商店重新定價
                         state.reprice_all();
                     }

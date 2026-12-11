@@ -277,3 +277,74 @@ fn o_observation_shows_debuffed_and_forced_cards() {
     assert_eq!((obs[c0 + 4], obs[c0 + 5]), (1.0, 0.0));
     assert_eq!((obs[c1 + 4], obs[c1 + 5]), (0.0, 1.0));
 }
+
+#[test]
+fn o_pack_selection_can_be_changed() {
+    // 只有 Death（剛好 2 張）時選了 4 張：要能重選，不是只能跳過
+    let mut s = shop(15);
+    open_pack(&mut s, BoosterPackType::Arcana, PackSize::Normal);
+    s.open_pack.as_mut().unwrap().cards = vec![PackCard::Consumable(Consumable::Tarot(TarotId::Death))];
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1111, &[]);
+    assert!(!pack_card_pickable(&s, 0));
+    assert_eq!(mask(&s)[ACTION_TYPE_SELECT as usize], 1.0);
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b11, &[]);
+    assert_eq!(s.selected_mask, 0b11);
+    assert!(pack_card_pickable(&s, 0));
+    execute_step_logic(&mut s, ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
+    assert!(s.open_pack.is_none());
+}
+
+#[test]
+fn o_astronomer_from_a_pack_reprices_the_shop() {
+    let mut s = shop(16);
+    s.shop_packs = vec![
+        BoosterPack::new(BoosterPackType::Buffoon, PackSize::Normal),
+        BoosterPack::new(BoosterPackType::Celestial, PackSize::Normal),
+    ];
+    execute_step_logic(&mut s, ACTION_TYPE_BUY_PACK, 0, &[]);
+    assert_eq!(s.shop_packs[0].cost, 4);
+    s.open_pack.as_mut().unwrap().cards[0] = PackCard::Joker(JokerSlot::new(JokerId::Astronomer));
+    execute_step_logic(&mut s, ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
+    assert!(s.jokers.iter().any(|j| j.id == JokerId::Astronomer));
+    assert_eq!(s.shop_packs[0].cost, 0); // Celestial 卡包變免費
+}
+
+#[test]
+fn o_voucher_tag_never_offers_an_upgrade_before_its_base_is_bought() {
+    use crate::game::{Tag, VoucherId as V};
+    for seed in 0..200 {
+        let mut s = shop(seed);
+        s.shop_vouchers = vec![V::Overstock];
+        s.tags.push(Tag::new(TagId::VoucherTag));
+        s.tags.push(Tag::new(TagId::VoucherTag));
+        crate::service::tag_events::shop_opened(&mut s);
+        for v in &s.shop_vouchers {
+            if let Some(p) = v.prerequisite() {
+                assert!(s.voucher_effects.has(p), "{v:?} offered before {p:?}");
+            }
+        }
+        let mut uniq = s.shop_vouchers.clone();
+        uniq.dedup();
+        assert_eq!(uniq.len(), s.shop_vouchers.len());
+    }
+    // 遮罩：前置沒買的升級版不能買
+    let mut s = shop(1);
+    s.shop_vouchers = vec![V::Overstock, V::OverstockPlus];
+    let off = mask_offsets().voucher;
+    assert_eq!(&mask(&s)[off..off + 2], &[1.0, 0.0]);
+}
+
+#[test]
+fn o_buying_a_consumable_is_reported_as_a_purchase() {
+    let mut s = shop(17);
+    for _ in 0..200 {
+        s.refresh_shop();
+        if let Some(i) = s.shop.items.iter().position(|it| matches!(it.other, Some(ShopCard::Consumable(_)))) {
+            let r = execute_step_logic(&mut s, crate::game::ACTION_TYPE_BUY_JOKER, i as u32, &[]);
+            let info = crate::service::info::step_env_info(&s, &r, crate::game::ACTION_TYPE_BUY_JOKER);
+            assert_eq!(info.shop_item_bought, 2);
+            return;
+        }
+    }
+    panic!("no consumable in 200 shops");
+}

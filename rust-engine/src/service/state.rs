@@ -295,6 +295,7 @@ pub struct EnvState {
 
     // Joker 交易追蹤
     pub last_sold_joker_id: i32,  // 賣出的 Joker ID (-1 = 無)
+    pub last_bought_kind: i32,    // 這步買到的商店格：0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌
 
     /// HSM-10 安全網實際截斷的次數（正常應永遠為 0；不變式 I17 監控「靜默刪除」）
     pub capacity_clamps: u32,
@@ -450,6 +451,7 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
+            last_bought_kind: 0,
             capacity_clamps: 0,
             best_hand_cache: None,
             boss_appearances: [0; crate::game::BOSS_BLIND_COUNT],
@@ -535,6 +537,7 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
+            last_bought_kind: 0,
             capacity_clamps: 0,
             best_hand_cache: None,
             boss_appearances: [0; crate::game::BOSS_BLIND_COUNT],
@@ -670,6 +673,7 @@ impl EnvState {
         self.last_tag_id = -1;
         self.last_consumable_id = -1;
         self.last_sold_joker_id = -1;
+        self.last_bought_kind = 0;
     }
 
     pub fn sanitize_selection_mask(&mut self) {
