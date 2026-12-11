@@ -104,6 +104,21 @@ def main():
         gu3.ent_coef.fill_(0.03)
         print(f"compiled FULL loss block + graph, sync : {bench(lambda: gu3.step(perm[:BS])):.2f} ms")
         print(f"compiled FULL loss block + graph, nosync: {bench(lambda: (gu3.idx.copy_(perm[:BS]), gu3.graph.replay(), opt3.step())):.2f} ms")
+        with profile(activities=[ProfilerActivity.CUDA]) as prof3:
+            for _ in range(20):
+                gu3.idx.copy_(perm[:BS])
+                gu3.graph.replay()
+                opt3.step()
+            torch.cuda.synchronize()
+        rows = []
+        for e in prof3.key_averages():
+            t = getattr(e, "self_device_time_total", 0) or getattr(e, "self_cuda_time_total", 0)
+            if t > 0:
+                rows.append((t, e.count, e.key))
+        tot3 = sum(r[0] for r in rows) or 1
+        print(f"compiled update: GPU kernel time per minibatch {tot3 / 20 / 1000:.3f} ms; top kernels:")
+        for t, c, k in sorted(rows, reverse=True)[:25]:
+            print(f"  {100 * t / tot3:5.1f}%  {t / 20:8.1f} us/mb  x{c // 20:<3d} {k[:110]}")
     except Exception as e:  # noqa: BLE001
         print("compiled full loss failed:", type(e).__name__, str(e)[:400])
     # torch.compile 融合後再錄 graph
