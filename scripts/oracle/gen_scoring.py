@@ -147,6 +147,23 @@ def build(n, seed):
             out.append(case(rng, rng.randint(0, 3), boss=rng.choice(BOSSES)))
         else:
             out.append(case(rng, rng.randint(1, 5)))
+    # chance effects with Oops! All 6s (M): rolls between the plain and the doubled odds
+    chance = ["j_8_ball", "j_business", "j_space", "j_bloodstone", None]
+    for k in range(40):
+        c = case(rng, rng.randint(0, 1))
+        c["play"] = shaped_play(rng)
+        for card_ in c["play"]:
+            if rng.random() < 0.5:
+                card_["enh"] = rng.choice(["lucky", "glass"])
+        extra = chance[k % len(chance)]
+        if extra:
+            c["jokers"].append(joker(rng, extra))
+        c["jokers"].append({"key": "j_oops"})
+        if k % 4 == 0:
+            c["jokers"].append({"key": "j_oops"})
+        rng.shuffle(c["jokers"])
+        c["roll"] = rng.choice([0.05, 0.15, 0.3, 0.45, 0.6, 0.9])
+        out.append(c)
     # DNA announces its copy to the other jokers at once (Hologram grows before it scores)
     for _ in range(4):
         c = case(rng, rng.randint(0, 2))
