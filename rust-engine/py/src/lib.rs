@@ -11,7 +11,7 @@ use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 
 use joker_env::game::{ACTION_MASK_SIZE, MAX_STEPS, OBS_SIZE};
-use joker_env::reward::{RewardCalculator as RustReward, StepInfo};
+use joker_env::reward::{RewardCalculator as RustReward, RewardConfig, StepInfo};
 use pyo3::types::PyDict;
 use joker_env::proto::EnvInfo;
 use joker_env::service::info::{reset_env_info, step_env_info};
@@ -102,6 +102,19 @@ struct Track {
     ep_len: i64,
 }
 
+impl Track {
+    fn with_config(c: RewardConfig) -> Self {
+        Track { reward: RustReward::with_config(c), ..Track::default() }
+    }
+}
+
+fn parse_reward_config(text: Option<&str>) -> PyResult<RewardConfig> {
+    match text {
+        None => Ok(RewardConfig::default()),
+        Some(t) => RewardConfig::from_json(t).map_err(pyo3::exceptions::PyValueError::new_err),
+    }
+}
+
 fn write_obs(state: &EnvState, done: bool, obs: &mut [f32], mask: &mut [bool]) {
     if obs.len() == COMPACT_OBS_SIZE {
         write_compact_observation(state, obs); // 直接寫緊湊觀測，不建 1654 維中間向量
@@ -119,6 +132,7 @@ struct BatchEnv {
     tracks: Vec<Track>,
     rng: Option<StdRng>,
     width: usize, // 觀測寬度：OBS（完整 one-hot）或 COMPACT_OBS_SIZE
+    reward_cfg: RewardConfig,
 }
 
 /// 單一環境一步的完整結果（在 rayon 工作執行緒內產生）
@@ -151,7 +165,7 @@ fn step_one(st: &mut EnvState, tr: &mut Track, a_type: i32, a_id: u32, seed: u64
         }
         finished = Some([tr.ep_ret, tr.ep_len as f64, si.ante as f64, (si.game_end == 1) as i64 as f64]);
         *st = EnvState::new(seed);
-        *tr = Track::default();
+        *tr = Track::with_config(tr.reward.config); // 新的一局：保留獎勵設定
     }
     write_obs(st, false, o, m);
     StepOut { reward: r, done: result.done, truncated, finished }
@@ -182,8 +196,9 @@ fn to_2d<'py, T: numpy::Element>(py: Python<'py>, v: Vec<T>, cols: usize) -> PyR
 impl BatchEnv {
     /// BatchEnv(n_envs, seed=None)：seed=None 時每局用 OS entropy
     #[new]
-    #[pyo3(signature = (n_envs, seed=None, compact=false))]
-    fn new(n_envs: usize, seed: Option<u64>, compact: bool) -> Self {
+    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None))]
+    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>) -> PyResult<Self> {
+        let reward_cfg = parse_reward_config(reward_config)?;
         let mut rng = seed.map(StdRng::seed_from_u64);
         let states = (0..n_envs)
             .map(|_| {
@@ -192,7 +207,7 @@ impl BatchEnv {
             })
             .collect();
         let width = if compact { COMPACT_OBS_SIZE } else { OBS };
-        Self { states, tracks: vec![Track::default(); n_envs], rng, width }
+        Ok(Self { states, tracks: vec![Track::with_config(reward_cfg); n_envs], rng, width, reward_cfg })
     }
 
     #[getter]
@@ -219,7 +234,7 @@ impl BatchEnv {
         let mut mask = vec![false; n * MASK];
         let mut ints = vec![0i64; n * KI];
         let mut floats = vec![0f32; n * KF];
-        self.tracks = vec![Track::default(); n];
+        self.tracks = vec![Track::with_config(self.reward_cfg); n];
         let states = &mut self.states;
         py.allow_threads(|| {
             states
@@ -483,8 +498,9 @@ fn get_f(d: &Bound<'_, PyDict>, k: &str, default: f64) -> PyResult<f64> {
 #[pymethods]
 impl PyRewardCalculator {
     #[new]
-    fn new() -> Self {
-        Self::default()
+    #[pyo3(signature = (config=None))]
+    fn new(config: Option<&str>) -> PyResult<Self> {
+        Ok(Self { inner: RustReward::with_config(parse_reward_config(config)?) })
     }
 
     fn reset(&mut self) {

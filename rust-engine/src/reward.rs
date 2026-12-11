@@ -71,6 +71,79 @@ pub struct StepInfo {
 }
 
 // ============================================================================
+// 獎勵設定（#23）：與 Python `reward.RewardConfig` 讀同一份 JSON（configs/reward/*.json）
+// 預設值 == 原本寫死的常數；所有 scale 預設 1.0（乘 1.0 在 f64 下是精確的 ⇒ 預設設定與舊版逐位元相同）
+// ============================================================================
+pub const REWARD_SCALE_KEYS: [&str; 11] = [
+    "blind_clear", "play", "discard", "shop", "skip_blind", "consumable", "cash_out", "ante_progress",
+    "joker_shortage", "idle_penalty", "boss_tiebreak",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RewardConfig {
+    /// 勝利終局獎勵（原 5.0；E4 實驗 = 2.0）
+    pub win_reward: f64,
+    /// 失敗終局：lose_base + lose_progress · ante/8（原 −2.0 + 1.5·ante/8）
+    pub lose_base: f64,
+    pub lose_progress: f64,
+    /// 各獎勵頻道的倍率，順序同 REWARD_SCALE_KEYS
+    pub scale: [f64; 11],
+}
+
+impl Default for RewardConfig {
+    fn default() -> Self {
+        Self { win_reward: 5.0, lose_base: -2.0, lose_progress: 1.5, scale: [1.0; 11] }
+    }
+}
+
+impl RewardConfig {
+    /// 解析 JSON：`{"win_reward":2.0, "scale":{"play":0.0, ...}}`；缺的欄位用預設值，未知欄位直接報錯（避免打錯字默默無效）
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("reward config: {e}"))?;
+        let obj = v.as_object().ok_or("reward config: top level must be an object")?;
+        let mut c = Self::default();
+        for (k, val) in obj {
+            let num = |val: &serde_json::Value| val.as_f64().ok_or(format!("reward config: '{k}' must be a number"));
+            match k.as_str() {
+                "win_reward" => c.win_reward = num(val)?,
+                "lose_base" => c.lose_base = num(val)?,
+                "lose_progress" => c.lose_progress = num(val)?,
+                "name" | "description" => {}
+                "scale" => {
+                    let so = val.as_object().ok_or("reward config: 'scale' must be an object")?;
+                    for (sk, sv) in so {
+                        let i = REWARD_SCALE_KEYS
+                            .iter()
+                            .position(|x| x == sk)
+                            .ok_or(format!("reward config: unknown scale '{sk}' (known: {REWARD_SCALE_KEYS:?})"))?;
+                        c.scale[i] = sv.as_f64().ok_or(format!("reward config: scale '{sk}' must be a number"))?;
+                    }
+                }
+                _ => return Err(format!("reward config: unknown key '{k}'")),
+            }
+        }
+        Ok(c)
+    }
+
+    #[inline]
+    fn s(&self, key: usize) -> f64 {
+        self.scale[key]
+    }
+}
+
+const S_BLIND_CLEAR: usize = 0;
+const S_PLAY: usize = 1;
+const S_DISCARD: usize = 2;
+const S_SHOP: usize = 3;
+const S_SKIP: usize = 4;
+const S_CONSUMABLE: usize = 5;
+const S_CASH_OUT: usize = 6;
+const S_ANTE: usize = 7;
+const S_SHORTAGE: usize = 8;
+const S_IDLE: usize = 9;
+const S_BOSS_TIE: usize = 10;
+
+// ============================================================================
 // 表格
 // ============================================================================
 const BOSS_DIFFICULTY: [f64; 27] = [
@@ -271,11 +344,15 @@ pub fn ante_progress_reward(old_ante: i64, new_ante: i64) -> f64 {
 }
 
 pub fn game_end_reward(game_end: i64, ante: i64) -> f64 {
+    game_end_reward_cfg(game_end, ante, &RewardConfig::default())
+}
+
+pub fn game_end_reward_cfg(game_end: i64, ante: i64, c: &RewardConfig) -> f64 {
     if game_end == GAME_END_WIN {
-        5.0
+        c.win_reward
     } else if game_end == GAME_END_LOSE {
         let progress = ante as f64 / 8.0;
-        -2.0 + 1.5 * progress
+        c.lose_base + c.lose_progress * progress
     } else {
         0.0
     }
@@ -628,6 +705,7 @@ pub struct RewardCalculator {
     prev_flush: f64,
     prev_straight: f64,
     prev_pairs: f64,
+    pub config: RewardConfig,
 }
 
 impl Default for RewardCalculator {
@@ -640,13 +718,19 @@ impl Default for RewardCalculator {
             prev_flush: 0.0,
             prev_straight: 0.0,
             prev_pairs: 0.0,
+            config: RewardConfig::default(),
         }
     }
 }
 
 impl RewardCalculator {
+    pub fn with_config(config: RewardConfig) -> Self {
+        Self { config, ..Self::default() }
+    }
+
+    /// 新的一局：清掉所有追蹤狀態，保留獎勵設定
     pub fn reset(&mut self) {
-        *self = Self::default();
+        *self = Self::with_config(self.config);
     }
 
     fn clear_discard_tracking(&mut self) {
@@ -661,22 +745,23 @@ impl RewardCalculator {
         let prev = self.prev;
         let mut reward = 0.0f64;
         let at = info.last_action_type;
+        let c = self.config;
 
         if info.game_end != GAME_END_NONE {
-            reward += game_end_reward(info.game_end, info.ante);
+            reward += game_end_reward_cfg(info.game_end, info.ante, &c);
         } else if info.blind_cleared {
             if at == ACTION_PLAY && info.hand_type >= 0 {
                 self.build.record_hand(info.hand_type);
             }
-            reward += blind_clear_reward(info.plays_left, info.blind_type, info.ante);
+            reward += c.s(S_BLIND_CLEAR) * blind_clear_reward(info.plays_left, info.blind_type, info.ante);
             if info.blind_type == BLIND_BOSS {
-                reward += boss_clear_difficulty_bonus(info.boss_blind_id, info.plays_left);
+                reward += c.s(S_BLIND_CLEAR) * boss_clear_difficulty_bonus(info.boss_blind_id, info.plays_left);
             }
             if info.blind_type == BLIND_BIG {
                 if info.money >= 10 {
-                    reward += 0.08;
+                    reward += c.s(S_BLIND_CLEAR) * 0.08;
                 } else if info.money >= 6 {
-                    reward += 0.04;
+                    reward += c.s(S_BLIND_CLEAR) * 0.04;
                 }
             }
             self.clear_discard_tracking();
@@ -702,10 +787,10 @@ impl RewardCalculator {
                     }
                 }
             }
-            reward += play_total.min(0.5);
+            reward += c.s(S_PLAY) * play_total.min(0.5);
             self.clear_discard_tracking();
         } else if at == ACTION_DISCARD {
-            reward += discard_reward(info.cards_discarded, info.discards_left);
+            reward += c.s(S_DISCARD) * discard_reward(info.cards_discarded, info.discards_left);
             self.consecutive_discards += 1;
             if self.prev_hand_type < 0 {
                 if let Some(p) = prev {
@@ -717,8 +802,8 @@ impl RewardCalculator {
             }
             if self.consecutive_discards <= 2 {
                 let new_hand = if info.hand_type >= 0 { info.hand_type } else { self.prev_hand_type };
-                reward += hand_setup_reward(self.prev_hand_type, new_hand, info.cards_discarded > 0);
-                reward += potential_change_reward(
+                reward += c.s(S_DISCARD) * hand_setup_reward(self.prev_hand_type, new_hand, info.cards_discarded > 0);
+                reward += c.s(S_DISCARD) * potential_change_reward(
                     self.prev_flush,
                     self.prev_straight,
                     self.prev_pairs,
@@ -727,7 +812,7 @@ impl RewardCalculator {
                     info.pairs_potential,
                 );
             } else {
-                reward -= 0.02 * (self.consecutive_discards - 2) as f64;
+                reward -= c.s(S_DISCARD) * (0.02 * (self.consecutive_discards - 2) as f64);
             }
             self.prev_hand_type = info.hand_type;
             self.prev_flush = info.flush_potential;
@@ -736,7 +821,7 @@ impl RewardCalculator {
         } else if at == ACTION_BUY_JOKER {
             if let Some(p) = prev {
                 if info.joker_count > p.joker_count && info.money_delta < 0 {
-                    reward += joker_buy_reward(
+                    reward += c.s(S_SHOP) * joker_buy_reward(
                         info.last_action_cost,
                         p.money,
                         info.ante,
@@ -745,16 +830,16 @@ impl RewardCalculator {
                         info.joker_slot_limit,
                     );
                 } else if info.joker_count <= p.joker_count {
-                    reward -= 0.05;
+                    reward -= c.s(S_SHOP) * 0.05;
                 }
             }
         } else if at == ACTION_SELL_JOKER {
             if let Some(p) = prev {
-                reward += sell_joker_reward(info.money_delta, info.ante, p.joker_count, info.joker_slot_limit, info.joker_sold_id);
+                reward += c.s(S_SHOP) * sell_joker_reward(info.money_delta, info.ante, p.joker_count, info.joker_slot_limit, info.joker_sold_id);
             }
         } else if at == ACTION_REROLL {
             let money_before = prev.map(|p| p.money).unwrap_or(info.money);
-            reward += reroll_reward_v2(
+            reward += c.s(S_SHOP) * reroll_reward_v2(
                 info.last_action_cost,
                 money_before,
                 info.ante,
@@ -764,7 +849,7 @@ impl RewardCalculator {
                 info.reroll_count_this_shop,
             );
         } else if at == ACTION_SKIP_BLIND {
-            reward += skip_blind_reward_v2(
+            reward += c.s(S_SKIP) * skip_blind_reward_v2(
                 info.blind_type,
                 info.ante,
                 info.tag_id,
@@ -773,28 +858,28 @@ impl RewardCalculator {
                 info.money,
             );
         } else if at == ACTION_USE_CONSUMABLE {
-            reward += consumable_use_reward(info.ante, info.consumable_id);
+            reward += c.s(S_CONSUMABLE) * consumable_use_reward(info.ante, info.consumable_id);
         } else if at == ACTION_BUY_VOUCHER {
             if prev.is_some() && info.last_action_cost > 0 && info.money_delta < 0 {
-                reward += voucher_buy_reward(info.last_action_cost, prev.unwrap().money, info.ante);
+                reward += c.s(S_SHOP) * voucher_buy_reward(info.last_action_cost, prev.unwrap().money, info.ante);
             } else if info.last_action_cost == 0 {
-                reward -= 0.05;
+                reward -= c.s(S_SHOP) * 0.05;
             }
         } else if at == ACTION_BUY_PACK {
             if info.last_action_cost > 0 && info.money_delta < 0 {
-                reward += 0.05;
+                reward += c.s(S_SHOP) * 0.05;
             } else if info.last_action_cost == 0 {
-                reward -= 0.03;
+                reward -= c.s(S_SHOP) * 0.03;
             }
         } else if at == ACTION_CASH_OUT {
-            reward += money_reward(info.money, info.ante);
-            reward += joker_holding_bonus(info.joker_count, info.ante);
+            reward += c.s(S_CASH_OUT) * money_reward(info.money, info.ante);
+            reward += c.s(S_CASH_OUT) * joker_holding_bonus(info.joker_count, info.ante);
             if info.joker_count >= 3 {
                 if self.build.dominant().is_some() {
                     let w = self.build.weights();
                     let max_w = w[0].max(w[1]).max(w[2]);
                     let synergy = 0.02 * 3.min(info.joker_count - 2) as f64 * max_w;
-                    reward += clamp(synergy, 0.0, 0.08);
+                    reward += c.s(S_CASH_OUT) * clamp(synergy, 0.0, 0.08);
                 }
             }
         } else if at == ACTION_SELECT {
@@ -807,10 +892,10 @@ impl RewardCalculator {
         } else if at == ACTION_NEXT_ROUND {
             if let Some(p) = prev {
                 if info.ante > p.ante {
-                    reward += ante_progress_reward(p.ante, info.ante);
+                    reward += c.s(S_ANTE) * ante_progress_reward(p.ante, info.ante);
                 }
                 if p.stage == STAGE_SHOP {
-                    reward += 3.0 * joker_shortage_penalty(info.joker_count, p.ante);
+                    reward += c.s(S_SHORTAGE) * (3.0 * joker_shortage_penalty(info.joker_count, p.ante));
                 }
             }
         }
@@ -823,16 +908,16 @@ impl RewardCalculator {
             && !info.blind_cleared
             && info.game_end == GAME_END_NONE
         {
-            reward -= 0.03;
+            reward -= c.s(S_IDLE) * 0.03;
         } else if at == ACTION_SELECT
             && prev.map(|p| p.last_action_type == ACTION_SELECT && p.hand_type == info.hand_type).unwrap_or(false)
             && info.game_end == GAME_END_NONE
         {
-            reward -= 0.03;
+            reward -= c.s(S_IDLE) * 0.03;
         }
 
         if info.stage == STAGE_BLIND && info.blind_type == BLIND_BOSS && (at == ACTION_PLAY || at == ACTION_DISCARD) {
-            reward += 0.0001;
+            reward += c.s(S_BOSS_TIE) * 0.0001;
         }
 
         self.prev = Some(*info);

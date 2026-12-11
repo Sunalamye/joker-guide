@@ -763,11 +763,12 @@ class RustBatchEnv:
     呼叫端用 .to(dev, non_blocking=True) 非同步搬上 GPU。下一次寫入同一塊 pinned buffer 之前，
     rollout 必然已對同一個 CUDA stream 做過 act.cpu() 同步，因此不會覆寫尚未搬完的資料。"""
 
-    def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False):
+    def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False,
+                 reward_config: Optional[str] = None):
         import joker_core
 
         self.n = n_envs
-        self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact)
+        self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact, reward_config=reward_config)
         self.width = self.core.obs_width
         assert self.width == (COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE)
         self.zero_copy = zero_copy
@@ -821,7 +822,10 @@ def to_device(x, dev: torch.device) -> torch.Tensor:
     return torch.as_tensor(x, device=dev)
 
 
-def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact: bool = False, zero_copy: bool = False):
+def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact: bool = False, zero_copy: bool = False,
+             reward_config: Optional[str] = None):
+    """reward_config：JSON 文字（configs/reward/*.json）。Rust 獎勵直接收；Python 獎勵（pyo3-pyreward / grpc）
+    經由 JOKER_REWARD_CONFIG 環境變數讀同一份檔案（train() 會設定）"""
     if backend == "auto":
         try:
             import joker_core  # noqa: F401
@@ -831,7 +835,7 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact:
             backend = "grpc"
     print(f"env backend: {backend}", flush=True)
     if backend == "pyo3":
-        return RustBatchEnv(n_envs, seed=seed, compact=compact, zero_copy=zero_copy)
+        return RustBatchEnv(n_envs, seed=seed, compact=compact, zero_copy=zero_copy, reward_config=reward_config)
     if backend == "pyo3-pyreward":
         return CoreBatchEnv(n_envs, seed=seed)
     return FlatBatchEnv(f"127.0.0.1:{port}", n_envs, seed=seed)
@@ -877,16 +881,25 @@ def train(a: argparse.Namespace) -> None:
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     zc = bool(a.zero_copy and dev.type == "cuda")
+    reward_text = None
+    if a.reward_config:
+        reward_text = Path(a.reward_config).read_text()
+        from joker_env.reward import RewardConfig
+
+        print(f"reward config {a.reward_config}: {RewardConfig.from_json(reward_text)}", flush=True)  # 兩邊都先驗證一次
+        os.environ["JOKER_REWARD_CONFIG"] = str(Path(a.reward_config).resolve())  # Python 獎勵路徑
     if a.compact_obs:
         assert a.backend in ("pyo3", "auto"), "--compact-obs 需要 pyo3 後端"
     if a.double_buffer:
         assert a.n_envs % 2 == 0
         half = a.n_envs // 2
-        env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None, compact=a.compact_obs, zero_copy=zc)
+        env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None, compact=a.compact_obs, zero_copy=zc,
+                                   reward_config=reward_text)
                       for k in range(2)]
         env = None
     else:
-        env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc)
+        env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
+                       reward_config=reward_text)
     model = ActorCritic(a.net_arch, compact=a.compact_obs).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
@@ -996,7 +1009,8 @@ def train(a: argparse.Namespace) -> None:
 
     def save(tag: str) -> None:
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
-              "num_timesteps": num_steps, "args": vars(a)}
+              "num_timesteps": num_steps, "args": vars(a),
+              "reward_config": reward_text}
         tmp = out_dir / "ckpt_tmp.pt"
         torch.save(ck, tmp)
         os.replace(tmp, out_dir / "ckpt_latest.pt")
@@ -1298,6 +1312,8 @@ def main() -> None:
     p.add_argument("--port", type=int, default=int(os.environ.get("JOKER_BASE_PORT", "50051")))
     p.add_argument("--out", default="runs/fast")
     p.add_argument("--resume", default=None)
+    p.add_argument("--reward-config", default=None,
+                   help="獎勵設定 JSON（configs/reward/*.json）；不給 = 預設（與舊版逐位元相同）")
     p.add_argument("--timesteps", type=int, default=10_000_000)
     p.add_argument("--n-envs", type=int, default=128)
     p.add_argument("--n-steps", type=int, default=256)

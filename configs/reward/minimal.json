@@ -1,0 +1,9 @@
+{
+  "name": "minimal",
+  "description": "sparse progress reward: terminal (capped +-2.0) + blind clears + ante progress; every other shaping channel off",
+  "win_reward": 2.0,
+  "scale": {
+    "play": 0.0, "discard": 0.0, "shop": 0.0, "skip_blind": 0.0, "consumable": 0.0, "cash_out": 0.0,
+    "joker_shortage": 0.0, "idle_penalty": 0.0, "boss_tiebreak": 0.0
+  }
+}

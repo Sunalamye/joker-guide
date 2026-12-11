@@ -1,0 +1,11 @@
+{
+  "name": "default",
+  "description": "v10 reward as shipped: win +5.0, loss -2.0 + 1.5*ante/8, every shaping channel at 1.0",
+  "win_reward": 5.0,
+  "lose_base": -2.0,
+  "lose_progress": 1.5,
+  "scale": {
+    "blind_clear": 1.0, "play": 1.0, "discard": 1.0, "shop": 1.0, "skip_blind": 1.0, "consumable": 1.0,
+    "cash_out": 1.0, "ante_progress": 1.0, "joker_shortage": 1.0, "idle_penalty": 1.0, "boss_tiebreak": 1.0
+  }
+}

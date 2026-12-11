@@ -1,0 +1,5 @@
+{
+  "name": "e4_cap2",
+  "description": "README experiment E4: terminal reward capped to +-2.0 (win 2.0; loss already in [-2.0, -0.5]); shaping unchanged",
+  "win_reward": 2.0
+}
