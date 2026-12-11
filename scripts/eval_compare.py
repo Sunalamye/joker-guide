@@ -13,8 +13,20 @@ from joker_env.env import _split_observation
 from joker_env.fast_ppo import ActorCritic, RustBatchEnv, collect_episodes
 
 
-def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False):
-    env = RustBatchEnv(n_envs, seed=seed, compact=compact)
+def wilson(k: int, n: int, z: float = 1.96):
+    """二項比例的 Wilson 95% 信賴區間（勝率很低或很高時比常態近似可靠）"""
+    if n == 0:
+        return (0.0, 0.0)
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (float(max(0.0, c - h)), float(min(1.0, c + h)))
+
+
+def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False, deck: str = "standard",
+        stake: str = "white"):
+    env = RustBatchEnv(n_envs, seed=seed, compact=compact, deck=deck, stake=stake)
     obs, mask = env.reset()
 
     def step_fn(obs, mask):
@@ -24,13 +36,17 @@ def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False)
     # 每個環境恰好 episodes/n_envs 局（舊版取「最先結束的 N 局」，偏向短局＝輸局；2026-12-11 前的數字用舊方法）
     res = collect_episodes(step_fn, obs, mask, episodes, n_envs)
     antes = np.array([r["ante"] for r in res])
+    wins = int(sum(r["win"] for r in res))
     return {
+        "deck": deck,
+        "stake": stake,
         "episodes": len(res),
         "mean_return": float(np.mean([r["ret"] for r in res])),
         "mean_ante": float(antes.mean()),
         "ante>=2": float((antes >= 2).mean()),
         "ante>=3": float((antes >= 3).mean()),
         "win_rate": float(np.mean([r["win"] for r in res])),
+        "win_rate_ci95": wilson(wins, len(res)),
         "mean_len": float(np.mean([r["len"] for r in res])),
     }
 
@@ -43,6 +59,8 @@ def main():
     ap.add_argument("--n-envs", type=int, default=100)
     ap.add_argument("--seed", type=int, default=20261211)
     ap.add_argument("--deterministic", action="store_true")
+    ap.add_argument("--deck", default=None, help="牌組（預設：fast checkpoint 訓練時的設定，否則 standard）")
+    ap.add_argument("--stake", default=None, help="難度（預設：fast checkpoint 訓練時的設定，否則 white）")
     a = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(a.seed)  # 策略取樣也固定 seed，重跑同一個 checkpoint 得到相同數字
@@ -58,7 +76,7 @@ def main():
             act, _ = model.predict(batch, action_masks=mask, deterministic=a.deterministic)
             return np.asarray(act)
 
-        out["sb3"] = run(sb3_policy, a.episodes, a.n_envs, a.seed)
+        out["sb3"] = run(sb3_policy, a.episodes, a.n_envs, a.seed, deck=a.deck or "standard", stake=a.stake or "white")
         torch.manual_seed(a.seed)
     if a.fast:
         ck = torch.load(a.fast, map_location=dev, weights_only=False)
@@ -72,7 +90,9 @@ def main():
             d, _ = m(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
             return (d.mode() if a.deterministic else d.sample()).cpu().numpy()
 
-        out["fast"] = run(fast_policy, a.episodes, a.n_envs, a.seed, compact=compact)
+        deck = a.deck or ck["args"].get("deck") or "standard"
+        stake = a.stake or ck["args"].get("stake") or "white"
+        out["fast"] = run(fast_policy, a.episodes, a.n_envs, a.seed, compact=compact, deck=deck, stake=stake)
     print(json.dumps(out, indent=2))
 
 

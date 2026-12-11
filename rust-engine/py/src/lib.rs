@@ -10,7 +10,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 
-use joker_env::game::{ACTION_MASK_SIZE, MAX_STEPS, OBS_SIZE};
+use joker_env::game::{DeckType, Stake, ACTION_MASK_SIZE, MAX_STEPS, OBS_SIZE};
 use joker_env::reward::{RewardCalculator as RustReward, RewardConfig, StepInfo};
 use pyo3::types::PyDict;
 use joker_env::proto::EnvInfo;
@@ -133,6 +133,52 @@ struct BatchEnv {
     rng: Option<StdRng>,
     width: usize, // 觀測寬度：OBS（完整 one-hot）或 COMPACT_OBS_SIZE
     reward_cfg: RewardConfig,
+    setup: Setup,
+}
+
+/// 每局的牌組與難度；預設（Standard + White）走 EnvState::new，與舊版逐位元相同
+#[derive(Clone, Copy)]
+struct Setup {
+    deck: DeckType,
+    stake: Stake,
+}
+
+impl Setup {
+    fn new_state(&self, seed: u64) -> EnvState {
+        if self.deck == DeckType::Standard && self.stake == Stake::White {
+            EnvState::new(seed)
+        } else {
+            EnvState::new_with_config(seed, self.deck, self.stake)
+        }
+    }
+}
+
+/// 名稱比對：忽略大小寫、空白、底線與結尾的 "deck" / "stake"（"red"、"Red Deck"、"red_deck" 都可）
+fn norm_name(s: &str, suffix: &str) -> String {
+    let n: String = s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    n.strip_suffix(suffix).map(str::to_string).unwrap_or(n)
+}
+
+fn parse_setup(deck: &str, stake: &str) -> PyResult<Setup> {
+    let want_deck = norm_name(deck, "deck");
+    let deck_t = DeckType::all()
+        .iter()
+        .copied()
+        .find(|d| norm_name(d.name(), "deck") == want_deck)
+        .ok_or_else(|| {
+            let names: Vec<String> = DeckType::all().iter().map(|d| norm_name(d.name(), "deck")).collect();
+            pyo3::exceptions::PyValueError::new_err(format!("unknown deck {deck:?}; expected one of {names:?}"))
+        })?;
+    let want_stake = norm_name(stake, "stake");
+    let stake_t = Stake::all()
+        .iter()
+        .copied()
+        .find(|s| norm_name(s.name(), "stake") == want_stake)
+        .ok_or_else(|| {
+            let names: Vec<String> = Stake::all().iter().map(|s| norm_name(s.name(), "stake")).collect();
+            pyo3::exceptions::PyValueError::new_err(format!("unknown stake {stake:?}; expected one of {names:?}"))
+        })?;
+    Ok(Setup { deck: deck_t, stake: stake_t })
 }
 
 /// 單一環境一步的完整結果（在 rayon 工作執行緒內產生）
@@ -143,7 +189,7 @@ struct StepOut {
     finished: Option<[f64; 4]>, // (return, length, final ante, win)
 }
 
-fn step_one(st: &mut EnvState, tr: &mut Track, a_type: i32, a_id: u32, seed: u64, o: &mut [f32], t: &mut [f32], m: &mut [bool], ii: &mut [i64], ff: &mut [f32]) -> StepOut {
+fn step_one(st: &mut EnvState, tr: &mut Track, setup: Setup, a_type: i32, a_id: u32, seed: u64, o: &mut [f32], t: &mut [f32], m: &mut [bool], ii: &mut [i64], ff: &mut [f32]) -> StepOut {
     let result = execute_step_logic(st, a_type, a_id, &[]);
     let info = step_env_info(st, &result, a_type);
     write_info(&info, ii, ff);
@@ -164,7 +210,7 @@ fn step_one(st: &mut EnvState, tr: &mut Track, a_type: i32, a_id: u32, seed: u64
             t.copy_from_slice(&observation_from_state(st).data);
         }
         finished = Some([tr.ep_ret, tr.ep_len as f64, si.ante as f64, (si.game_end == 1) as i64 as f64]);
-        *st = EnvState::new(seed);
+        *st = setup.new_state(seed);
         *tr = Track::with_config(tr.reward.config); // 新的一局：保留獎勵設定
     }
     write_obs(st, false, o, m);
@@ -194,20 +240,22 @@ fn to_2d<'py, T: numpy::Element>(py: Python<'py>, v: Vec<T>, cols: usize) -> PyR
 
 #[pymethods]
 impl BatchEnv {
-    /// BatchEnv(n_envs, seed=None)：seed=None 時每局用 OS entropy
+    /// BatchEnv(n_envs, seed=None, compact=False, reward_config=None, deck="standard", stake="white")
+    /// seed=None 時每局用 OS entropy；deck / stake 用名稱（例如 "red"、"gold"）
     #[new]
-    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None))]
-    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>) -> PyResult<Self> {
+    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None, deck="standard", stake="white"))]
+    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>, deck: &str, stake: &str) -> PyResult<Self> {
         let reward_cfg = parse_reward_config(reward_config)?;
+        let setup = parse_setup(deck, stake)?;
         let mut rng = seed.map(StdRng::seed_from_u64);
         let states = (0..n_envs)
             .map(|_| {
                 let s = rng.as_mut().map(|r| r.gen_range(1..u64::MAX)).unwrap_or(0);
-                EnvState::new(s)
+                setup.new_state(s)
             })
             .collect();
         let width = if compact { COMPACT_OBS_SIZE } else { OBS };
-        Ok(Self { states, tracks: vec![Track::with_config(reward_cfg); n_envs], rng, width, reward_cfg })
+        Ok(Self { states, tracks: vec![Track::with_config(reward_cfg); n_envs], rng, width, reward_cfg, setup })
     }
 
     #[getter]
@@ -236,6 +284,7 @@ impl BatchEnv {
         let mut floats = vec![0f32; n * KF];
         self.tracks = vec![Track::with_config(self.reward_cfg); n];
         let states = &mut self.states;
+        let setup = self.setup;
         py.allow_threads(|| {
             states
                 .par_iter_mut()
@@ -244,7 +293,7 @@ impl BatchEnv {
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
                 .for_each(|((((st, &seed), o), m), (ii, ff))| {
-                    *st = EnvState::new(seed);
+                    *st = setup.new_state(seed);
                     write_obs(st, false, o, m);
                     write_info(&reset_env_info(st), ii, ff);
                 });
@@ -289,6 +338,7 @@ impl BatchEnv {
         let mut floats = vec![0f32; n * KF];
         let mut done = vec![false; n];
         let states = &mut self.states;
+        let setup = self.setup;
         let tracks = &mut self.tracks;
         py.allow_threads(|| {
             states
@@ -300,7 +350,7 @@ impl BatchEnv {
                 .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
                 .zip(done.par_iter_mut())
                 .for_each(|(((((i, (st, tr)), (o, t)), m), (ii, ff)), d)| {
-                    let out = step_one(st, tr, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, ii, ff);
+                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, ii, ff);
                     *d = out.done;
                 });
         });
@@ -357,6 +407,7 @@ impl BatchEnv {
         let mut term = vec![0f32; 0];
         let mut fin_rows: Vec<(usize, [f64; 4], Vec<f32>)> = Vec::new();
         let states = &mut self.states;
+        let setup = self.setup;
         let tracks = &mut self.tracks;
         py.allow_threads(|| {
             let results: Vec<Option<(usize, [f64; 4], Vec<f32>)>> = states
@@ -370,7 +421,7 @@ impl BatchEnv {
                     let mut t = vec![0f32; w];
                     let mut ii = [0i64; KI];
                     let mut ff = [0f32; KF];
-                    let out = step_one(st, tr, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, &mut t, m, &mut ii, &mut ff);
+                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, &mut t, m, &mut ii, &mut ff);
                     *r = out.reward;
                     *te = out.done && !out.truncated;
                     *tu = out.truncated;
@@ -425,6 +476,7 @@ impl BatchEnv {
         let mut mask = vec![false; n * MASK];
         let mut outs: Vec<Option<StepOut>> = (0..n).map(|_| None).collect();
         let states = &mut self.states;
+        let setup = self.setup;
         let tracks = &mut self.tracks;
         py.allow_threads(|| {
             states
@@ -437,7 +489,7 @@ impl BatchEnv {
                 .for_each(|((((i, (st, tr)), (o, t)), m), out)| {
                     let mut ii = [0i64; KI];
                     let mut ff = [0f32; KF];
-                    *out = Some(step_one(st, tr, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, &mut ii, &mut ff));
+                    *out = Some(step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, &mut ii, &mut ff));
                 });
         });
         let mut reward = Vec::with_capacity(n);

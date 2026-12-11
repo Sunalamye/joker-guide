@@ -688,12 +688,12 @@ class FlatBatchEnv:
 class CoreBatchEnv:
     """PyO3 同行程批次環境（joker_core.BatchEnv），介面與 FlatBatchEnv 相同；獎勵仍在 Python 計算"""
 
-    def __init__(self, n_envs: int, seed: Optional[int] = None):
+    def __init__(self, n_envs: int, seed: Optional[int] = None, deck: str = "standard", stake: str = "white"):
         import joker_core
 
         assert joker_core.OBS_SIZE == TOTAL_OBS_SIZE, (joker_core.OBS_SIZE, TOTAL_OBS_SIZE)
         self.n = n_envs
-        self.core = joker_core.BatchEnv(n_envs, seed=seed)
+        self.core = joker_core.BatchEnv(n_envs, seed=seed, deck=deck, stake=stake)
         self.int_fields = list(joker_core.INT_FIELDS)
         self.float_fields = list(joker_core.FLOAT_FIELDS)
         missing = set(_STEP_INFO_FIELDS) - set(self.int_fields) - set(self.float_fields)
@@ -764,11 +764,12 @@ class RustBatchEnv:
     rollout 必然已對同一個 CUDA stream 做過 act.cpu() 同步，因此不會覆寫尚未搬完的資料。"""
 
     def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False,
-                 reward_config: Optional[str] = None):
+                 reward_config: Optional[str] = None, deck: str = "standard", stake: str = "white"):
         import joker_core
 
         self.n = n_envs
-        self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact, reward_config=reward_config)
+        self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact, reward_config=reward_config,
+                                        deck=deck, stake=stake)
         self.width = self.core.obs_width
         assert self.width == (COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE)
         self.zero_copy = zero_copy
@@ -823,7 +824,7 @@ def to_device(x, dev: torch.device) -> torch.Tensor:
 
 
 def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact: bool = False, zero_copy: bool = False,
-             reward_config: Optional[str] = None):
+             reward_config: Optional[str] = None, deck: str = "standard", stake: str = "white"):
     """reward_config：JSON 文字（configs/reward/*.json）。Rust 獎勵直接收；Python 獎勵（pyo3-pyreward / grpc）
     經由 JOKER_REWARD_CONFIG 環境變數讀同一份檔案（train() 會設定）"""
     if backend == "auto":
@@ -835,9 +836,11 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact:
             backend = "grpc"
     print(f"env backend: {backend}", flush=True)
     if backend == "pyo3":
-        return RustBatchEnv(n_envs, seed=seed, compact=compact, zero_copy=zero_copy, reward_config=reward_config)
+        return RustBatchEnv(n_envs, seed=seed, compact=compact, zero_copy=zero_copy, reward_config=reward_config,
+                            deck=deck, stake=stake)
     if backend == "pyo3-pyreward":
-        return CoreBatchEnv(n_envs, seed=seed)
+        return CoreBatchEnv(n_envs, seed=seed, deck=deck, stake=stake)
+    assert (deck, stake) == ("standard", "white"), "gRPC 後端只支援預設牌組與難度（--deck/--stake 需要 pyo3 後端）"
     return FlatBatchEnv(f"127.0.0.1:{port}", n_envs, seed=seed)
 
 
@@ -876,6 +879,8 @@ class RewardNormalizer:
 # 訓練
 # ============================================================================
 def train(a: argparse.Namespace) -> None:
+    a.deck = a.deck or "standard"  # 存進 checkpoint（vars(a)），評估時沿用
+    a.stake = a.stake or "white"
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     out_dir = Path(a.out)
@@ -894,12 +899,12 @@ def train(a: argparse.Namespace) -> None:
         assert a.n_envs % 2 == 0
         half = a.n_envs // 2
         env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None, compact=a.compact_obs, zero_copy=zc,
-                                   reward_config=reward_text)
+                                   reward_config=reward_text, deck=a.deck, stake=a.stake)
                       for k in range(2)]
         env = None
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
-                       reward_config=reward_text)
+                       reward_config=reward_text, deck=a.deck, stake=a.stake)
     model = ActorCritic(a.net_arch, compact=a.compact_obs).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
@@ -1280,7 +1285,10 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     model = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
     model.load_state_dict(ck["model"])
     model.eval()
-    env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact)
+    deck = a.deck or ck["args"].get("deck") or "standard"  # 預設：用訓練時的牌組與難度
+    stake = a.stake or ck["args"].get("stake") or "white"
+    env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact,
+                   deck=deck, stake=stake)
     obs, mask = env.reset()
 
     def step_fn(obs, mask):
@@ -1293,7 +1301,7 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     results = collect_episodes(step_fn, obs, mask, a.episodes, a.n_envs)
     antes = [r["ante"] for r in results]
     summary = {
-        "checkpoint": a.eval, "num_timesteps": ck["num_timesteps"], "episodes": len(results),
+        "checkpoint": a.eval, "num_timesteps": ck["num_timesteps"], "deck": deck, "stake": stake, "episodes": len(results),
         "win_rate": float(np.mean([r["win"] for r in results])), "mean_ante": float(np.mean(antes)),
         "ante_hist": {int(k): int(v) for k, v in zip(*np.unique(antes, return_counts=True))},
         "mean_len": float(np.mean([r["len"] for r in results])),
@@ -1312,6 +1320,10 @@ def main() -> None:
     p.add_argument("--port", type=int, default=int(os.environ.get("JOKER_BASE_PORT", "50051")))
     p.add_argument("--out", default="runs/fast")
     p.add_argument("--resume", default=None)
+    p.add_argument("--deck", default=None,
+                   help="起始牌組名稱（standard、red、blue、...）；訓練預設 standard，評估預設沿用 checkpoint 的設定")
+    p.add_argument("--stake", default=None,
+                   help="難度名稱（white、red、green、black、blue、purple、orange、gold）；訓練預設 white")
     p.add_argument("--reward-config", default=None,
                    help="獎勵設定 JSON（configs/reward/*.json）；不給 = 預設（與舊版逐位元相同）")
     p.add_argument("--timesteps", type=int, default=10_000_000)
