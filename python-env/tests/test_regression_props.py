@@ -193,3 +193,21 @@ def test_p9_only_step_cap_is_truncation(step, game_end, done):
         assert d["game_end"] == 0
     else:
         assert d["game_end"] == game_end
+
+
+# ---------------------------------------------------------------- 快速路徑等價
+@given(st.lists(st.fixed_dictionaries({
+    "last_action_type": st.integers(-1, 12), "stage": st.integers(0, 4), "blind_type": st.integers(-1, 2),
+    "ante": st.integers(1, 8), "money": st.integers(-20, 80), "joker_count": st.integers(0, 5),
+    "hand_type": hand_types, "cards_discarded": st.integers(0, 5), "cards_played": st.integers(0, 5),
+    "score_delta": st.integers(0, 10**6), "blind_cleared": st.booleans(), "game_end": st.integers(0, 2),
+    "flush_potential": potentials, "last_action_cost": st.integers(0, 10), "money_delta": st.integers(-10, 10),
+}), min_size=1, max_size=12))
+def test_fast_step_info_path_is_identical(steps):
+    from joker_env.reward import StepInfo, step_info_from_fields
+    import dataclasses
+    a, b = RewardCalculator(), RewardCalculator()
+    for kw in steps:
+        d = info(**kw)
+        full = {f.name: d.get(f.name, f.default) for f in dataclasses.fields(StepInfo)}
+        assert a.calculate(full) == b.calculate_info(step_info_from_fields(full))

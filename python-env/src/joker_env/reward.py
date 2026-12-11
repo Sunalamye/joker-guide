@@ -749,6 +749,16 @@ def parse_env_info(info: dict) -> StepInfo:
     )
 
 
+_STEP_INFO_FIELDS = tuple(StepInfo.__dataclass_fields__)
+
+
+def step_info_from_fields(values: dict) -> StepInfo:
+    """快速路徑：values 已含 StepInfo 全部欄位（如 PyO3 批次輸出），略過 35 次 dict.get"""
+    obj = object.__new__(StepInfo)
+    obj.__dict__.update(values)
+    return obj
+
+
 def clamp(value: float, min_val: float, max_val: float) -> float:
     """限制值在範圍內"""
     return max(min_val, min(max_val, value))
@@ -1851,6 +1861,10 @@ class RewardCalculator:
         self._prev_pairs_potential = 0.0
 
     def calculate(self, info_dict: dict) -> float:
+        """dict 介面（gRPC 路徑）"""
+        return self.calculate_info(parse_env_info(info_dict))
+
+    def calculate_info(self, info: StepInfo) -> float:
         """
         根據當前和上一步狀態計算獎勵
 
@@ -1860,7 +1874,6 @@ class RewardCalculator:
         Returns:
             計算的獎勵值
         """
-        info = parse_env_info(info_dict)
         prev = self._prev_info
 
         reward = 0.0

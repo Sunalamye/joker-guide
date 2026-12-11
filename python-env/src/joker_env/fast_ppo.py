@@ -63,7 +63,7 @@ from joker_env.env import (
     apply_step_limit_truncation,
 )
 from joker_env.proto import joker_guide_pb2
-from joker_env.reward import RewardCalculator
+from joker_env.reward import _STEP_INFO_FIELDS, RewardCalculator, step_info_from_fields
 
 # ============================================================================
 # 觀測切片（與 env._split_observation 相同的順序）
@@ -344,6 +344,8 @@ class CoreBatchEnv:
         self.core = joker_core.BatchEnv(n_envs, seed=seed)
         self.int_fields = list(joker_core.INT_FIELDS)
         self.float_fields = list(joker_core.FLOAT_FIELDS)
+        missing = set(_STEP_INFO_FIELDS) - set(self.int_fields) - set(self.float_fields)
+        assert not missing, f"joker_core info lacks StepInfo fields: {missing}"
         self.calcs = [RewardCalculator() for _ in range(n_envs)]
         self.ep_ret = np.zeros(n_envs)
         self.ep_len = np.zeros(n_envs, dtype=np.int64)
@@ -383,7 +385,7 @@ class CoreBatchEnv:
         for i, info in enumerate(infos):
             d = bool(done[i])
             trunc = apply_step_limit_truncation(info, d)
-            rewards[i] = self.calcs[i].calculate(info)
+            rewards[i] = self.calcs[i].calculate_info(step_info_from_fields(info))
             self.ep_ret[i] += rewards[i]
             self.ep_len[i] += 1
             if d:
