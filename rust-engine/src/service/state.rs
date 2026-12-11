@@ -148,6 +148,16 @@ pub struct EnvState {
     pub ante_voucher_bought: bool,
     /// 第一家商店的 Buffoon 卡包已經給過
     pub first_shop_buffoon: bool,
+    /// Voucher Tag 給這家商店的額外 Voucher（前一張買掉後依序顯示）
+    pub tag_vouchers: Vec<VoucherId>,
+    /// 這個 Ante 的 Small / Big Blind 的 Tag（遊戲 round_resets.blind_tags；第一次需要時才擲）
+    pub blind_tags: [Option<TagId>; 2],
+    /// 整局沒用掉的棄牌（Garbage Tag）
+    pub unused_discards: i32,
+    /// 整局打過的手數（Handy Tag）
+    pub hands_played_run: i32,
+    /// Juggle Tag：這一回合手牌 +3
+    pub juggle_hand_size: i32,
 
     // 卡包
     pub shop_packs: Vec<BoosterPack>,
@@ -333,6 +343,11 @@ impl EnvState {
             ante_voucher: None,
             ante_voucher_bought: false,
             first_shop_buffoon: false,
+            tag_vouchers: Vec::new(),
+            blind_tags: [None, None],
+            unused_discards: 0,
+            hands_played_run: 0,
+            juggle_hand_size: 0,
             shop_packs: Vec::new(),
             deck_type: DeckType::Standard,
             stake: Stake::White,
@@ -410,6 +425,11 @@ impl EnvState {
             ante_voucher: None,
             ante_voucher_bought: false,
             first_shop_buffoon: false,
+            tag_vouchers: Vec::new(),
+            blind_tags: [None, None],
+            unused_discards: 0,
+            hands_played_run: 0,
+            juggle_hand_size: 0,
             shop_packs: Vec::new(),
             deck_type,
             stake,
@@ -599,38 +619,19 @@ impl EnvState {
             Some(BlindType::Big) | Some(BlindType::Boss) => return None,
         };
 
-        // 獲得隨機 Tag
-        let tag_id = TagId::random(&mut self.rng);
-        let tag = Tag::new(tag_id);
-
-        // 記錄獲得的 Tag ID 供 Python 端獎勵計算使用
-        self.last_tag_id = tag_id.to_index() as i32;
-
-        // 立即獲得金幣獎勵
-        self.money += tag.id.immediate_money();
-
-        // DoubleTag: 檢查是否有未使用的 DoubleTag，若有則複製這個 Tag
-        let has_double_tag = self
-            .tags
-            .iter()
-            .any(|t| !t.used && t.id == TagId::DoubleTag);
-
-        if has_double_tag {
-            // 標記 DoubleTag 為已使用
-            for t in &mut self.tags {
-                if !t.used && t.id == TagId::DoubleTag {
-                    t.used = true;
-                    break;
-                }
+        // 這個 Blind 的 Tag（遊戲在 Ante 開始時就決定好）；Double Tag 照遊戲 add_tag 複製
+        let k = if skipped_blind == BlindType::Small { 0 } else { 1 };
+        let tag_id = match self.blind_tags[k] {
+            Some(t) => t,
+            None => {
+                let t = super::tag_events::roll_tag(self);
+                self.blind_tags[k] = Some(t);
+                t
             }
-            // 添加兩份新 Tag
-            self.tags.push(tag.clone());
-            self.tags.push(tag.clone());
-            // 第二份也給金幣獎勵
-            self.money += tag.id.immediate_money();
-        } else {
-            self.tags.push(tag.clone());
-        }
+        };
+        let tag = Tag::new(tag_id);
+        self.last_tag_id = tag_id.to_index() as i32;
+        super::tag_events::add_tag(self, tag_id);
 
         // 記錄剛跳過的關卡（None->Some(Small) 代表即將打 Big；Some(Small)->Some(Big) 代表即將打 Boss）
         self.blind_type = Some(skipped_blind);
@@ -853,6 +854,7 @@ impl EnvState {
         } else {
             self.ante_voucher
         };
+        self.tag_vouchers.clear();
 
         // 生成卡包
         self.shop_packs.clear();
@@ -1550,6 +1552,9 @@ impl EnvState {
         if self.active_boss() == Some(BossBlind::TheManacle) {
             modifier = modifier.saturating_sub(1);
         }
+
+        // Juggle Tag：這一回合 +3
+        modifier = modifier.saturating_add(self.juggle_hand_size);
 
         // Paint Brush / Palette：手牌上限 +1
         modifier = modifier.saturating_add(self.voucher_effects.hand_size_bonus);

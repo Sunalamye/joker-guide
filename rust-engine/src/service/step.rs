@@ -177,6 +177,8 @@ pub fn execute_step_logic(
                 if state.skip_blind().is_some() {
                     // 遊戲：跳過 Blind 時沒有 Joker 立刻反應（Throwback 的 ×Mult 由跳過次數即時算）
                     state.blinds_skipped += 1;
+                    // 遊戲：跳過之後立即型 Tag，再開免費卡包 / Boss Tag
+                    super::tag_events::after_skip(state);
                     purge_destroyed_jokers(state);
                 }
             }
@@ -304,6 +306,8 @@ fn execute_select_blind_logic(state: &mut EnvState) {
         state.discards_left = 0;
     }
 
+    // 遊戲 round_start_bonus：Juggle Tag
+    super::tag_events::round_start(state);
     state.deal();
 
     let certificate_count = state
@@ -518,6 +522,7 @@ fn execute_blind_stage_logic(
                 }
                 state.score += out.score;
                 state.hands_played_this_blind += 1;
+                state.hands_played_run += 1;
                 // 打出的牌：被摧毀的消失，其餘進棄牌堆
                 for (k, mut c) in cards_after.into_iter().enumerate() {
                     if out.destroyed.contains(&k) {
@@ -968,9 +973,10 @@ fn execute_post_blind_logic(
 
         // （Reserved Parking 是計分時手上人頭牌的效果，見 pipeline）
         if state.blind_type == Some(BlindType::Boss) {
-            // 遊戲：打過 Boss 就換新的 Voucher（在這家商店之前）
+            // 遊戲：打過 Boss 就換新的 Voucher（在這家商店之前），下一個 Ante 的 Blind Tag 也重擲
             state.ante_voucher = None;
             state.ante_voucher_bought = false;
+            state.blind_tags = [None, None];
             let mut inv_bonus = 0i64;
             for tag in &mut state.tags {
                 if !tag.used && tag.id == TagId::InvestmentTag {
@@ -1004,7 +1010,7 @@ fn execute_post_blind_logic(
 
         state.stage = Stage::Shop;
         state.refresh_shop();
-        execute_tag_effects(state);
+        super::tag_events::shop_opened(state);
     }
 }
 
@@ -1012,6 +1018,9 @@ fn execute_post_blind_logic(
 /// 回合結束（打過 Blind）時 Joker 的能力，再付 Rental、算 Perishable（遊戲同一個迴圈，見 joker_events::end_of_round）
 pub fn end_of_round_jokers(state: &mut EnvState) {
     let boss = state.blind_type == Some(BlindType::Boss);
+    // 遊戲 end_round：記下沒用掉的棄牌（Garbage Tag）；Juggle Tag 的 +3 只到這一回合
+    state.unused_discards += state.discards_left;
+    state.juggle_hand_size = 0;
     super::joker_events::end_of_round(state, boss);
     purge_destroyed_jokers(state);
 }
@@ -1028,7 +1037,7 @@ pub(crate) fn apply_edition_tags(state: &mut EnvState) {
             continue;
         }
         if let Some(item) =
-            state.shop.items.iter_mut().find(|i| !i.couponed && i.joker.edition == Edition::Base && !i.joker.is_negative)
+            state.shop.items.iter_mut().find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
         {
             match tid {
                 TagId::NegativeTag => item.joker.is_negative = true,
@@ -1043,221 +1052,34 @@ pub(crate) fn apply_edition_tags(state: &mut EnvState) {
     }
 }
 
-fn execute_tag_effects(state: &mut EnvState) {
-    let topup_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::TopUpTag).count();
-    if topup_count > 0 {
-        let common_jokers: Vec<JokerId> = JokerId::all_shop_eligible()
-            .into_iter()
-            .filter(|j| j.rarity() == 1)
-            .collect();
-        let effective_slots = state.effective_joker_slot_limit();
-        for _ in 0..topup_count {
-            for _ in 0..2 {
-                if state.jokers.len() < effective_slots && !common_jokers.is_empty() {
-                    let idx = state.rng.gen_range(0..common_jokers.len());
-                    {
-                        let j = state.create_joker(common_jokers[idx]);
-                        state.add_joker(j);
-                    }
-                }
-            }
-        }
-        for tag in &mut state.tags {
-            if !tag.used && tag.id == TagId::TopUpTag {
-                tag.used = true;
-            }
-        }
-    }
 
-    let charm_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::CharmTag).count();
-    for _ in 0..charm_count {
-        let all_tarots = TarotId::all();
-        for _ in 0..2 {
-            if !state.consumables.is_full() {
-                let idx = state.rng.gen_range(0..all_tarots.len());
-                state.consumables.add(Consumable::Tarot(all_tarots[idx]));
+/// 從卡包拿牌（引擎還沒有選牌動作：拿前 `choose` 張，見 AUDIT_FULL I）。
+/// Planet / Black Hole 當場使用；Tarot / Spectral 放進消耗品格；Joker 有空位才拿；撲克牌加進牌組
+pub fn take_from_pack(state: &mut EnvState, contents: Vec<PackCard>, choose: usize) {
+    for item in contents.into_iter().take(choose) {
+        let effective_joker_slots = state.effective_joker_slot_limit();
+        match item {
+            PackCard::Consumable(c @ Consumable::Planet(p)) => {
+                let h = p.hand_type_index();
+                state.hand_levels.upgrade(h);
+                state.planet_used_hand_types |= 1 << h;
+                super::joker_events::consumable_used(state, &c, 0);
+                state.planets_used_this_run += 1;
+                state.last_used_consumable = Some(c);
             }
-        }
-    }
-    for tag in &mut state.tags {
-        if !tag.used && tag.id == TagId::CharmTag {
-            tag.used = true;
-        }
-    }
-
-    let meteor_count = state
-        .tags
-        .iter()
-        .filter(|t| !t.used && (t.id == TagId::MeteorTag || t.id == TagId::CelestialTag))
-        .count();
-    for _ in 0..meteor_count {
-        let all_planets = PlanetId::all();
-        for _ in 0..2 {
-            if !state.consumables.is_full() {
-                let idx = state.rng.gen_range(0..all_planets.len());
-                state.consumables.add(Consumable::Planet(all_planets[idx]));
+            PackCard::Consumable(Consumable::Spectral(SpectralId::BlackHole)) => {
+                state.hand_levels.upgrade_all();
             }
-        }
-    }
-    for tag in &mut state.tags {
-        if !tag.used && (tag.id == TagId::MeteorTag || tag.id == TagId::CelestialTag) {
-            tag.used = true;
-        }
-    }
-
-    let ethereal_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::EtherealTag).count();
-    for _ in 0..ethereal_count {
-        if !state.consumables.is_full() {
-            let all_spectrals = SpectralId::all();
-            let idx = state.rng.gen_range(0..all_spectrals.len());
-            state.consumables.add(Consumable::Spectral(all_spectrals[idx]));
-        }
-    }
-    for tag in &mut state.tags {
-        if !tag.used && tag.id == TagId::EtherealTag {
-            tag.used = true;
-        }
-    }
-
-    let eligible = JokerId::all_shop_eligible();
-    let max_jokers = state.effective_joker_slot_limit();
-    let mut pending_jokers: Vec<JokerSlot> = Vec::new();
-    for ti in 0..state.tags.len() {
-        if state.tags[ti].used {
-            continue;
-        }
-        let tid = state.tags[ti].id;
-        match tid {
-            TagId::BuffoonTag => {
-                if state.jokers.len() + pending_jokers.len() < max_jokers {
-                    let pending: Vec<JokerId> = pending_jokers.iter().map(|j| j.id).collect();
-                    let exclude = state.joker_exclusions(&pending);
-                    if let Some(id) = JokerId::roll_offerable(&mut state.rng, &exclude) {
-                        {
-                            let j = state.create_joker(id);
-                            pending_jokers.push(j);
-                        }
-                    }
-                }
-                state.tags[ti].used = true;
+            PackCard::Consumable(c) => {
+                state.consumables.add(c);
             }
-            TagId::UncommonTag => {
-                let pool: Vec<JokerId> = eligible.iter().copied().filter(|j| j.rarity() == 2).collect();
-                if state.jokers.len() + pending_jokers.len() < max_jokers && !pool.is_empty() {
-                    let idx = state.rng.gen_range(0..pool.len());
-                    {
-                    let j = state.create_joker(pool[idx]);
-                    pending_jokers.push(j);
-                    }
-                }
-                state.tags[ti].used = true;
-            }
-            TagId::RareTag => {
-                let pool: Vec<JokerId> = eligible.iter().copied().filter(|j| j.rarity() == 3).collect();
-                if state.jokers.len() + pending_jokers.len() < max_jokers && !pool.is_empty() {
-                    let idx = state.rng.gen_range(0..pool.len());
-                    {
-                        let j = state.create_joker(pool[idx]);
-                        pending_jokers.push(j);
-                    }
-                }
-                state.tags[ti].used = true;
-            }
-            TagId::NegativeTag => {
-                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
-                if let Some(first_shop) = state
-                    .shop
-                    .items
-                    .iter_mut()
-                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
-                {
-                    first_shop.joker.is_negative = true;
-                    first_shop.cost = 0;
-                    first_shop.couponed = true;
-                    state.tags[ti].used = true;
+            PackCard::Joker(j) => {
+                if state.jokers.len() < effective_joker_slots + usize::from(j.is_negative) {
+                    state.add_joker(j);
                 }
             }
-            TagId::FoilTag => {
-                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
-                if let Some(first_shop) = state
-                    .shop
-                    .items
-                    .iter_mut()
-                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
-                {
-                    first_shop.joker.edition = Edition::Foil;
-                    first_shop.cost = 0;
-                    first_shop.couponed = true;
-                    state.tags[ti].used = true;
-                }
-            }
-            TagId::HolographicTag => {
-                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
-                if let Some(first_shop) = state
-                    .shop
-                    .items
-                    .iter_mut()
-                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
-                {
-                    first_shop.joker.edition = Edition::Holographic;
-                    first_shop.cost = 0;
-                    first_shop.couponed = true;
-                    state.tags[ti].used = true;
-                }
-            }
-            TagId::PolychromeTag => {
-                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
-                if let Some(first_shop) = state
-                    .shop
-                    .items
-                    .iter_mut()
-                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
-                {
-                    first_shop.joker.edition = Edition::Polychrome;
-                    first_shop.cost = 0;
-                    first_shop.couponed = true;
-                    state.tags[ti].used = true;
-                }
-            }
-            TagId::CouponTag => {
-                for item in &mut state.shop.items {
-                    item.cost = 0;
-                    item.couponed = true;
-                }
-                for pack in &mut state.shop_packs {
-                    pack.cost = 0;
-                    pack.couponed = true;
-                }
-                state.tags[ti].used = true;
-            }
-            TagId::D6Tag => {
-                state.shop.d6_this_shop = true;
-                state.tags[ti].used = true;
-            }
-            TagId::OrbitalTag => {
-                let ht = state.rng.gen_range(0..13);
-                state.hand_levels.upgrade(ht);
-                state.hand_levels.upgrade(ht);
-                state.hand_levels.upgrade(ht);
-                state.tags[ti].used = true;
-            }
-            _ => {}
-        }
-    }
-    state.jokers.extend(pending_jokers);
-
-    let standard_count = state.tags.iter().filter(|t| !t.used && t.id == TagId::StandardTag).count();
-    if standard_count > 0 {
-        let mut cards = Vec::new();
-        for _ in 0..(standard_count * 3) {
-            let rank = state.rng.gen_range(1..=13) as u8;
-            let suit = state.rng.gen_range(0..4) as u8;
-            cards.push(Card::new(rank, suit));
-        }
-        state.add_cards_to_deck(cards);
-        for tag in &mut state.tags {
-            if !tag.used && tag.id == TagId::StandardTag {
-                tag.used = true;
+            PackCard::Playing(card) => {
+                state.add_cards_to_deck(vec![card]);
             }
         }
     }
@@ -1276,7 +1098,7 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
     state.last_sold_joker_id = sold_joker.id.to_index() as i32;
 
     if had_ability && sold_joker.id == JokerId::DietCola {
-        state.tags.push(Tag::new(TagId::DoubleTag));
+        super::tag_events::add_tag(state, TagId::DoubleTag);
     }
 
     if had_ability && sold_joker.id == JokerId::InvisibleJoker && sold_joker.ab.n >= 2 {
@@ -1387,7 +1209,7 @@ fn execute_shop_action(
                     state.round += 1;
 
                     if state.deck_type == DeckType::Anaglyph {
-                        state.tags.push(Tag::new(TagId::DoubleTag));
+                        super::tag_events::add_tag(state, TagId::DoubleTag);
                     }
 
                 } else {
@@ -1425,6 +1247,7 @@ fn execute_shop_action(
 
                 state.rerolls_this_run += 1;
                 super::joker_events::shop_rerolled(state);
+                super::tag_events::store_joker_create(state);
                 apply_edition_tags(state);
             }
         }
@@ -1443,8 +1266,12 @@ fn execute_shop_action(
                 if state.can_afford(cost) && state.voucher_effects.buy(voucher_id) {
                     result.action_cost = cost;
                     state.money -= cost;
-                    state.shop_voucher = None;
-                    state.ante_voucher_bought = true;
+                    if Some(voucher_id) == state.ante_voucher {
+                        state.ante_voucher_bought = true;
+                    }
+                    // Voucher Tag 的那張接著顯示
+                    state.shop_voucher =
+                        if state.tag_vouchers.is_empty() { None } else { Some(state.tag_vouchers.remove(0)) };
                     state.sync_consumable_capacity();
                     // 折扣讓所有牌重新定價（遊戲 set_cost）
                     if matches!(voucher_id, VoucherId::ClearanceSale | VoucherId::Liquidation) {
@@ -1467,36 +1294,7 @@ fn execute_shop_action(
 
                     // 遊戲 Card:open 的內容；引擎還沒有「從卡包選牌」的動作（見 AUDIT_FULL I），自動拿第一張
                     let contents = state.roll_pack_contents(pack.pack_type, pack.size());
-                    let effective_joker_slots = state.effective_joker_slot_limit();
-                    for item in contents.into_iter().take(1) {
-                        match item {
-                            // 遊戲：卡包裡的 Planet 當場使用（升級牌型），不佔消耗品格
-                            PackCard::Consumable(c @ Consumable::Planet(p)) => {
-                                let h = p.hand_type_index();
-                                state.hand_levels.upgrade(h);
-                                state.planet_used_hand_types |= 1 << h;
-                                super::joker_events::consumable_used(state, &c, 0);
-                                state.planets_used_this_run += 1;
-                                state.last_used_consumable = Some(c);
-                            }
-                            // Black Hole 也當場使用
-                            PackCard::Consumable(Consumable::Spectral(SpectralId::BlackHole)) => {
-                                state.hand_levels.upgrade_all();
-                            }
-                            // Tarot / Spectral：遊戲在卡包的手牌上當場使用；引擎還沒有卡包手牌，先放進消耗品格
-                            PackCard::Consumable(c) => {
-                                state.consumables.add(c);
-                            }
-                            PackCard::Joker(j) => {
-                                if state.jokers.len() < effective_joker_slots + usize::from(j.is_negative) {
-                                    state.add_joker(j);
-                                }
-                            }
-                            PackCard::Playing(card) => {
-                                state.add_cards_to_deck(vec![card]);
-                            }
-                        }
-                    }
+                    take_from_pack(state, contents, 1);
 
                     state.shop_packs.remove(index);
                 }

@@ -76,7 +76,7 @@ pub static TAG_DEFS: [TagDef; 25] = [
 ];
 
 /// Tag 類型
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TagId {
     // 經濟類
     UncommonTag,    // 免費獲得一張 Uncommon Joker
@@ -148,6 +148,27 @@ impl TagId {
     }
 
     /// 常見的 Tags（用於隨機生成）
+    /// 遊戲的 24 種 Tag（Celestial Tag 是自創的保留位，不會出現）
+    pub fn is_official(&self) -> bool {
+        *self != TagId::CelestialTag
+    }
+
+    /// 遊戲 Tag 表的 min_ante：這些要 Ante 2 起才會出現
+    pub fn min_ante(&self) -> i32 {
+        match self {
+            TagId::NegativeTag
+            | TagId::StandardTag
+            | TagId::MeteorTag
+            | TagId::BuffoonTag
+            | TagId::HandyTag
+            | TagId::GarbageTag
+            | TagId::EtherealTag
+            | TagId::TopUpTag
+            | TagId::OrbitalTag => 2,
+            _ => 1,
+        }
+    }
+
     pub fn common() -> &'static [TagId] {
         &[
             TagId::EconomyTag,
@@ -187,11 +208,13 @@ impl TagId {
 pub struct Tag {
     pub id: TagId,
     pub used: bool,
+    /// Orbital Tag：拿到時決定的牌型（Double Tag 複製時沿用）
+    pub orbital_hand: Option<usize>,
 }
 
 impl Tag {
     pub fn new(id: TagId) -> Self {
-        Self { id, used: false }
+        Self { id, used: false, orbital_hand: None }
     }
 
     /// 使用 Tag 並返回金幣獎勵
