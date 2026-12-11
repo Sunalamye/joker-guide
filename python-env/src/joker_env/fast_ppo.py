@@ -333,6 +333,88 @@ class FlatBatchEnv:
         return self.obs, self.mask, rewards, terminated, truncated, finished, terminal_obs
 
 
+class CoreBatchEnv:
+    """PyO3 同行程批次環境（joker_core.BatchEnv），介面與 FlatBatchEnv 相同；獎勵仍在 Python 計算"""
+
+    def __init__(self, n_envs: int, seed: Optional[int] = None):
+        import joker_core
+
+        assert joker_core.OBS_SIZE == TOTAL_OBS_SIZE, (joker_core.OBS_SIZE, TOTAL_OBS_SIZE)
+        self.n = n_envs
+        self.core = joker_core.BatchEnv(n_envs, seed=seed)
+        self.int_fields = list(joker_core.INT_FIELDS)
+        self.float_fields = list(joker_core.FLOAT_FIELDS)
+        self.calcs = [RewardCalculator() for _ in range(n_envs)]
+        self.ep_ret = np.zeros(n_envs)
+        self.ep_len = np.zeros(n_envs, dtype=np.int64)
+
+    def _infos(self, ints: np.ndarray, floats: np.ndarray) -> List[Dict[str, Any]]:
+        fi, ff = self.int_fields, self.float_fields
+        out = []
+        for ir, fr in zip(ints.tolist(), floats.tolist()):
+            d = dict(zip(fi, ir))
+            d.update(zip(ff, fr))
+            d["blind_cleared"] = bool(d["blind_cleared"])
+            d["reroll_count_this_shop"] = int(d["reroll_count_this_shop"])
+            out.append(d)
+        return out
+
+    def reset(self, seeds: Optional[List[int]] = None):
+        obs, mask, _, _ = self.core.reset(seeds)
+        for c in self.calcs:
+            c.reset()
+        self.ep_ret[:] = 0
+        self.ep_len[:] = 0
+        return obs, mask
+
+    def step(self, actions: np.ndarray):
+        at, aid = actions_to_type_id(actions)
+        return self.step_raw(at, aid)
+
+    def step_raw(self, at: np.ndarray, aid: np.ndarray):
+        obs, mask, ints, floats, done, term = self.core.step(at.astype(np.int64), aid.astype(np.int64))
+        infos = self._infos(ints, floats)
+        rewards = np.zeros(self.n, dtype=np.float32)
+        terminated = np.zeros(self.n, dtype=bool)
+        truncated = np.zeros(self.n, dtype=bool)
+        finished: List[Dict[str, Any]] = []
+        terminal_obs: Dict[int, np.ndarray] = {}
+        k = 0
+        for i, info in enumerate(infos):
+            d = bool(done[i])
+            trunc = apply_step_limit_truncation(info, d)
+            rewards[i] = self.calcs[i].calculate(info)
+            self.ep_ret[i] += rewards[i]
+            self.ep_len[i] += 1
+            if d:
+                terminated[i] = not trunc
+                truncated[i] = trunc
+                if trunc:
+                    terminal_obs[i] = term[k]
+                k += 1
+                finished.append({"ret": float(self.ep_ret[i]), "len": int(self.ep_len[i]), "ante": info["ante"],
+                                 "win": info["game_end"] == 1, "truncated": trunc})
+                self.calcs[i].reset()
+                self.ep_ret[i] = 0.0
+                self.ep_len[i] = 0
+        self.last_infos = infos
+        return obs, mask, rewards, terminated, truncated, finished, terminal_obs
+
+
+def make_env(backend: str, port: int, n_envs: int, seed: Optional[int]):
+    if backend == "auto":
+        try:
+            import joker_core  # noqa: F401
+
+            backend = "pyo3"
+        except ImportError:
+            backend = "grpc"
+    print(f"env backend: {backend}", flush=True)
+    if backend == "pyo3":
+        return CoreBatchEnv(n_envs, seed=seed)
+    return FlatBatchEnv(f"127.0.0.1:{port}", n_envs, seed=seed)
+
+
 # ============================================================================
 # Reward 正規化（等同 VecNormalize(norm_obs=False, norm_reward=True)）
 # ============================================================================
@@ -372,7 +454,7 @@ def train(a: argparse.Namespace) -> None:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    env = FlatBatchEnv(f"127.0.0.1:{a.port}", a.n_envs, seed=a.seed)
+    env = make_env(a.backend, a.port, a.n_envs, a.seed)
     model = ActorCritic(a.net_arch).to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5)
     rnorm = RewardNormalizer(a.n_envs, a.gamma)
@@ -546,7 +628,7 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     model = ActorCritic(ck["args"]["net_arch"]).to(dev)
     model.load_state_dict(ck["model"])
     model.eval()
-    env = FlatBatchEnv(f"127.0.0.1:{a.port}", a.n_envs, seed=a.seed or 12345)
+    env = make_env(a.backend, a.port, a.n_envs, a.seed or 12345)
     obs, mask = env.reset()
     results: List[Dict[str, Any]] = []
     while len(results) < a.episodes:
@@ -570,6 +652,8 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--backend", choices=["auto", "pyo3", "grpc"], default="auto",
+                   help="環境後端：pyo3（joker_core 同行程，快）或 grpc（需先啟動 Rust 引擎）")
     p.add_argument("--port", type=int, default=int(os.environ.get("JOKER_BASE_PORT", "50051")))
     p.add_argument("--out", default="runs/fast")
     p.add_argument("--resume", default=None)

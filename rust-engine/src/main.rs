@@ -21,9 +21,9 @@ use joker_env::proto::{
     ResetRequest, ResetResponse, StepBatchRequest, StepBatchResponse, StepRequest, StepResponse,
     StreamRequest, StreamResponse, TensorSpec,
 };
+use joker_env::service::info::{reset_env_info, step_env_info};
 use joker_env::service::{
-    action_mask_from_state, calculate_hand_potential, execute_step_logic, observation_from_state,
-    EnvState, StepResult,
+    action_mask_from_state, execute_step_logic, observation_from_state, EnvState, StepResult,
 };
 
 fn build_step_response(state: &EnvState, result: &StepResult, action_type: i32) -> StepResponse {
@@ -35,76 +35,11 @@ fn build_step_response(state: &EnvState, result: &StepResult, action_type: i32) 
         action_mask: Some(action_mask),
     };
 
-    let (flush_pot, straight_pot, pairs_pot) = calculate_hand_potential(&state.hand);
-    let blind_target = state.required_score();
-    let expected_per_play = blind_target as f32 / 4.0;
-    let score_efficiency = if expected_per_play > 0.0 && result.score_delta > 0 {
-        result.score_delta as f32 / expected_per_play
-    } else {
-        0.0
-    };
-
-    let game_end = match state.stage {
-        Stage::End(GameEnd::Win) => 1,
-        Stage::End(GameEnd::Lose) => 2,
-        _ => 0,
-    };
-
-    let info = EnvInfo {
-        episode_step: state.episode_step,
-        chips: state.score,
-        mult: 1,
-        blind_target,
-        ante: state.ante.to_int(),
-        stage: match state.stage {
-            Stage::PreBlind => 0,
-            Stage::Blind => 1,
-            Stage::PostBlind => 2,
-            Stage::Shop => 3,
-            Stage::End(_) => 4,
-        },
-        blind_type: state.blind_type.map(|b| b.to_int()).unwrap_or(-1),
-        plays_left: state.plays_left,
-        discards_left: state.discards_left,
-        money: state.money as i32,
-        score_delta: result.score_delta,
-        money_delta: result.money_delta as i32,
-        last_action_type: action_type,
-        last_action_cost: result.action_cost as i32,
-        joker_count: state.jokers.len() as i32,
-        joker_slot_limit: state.effective_joker_slot_limit() as i32,
-        game_end,
-        blind_cleared: result.blind_cleared,
-        cards_played: result.cards_played,
-        cards_discarded: result.cards_discarded,
-        hand_type: result.hand_type_id,
-        tag_id: state.last_tag_id,
-        consumable_id: state.last_consumable_id,
-        joker_sold_id: state.last_sold_joker_id,
-        best_shop_joker_cost: state
-            .shop
-            .items
-            .iter()
-            .map(|item| item.cost as i32)
-            .max()
-            .unwrap_or(0),
-        flush_potential: flush_pot,
-        straight_potential: straight_pot,
-        pairs_potential: pairs_pot,
-        joker_chip_contrib: result.joker_chip_contrib,
-        joker_mult_contrib: result.joker_mult_contrib,
-        joker_xmult_contrib: result.joker_xmult_contrib,
-        score_efficiency,
-        boss_blind_id: state.boss_blind.map(|b| b.to_int()).unwrap_or(-1),
-        shop_quality_score: calculate_shop_quality(&state.shop, &state.jokers),
-        reroll_count_this_shop: state.shop.reroll_count,
-    };
-
     StepResponse {
         observation: Some(observation),
         reward: 0.0,
         done: result.done,
-        info: Some(info),
+        info: Some(step_env_info(state, result, action_type)),
     }
 }
 
@@ -113,48 +48,9 @@ fn build_reset_response(state: &EnvState, session_id: u64) -> ResetResponse {
         features: Some(observation_from_state(state)),
         action_mask: Some(action_mask_from_state(state, false)),
     };
-    let (flush_pot, straight_pot, pairs_pot) = calculate_hand_potential(&state.hand);
-    let info = EnvInfo {
-        episode_step: state.episode_step,
-        chips: state.score,
-        mult: 1,
-        blind_target: state.required_score(),
-        ante: state.ante.to_int(),
-        stage: 0,
-        blind_type: -1,
-        plays_left: state.plays_left,
-        discards_left: state.discards_left,
-        money: state.money as i32,
-        score_delta: 0,
-        money_delta: 0,
-        last_action_type: -1,
-        last_action_cost: 0,
-        joker_count: state.jokers.len() as i32,
-        joker_slot_limit: state.effective_joker_slot_limit() as i32,
-        game_end: 0,
-        blind_cleared: false,
-        cards_played: 0,
-        cards_discarded: 0,
-        hand_type: -1,
-        tag_id: -1,
-        consumable_id: -1,
-        joker_sold_id: -1,
-        best_shop_joker_cost: state
-            .shop
-            .items
-            .iter()
-            .map(|item| item.cost as i32)
-            .max()
-            .unwrap_or(0),
-        flush_potential: flush_pot,
-        straight_potential: straight_pot,
-        pairs_potential: pairs_pot,
-        boss_blind_id: -1,
-        ..Default::default()
-    };
     ResetResponse {
         observation: Some(observation),
-        info: Some(info),
+        info: Some(reset_env_info(state)),
         session_id,
     }
 }
