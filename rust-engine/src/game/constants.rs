@@ -4,61 +4,48 @@
 // 遊戲規則常量
 // ============================================================================
 
-pub const HAND_SIZE: usize = 8; // 手牌數量
+pub const BASE_HAND_SIZE: usize = 8; // 遊戲的起始手牌數
+/// 0.3：手牌最多幾格（觀測、選牌動作頭、硬上限）。遊戲靠 Juggler、Troubadour、Paint Brush、Juggle Tag… 可以超過 8
+pub const HAND_SIZE: usize = 12;
 pub const MAX_SELECTED: usize = 5; // 最多選擇 5 張打出
-pub const JOKER_SLOTS: usize = 5; // Joker 欄位數
+pub const BASE_JOKER_SLOTS: usize = 5; // 遊戲的起始 Joker 格數
+/// 0.3：Joker 最多幾格（觀測、賣出動作頭、硬上限）。Antimatter、Black Deck、Negative 可以超過 5
+pub const JOKER_SLOTS: usize = 8;
 pub const PLAYS_PER_BLIND: i32 = 4; // 每 Blind 出牌次數
 pub const DISCARDS_PER_BLIND: i32 = 3; // 每 Blind 棄牌次數
 pub const STARTING_MONEY: i64 = 4; // 起始金幣
 pub const INTEREST_RATE: f32 = 0.1; // 利息率
 pub const MAX_INTEREST: i64 = 5; // 最大利息
-pub const SHOP_JOKER_COUNT: usize = 2; // 商店 Joker 數量
+/// 0.3：商店卡片格最多幾格（2，Overstock / Overstock Plus 各 +1）
+pub const SHOP_JOKER_COUNT: usize = 4;
 pub const MAX_STEPS: i32 = 1500; // HSM-13: 600 步會在 8 Ante 完整流程（含商店/棄牌探索）前就強制判輸；Python 端視為 truncation
 
 // ============================================================================
 // Observation 常量
 // ============================================================================
 
-pub const SCALAR_COUNT: usize = 32; // 標量特徵數（包含 13 個牌型等級）
+pub const SCALAR_COUNT: usize = 34; // 標量特徵數（0.3：+ 卡包可選張數、能否重抽 Boss）
 pub const SELECTION_FEATURES: usize = HAND_SIZE;
 pub const CARD_BASE_FEATURES: usize = 17; // 13 rank + 4 suit
-pub const CARD_ENHANCE_FEATURES: usize = 4; // enhancement, seal, edition, face_down
-pub const CARD_FEATURES: usize = CARD_BASE_FEATURES + CARD_ENHANCE_FEATURES; // 21
-pub const HAND_FEATURES: usize = HAND_SIZE * CARD_FEATURES;
-pub const HAND_TYPE_COUNT: usize = 13; // 含進階牌型: FiveKind, FlushHouse, FlushFive
+pub const CARD_ENHANCE_FEATURES: usize = 6; // enhancement, seal, edition, face_down, debuffed, forced
+pub const CARD_FEATURES: usize = CARD_BASE_FEATURES + CARD_ENHANCE_FEATURES; // 23
+/// 引擎內部的牌型格數（第 9 格 Royal Flush 只是顯示名稱，觀測不含）
+pub const HAND_TYPE_COUNT: usize = 13;
+/// 觀測的牌型數（遊戲的 12 種）
+pub const OBS_HAND_TYPES: usize = 12;
 pub const DECK_FEATURES: usize = 52;
 
-// Joker 特徵: id (164) + enabled (1) + eternal (1) + negative (1) = 167 per joker
-pub const JOKER_ID_SIZE: usize = super::joker::JOKER_COUNT;
-pub const JOKER_SINGLE_FEATURES: usize = JOKER_ID_SIZE + 3;
-pub const JOKER_FEATURES: usize = JOKER_SLOTS * JOKER_SINGLE_FEATURES;
-
-pub const SHOP_FEATURES: usize = SHOP_JOKER_COUNT * (JOKER_ID_SIZE + 1); // id + cost
-
-// 新增觀察空間
+/// 觀測的 Joker 編號數：遊戲的 150 張（JokerId::obs_index）
+pub const JOKER_ID_SIZE: usize = 150;
 pub const BOSS_BLIND_COUNT: usize = 28;
-pub const DECK_TYPE_FEATURES: usize = 16; // DECK_TYPE_COUNT (one-hot)
-pub const STAKE_FEATURES: usize = 8; // STAKE_COUNT (one-hot)
-pub const VOUCHER_FEATURES: usize = 36; // VOUCHER_COUNT (binary flags for owned)
-pub const CONSUMABLE_FEATURES: usize = 52; // CONSUMABLE_COUNT per slot
-pub const TAG_FEATURES: usize = 25; // TAG_COUNT (count of each tag)
+pub const DECK_TYPE_FEATURES: usize = 15;
+pub const STAKE_FEATURES: usize = 8;
+pub const VOUCHER_FEATURES: usize = 32;
+pub const CONSUMABLE_FEATURES: usize = 52; // Tarot 22 + Planet 12 + Spectral 18
+pub const TAG_FEATURES: usize = 24;
 
-pub const OBS_SIZE: i32 = (
-    SCALAR_COUNT
-    + SELECTION_FEATURES
-    + HAND_FEATURES
-    + HAND_TYPE_COUNT
-    + DECK_FEATURES
-    + JOKER_FEATURES
-    + SHOP_FEATURES
-    + BOSS_BLIND_COUNT                       // Boss Blind one-hot
-    + DECK_TYPE_FEATURES                     // Deck type one-hot
-    + STAKE_FEATURES                         // Stake one-hot
-    + VOUCHER_FEATURES                       // Voucher ownership flags
-    + CONSUMABLE_SLOT_COUNT * CONSUMABLE_FEATURES  // Consumables
-    + TAG_FEATURES
-    // Tag counts
-) as i32;
+/// 完整觀測長度（版面見 game::obs_schema）
+pub const OBS_SIZE: i32 = super::obs_schema::FULL_SIZE as i32;
 
 // ============================================================================
 // Action 常量
@@ -77,25 +64,32 @@ pub const ACTION_TYPE_SKIP_BLIND: i32 = 9;
 pub const ACTION_TYPE_USE_CONSUMABLE: i32 = 10;
 pub const ACTION_TYPE_BUY_VOUCHER: i32 = 11;
 pub const ACTION_TYPE_BUY_PACK: i32 = 12;
+/// 0.3：從打開的卡包拿一張（參數：卡包裡第幾張）
+pub const ACTION_TYPE_PICK_PACK_CARD: i32 = 13;
+/// 0.3：跳過打開的卡包（Red Card +3 Mult）
+pub const ACTION_TYPE_SKIP_PACK: i32 = 14;
+/// 0.3：重抽 Boss（Director's Cut 每個 Ante 一次、Retcon 不限；每次 $10）
+pub const ACTION_TYPE_REROLL_BOSS: i32 = 15;
+/// 0.3：賣消耗品（參數：消耗品格）
+pub const ACTION_TYPE_SELL_CONSUMABLE: i32 = 16;
 
-pub const ACTION_TYPE_COUNT: i32 = 13;
+pub const ACTION_TYPE_COUNT: i32 = 17;
+
+/// 0.3：卡包最多幾張（Jumbo / Mega 5 張）
+pub const PACK_SLOTS: usize = 5;
 
 // 消耗品和 Voucher 常量
-pub const CONSUMABLE_SLOT_COUNT: usize = 2; // 消耗品槽位
-pub const SHOP_VOUCHER_COUNT: usize = 1; // 商店 Voucher 槽位
+/// 0.3：消耗品最多幾格（觀測、使用動作頭）：起始 2 格，Crystal Ball +1，Perkeo 的 Negative 複製品不佔位
+pub const CONSUMABLE_SLOT_COUNT: usize = 4;
+/// 0.3：商店 Voucher 格（這個 Ante 的一張 + Voucher Tag 加的）
+pub const SHOP_VOUCHER_COUNT: usize = 3;
 pub const SHOP_PACK_COUNT: usize = 2; // 商店卡包槽位
 
-// Action mask layout:
-// [0..13]: Action types (13)
-// [13..13+HAND_SIZE*2]: Card selection (16)
-// [29..32]: Blind selection (3)
-// [32..32+SHOP_JOKER_COUNT]: Shop joker purchase (2)
-// [34..34+JOKER_SLOTS]: Sell joker slots (5)
-// [39]: Reroll (1)
-// [40]: Skip Blind (1)
-// [41..41+CONSUMABLE_SLOT_COUNT]: Use consumable (2)
-// [43]: Buy voucher (1)
-// [44..44+SHOP_PACK_COUNT]: Buy pack (2)
+// Action mask layout（0.3）:
+// [0..17]: action types
+// 選牌 HAND_SIZE × 2、選 Blind 3、買商店卡片 SHOP_JOKER_COUNT、賣 Joker JOKER_SLOTS、Reroll 1、跳過 Blind 1、
+// 用消耗品 CONSUMABLE_SLOT_COUNT、買 Voucher SHOP_VOUCHER_COUNT、買卡包 SHOP_PACK_COUNT、拿卡包的牌 PACK_SLOTS、
+// 賣消耗品 CONSUMABLE_SLOT_COUNT
 pub const ACTION_MASK_SIZE: i32 = ACTION_TYPE_COUNT
     + (HAND_SIZE as i32 * 2)
     + 3
@@ -105,4 +99,6 @@ pub const ACTION_MASK_SIZE: i32 = ACTION_TYPE_COUNT
     + 1
     + CONSUMABLE_SLOT_COUNT as i32
     + SHOP_VOUCHER_COUNT as i32
-    + SHOP_PACK_COUNT as i32;
+    + SHOP_PACK_COUNT as i32
+    + PACK_SLOTS as i32
+    + CONSUMABLE_SLOT_COUNT as i32;

@@ -5,7 +5,7 @@ use crate::proto::Tensor;
 use super::state::EnvState;
 use crate::game::{
     BlindType, BossBlind, Consumable, Edition, SpectralId, Stage, TarotId, ACTION_MASK_SIZE,
-    ACTION_TYPE_COUNT, CONSUMABLE_SLOT_COUNT, HAND_SIZE, JOKER_SLOTS, SHOP_JOKER_COUNT,
+    ACTION_TYPE_COUNT, CONSUMABLE_SLOT_COUNT, HAND_SIZE, JOKER_SLOTS, PACK_SLOTS, SHOP_JOKER_COUNT,
     SHOP_PACK_COUNT, SHOP_VOUCHER_COUNT,
 };
 
@@ -60,23 +60,50 @@ pub fn consumable_usable(c: &Consumable, state: &EnvState, in_hand: bool) -> boo
     }
 }
 
-/// 從遊戲狀態構建 action mask tensor
+/// 每個參數區段在 mask 裡的起點（測試與工具用；版面見 action_mask_from_state）
+#[derive(Clone, Copy, Debug)]
+pub struct MaskOffsets {
+    pub select: usize,
+    pub blind: usize,
+    pub buy: usize,
+    pub sell: usize,
+    pub reroll: usize,
+    pub skip: usize,
+    pub use_c: usize,
+    pub voucher: usize,
+    pub pack: usize,
+    pub pick: usize,
+    pub sell_c: usize,
+}
+
+pub const fn mask_offsets() -> MaskOffsets {
+    let select = ACTION_TYPE_COUNT as usize;
+    let blind = select + HAND_SIZE * 2;
+    let buy = blind + 3;
+    let sell = buy + SHOP_JOKER_COUNT;
+    let reroll = sell + JOKER_SLOTS;
+    let skip = reroll + 1;
+    let use_c = skip + 1;
+    let voucher = use_c + CONSUMABLE_SLOT_COUNT;
+    let pack = voucher + SHOP_VOUCHER_COUNT;
+    let pick = pack + SHOP_PACK_COUNT;
+    let sell_c = pick + PACK_SLOTS;
+    MaskOffsets { select, blind, buy, sell, reroll, skip, use_c, voucher, pack, pick, sell_c }
+}
+
+/// 從遊戲狀態構建 action mask tensor（0.3 版的版面，見 constants.rs 的 ACTION_MASK_SIZE）
 pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     let mut data = vec![0.0; ACTION_MASK_SIZE as usize];
-
     if done {
-        return Tensor {
-            data,
-            shape: vec![ACTION_MASK_SIZE],
-        };
+        return Tensor { data, shape: vec![ACTION_MASK_SIZE] };
     }
 
-    let mut offset = 0;
-
-    let in_blind = state.stage == Stage::Blind;
-    let in_pre_blind = state.stage == Stage::PreBlind;
-    let in_post_blind = state.stage == Stage::PostBlind;
-    let in_shop = state.stage == Stage::Shop;
+    let in_pack = state.open_pack.is_some();
+    let in_blind = !in_pack && state.stage == Stage::Blind;
+    let in_pre_blind = !in_pack && state.stage == Stage::PreBlind;
+    let in_post_blind = !in_pack && state.stage == Stage::PostBlind;
+    let in_shop = !in_pack && state.stage == Stage::Shop;
+    let alive = in_pack || in_blind || in_pre_blind || in_post_blind || in_shop;
 
     // 下一個即將挑戰的關卡（Small / Big 可跳過；Boss 嚴禁跳過）
     let upcoming_blind = state.next_blind();
@@ -89,131 +116,92 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
         state.plays_left,
         state.discards_left,
     );
-    let valid_hand_mask = state.selected_mask & crate::game::rules::valid_hand_bits(state.hand.len());
+    // 卡包裡（Arcana / Spectral 的手牌）也能選牌給 Tarot 用；同樣是兩段式（選了就要用或拿）
+    let pack_select = in_pack && !state.hand.is_empty() && state.selected_mask == 0;
+    let can_select = (in_blind && core_select) || pack_select;
 
-    // HSM-17: 選牌兩段式狀態機 —— 已有選牌時必須以 PLAY / DISCARD / USE_CONSUMABLE 提交，不能再 SELECT。
-    // 原本 SELECT 永遠合法，策略可無限 SELECT→SELECT 原地打轉直到 MAX_STEPS（確定性評估時 100% 卡死）。
-    let selection_locked = valid_hand_mask != 0;
-    data[0] = if in_blind && core_select { 1.0 } else { 0.0 }; // SELECT
+    let can_buy_item = |item: &crate::game::shop::ShopItem| {
+        state.can_afford(item.cost) && super::step::shop_item_has_room(state, item)
+    };
+    let sellable = |i: usize| alive && i < state.jokers.len() && state.jokers[i].enabled && !state.jokers[i].is_eternal;
+    let in_hand_now = in_blind || (in_pack && !state.hand.is_empty());
+    let usable = |i: usize| {
+        alive
+            && state
+                .consumables
+                .items
+                .get(i)
+                .map(|c| consumable_usable(c, state, in_hand_now))
+                .unwrap_or(false)
+    };
+    let voucher_ok = |i: usize| {
+        in_shop
+            && state
+                .shop_vouchers
+                .get(i)
+                .map(|v| state.can_afford(state.voucher_effects.apply_discount(v.cost())))
+                .unwrap_or(false)
+    };
+    let pack_ok = |i: usize| in_shop && state.shop_packs.get(i).map(|p| state.can_afford(p.cost)).unwrap_or(false);
+    let pick_ok = |i: usize| in_pack && super::step::pack_card_pickable(state, i);
+    let sell_c_ok = |i: usize| alive && i < state.consumables.items.len();
+
+    // ---- action types ----
+    data[0] = if can_select { 1.0 } else { 0.0 }; // SELECT
     data[1] = if in_blind && core_play { 1.0 } else { 0.0 }; // PLAY
     data[2] = if in_blind && core_discard { 1.0 } else { 0.0 }; // DISCARD
     data[3] = if in_pre_blind { 1.0 } else { 0.0 }; // SELECT_BLIND
     data[4] = if in_post_blind { 1.0 } else { 0.0 }; // CASH_OUT
-
-    let effective_joker_slots = state.effective_joker_slot_limit();
-    // 遊戲：Negative Joker 自帶一格，Joker 滿了也能買（但不超過觀測的格數）
-    let can_buy_item = |item: &crate::game::shop::ShopItem| {
-        state.can_afford(item.cost)
-            && state.jokers.len() < (effective_joker_slots + usize::from(item.joker.is_negative)).min(JOKER_SLOTS)
-    };
-    let has_buyable_joker = in_shop && state.shop.items.iter().any(|item| can_buy_item(item));
-    data[5] = if has_buyable_joker { 1.0 } else { 0.0 }; // BUY_JOKER
+    data[5] = if in_shop && state.shop.items.iter().any(|it| can_buy_item(it)) { 1.0 } else { 0.0 }; // BUY（商店卡片）
     data[6] = if in_shop { 1.0 } else { 0.0 }; // NEXT_ROUND
-    let can_reroll = in_shop && state.can_afford(state.current_reroll_cost());
-    data[7] = if can_reroll { 1.0 } else { 0.0 }; // REROLL
-
-    let has_sellable_joker = state.jokers.iter().any(|j| j.enabled && !j.is_eternal);
-    // 遊戲在 Blind 中也能賣 Joker（Luchador / Verdant Leaf 靠這個停用 Boss）
-    // 遊戲在選 Blind、結算畫面也能賣 Joker、用不需要手牌的消耗品
-    data[8] = if (in_shop || in_blind || in_pre_blind || in_post_blind) && has_sellable_joker {
-        1.0
-    } else {
-        0.0
-    }; // SELL_JOKER
+    data[7] = if in_shop && state.can_afford(state.current_reroll_cost()) { 1.0 } else { 0.0 }; // REROLL
+    data[8] = if (0..JOKER_SLOTS).any(sellable) { 1.0 } else { 0.0 }; // SELL_JOKER（任何時候都能賣）
     data[9] = if can_skip { 1.0 } else { 0.0 }; // SKIP_BLIND
+    data[10] = if (0..CONSUMABLE_SLOT_COUNT).any(usable) { 1.0 } else { 0.0 }; // USE_CONSUMABLE
+    data[11] = if (0..SHOP_VOUCHER_COUNT).any(voucher_ok) { 1.0 } else { 0.0 }; // BUY_VOUCHER
+    data[12] = if (0..SHOP_PACK_COUNT).any(pack_ok) { 1.0 } else { 0.0 }; // BUY_PACK
+    data[13] = if (0..PACK_SLOTS).any(pick_ok) { 1.0 } else { 0.0 }; // PICK_PACK_CARD
+    data[14] = if in_pack { 1.0 } else { 0.0 }; // SKIP_PACK
+    data[15] = if !in_pack && super::step::can_reroll_boss(state) { 1.0 } else { 0.0 }; // REROLL_BOSS
+    data[16] = if (0..CONSUMABLE_SLOT_COUNT).any(sell_c_ok) { 1.0 } else { 0.0 }; // SELL_CONSUMABLE
+    let mut offset = ACTION_TYPE_COUNT as usize;
 
-    let mut consumable_slot_mask = [false; CONSUMABLE_SLOT_COUNT];
-    for i in 0..CONSUMABLE_SLOT_COUNT {
-        if let Some(c) = state.consumables.items.get(i) {
-            consumable_slot_mask[i] =
-                (in_blind || in_shop || in_pre_blind || in_post_blind) && consumable_usable(c, state, in_blind);
-        }
-    }
-    let any_usable_consumable = consumable_slot_mask.iter().any(|&u| u);
-    data[10] = if any_usable_consumable { 1.0 } else { 0.0 }; // USE_CONSUMABLE
-
-    let can_buy_voucher = in_shop
-        && state
-            .shop_voucher
-            .as_ref()
-            .map(|v| state.can_afford(state.voucher_effects.apply_discount(v.cost())))
-            .unwrap_or(false);
-    data[11] = if can_buy_voucher { 1.0 } else { 0.0 }; // BUY_VOUCHER
-
-    let has_buyable_pack = in_shop
-        && state.shop_packs.iter().any(|p| state.can_afford(p.cost));
-    data[12] = if has_buyable_pack { 1.0 } else { 0.0 }; // BUY_PACK
-    offset += ACTION_TYPE_COUNT as usize;
-
-    // Card selection (8 * 2 = 16)
-    let can_select = in_blind && !state.hand.is_empty() && !selection_locked;
+    // ---- 選牌（HAND_SIZE × 2）----
     for i in 0..HAND_SIZE {
         data[offset] = 1.0; // 不選（永遠合法：非選牌步時此動作頭為確定值，不貢獻梯度雜訊）
-        data[offset + 1] = if can_select && i < state.hand.len() { 1.0 } else { 0.0 }; // 選（僅對實際存在的手牌索引開放）
+        data[offset + 1] = if can_select && i < state.hand.len() { 1.0 } else { 0.0 };
         offset += 2;
     }
 
-    // Blind selection (3): 嚴格對應 upcoming_blind (Small / Big / Boss)
+    // ---- 選 Blind（3）：嚴格對應 upcoming_blind ----
     data[offset] = if in_pre_blind && upcoming_blind == BlindType::Small { 1.0 } else { 0.0 };
     data[offset + 1] = if in_pre_blind && upcoming_blind == BlindType::Big { 1.0 } else { 0.0 };
     data[offset + 2] = if in_pre_blind && upcoming_blind == BlindType::Boss { 1.0 } else { 0.0 };
     offset += 3;
 
-    // Shop joker purchase (2)
-    for i in 0..SHOP_JOKER_COUNT {
-        let can_buy = in_shop && state.shop.items.get(i).map(|item| can_buy_item(item)).unwrap_or(false);
-        data[offset + i] = if can_buy { 1.0 } else { 0.0 };
-    }
-    offset += SHOP_JOKER_COUNT;
+    let put = |n: usize, ok: &dyn Fn(usize) -> bool, data: &mut Vec<f32>, offset: &mut usize| {
+        for i in 0..n {
+            data[*offset + i] = if ok(i) { 1.0 } else { 0.0 };
+        }
+        *offset += n;
+    };
+    put(SHOP_JOKER_COUNT, &|i| in_shop && state.shop.items.get(i).map(|it| can_buy_item(it)).unwrap_or(false), &mut data, &mut offset);
+    put(JOKER_SLOTS, &sellable, &mut data, &mut offset);
+    put(1, &|_| data_reroll(state, in_shop), &mut data, &mut offset);
+    put(1, &|_| can_skip, &mut data, &mut offset);
+    put(CONSUMABLE_SLOT_COUNT, &usable, &mut data, &mut offset);
+    put(SHOP_VOUCHER_COUNT, &voucher_ok, &mut data, &mut offset);
+    put(SHOP_PACK_COUNT, &pack_ok, &mut data, &mut offset);
+    put(PACK_SLOTS, &pick_ok, &mut data, &mut offset);
+    put(CONSUMABLE_SLOT_COUNT, &sell_c_ok, &mut data, &mut offset);
+    debug_assert_eq!(offset, ACTION_MASK_SIZE as usize);
 
-    // Sell joker slots (5)
-    for i in 0..JOKER_SLOTS {
-        let can_sell = (in_shop || in_blind || in_pre_blind || in_post_blind)
-            && i < state.jokers.len()
-            && state.jokers[i].enabled
-            && !state.jokers[i].is_eternal;
-        data[offset + i] = if can_sell { 1.0 } else { 0.0 };
-    }
-    offset += JOKER_SLOTS;
-
-    // Reroll (1)
-    data[offset] = if can_reroll { 1.0 } else { 0.0 };
-    offset += 1;
-
-    // Skip Blind (1)
-    data[offset] = if can_skip { 1.0 } else { 0.0 };
-    offset += 1;
-
-    // Use consumable (2) — 與 data[10] 及 Amber 阻擋完全同步
-    for i in 0..CONSUMABLE_SLOT_COUNT {
-        data[offset + i] = if consumable_slot_mask[i] { 1.0 } else { 0.0 };
-    }
-    offset += CONSUMABLE_SLOT_COUNT;
-
-    // Buy voucher (1)
-    data[offset] = if can_buy_voucher { 1.0 } else { 0.0 };
-    offset += SHOP_VOUCHER_COUNT;
-
-    // Buy pack (2)
-    for i in 0..SHOP_PACK_COUNT {
-        let can_buy = in_shop
-            && state
-                .shop_packs
-                .get(i)
-                .map(|p| state.can_afford(p.cost))
-                .unwrap_or(false);
-        data[offset + i] = if can_buy { 1.0 } else { 0.0 };
-    }
-
-    Tensor {
-        data,
-        shape: vec![ACTION_MASK_SIZE],
-    }
+    Tensor { data, shape: vec![ACTION_MASK_SIZE] }
 }
 
-// ============================================================================
-// 單元測試
-// ============================================================================
+fn data_reroll(state: &EnvState, in_shop: bool) -> bool {
+    in_shop && state.can_afford(state.current_reroll_cost())
+}
 
 #[cfg(test)]
 mod tests {
@@ -293,11 +281,12 @@ mod tests {
         state.money = 10;
         state.shop.items.push(crate::game::shop::ShopItem::new(JokerId::Joker, 6));
         state.shop_packs.push(BoosterPack {
+            pack_size: crate::service::state::PackSize::Normal,
             couponed: false,
             pack_type: BoosterPackType::Arcana,
             cost: 4,
         });
-        state.shop_voucher = Some(crate::game::VoucherId::Grabber);
+        state.shop_vouchers = vec![crate::game::VoucherId::Grabber];
         state.jokers.push(JokerSlot::new(JokerId::Joker));
 
         let data = mask_data(&state, false);

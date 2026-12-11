@@ -175,7 +175,7 @@ fn a_sticker_odds_gold_stake() {
     for _ in 0..8000 {
         s.jokers.clear(); // 不讓「已持有」影響商店抽樣
         s.refresh_shop();
-        for it in &s.shop.items {
+        for it in s.shop.items.iter().filter(|it| it.is_joker()) {
             n += 1;
             let id = it.joker.id;
             assert!(!(it.joker.is_eternal && it.joker.is_perishable));

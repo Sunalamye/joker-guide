@@ -12,29 +12,43 @@ use crate::game::{
     SHOP_PACK_COUNT, STARTING_MONEY,
 };
 
-/// 卡包類型
+/// 卡包大小（遊戲：Normal / Jumbo / Mega）
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PackSize {
+    Normal,
+    Jumbo,
+    Mega,
+}
+
+impl PackSize {
+    pub fn to_index(self) -> usize {
+        self as usize
+    }
+}
+
+/// 商店裡的卡包
 #[derive(Clone, Debug)]
 pub struct BoosterPack {
     pub pack_type: BoosterPackType,
     pub cost: i64,
     /// Coupon Tag：這家商店免費
     pub couponed: bool,
+    pub pack_size: PackSize,
 }
 
 /// 卡包類型
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BoosterPackType {
-    Arcana,    // 2 Tarot 選 1
-    Celestial, // 2 Planet 選 1
-    Spectral,  // 2 Spectral 選 1
-    Standard,  // 3 普通牌選 1
-    Buffoon,   // 2 Joker 選 1
+    Arcana,    // Tarot
+    Celestial, // Planet
+    Spectral,  // Spectral
+    Standard,  // 撲克牌
+    Buffoon,   // Joker
 }
 
 impl BoosterPackType {
-    /// 遊戲的卡包基礎價格（一般大小 $4）
-    pub fn base_cost(self) -> i64 {
-        4
+    pub fn to_index(self) -> usize {
+        self as usize
     }
 
     /// Celestial 卡包（Astronomer 讓它免費）
@@ -42,7 +56,7 @@ impl BoosterPackType {
         self == BoosterPackType::Celestial
     }
 
-    /// 轉換為 PackType（用於生成卡包內容）
+    /// 轉換為 PackType（舊的卡包表，只剩部分測試使用）
     pub fn to_pack_type(self) -> crate::game::PackType {
         use crate::game::PackType;
         match self {
@@ -53,39 +67,92 @@ impl BoosterPackType {
             BoosterPackType::Buffoon => PackType::Buffoon,
         }
     }
+
+    /// 舊介面：一般大小的價格
+    pub fn base_cost(self) -> i64 {
+        4
+    }
 }
 
 impl BoosterPack {
-    /// 遊戲 get_pack：依種類的權重總和抽（各大小加總）：Arcana / Celestial / Standard 6.5、Buffoon 1.95、Spectral 0.97。
-    /// 引擎目前只有一般大小的卡包（Jumbo / Mega 見 AUDIT_FULL I）
+    /// 遊戲 get_pack：遊戲的 32 種卡包依權重抽（種類 × 大小，見 game.lua 的 booster 表）
     pub fn random(rng: &mut StdRng) -> Self {
-        const W: [(BoosterPackType, f64); 5] = [
-            (BoosterPackType::Arcana, 6.5),
-            (BoosterPackType::Celestial, 6.5),
-            (BoosterPackType::Spectral, 0.97),
-            (BoosterPackType::Standard, 6.5),
-            (BoosterPackType::Buffoon, 1.95),
+        use BoosterPackType::*;
+        use PackSize::*;
+        const W: [(BoosterPackType, PackSize, f64); 15] = [
+            (Arcana, Normal, 4.0),
+            (Arcana, Jumbo, 2.0),
+            (Arcana, Mega, 0.5),
+            (Celestial, Normal, 4.0),
+            (Celestial, Jumbo, 2.0),
+            (Celestial, Mega, 0.5),
+            (Spectral, Normal, 0.6),
+            (Spectral, Jumbo, 0.3),
+            (Spectral, Mega, 0.07),
+            (Standard, Normal, 4.0),
+            (Standard, Jumbo, 2.0),
+            (Standard, Mega, 0.5),
+            (Buffoon, Normal, 1.2),
+            (Buffoon, Jumbo, 0.6),
+            (Buffoon, Mega, 0.15),
         ];
-        let total: f64 = W.iter().map(|w| w.1).sum();
+        let total: f64 = W.iter().map(|w| w.2).sum();
         let mut r = rng.gen::<f64>() * total;
-        let mut pack_type = BoosterPackType::Arcana;
-        for (t, w) in W {
+        let mut pick = (Arcana, Normal);
+        for (t, z, w) in W {
             if r < w {
-                pack_type = t;
+                pick = (t, z);
                 break;
             }
             r -= w;
         }
-        Self { pack_type, cost: pack_type.base_cost(), couponed: false }
+        Self::new(pick.0, pick.1)
     }
 
-    /// 遊戲：一般大小的卡包有幾張（Arcana / Celestial / Standard 3，Spectral / Buffoon 2）
-    pub fn size(&self) -> usize {
-        match self.pack_type {
-            BoosterPackType::Spectral | BoosterPackType::Buffoon => 2,
-            _ => 3,
+    pub fn new(pack_type: BoosterPackType, pack_size: PackSize) -> Self {
+        let mut p = Self { pack_type, cost: 0, couponed: false, pack_size };
+        p.cost = p.base_cost();
+        p
+    }
+
+    /// 遊戲的價格：Normal $4、Jumbo $6、Mega $8
+    pub fn base_cost(&self) -> i64 {
+        match self.pack_size {
+            PackSize::Normal => 4,
+            PackSize::Jumbo => 6,
+            PackSize::Mega => 8,
         }
     }
+
+    /// 張數：Arcana / Celestial / Standard 3 / 5 / 5，Spectral / Buffoon 2 / 4 / 4
+    pub fn size(&self) -> usize {
+        let small = matches!(self.pack_type, BoosterPackType::Spectral | BoosterPackType::Buffoon);
+        match (self.pack_size, small) {
+            (PackSize::Normal, true) => 2,
+            (PackSize::Normal, false) => 3,
+            (_, true) => 4,
+            (_, false) => 5,
+        }
+    }
+
+    /// 可以選幾張：Mega 2 張，其他 1 張
+    pub fn choose(&self) -> usize {
+        if self.pack_size == PackSize::Mega {
+            2
+        } else {
+            1
+        }
+    }
+}
+
+/// 打開中的卡包（遊戲的 TAROT_PACK / PLANET_PACK / … 狀態）
+#[derive(Clone, Debug)]
+pub struct OpenPack {
+    pub pack_type: BoosterPackType,
+    pub pack_size: PackSize,
+    pub cards: Vec<PackCard>,
+    /// 還能選幾張
+    pub choose_left: usize,
 }
 
 /// 遊戲環境狀態
@@ -144,14 +211,17 @@ pub struct EnvState {
 
     // Voucher
     pub voucher_effects: VoucherEffects,
-    pub shop_voucher: Option<VoucherId>,
+    /// 商店的 Voucher（這個 Ante 的那張、Voucher Tag 加的；最多 SHOP_VOUCHER_COUNT 張同時出現）
+    pub shop_vouchers: Vec<VoucherId>,
     /// 這個 Ante 的 Voucher（遊戲 current_round.voucher）與是否已買
     pub ante_voucher: Option<VoucherId>,
     pub ante_voucher_bought: bool,
     /// 第一家商店的 Buffoon 卡包已經給過
     pub first_shop_buffoon: bool,
-    /// Voucher Tag 給這家商店的額外 Voucher（前一張買掉後依序顯示）
-    pub tag_vouchers: Vec<VoucherId>,
+    /// 打開中的卡包（有的時候只能選牌 / 跳過）
+    pub open_pack: Option<OpenPack>,
+    /// Director's Cut：這個 Ante 已經重抽過 Boss
+    pub boss_rerolled_this_ante: bool,
     /// 這個 Ante 的 Small / Big Blind 的 Tag（遊戲 round_resets.blind_tags；第一次需要時才擲）
     pub blind_tags: [Option<TagId>; 2],
     /// 整局沒用掉的棄牌（Garbage Tag）
@@ -320,7 +390,7 @@ impl EnvState {
             discarded: Vec::new(),
             selected_mask: 0,
             jokers: Vec::new(),
-            joker_slot_limit: JOKER_SLOTS,
+            joker_slot_limit: crate::game::BASE_JOKER_SLOTS,
             shop: Shop::new(),
             stage: Stage::PreBlind,
             blind_type: None,
@@ -342,11 +412,12 @@ impl EnvState {
             consumables: ConsumableSlots::new(),
             hand_levels: HandLevels::new(),
             voucher_effects: VoucherEffects::new(),
-            shop_voucher: None,
+            shop_vouchers: Vec::new(),
             ante_voucher: None,
             ante_voucher_bought: false,
             first_shop_buffoon: false,
-            tag_vouchers: Vec::new(),
+            open_pack: None,
+            boss_rerolled_this_ante: false,
             blind_tags: [None, None],
             unused_discards: 0,
             hands_played_run: 0,
@@ -384,6 +455,7 @@ impl EnvState {
             boss_appearances: [0; crate::game::BOSS_BLIND_COUNT],
         };
         state.roll_upcoming_boss();
+        state.roll_ante_tags();
         state
     }
 
@@ -425,11 +497,12 @@ impl EnvState {
             consumables: ConsumableSlots::new(),
             hand_levels: HandLevels::new(),
             voucher_effects: VoucherEffects::new(),
-            shop_voucher: None,
+            shop_vouchers: Vec::new(),
             ante_voucher: None,
             ante_voucher_bought: false,
             first_shop_buffoon: false,
-            tag_vouchers: Vec::new(),
+            open_pack: None,
+            boss_rerolled_this_ante: false,
             blind_tags: [None, None],
             unused_discards: 0,
             hands_played_run: 0,
@@ -490,7 +563,13 @@ impl EnvState {
             state.consumables.add(Consumable::Tarot(TarotId::TheFool));
         }
 
+        // Ghost Deck：一開始有一張 Hex（商店的 Spectral 權重 2 在 refresh_shop_jokers）
+        if deck_type == DeckType::Ghost {
+            state.consumables.add(Consumable::Spectral(crate::game::SpectralId::Hex));
+        }
+
         state.roll_upcoming_boss();
+        state.roll_ante_tags();
         state
     }
 
@@ -767,21 +846,20 @@ impl EnvState {
     /// 商店 Joker、卡包、持有 Joker 的售價都跟著折扣變；Astronomer 讓 Celestial 卡包免費
     pub fn reprice_all(&mut self) {
         for i in 0..self.shop.items.len() {
-            if self.shop.items[i].couponed {
-                self.shop.items[i].cost = 0;
-            } else {
-                self.shop.items[i].cost = self.joker_price(&self.shop.items[i].joker);
+            self.shop.items[i].cost =
+                if self.shop.items[i].couponed { 0 } else { self.shop_item_price(&self.shop.items[i]) };
+            if self.shop.items[i].is_joker() {
+                let mut j = self.shop.items[i].joker.clone();
+                self.set_joker_sell_value(&mut j);
+                self.shop.items[i].joker = j;
             }
-            let mut j = self.shop.items[i].joker.clone();
-            self.set_joker_sell_value(&mut j);
-            self.shop.items[i].joker = j;
         }
         let astronomer = self.has_joker(JokerId::Astronomer);
         for pack in &mut self.shop_packs {
             pack.cost = if pack.couponed || (astronomer && pack.pack_type.is_celestial()) {
                 0
             } else {
-                self.voucher_effects.price(pack.pack_type.base_cost(), 0)
+                self.voucher_effects.price(pack.base_cost(), 0)
             };
         }
         for k in 0..self.jokers.len() {
@@ -850,12 +928,7 @@ impl EnvState {
             self.ante_voucher =
                 VoucherId::random_available(&mut self.rng, &self.voucher_effects.owned);
         }
-        self.shop_voucher = if self.ante_voucher_bought {
-            None
-        } else {
-            self.ante_voucher
-        };
-        self.tag_vouchers.clear();
+        self.shop_vouchers = if self.ante_voucher_bought { Vec::new() } else { self.ante_voucher.into_iter().collect() };
 
         // 生成卡包
         self.shop_packs.clear();
@@ -864,7 +937,7 @@ impl EnvState {
             let mut p = BoosterPack::random(&mut self.rng);
             if !self.first_shop_buffoon {
                 self.first_shop_buffoon = true;
-                p.pack_type = BoosterPackType::Buffoon;
+                p = BoosterPack::new(BoosterPackType::Buffoon, PackSize::Normal);
             }
             self.shop_packs.push(p);
         }
@@ -875,6 +948,9 @@ impl EnvState {
     /// 0.4–0.7 Perishable，互斥，且要該 Joker 相容），Gold 起另擲 Rental（>0.7；Rental 售價 $1，每回合結束 -$3）
     fn apply_shop_stickers(&mut self) {
         for i in 0..self.shop.items.len() {
+            if !self.shop.items[i].is_joker() {
+                continue;
+            }
             let mut joker = self.shop.items[i].joker.clone();
             roll_stickers(&mut self.rng, self.stake, &mut joker);
             self.shop.items[i].cost = self.joker_price(&joker);
@@ -905,20 +981,130 @@ impl EnvState {
         }
     }
 
-    /// 遊戲 create_card_for_shop（目前只有 Joker，見 AUDIT_FULL H）：池不含已持有的、這家商店已出現的
-    /// （Showman 例外）、pool flag 與強化門檻；每張擲版本
+    /// 商店卡片格數：2，Overstock / Overstock Plus 各 +1（遊戲 change_shop_size）
+    pub fn shop_slot_count(&self) -> usize {
+        (2 + self.voucher_effects.extra_shop_joker_slots.max(0) as usize).min(SHOP_JOKER_COUNT)
+    }
+
+    /// 遊戲 create_card_for_shop：每格依權重抽種類 —— Joker 20、Tarot 4（Tarot Merchant 9.6、Tycoon 32）、
+    /// Planet 4（Planet Merchant / Tycoon 同）、撲克牌 0（Magic Trick / Illusion 4）、Spectral 0（Ghost Deck 2）。
+    /// Joker：池不含已持有的與這家商店已出現的（Showman 例外）、pool flag、強化門檻，並擲版本；
+    /// 消耗品：池不含已持有的與這家商店已出現的；撲克牌：Illusion 時 40% 有強化、20% 有版本
     fn refresh_shop_jokers(&mut self) {
+        use crate::game::shop::{ShopCard, ShopItem};
         self.shop.items.clear();
+        let v = &self.voucher_effects;
+        let tarot = if v.has(VoucherId::Tarot_Tycoon) { 32.0 } else if v.has(VoucherId::Tarot_Merchant) { 9.6 } else { 4.0 };
+        let planet =
+            if v.has(VoucherId::Planet_Tycoon) { 32.0 } else if v.has(VoucherId::Planet_Merchant) { 9.6 } else { 4.0 };
+        let playing = if v.has(VoucherId::Magic_Trick) || v.has(VoucherId::Illusion) { 4.0 } else { 0.0 };
+        let spectral = if self.deck_type == DeckType::Ghost { 2.0 } else { 0.0 };
+        let illusion = v.has(VoucherId::Illusion);
+        let weights = [20.0, tarot, planet, playing, spectral];
+        let total: f64 = weights.iter().sum();
         let mut seen: Vec<JokerId> = Vec::new();
-        for _ in 0..SHOP_JOKER_COUNT {
-            let exclude = self.joker_exclusions(&seen);
-            if let Some(id) = JokerId::roll_offerable(&mut self.rng, &exclude) {
-                seen.push(id);
-                let joker = self.create_joker(id);
-                let cost = self.joker_price(&joker);
-                self.shop.items.push(crate::game::shop::ShopItem { joker, cost, couponed: false });
+        let mut seen_c: Vec<Consumable> = Vec::new();
+        for _ in 0..self.shop_slot_count() {
+            let mut r = self.rng.gen::<f64>() * total;
+            let mut kind = 0;
+            for (k, w) in weights.iter().enumerate() {
+                if r < *w {
+                    kind = k;
+                    break;
+                }
+                r -= w;
+            }
+            let item = match kind {
+                0 => {
+                    let exclude = self.joker_exclusions(&seen);
+                    let Some(id) = JokerId::roll_offerable(&mut self.rng, &exclude) else { continue };
+                    seen.push(id);
+                    let joker = self.create_joker(id);
+                    ShopItem { joker, cost: 0, couponed: false, other: None }
+                }
+                1 | 2 | 4 => {
+                    let k = match kind {
+                        1 => ConsumableKind::Tarot,
+                        2 => ConsumableKind::Planet,
+                        _ => ConsumableKind::Spectral,
+                    };
+                    let c = self.roll_consumable(k, &seen_c);
+                    seen_c.push(c);
+                    ShopItem {
+                        joker: JokerSlot::new(JokerId::Joker),
+                        cost: 0,
+                        couponed: false,
+                        other: Some(ShopCard::Consumable(c)),
+                    }
+                }
+                _ => {
+                    let mut c = Card::new(self.rng.gen_range(1..=13), self.rng.gen_range(0..4));
+                    if illusion && self.rng.gen::<f64>() > 0.6 {
+                        const ENH: [Enhancement; 8] = [
+                            Enhancement::Bonus,
+                            Enhancement::Mult,
+                            Enhancement::Wild,
+                            Enhancement::Glass,
+                            Enhancement::Steel,
+                            Enhancement::Stone,
+                            Enhancement::Gold,
+                            Enhancement::Lucky,
+                        ];
+                        c.enhancement = ENH[self.rng.gen_range(0..ENH.len())];
+                    }
+                    if illusion && self.rng.gen::<f64>() > 0.8 {
+                        c.edition = self.roll_guaranteed_edition();
+                    }
+                    ShopItem {
+                        joker: JokerSlot::new(JokerId::Joker),
+                        cost: 0,
+                        couponed: false,
+                        other: Some(ShopCard::Playing(c)),
+                    }
+                }
+            };
+            self.shop.items.push(item);
+        }
+        for i in 0..self.shop.items.len() {
+            let c = self.shop_item_price(&self.shop.items[i]);
+            self.shop.items[i].cost = c;
+        }
+    }
+
+    /// 遊戲 set_cost：Joker 見 joker_price；Tarot / Planet $3、Spectral $4（Astronomer 時 Planet 免費）；
+    /// 撲克牌 $1 + 版本加價；都套用折扣（最少 $1）
+    pub fn shop_item_price(&self, item: &crate::game::shop::ShopItem) -> i64 {
+        use crate::game::shop::ShopCard;
+        match &item.other {
+            None => self.joker_price(&item.joker),
+            Some(ShopCard::Consumable(c)) => match c {
+                Consumable::Planet(_) if self.has_joker(JokerId::Astronomer) => 0,
+                Consumable::Spectral(_) => self.voucher_effects.price(4, 0),
+                _ => self.voucher_effects.price(3, 0),
+            },
+            Some(ShopCard::Playing(card)) => {
+                let extra = match card.edition {
+                    crate::game::Edition::Foil => 2,
+                    crate::game::Edition::Holographic => 3,
+                    crate::game::Edition::Polychrome => 5,
+                    _ => 0,
+                };
+                self.voucher_effects.price(1, extra)
             }
         }
+    }
+
+    /// 消耗品的售價：max(1, ⌊價格 / 2⌋) + Gift Card 加的值（遊戲 set_cost）
+    pub fn consumable_sell_value(&self, i: usize) -> i64 {
+        let Some(c) = self.consumables.items.get(i) else { return 0 };
+        // 遊戲 set_cost：Negative 版本多 $5；Astronomer 讓 Planet 變 $0
+        let extra = if self.consumables.is_negative(i) { 5 } else { 0 };
+        let price = match c {
+            Consumable::Planet(_) if self.has_joker(JokerId::Astronomer) => 0,
+            Consumable::Spectral(_) => self.voucher_effects.price(4, extra),
+            _ => self.voucher_effects.price(3, extra),
+        };
+        (price / 2).max(1) + self.consumables.extra.get(i).copied().unwrap_or(0)
     }
 
     /// 持有啟用中的 Showman（Ring_Master）：所有生成 Joker 的地方都允許重複
@@ -1393,6 +1579,14 @@ impl EnvState {
     }
 
     /// HSM-9: 為當前 Ante 抽選 Boss（Ante 開始時呼叫；只影響觀測，不啟用效果）
+    /// 這個 Ante 的 Small / Big Blind 的 Tag（遊戲在 Ante 開始時就擲好，選 Blind 的畫面看得到）
+    pub fn roll_ante_tags(&mut self) {
+        self.boss_rerolled_this_ante = false;
+        let a = super::tag_events::roll_tag(self);
+        let b = super::tag_events::roll_tag(self);
+        self.blind_tags = [Some(a), Some(b)];
+    }
+
     pub fn roll_upcoming_boss(&mut self) {
         // 遊戲：Ante 為 8 的倍數時抽 Showdown Boss，其餘抽「最低 Ante ≤ 目前 Ante」的一般 Boss；
         // 只從「出現次數最少」的 Boss 中抽，所以全部出現過一次之前不會重複
@@ -1530,7 +1724,7 @@ impl EnvState {
     /// - TheManacle (Boss): -1
     /// - Purple Stake 及以上: -1
     pub fn effective_hand_size(&self) -> usize {
-        let base = HAND_SIZE as i32;
+        let base = crate::game::BASE_HAND_SIZE as i32;
         let mut modifier: i32 = 0;
 
         for joker in &self.jokers {
@@ -1584,9 +1778,10 @@ impl EnvState {
             self.jokers.truncate(JOKER_SLOTS);
             self.capacity_clamps += 1;
         }
-        let cap = self.consumables.capacity.min(crate::game::CONSUMABLE_SLOT_COUNT);
-        if self.consumables.items.len() > cap {
-            self.consumables.items.truncate(cap);
+        // 消耗品：總數不超過觀測格數（Negative 不佔「容量」，但佔觀測格）
+        if self.consumables.items.len() > crate::game::CONSUMABLE_SLOT_COUNT {
+            self.consumables.items.truncate(crate::game::CONSUMABLE_SLOT_COUNT);
+            self.consumables.negative.truncate(crate::game::CONSUMABLE_SLOT_COUNT);
             self.capacity_clamps += 1;
         }
         self.sanitize_selection_mask();

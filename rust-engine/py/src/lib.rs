@@ -621,5 +621,25 @@ fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("INT_FIELDS", INT_FIELDS.to_vec())?;
     m.add("ENGINE_VERSION", joker_env::ENGINE_VERSION)?;
     m.add("FLOAT_FIELDS", FLOAT_FIELDS.to_vec())?;
+    // 0.3：觀測版面（名稱、"dense" / "id"、寬度、詞彙），Python 端照這張表切片
+    let schema: Vec<(&str, &str, usize, &str)> = joker_env::game::obs_schema::SCHEMA
+        .iter()
+        .map(|f| {
+            let k = match f.kind {
+                joker_env::game::obs_schema::Kind::Dense => "dense",
+                joker_env::game::obs_schema::Kind::Id => "id",
+            };
+            (f.name, k, f.width, f.vocab)
+        })
+        .collect();
+    m.add("OBS_SCHEMA", schema)?;
+    m.add("ACTION_TYPE_COUNT", joker_env::game::ACTION_TYPE_COUNT)?;
+    m.add("HAND_SLOTS", joker_env::game::HAND_SIZE)?;
+    m.add("JOKER_SLOTS", joker_env::game::JOKER_SLOTS)?;
+    m.add("CONSUMABLE_SLOTS", joker_env::game::CONSUMABLE_SLOT_COUNT)?;
+    m.add("SHOP_SLOTS", joker_env::game::SHOP_JOKER_COUNT)?;
+    m.add("SHOP_VOUCHER_SLOTS", joker_env::game::SHOP_VOUCHER_COUNT)?;
+    m.add("SHOP_PACK_SLOTS", joker_env::game::SHOP_PACK_COUNT)?;
+    m.add("PACK_SLOTS", joker_env::game::PACK_SLOTS)?;
     Ok(())
 }

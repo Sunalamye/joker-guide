@@ -68,7 +68,7 @@ mod tests {
         state.refresh_shop();
 
         // ChaosTheClown 的遊戲效果是每家商店 1 次免費 Reroll（不是只顯示 1 個 Joker）
-        assert_eq!(state.shop.items.len(), crate::game::SHOP_JOKER_COUNT);
+        assert_eq!(state.shop.items.len(), state.shop_slot_count()); // 2 base slots (Overstock adds more)
         assert_eq!(state.current_reroll_cost(), 0);
         assert_eq!(state.shop_packs.len(), 2);
     }
@@ -83,14 +83,16 @@ mod tests {
         state.shop.items.clear();
         state.shop.items.push(crate::game::shop::ShopItem::new(JokerId::Joker, 6));
         state.shop.items.push(crate::game::shop::ShopItem::new(JokerId::JollyJoker, 7));
-        state.shop_voucher = Some(VoucherId::Grabber);
+        state.shop_vouchers = vec![VoucherId::Grabber];
         state.shop_packs = vec![
             BoosterPack {
+                pack_size: crate::service::state::PackSize::Normal,
                 couponed: false,
                 pack_type: BoosterPackType::Arcana,
                 cost: 4,
             },
             BoosterPack {
+                pack_size: crate::service::state::PackSize::Normal,
                 couponed: false,
                 pack_type: BoosterPackType::Celestial,
                 cost: 4,
@@ -109,7 +111,7 @@ mod tests {
         assert_eq!(state.jokers.len(), 1);
 
         // Buy a voucher
-        let voucher = state.shop_voucher.take().expect("voucher");
+        let voucher = state.shop_vouchers.first().copied().take().expect("voucher");
         let cost = voucher.cost();
         state.money -= cost;
         assert!(state.voucher_effects.buy(voucher));

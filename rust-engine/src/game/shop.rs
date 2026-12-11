@@ -7,22 +7,30 @@ use rand::rngs::StdRng;
 
 use super::joker::{JokerId, JokerSlot};
 
-/// 商店物品
+/// 商店卡片格裡不是 Joker 的牌（遊戲 create_card_for_shop 的 Tarot / Planet / Spectral / 撲克牌）
+#[derive(Clone, Debug)]
+pub enum ShopCard {
+    Consumable(super::consumables::Consumable),
+    Playing(super::cards::Card),
+}
+
+/// 商店物品：`other` 為 None 時是 Joker（`joker`），否則是消耗品或撲克牌（`joker` 不用）
 #[derive(Clone, Debug)]
 pub struct ShopItem {
     pub joker: JokerSlot,
     pub cost: i64,
     /// Coupon Tag：這家商店免費
     pub couponed: bool,
+    pub other: Option<ShopCard>,
 }
 
 impl ShopItem {
     pub fn new(id: JokerId, cost: i64) -> Self {
-        Self {
-            joker: JokerSlot::new(id).with_sell_value((cost / 2).max(1)),
-            cost,
-            couponed: false,
-        }
+        Self { joker: JokerSlot::new(id).with_sell_value((cost / 2).max(1)), cost, couponed: false, other: None }
+    }
+
+    pub fn is_joker(&self) -> bool {
+        self.other.is_none()
     }
 }
 

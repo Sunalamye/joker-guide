@@ -326,6 +326,15 @@ pub fn discard(st: &mut EnvState, cards: &[Card], hook: bool) -> Vec<usize> {
 pub fn end_of_round(st: &mut EnvState, boss: bool) {
     let prob = st.probability_normal();
     let gift = st.jokers.iter().filter(|j| j.is_active() && j.id == JokerId::GiftCard).count() as i64;
+    // Gift Card：消耗品的售價也 +1
+    if gift > 0 {
+        let n = st.consumables.items.len();
+        st.consumables.extra.resize(n, 0);
+        st.consumables.negative.resize(n, false);
+        for e in &mut st.consumables.extra {
+            *e += gift;
+        }
+    }
     let mut j = 0;
     while j < st.jokers.len() {
         let mut destroy = false;
@@ -478,13 +487,14 @@ pub fn booster_opened(st: &mut EnvState) {
     }
 }
 
-/// 離開商店（Perkeo：複製一張持有的消耗品，可被複製）。引擎的消耗品沒有 Negative 版本，複製品佔一格
+/// 離開商店（Perkeo：複製一張持有的消耗品，可被複製）。複製品是 Negative，不佔消耗品格
 pub fn shop_ended(st: &mut EnvState) {
     for (t, _) in actors(st) {
-        if st.jokers[t].id == JokerId::Perkeo && !st.consumables.items.is_empty() && !st.consumables.is_full() {
+        // 遊戲：隨機一張持有消耗品的 Negative 複製品（不佔位）
+        if st.jokers[t].id == JokerId::Perkeo && !st.consumables.items.is_empty() {
             let i = st.rng.gen_range(0..st.consumables.items.len());
-            let c = st.consumables.items[i].clone();
-            st.consumables.add(c);
+            let c = st.consumables.items[i];
+            st.consumables.add_negative(c);
         }
     }
 }

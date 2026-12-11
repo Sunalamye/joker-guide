@@ -462,22 +462,53 @@ impl Consumable {
 pub struct ConsumableSlots {
     /// 消耗品列表
     pub items: Vec<Consumable>,
-    /// 槽位上限
+    /// 槽位上限（Negative 的不佔位）
     pub capacity: usize,
+    /// 第 i 張是否 Negative（Perkeo 的複製品）；比 items 短時視為否
+    pub negative: Vec<bool>,
+    /// 第 i 張 Gift Card 加的售價；比 items 短時視為 0
+    pub extra: Vec<i64>,
 }
 
 impl ConsumableSlots {
     pub fn new() -> Self {
-        Self {
-            items: Vec::new(),
-            capacity: CONSUMABLE_SLOTS,
+        Self { items: Vec::new(), capacity: CONSUMABLE_SLOTS, negative: Vec::new(), extra: Vec::new() }
+    }
+
+    pub fn is_negative(&self, i: usize) -> bool {
+        self.negative.get(i).copied().unwrap_or(false)
+    }
+
+    fn sync(&mut self) {
+        self.negative.resize(self.items.len(), false);
+        self.extra.resize(self.items.len(), 0);
+    }
+
+    /// 佔位的張數（Negative 不算）
+    pub fn used(&self) -> usize {
+        (0..self.items.len()).filter(|&i| !self.is_negative(i)).count()
+    }
+
+    /// 添加消耗品（要有空位；總數不超過觀測的格數）
+    pub fn add(&mut self, consumable: Consumable) -> bool {
+        if !self.is_full() {
+            self.sync();
+            self.items.push(consumable);
+            self.negative.push(false);
+            self.extra.push(0);
+            true
+        } else {
+            false
         }
     }
 
-    /// 添加消耗品
-    pub fn add(&mut self, consumable: Consumable) -> bool {
-        if self.items.len() < self.capacity {
+    /// 添加 Negative 消耗品（不佔位，只受觀測格數限制）
+    pub fn add_negative(&mut self, consumable: Consumable) -> bool {
+        if self.items.len() < super::constants::CONSUMABLE_SLOT_COUNT {
+            self.sync();
             self.items.push(consumable);
+            self.negative.push(true);
+            self.extra.push(0);
             true
         } else {
             false
@@ -487,20 +518,23 @@ impl ConsumableSlots {
     /// 使用消耗品（移除並返回）
     pub fn use_item(&mut self, index: usize) -> Option<Consumable> {
         if index < self.items.len() {
+            self.sync();
+            self.negative.remove(index);
+            self.extra.remove(index);
             Some(self.items.remove(index))
         } else {
             None
         }
     }
 
-    /// 是否已滿
+    /// 是否已滿（佔位的達上限，或總數達觀測格數）
     pub fn is_full(&self) -> bool {
-        self.items.len() >= self.capacity
+        self.used() >= self.capacity || self.items.len() >= super::constants::CONSUMABLE_SLOT_COUNT
     }
 
     /// 剩餘空間
     pub fn remaining(&self) -> usize {
-        self.capacity - self.items.len()
+        self.capacity.saturating_sub(self.used())
     }
 }
 

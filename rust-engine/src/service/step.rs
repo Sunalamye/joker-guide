@@ -8,7 +8,7 @@ use rand::Rng;
 
 use super::action_mask::consumable_usable;
 use super::scoring::{build_held_hand, build_selected_hand};
-use super::state::{ConsumableKind, EnvState, PackCard};
+use super::state::{BoosterPack, BoosterPackType, ConsumableKind, EnvState, OpenPack, PackCard, PackSize};
 use crate::game::{
     joker_def::JokerState, score_hand, score_hand_with_rules, trigger_joker_slot_events, BlindType,
     BossBlind, Card, Consumable, DeckType, Edition, Enhancement, GameEnd, GameEvent, JokerId,
@@ -17,6 +17,7 @@ use crate::game::{
     ACTION_TYPE_BUY_VOUCHER, ACTION_TYPE_CASH_OUT, ACTION_TYPE_DISCARD, ACTION_TYPE_NEXT_ROUND,
     ACTION_TYPE_PLAY, ACTION_TYPE_REROLL, ACTION_TYPE_SELECT, ACTION_TYPE_SELECT_BLIND,
     ACTION_TYPE_SELL_JOKER, ACTION_TYPE_SKIP_BLIND, ACTION_TYPE_USE_CONSUMABLE, HAND_SIZE,
+    ACTION_TYPE_PICK_PACK_CARD, ACTION_TYPE_SKIP_PACK, ACTION_TYPE_REROLL_BOSS, ACTION_TYPE_SELL_CONSUMABLE,
     MAX_SELECTED, MAX_STEPS,
 };
 
@@ -168,14 +169,37 @@ pub fn execute_step_logic(
     let score_before = state.score;
     let money_before = state.money;
 
+    // 0.3：打開卡包時只處理卡包的動作（遊戲的卡包狀態）
+    if state.open_pack.is_some() {
+        execute_pack_logic(state, action_type, action_id, &mut result);
+        state.episode_step += 1;
+        if state.episode_step >= MAX_STEPS {
+            state.open_pack = None;
+            state.stage = Stage::End(GameEnd::Lose);
+            result.done = true;
+        }
+        result.score_delta = (state.score - score_before) as i64;
+        result.money_delta = state.money - money_before;
+        return result;
+    }
+
     match state.stage {
         Stage::PreBlind => match action_type {
             ACTION_TYPE_SELECT_BLIND => {
                 execute_select_blind_logic(state);
             }
-            // 遊戲：選 Blind 時也能賣 Joker、用不需要手牌的消耗品
+            // 遊戲：選 Blind 時也能賣 Joker / 消耗品、用不需要手牌的消耗品、重抽 Boss
             ACTION_TYPE_SELL_JOKER => {
                 execute_sell_joker(state, action_id as usize, &mut result);
+            }
+            ACTION_TYPE_SELL_CONSUMABLE => execute_sell_consumable(state, action_id as usize),
+            ACTION_TYPE_REROLL_BOSS => {
+                if can_reroll_boss(state) {
+                    state.money -= 10;
+                    result.action_cost = 10;
+                    state.boss_rerolled_this_ante = true;
+                    state.roll_upcoming_boss();
+                }
             }
             ACTION_TYPE_USE_CONSUMABLE => {
                 execute_use_consumable(state, action_id as usize, false);
@@ -200,6 +224,7 @@ pub fn execute_step_logic(
             match action_type {
                 // 遊戲：結算畫面也能賣 Joker、用不需要手牌的消耗品
                 ACTION_TYPE_SELL_JOKER => execute_sell_joker(state, action_id as usize, &mut result),
+                ACTION_TYPE_SELL_CONSUMABLE => execute_sell_consumable(state, action_id as usize),
                 ACTION_TYPE_USE_CONSUMABLE => execute_use_consumable(state, action_id as usize, false),
                 _ => execute_post_blind_logic(state, action_type, &mut result),
             }
@@ -625,6 +650,8 @@ fn execute_blind_stage_logic(
             }
         }
 
+        ACTION_TYPE_SELL_CONSUMABLE => execute_sell_consumable(state, action_id as usize),
+
         ACTION_TYPE_SELL_JOKER => {
             execute_sell_joker(state, action_id as usize, result);
             result.hand_type_id = evaluate_active_hand_type_memo(state);
@@ -988,7 +1015,7 @@ fn execute_post_blind_logic(
             // 遊戲：打過 Boss 就換新的 Voucher（在這家商店之前），下一個 Ante 的 Blind Tag 也重擲
             state.ante_voucher = None;
             state.ante_voucher_bought = false;
-            state.blind_tags = [None, None];
+            state.blind_tags = [None, None]; // NEXT_ROUND 換 Ante 時重擲（新 Ante 的 Tag 依新 Ante 的 min_ante）
             let mut inv_bonus = 0i64;
             for tag in &mut state.tags {
                 if !tag.used && tag.id == TagId::InvestmentTag {
@@ -1037,7 +1064,7 @@ pub(crate) fn apply_edition_tags(state: &mut EnvState) {
             continue;
         }
         if let Some(item) =
-            state.shop.items.iter_mut().find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
+            state.shop.items.iter_mut().find(|i| i.is_joker() && i.joker.edition == Edition::Base && !i.joker.is_negative)
         {
             match tid {
                 TagId::NegativeTag => item.joker.is_negative = true,
@@ -1053,7 +1080,139 @@ pub(crate) fn apply_edition_tags(state: &mut EnvState) {
 }
 
 
-/// 從卡包拿牌（引擎還沒有選牌動作：拿前 `choose` 張，見 AUDIT_FULL I）。
+/// 打開卡包（遊戲 Card:open）：Hallucination、產生內容；Arcana / Spectral 卡包發一手牌給 Tarot 用
+pub fn open_pack(state: &mut EnvState, kind: BoosterPackType, size: PackSize) {
+    let pack = BoosterPack::new(kind, size);
+    super::joker_events::booster_opened(state);
+    let cards = state.roll_pack_contents(kind, pack.size());
+    if matches!(kind, BoosterPackType::Arcana | BoosterPackType::Spectral) {
+        state.deck.append(&mut state.hand);
+        state.deck.append(&mut state.discarded);
+        state.deck.shuffle(&mut state.rng);
+        let n = state.effective_hand_size();
+        state.draw_to_hand(n);
+    }
+    state.selected_mask = 0;
+    state.open_pack = Some(OpenPack { pack_type: kind, pack_size: size, cards, choose_left: pack.choose() });
+}
+
+/// 關掉卡包：手牌收回牌組；在選 Blind 的畫面時，Tag 給的下一個卡包接著開
+fn close_pack(state: &mut EnvState) {
+    state.open_pack = None;
+    state.deck.append(&mut state.hand);
+    for c in &mut state.deck {
+        c.face_down = false;
+        c.forced = false;
+        c.debuffed = false;
+    }
+    state.selected_mask = 0;
+    if state.stage == Stage::PreBlind {
+        super::tag_events::open_next_tag_pack(state);
+    }
+}
+
+/// 卡包裡第 i 張現在能不能拿：Joker 要有空位；Tarot / Spectral 要能在卡包的手牌上使用
+pub fn pack_card_pickable(state: &EnvState, i: usize) -> bool {
+    let Some(p) = state.open_pack.as_ref() else { return false };
+    match p.cards.get(i) {
+        None => false,
+        Some(PackCard::Joker(j)) => {
+            state.jokers.len()
+                < (state.effective_joker_slot_limit() + usize::from(j.is_negative)).min(crate::game::JOKER_SLOTS)
+        }
+        Some(PackCard::Playing(_)) => true,
+        Some(PackCard::Consumable(c)) => {
+            consumable_usable(c, state, !state.hand.is_empty())
+        }
+    }
+}
+
+/// 卡包的動作：選手牌、拿一張、跳過，也能賣 Joker / 消耗品、用消耗品
+fn execute_pack_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
+    match action_type {
+        ACTION_TYPE_SELECT if !state.hand.is_empty() && state.selected_mask == 0 => {
+            let mask = crate::game::rules::clamp_selection(action_id, state.hand.len());
+            state.selected_mask = mask;
+        }
+        ACTION_TYPE_PICK_PACK_CARD => {
+            let i = action_id as usize;
+            if !pack_card_pickable(state, i) {
+                return;
+            }
+            let card = state.open_pack.as_mut().unwrap().cards.remove(i);
+            match card {
+                PackCard::Consumable(c @ Consumable::Tarot(_)) | PackCard::Consumable(c @ Consumable::Spectral(_))
+                    if !matches!(c, Consumable::Spectral(SpectralId::BlackHole)) =>
+                {
+                    // 遊戲：當場在卡包的手牌上使用（不佔消耗品格）
+                    state.consumables.items.push(c);
+                    let n = state.consumables.items.len();
+                    state.consumables.negative.resize(n, false);
+                    state.consumables.extra.resize(n, 0);
+                    let in_hand = !state.hand.is_empty();
+                    use_consumable_inner(state, n - 1, in_hand);
+                    state.selected_mask = 0;
+                }
+                other => take_from_pack(state, vec![other], 1),
+            }
+            if let Some(p) = state.open_pack.as_mut() {
+                p.choose_left = p.choose_left.saturating_sub(1);
+                if p.choose_left == 0 || p.cards.is_empty() {
+                    close_pack(state);
+                }
+            }
+            let _ = result;
+        }
+        ACTION_TYPE_SKIP_PACK => {
+            super::joker_events::booster_skipped(state);
+            close_pack(state);
+        }
+        ACTION_TYPE_SELL_JOKER => execute_sell_joker(state, action_id as usize, result),
+        ACTION_TYPE_SELL_CONSUMABLE => execute_sell_consumable(state, action_id as usize),
+        ACTION_TYPE_USE_CONSUMABLE => {
+            let in_hand = !state.hand.is_empty();
+            execute_use_consumable(state, action_id as usize, in_hand);
+        }
+        _ => {}
+    }
+}
+
+/// 賣消耗品（遊戲：任何時候都能賣；售價 max(1, ⌊價格/2⌋) + Gift Card 加的）
+pub fn execute_sell_consumable(state: &mut EnvState, i: usize) {
+    if i >= state.consumables.items.len() {
+        return;
+    }
+    let v = state.consumable_sell_value(i);
+    state.consumables.use_item(i);
+    state.money += v;
+    super::joker_events::card_sold(state);
+    if state.stage == Stage::Shop {
+        state.reprice_all();
+    }
+}
+
+/// 重抽 Boss：Director's Cut 每個 Ante 一次、Retcon 不限次數，每次 $10（遊戲 reroll_boss）
+pub fn can_reroll_boss(state: &EnvState) -> bool {
+    let v = &state.voucher_effects;
+    state.stage == Stage::PreBlind
+        && state.open_pack.is_none()
+        && (v.has(VoucherId::Retcon) || (v.has(VoucherId::DirectorsCut) && !state.boss_rerolled_this_ante))
+        && state.can_afford(10)
+}
+
+/// 買這格要有空位：Joker 要有 Joker 格（Negative 自帶一格），消耗品要有消耗品格，撲克牌不用
+pub fn shop_item_has_room(state: &EnvState, item: &crate::game::shop::ShopItem) -> bool {
+    match &item.other {
+        None => {
+            state.jokers.len()
+                < (state.effective_joker_slot_limit() + usize::from(item.joker.is_negative)).min(crate::game::JOKER_SLOTS)
+        }
+        Some(crate::game::shop::ShopCard::Consumable(_)) => !state.consumables.is_full(),
+        Some(crate::game::shop::ShopCard::Playing(_)) => true,
+    }
+}
+
+/// 把卡包裡的牌交給玩家（PICK_PACK_CARD 的 Planet / Joker / 撲克牌走這裡；Tag 測試也直接用）。
 /// Planet / Black Hole 當場使用；Tarot / Spectral 放進消耗品格；Joker 有空位才拿；撲克牌加進牌組
 pub fn take_from_pack(state: &mut EnvState, contents: Vec<PackCard>, choose: usize) {
     for item in contents.into_iter().take(choose) {
@@ -1172,20 +1331,23 @@ fn execute_shop_action(
 ) {
     match action_type {
         ACTION_TYPE_BUY_JOKER => {
+            // 商店卡片格（0.3 起也有消耗品與撲克牌）
             let index = action_id as usize;
             if let Some(item) = state.shop.items.get(index) {
-                let extra_neg_slot = usize::from(item.joker.is_negative);
-                if state.can_afford(item.cost)
-                    && state.jokers.len()
-                        < (state.effective_joker_slot_limit() + extra_neg_slot).min(crate::game::JOKER_SLOTS)
-                {
+                if state.can_afford(item.cost) && shop_item_has_room(state, item) {
                     let cost = item.cost;
                     result.action_cost = cost;
                     state.money -= cost;
                     if let Some(bought) = state.shop.buy(index) {
-                        let joker = bought.joker;
-
-                        state.add_joker(joker);
+                        match bought.other {
+                            None => state.add_joker(bought.joker),
+                            Some(crate::game::shop::ShopCard::Consumable(c)) => {
+                                state.consumables.add(c);
+                            }
+                            Some(crate::game::shop::ShopCard::Playing(card)) => {
+                                state.add_cards_to_deck(vec![card]);
+                            }
+                        }
                         // 遊戲：Astronomer 這類 Joker 進場會讓商店重新定價
                         state.reprice_all();
                     }
@@ -1205,6 +1367,7 @@ fn execute_shop_action(
                     state.boss_blind = None;
                     // HSM-9: 新 Ante 開始即揭示 Boss（advance_ante 之後，Ante 8 會抽 showdown boss）
                     state.roll_upcoming_boss();
+                    state.roll_ante_tags();
                     state.stage = Stage::PreBlind;
                     state.round += 1;
 
@@ -1256,12 +1419,14 @@ fn execute_shop_action(
             execute_sell_joker(state, action_id as usize, result);
         }
 
+        ACTION_TYPE_SELL_CONSUMABLE => execute_sell_consumable(state, action_id as usize),
+
         ACTION_TYPE_USE_CONSUMABLE => {
             execute_use_consumable(state, action_id as usize, false);
         }
 
         ACTION_TYPE_BUY_VOUCHER => {
-            if let Some(voucher_id) = state.shop_voucher {
+            if let Some(&voucher_id) = state.shop_vouchers.get(action_id as usize) {
                 let cost = state.voucher_effects.apply_discount(voucher_id.cost()).max(1);
                 if state.can_afford(cost) && state.voucher_effects.buy(voucher_id) {
                     result.action_cost = cost;
@@ -1269,9 +1434,7 @@ fn execute_shop_action(
                     if Some(voucher_id) == state.ante_voucher {
                         state.ante_voucher_bought = true;
                     }
-                    // Voucher Tag 的那張接著顯示
-                    state.shop_voucher =
-                        if state.tag_vouchers.is_empty() { None } else { Some(state.tag_vouchers.remove(0)) };
+                    state.shop_vouchers.remove(action_id as usize);
                     state.sync_consumable_capacity();
                     // Hieroglyph / Petroglyph：Ante 立刻 −1（遊戲 ease_ante(-1)）
                     if matches!(voucher_id, VoucherId::Hieroglyph | VoucherId::Petroglyph) {
@@ -1293,14 +1456,9 @@ fn execute_shop_action(
                     result.action_cost = cost;
                     state.money -= cost;
 
-                    // 開包：Hallucination（1/2 機率 Tarot，可被 Blueprint 複製）
-                    super::joker_events::booster_opened(state);
-
-                    // 遊戲 Card:open 的內容；引擎還沒有「從卡包選牌」的動作（見 AUDIT_FULL I），自動拿第一張
-                    let contents = state.roll_pack_contents(pack.pack_type, pack.size());
-                    take_from_pack(state, contents, 1);
-
                     state.shop_packs.remove(index);
+                    open_pack(state, pack.pack_type, pack.pack_size);
+
                 }
             }
         }
@@ -1368,7 +1526,7 @@ mod state_machine_tests {
     fn hsm10_hand_never_exceeds_observable_slots() {
         let mut state = EnvState::new(5);
         state.hand_size_modifier = 5; // e.g. several Ouija / Juggler effects
-        assert_eq!(state.effective_hand_size(), HAND_SIZE);
+        assert_eq!(state.effective_hand_size(), HAND_SIZE); // 8 + 5 → capped at 12
         into_blind(&mut state);
         assert!(state.hand.len() <= HAND_SIZE);
     }
@@ -1381,7 +1539,7 @@ mod state_machine_tests {
             j.is_negative = true;
             state.add_joker(j);
         }
-        assert_eq!(state.effective_joker_slot_limit(), JOKER_SLOTS);
+        assert_eq!(state.effective_joker_slot_limit(), JOKER_SLOTS); // 5 + 8 negatives → capped
         state.add_joker(JokerSlot::new(JokerId::Joker));
         state.stage = Stage::Shop;
         execute_step_logic(&mut state, ACTION_TYPE_REROLL, 0, &[]);
@@ -1397,7 +1555,7 @@ mod state_machine_tests {
         state.consumables.add(Consumable::Tarot(TarotId::TheFool));
         state.consumables.add(Consumable::Tarot(TarotId::TheFool));
         execute_step_logic(&mut state, ACTION_TYPE_NEXT_ROUND, 0, &[]);
-        assert!(state.consumables.items.len() <= state.consumables.capacity);
+        assert!(state.consumables.used() <= state.consumables.capacity);
     }
 
     #[test]
@@ -1416,7 +1574,7 @@ mod state_machine_tests {
     fn hsm12_select_more_than_five_keeps_lowest_five() {
         let mut state = EnvState::new(13);
         into_blind(&mut state);
-        assert_eq!(state.hand.len(), HAND_SIZE);
+        assert_eq!(state.hand.len(), crate::game::BASE_HAND_SIZE);
         execute_step_logic(&mut state, ACTION_TYPE_SELECT, 0b1111_1111, &[]);
         assert_eq!(state.selected_mask, 0b0001_1111);
     }

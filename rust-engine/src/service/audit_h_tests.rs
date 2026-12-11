@@ -42,7 +42,7 @@ fn h_joker_prices_follow_set_cost() {
     // 商店裡的價格都是遊戲公式（沒有亂數加價）
     for seed in 0..100 {
         let s = shop(seed);
-        for item in &s.shop.items {
+        for item in s.shop.items.iter().filter(|i| i.is_joker()) {
             assert_eq!(item.cost, s.joker_price(&item.joker), "{:?}", item.joker.id);
             assert_eq!(item.joker.sell_value, (item.cost / 2).max(1));
         }
@@ -57,7 +57,7 @@ fn h_discount_vouchers_reprice_everything() {
     s.reprice_all();
     assert_eq!(s.jokers[0].sell_value, 5);
     assert_eq!(s.jokers[1].sell_value, 2 + 6); // Egg $4 → 2，加上 extra_value
-    s.shop_voucher = Some(VoucherId::ClearanceSale);
+    s.shop_vouchers = vec![VoucherId::ClearanceSale];
     s.ante_voucher = Some(VoucherId::ClearanceSale);
     execute_step_logic(&mut s, ACTION_TYPE_BUY_VOUCHER, 0, &[]);
     assert!(s.voucher_effects.has(VoucherId::ClearanceSale));
@@ -65,10 +65,12 @@ fn h_discount_vouchers_reprice_everything() {
     assert_eq!(s.jokers[0].sell_value, 3);
     assert_eq!(s.jokers[1].sell_value, 1 + 6);
     for item in &s.shop.items {
-        assert_eq!(item.cost, s.joker_price(&item.joker));
+        assert_eq!(item.cost, s.shop_item_price(item));
     }
     for p in &s.shop_packs {
-        assert_eq!(p.cost, 3); // $4 → ⌊4.5 × 0.75⌋
+        // $4 / $6 / $8 → ⌊(價格 + 0.5) × 0.75⌋ = 3 / 4 / 6
+        assert_eq!(p.cost, s.voucher_effects.price(p.base_cost(), 0));
+        assert!([3, 4, 6].contains(&p.cost));
     }
     // Voucher 本身 $10 → 7
     assert_eq!(s.voucher_effects.price(10, 0), 7);
@@ -114,7 +116,7 @@ fn h_shop_pool_excludes_owned_seen_and_gated_jokers() {
         let mut s = shop(seed);
         s.jokers = vec![JokerSlot::new(JokerId::Joker)];
         s.refresh_shop();
-        let ids: Vec<JokerId> = s.shop.items.iter().map(|i| i.joker.id).collect();
+        let ids: Vec<JokerId> = s.shop.items.iter().filter(|i| i.is_joker()).map(|i| i.joker.id).collect();
         assert!(!ids.contains(&JokerId::Joker));
         if ids.len() == 2 {
             assert_ne!(ids[0], ids[1]);
@@ -169,31 +171,31 @@ fn h_created_jokers_roll_editions() {
 #[test]
 fn j_one_voucher_per_ante() {
     let mut s = shop(7);
-    let v = s.shop_voucher;
+    let v = s.shop_vouchers.first().copied();
     assert!(v.is_some());
     for _ in 0..5 {
         s.refresh_shop();
-        assert_eq!(s.shop_voucher, v);
+        assert_eq!(s.shop_vouchers.first().copied(), v);
     }
     s.money = 100;
     execute_step_logic(&mut s, ACTION_TYPE_BUY_VOUCHER, 0, &[]);
     assert!(s.voucher_effects.has(v.unwrap()));
     s.refresh_shop();
-    assert_eq!(s.shop_voucher, None);
+    assert_eq!(s.shop_vouchers.first().copied(), None);
     // 打過 Boss、結算之後的商店就是新的 Voucher
     s.stage = Stage::PostBlind;
     s.blind_type = Some(crate::game::BlindType::Boss);
     execute_step_logic(&mut s, crate::game::ACTION_TYPE_CASH_OUT, 0, &[]);
     assert_eq!(s.stage, Stage::Shop);
-    assert!(s.shop_voucher.is_some());
-    assert_ne!(s.shop_voucher, v);
+    assert!(s.shop_vouchers.first().copied().is_some());
+    assert_ne!(s.shop_vouchers.first().copied(), v);
 }
 
 #[test]
 fn j_voucher_pool_is_the_games_32() {
     for seed in 0..300 {
         let mut s = shop(seed);
-        let v = s.shop_voucher.unwrap();
+        let v = s.shop_vouchers.first().copied().unwrap();
         assert!(v.is_official());
         assert!(v.prerequisite().is_none(), "{v:?}");
         s.voucher_effects.grant(VoucherId::Telescope);
@@ -224,8 +226,9 @@ fn j_paint_brush_antimatter_astronomer() {
     assert_eq!(s.effective_joker_slot_limit(), js + 1);
     // Astronomer：Celestial 卡包免費（買進來之後重新定價）
     let mut s = shop(9);
-    s.shop_packs[0].pack_type = BoosterPackType::Celestial;
+    s.shop_packs[0] = crate::service::state::BoosterPack::new(BoosterPackType::Celestial, crate::service::state::PackSize::Normal);
     s.shop.items[0].joker = JokerSlot::new(JokerId::Astronomer);
+    s.shop.items[0].other = None;
     s.shop.items[0].cost = 8;
     execute_step_logic(&mut s, ACTION_TYPE_BUY_JOKER, 0, &[]);
     assert!(s.jokers.iter().any(|j| j.id == JokerId::Astronomer));
@@ -271,6 +274,7 @@ fn h_edition_tags_pick_editionless_jokers_and_wait() {
     for it in &mut s.shop.items {
         it.joker.edition = Edition::Foil;
         it.couponed = false;
+        it.other = None;
     }
     s.tags = vec![Tag::new(TagId::NegativeTag)];
     // 都有版本：Tag 留著
