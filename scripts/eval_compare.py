@@ -13,8 +13,8 @@ from joker_env.env import _split_observation
 from joker_env.fast_ppo import ActorCritic, RustBatchEnv
 
 
-def run(policy_fn, episodes: int, n_envs: int, seed: int):
-    env = RustBatchEnv(n_envs, seed=seed)
+def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False):
+    env = RustBatchEnv(n_envs, seed=seed, compact=compact)
     obs, mask = env.reset()
     res = []
     while len(res) < episodes:
@@ -59,7 +59,8 @@ def main():
         out["sb3"] = run(sb3_policy, a.episodes, a.n_envs, a.seed)
     if a.fast:
         ck = torch.load(a.fast, map_location=dev, weights_only=False)
-        m = ActorCritic(ck["args"]["net_arch"]).to(dev)
+        compact = bool(ck["args"].get("compact_obs", False))
+        m = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
         m.load_state_dict(ck["model"])
         m.eval()
 
@@ -68,7 +69,7 @@ def main():
             d, _ = m(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
             return (d.mode() if a.deterministic else d.sample()).cpu().numpy()
 
-        out["fast"] = run(fast_policy, a.episodes, a.n_envs, a.seed)
+        out["fast"] = run(fast_policy, a.episodes, a.n_envs, a.seed, compact=compact)
     print(json.dumps(out, indent=2))
 
 

@@ -97,3 +97,59 @@ def test_weight_gather_head_equals_activation_gather():
     pad = torch.zeros(8, 1)
     ref = torch.cat([logits46, pad], 1)[:, model.gather]
     assert torch.allclose(padded, ref, atol=1e-6)
+
+
+def test_compact_encoder_matches_full_encoder_on_real_states():
+    """B4：同 seed 的完整 / 緊湊環境走相同動作，Encoder 特徵逐位元相同"""
+    import pytest
+
+    joker_core = pytest.importorskip("joker_core")
+    from joker_env.fast_ppo import COMPACT_OBS_SIZE, CompactEncoder, RustBatchEnv
+
+    assert joker_core.COMPACT_OBS_SIZE == COMPACT_OBS_SIZE
+    n = 48
+    full = RustBatchEnv(n, seed=5)
+    comp = RustBatchEnv(n, seed=5, compact=True)
+    of, mf = full.reset()
+    oc, mc = comp.reset()
+    enc_f, enc_c = Encoder(), CompactEncoder()
+    enc_c.load_state_dict(enc_f.state_dict())
+    rng = np.random.default_rng(0)
+    for _ in range(150):
+        np.testing.assert_array_equal(mf, mc)
+        assert oc.shape[1] == COMPACT_OBS_SIZE
+        with torch.no_grad():
+            assert torch.equal(enc_f(torch.as_tensor(of)), enc_c(torch.as_tensor(oc)))
+        acts = np.zeros((n, len(ACTION_PARAM_SIZES)), dtype=np.int64)
+        for i in range(n):
+            acts[i, 0] = rng.choice(np.flatnonzero(mf[i, :13]))
+        acts[:, 1:9] = rng.integers(0, 2, (n, 8))
+        of, mf, rf, *_ = full.step(acts)
+        oc, mc, rc, *_ = comp.step(acts)
+        np.testing.assert_array_equal(rf, rc)
+
+
+def test_zero_copy_path_matches_allocating_path():
+    import pytest
+
+    pytest.importorskip("joker_core")
+    from joker_env.fast_ppo import RustBatchEnv
+
+    n = 32
+    a_env = RustBatchEnv(n, seed=9, compact=True)
+    b_env = RustBatchEnv(n, seed=9, compact=True, zero_copy=True)
+    oa, ma = a_env.reset()
+    ob, mb = b_env.reset()
+    rng = np.random.default_rng(1)
+    for _ in range(200):
+        np.testing.assert_array_equal(oa, ob.numpy())
+        np.testing.assert_array_equal(ma, mb.numpy())
+        acts = np.zeros((n, len(ACTION_PARAM_SIZES)), dtype=np.int64)
+        for i in range(n):
+            acts[i, 0] = rng.choice(np.flatnonzero(ma[i, :13]))
+        acts[:, 1:9] = rng.integers(0, 2, (n, 8))
+        oa, ma, ra, ta, ua, fa, toa = a_env.step(acts)
+        ob, mb, rb, tb, ub, fb, tob = b_env.step(acts)
+        np.testing.assert_array_equal(ra, rb)
+        np.testing.assert_array_equal(ta, tb)
+        assert fa == fb

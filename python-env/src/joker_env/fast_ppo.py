@@ -200,6 +200,59 @@ class Encoder(nn.Module):
         )
 
 
+COMPACT_CARD = 6
+_C_SEGMENTS = [
+    ("scalars", SCALAR_COUNT), ("selection", SELECTION_FEATURES), ("hand", HAND_SIZE * COMPACT_CARD),
+    ("hand_type", 1), ("deck", DECK_FEATURES), ("jokers", JOKER_SLOTS * 4), ("shop", SHOP_JOKER_COUNT * 2),
+    ("boss", 1), ("deck_type", 1), ("stake", 1), ("vouchers", VOUCHER_FEATURES),
+    ("consumables", CONSUMABLE_SLOT_COUNT), ("tags", TAG_FEATURES),
+]
+CSLICES: Dict[str, slice] = {}
+_o = 0
+for _name, _n in _C_SEGMENTS:
+    CSLICES[_name] = slice(_o, _o + _n)
+    _o += _n
+COMPACT_RAW = _o
+COMPACT_OBS_SIZE = (COMPACT_RAW + 7) // 8 * 8  # 與 Rust observation::COMPACT_OBS_SIZE 相同
+
+
+class CompactEncoder(Encoder):
+    """緊湊觀測（one-hot → ID，0 = 空）版本：輸出與 Encoder(完整觀測) 完全相同的特徵向量。
+    one-hot 區段用 F.one_hot 在 GPU 上重建，ID 區段直接查 Embedding（不再 sum/argmax）。"""
+
+    @staticmethod
+    def _oh(ids: torch.Tensor, n: int) -> torch.Tensor:
+        return nn.functional.one_hot(ids.long(), n + 1)[..., 1:].to(torch.float32)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b = x.shape[0]
+        hand = x[:, CSLICES["hand"]].view(b, HAND_SIZE, COMPACT_CARD)
+        hand21 = torch.cat([self._oh(hand[..., 0], 13), self._oh(hand[..., 1], 4), hand[..., 2:6]], -1)
+        jokers = x[:, CSLICES["jokers"]].view(b, JOKER_SLOTS, 4)
+        shop = x[:, CSLICES["shop"]].view(b, SHOP_JOKER_COUNT, 2)
+        cons = x[:, CSLICES["consumables"]]
+        return torch.cat(
+            [
+                x[:, CSLICES["scalars"]],
+                x[:, CSLICES["selection"]],
+                hand21.flatten(1),
+                self._oh(x[:, CSLICES["hand_type"]].squeeze(-1), HAND_TYPE_COUNT),
+                x[:, CSLICES["deck"]],
+                self.joker_emb(jokers[..., 0].long()).flatten(1),
+                jokers[..., 1:4].flatten(1),
+                self.shop_emb(shop[..., 0].long()).flatten(1),
+                shop[..., 1] / 10.0,
+                self._oh(x[:, CSLICES["boss"]].squeeze(-1), BOSS_BLIND_COUNT),
+                self._oh(x[:, CSLICES["deck_type"]].squeeze(-1), DECK_TYPE_FEATURES),
+                self._oh(x[:, CSLICES["stake"]].squeeze(-1), STAKE_FEATURES),
+                x[:, CSLICES["vouchers"]],
+                self.cons_emb(cons.long()).flatten(1),
+                x[:, CSLICES["tags"]],
+            ],
+            1,
+        )
+
+
 def _mlp(inp: int, arch: List[int]) -> Tuple[nn.Sequential, int]:
     layers: List[nn.Module] = []
     for h in arch:
@@ -212,9 +265,11 @@ def _mlp(inp: int, arch: List[int]) -> Tuple[nn.Sequential, int]:
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, net_arch: List[int]):
+    def __init__(self, net_arch: List[int], compact: bool = False):
         super().__init__()
-        self.encoder = Encoder()
+        self.compact = compact
+        self.obs_dim = COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE
+        self.encoder = CompactEncoder() if compact else Encoder()
         self.pi_net, d = _mlp(self.encoder.out_dim, net_arch)
         self.vf_net, d2 = _mlp(self.encoder.out_dim, net_arch)
         self.action_head = nn.Linear(d, ACTION_MASK_SIZE)
@@ -268,7 +323,7 @@ class GraphedPolicy:
     """rollout 推論（固定 batch = n_envs）錄成 CUDA Graph：一次 replay 完成 encoder→MLP→遮罩→Gumbel-max 取樣"""
 
     def __init__(self, model: "ActorCritic", n: int, relevant: bool, dev: torch.device):
-        self.obs = torch.zeros((n, TOTAL_OBS_SIZE), device=dev)
+        self.obs = torch.zeros((n, model.obs_dim), device=dev)
         self.mask = torch.ones((n, ACTION_MASK_SIZE), dtype=torch.bool, device=dev)
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
@@ -528,23 +583,46 @@ class CoreBatchEnv:
 
 
 class RustBatchEnv:
-    """PyO3 + Rust 獎勵（step_fast）：rollout 熱路徑中沒有任何逐環境 Python 程式碼。
-    獎勵與 reward.py 逐位元相同（tests/test_reward_rust_parity.py）。"""
+    """PyO3 + Rust 獎勵：rollout 熱路徑中沒有任何逐環境 Python 程式碼。
+    獎勵與 reward.py 逐位元相同（tests/test_reward_rust_parity.py）。
 
-    def __init__(self, n_envs: int, seed: Optional[int] = None):
+    zero_copy=True：Rust 直接寫入預先配置的 PyTorch pinned memory（step_fast_into），
+    呼叫端用 .to(dev, non_blocking=True) 非同步搬上 GPU。下一次寫入同一塊 pinned buffer 之前，
+    rollout 必然已對同一個 CUDA stream 做過 act.cpu() 同步，因此不會覆寫尚未搬完的資料。"""
+
+    def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False):
         import joker_core
 
-        assert joker_core.OBS_SIZE == TOTAL_OBS_SIZE
         self.n = n_envs
-        self.core = joker_core.BatchEnv(n_envs, seed=seed)
+        self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact)
+        self.width = self.core.obs_width
+        assert self.width == (COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE)
+        self.zero_copy = zero_copy
+        if zero_copy:
+            pin = torch.cuda.is_available()
+            self.obs_buf = torch.empty((n_envs, self.width), dtype=torch.float32, pin_memory=pin)
+            self.mask_buf = torch.empty((n_envs, ACTION_MASK_SIZE), dtype=torch.bool, pin_memory=pin)
+            self.rew = np.zeros(n_envs, dtype=np.float32)
+            self.term = np.zeros(n_envs, dtype=bool)
+            self.trunc = np.zeros(n_envs, dtype=bool)
 
     def reset(self, seeds: Optional[List[int]] = None):
         obs, mask, _, _ = self.core.reset(seeds)
+        if self.zero_copy:
+            self.obs_buf.numpy()[:] = obs
+            self.mask_buf.numpy()[:] = mask
+            return self.obs_buf, self.mask_buf
         return obs, mask
 
     def step(self, actions: np.ndarray):
         at, aid = actions_to_type_id(actions)
-        obs, mask, rew, term, trunc, term_obs, fin = self.core.step_fast(at, aid)
+        if self.zero_copy:
+            term_obs, fin = self.core.step_fast_into(
+                at, aid, self.obs_buf.numpy(), self.mask_buf.numpy(), self.rew, self.term, self.trunc
+            )
+            obs, mask, rew, term, trunc = self.obs_buf, self.mask_buf, self.rew.copy(), self.term.copy(), self.trunc.copy()
+        else:
+            obs, mask, rew, term, trunc, term_obs, fin = self.core.step_fast(at, aid)
         terminal_obs: Dict[int, np.ndarray] = {}
         done_idx = np.flatnonzero(term | trunc)
         if trunc.any():
@@ -558,7 +636,13 @@ class RustBatchEnv:
         return obs, mask, rew, term, trunc, finished, terminal_obs
 
 
-def make_env(backend: str, port: int, n_envs: int, seed: Optional[int]):
+def to_device(x, dev: torch.device) -> torch.Tensor:
+    if isinstance(x, torch.Tensor):
+        return x.to(dev, non_blocking=True)
+    return torch.as_tensor(x, device=dev)
+
+
+def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact: bool = False, zero_copy: bool = False):
     if backend == "auto":
         try:
             import joker_core  # noqa: F401
@@ -568,7 +652,7 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int]):
             backend = "grpc"
     print(f"env backend: {backend}", flush=True)
     if backend == "pyo3":
-        return RustBatchEnv(n_envs, seed=seed)
+        return RustBatchEnv(n_envs, seed=seed, compact=compact, zero_copy=zero_copy)
     if backend == "pyo3-pyreward":
         return CoreBatchEnv(n_envs, seed=seed)
     return FlatBatchEnv(f"127.0.0.1:{port}", n_envs, seed=seed)
@@ -613,14 +697,18 @@ def train(a: argparse.Namespace) -> None:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    zc = bool(a.zero_copy and dev.type == "cuda")
+    if a.compact_obs:
+        assert a.backend in ("pyo3", "auto"), "--compact-obs 需要 pyo3 後端"
     if a.double_buffer:
         assert a.n_envs % 2 == 0
         half = a.n_envs // 2
-        env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None) for k in range(2)]
+        env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None, compact=a.compact_obs, zero_copy=zc)
+                      for k in range(2)]
         env = None
     else:
-        env = make_env(a.backend, a.port, a.n_envs, a.seed)
-    model = ActorCritic(a.net_arch).to(dev)
+        env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc)
+    model = ActorCritic(a.net_arch, compact=a.compact_obs).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda")
     scaler = torch.amp.GradScaler("cuda", enabled=model.amp)
@@ -645,7 +733,7 @@ def train(a: argparse.Namespace) -> None:
         writer = SummaryWriter(str(out_dir / "tb"))
 
     T, N = a.n_steps, a.n_envs
-    obs_b = torch.zeros((T, N, TOTAL_OBS_SIZE), device=dev)
+    obs_b = torch.zeros((T, N, model.obs_dim), device=dev)
     mask_b = torch.zeros((T, N, ACTION_MASK_SIZE), dtype=torch.bool, device=dev)
     act_b = torch.zeros((T, N, N_HEADS), dtype=torch.long, device=dev)
     logp_b = torch.zeros((T, N), device=dev)
@@ -668,7 +756,7 @@ def train(a: argparse.Namespace) -> None:
         halves_state = []
         for e in env_halves:
             o_, m_ = e.reset()
-            halves_state.append([torch.as_tensor(o_, device=dev), torch.as_tensor(m_, device=dev)])
+            halves_state.append([to_device(o_, dev), to_device(m_, dev)])
         obs = torch.cat([h[0] for h in halves_state])
         mask = torch.cat([h[1] for h in halves_state])
         from concurrent.futures import ThreadPoolExecutor
@@ -676,8 +764,8 @@ def train(a: argparse.Namespace) -> None:
         pool = ThreadPoolExecutor(max_workers=1)
     else:
         obs_np, mask_np = env.reset()
-        obs = torch.as_tensor(obs_np, device=dev)
-        mask = torch.as_tensor(mask_np, device=dev)
+        obs = to_device(obs_np, dev)
+        mask = to_device(mask_np, dev)
     next_done = torch.zeros(N, device=dev)
     recent: deque = deque(maxlen=200)
     stop = {"flag": False}
@@ -724,7 +812,7 @@ def train(a: argparse.Namespace) -> None:
 
         def handle(k: int, res, rew_full, dones_full):
             o_, m_, r_, term_, trunc_, finished_, term_obs_ = res
-            halves_state[k] = [torch.as_tensor(o_, device=dev), torch.as_tensor(m_, device=dev)]
+            halves_state[k] = [to_device(o_, dev), to_device(m_, dev)]
             rew_full[sl[k]] = r_
             dones_full[sl[k]] = term_ | trunc_
             recent.extend(finished_)
@@ -802,8 +890,8 @@ def train(a: argparse.Namespace) -> None:
                     rn[idx] += a.gamma * tv
                 rew_b[t] = torch.as_tensor(rn, device=dev)
                 next_done = torch.as_tensor(dones.astype(np.float32), device=dev)
-                obs = torch.as_tensor(o, device=dev)
-                mask = torch.as_tensor(m, device=dev)
+                obs = to_device(o, dev)
+                mask = to_device(m, dev)
                 recent.extend(finished)
         num_steps += T * N
         t1 = time.time()
@@ -925,10 +1013,11 @@ def train(a: argparse.Namespace) -> None:
 def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ck = torch.load(a.eval, map_location=dev, weights_only=False)
-    model = ActorCritic(ck["args"]["net_arch"]).to(dev)
+    compact = bool(ck["args"].get("compact_obs", False))
+    model = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
     model.load_state_dict(ck["model"])
     model.eval()
-    env = make_env(a.backend, a.port, a.n_envs, a.seed or 12345)
+    env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact)
     obs, mask = env.reset()
     results: List[Dict[str, Any]] = []
     while len(results) < a.episodes:
@@ -979,6 +1068,10 @@ def main() -> None:
     p.add_argument("--relevant-heads", action="store_true",
                    help="只把被 action_type 使用的動作頭計入 log-prob/entropy（降低無關頭的梯度雜訊；預設關閉以對齊 SB3）")
     p.add_argument("--compile", action="store_true", help="torch.compile 推論路徑")
+    p.add_argument("--compact-obs", action="store_true",
+                   help="緊湊觀測（one-hot → ID，232 維，約為原本 1/7；GPU 端重建完全相同的特徵）")
+    p.add_argument("--zero-copy", action="store_true",
+                   help="Rust 直接寫入 pinned memory + 非同步 H2D（pyo3 後端）")
     p.add_argument("--double-buffer", action="store_true",
                    help="CPU/GPU 雙緩衝：兩半環境交錯，GPU 推論與 Rust 步進重疊（需要 pyo3 後端）")
     p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")

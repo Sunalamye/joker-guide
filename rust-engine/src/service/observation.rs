@@ -364,3 +364,130 @@ mod tests {
         assert!((obs.data[shop_offset + JOKER_ID_SIZE] - 8.0 / 20.0).abs() < 1e-6);
     }
 }
+
+// ============================================================================
+// 緊湊觀測（B4）：one-hot → ID（0 = 空），其餘數值原樣保留。
+// 由完整觀測壓縮而來（單一真實來源），decode(compact) == observation_from_state 由性質測試保證。
+// ============================================================================
+pub const COMPACT_CARD: usize = 6; // rank_id, suit_id, enhancement, seal, edition, face_down
+pub const COMPACT_RAW: usize = SCALAR_COUNT
+    + HAND_SIZE
+    + HAND_SIZE * COMPACT_CARD
+    + 1 // hand_type id
+    + DECK_FEATURES
+    + JOKER_SLOTS * 4 // id + enabled/eternal/negative
+    + SHOP_JOKER_COUNT * 2 // id + cost
+    + 3 // boss, deck_type, stake ids
+    + VOUCHER_FEATURES
+    + CONSUMABLE_SLOT_COUNT
+    + TAG_FEATURES;
+/// 對齊到 8 的倍數（Tensor Core 友善）
+pub const COMPACT_OBS_SIZE: usize = (COMPACT_RAW + 7) / 8 * 8;
+
+/// one-hot 區段 → id+1（全 0 則為 0）
+fn onehot_id(seg: &[f32]) -> f32 {
+    match seg.iter().position(|&v| v > 0.5) {
+        Some(i) => (i + 1) as f32,
+        None => 0.0,
+    }
+}
+
+/// 完整觀測 → 緊湊觀測
+pub fn compress_observation(full: &[f32], out: &mut [f32]) {
+    debug_assert_eq!(full.len(), OBS_SIZE as usize);
+    debug_assert_eq!(out.len(), COMPACT_OBS_SIZE);
+    let mut i = 0usize; // full 游標
+    let mut o = 0usize; // out 游標
+    let mut copy = |n: usize, i: &mut usize, o: &mut usize, out: &mut [f32]| {
+        out[*o..*o + n].copy_from_slice(&full[*i..*i + n]);
+        *i += n;
+        *o += n;
+    };
+    copy(SCALAR_COUNT + HAND_SIZE, &mut i, &mut o, out);
+    for _ in 0..HAND_SIZE {
+        out[o] = onehot_id(&full[i..i + 13]);
+        out[o + 1] = onehot_id(&full[i + 13..i + 17]);
+        out[o + 2..o + 6].copy_from_slice(&full[i + 17..i + 21]);
+        i += CARD_FEATURES;
+        o += COMPACT_CARD;
+    }
+    out[o] = onehot_id(&full[i..i + HAND_TYPE_COUNT]);
+    i += HAND_TYPE_COUNT;
+    o += 1;
+    copy(DECK_FEATURES, &mut i, &mut o, out);
+    for _ in 0..JOKER_SLOTS {
+        out[o] = onehot_id(&full[i..i + JOKER_ID_SIZE]);
+        out[o + 1..o + 4].copy_from_slice(&full[i + JOKER_ID_SIZE..i + JOKER_ID_SIZE + 3]);
+        i += JOKER_SINGLE_FEATURES;
+        o += 4;
+    }
+    for _ in 0..SHOP_JOKER_COUNT {
+        out[o] = onehot_id(&full[i..i + JOKER_ID_SIZE]);
+        out[o + 1] = full[i + JOKER_ID_SIZE];
+        i += JOKER_ID_SIZE + 1;
+        o += 2;
+    }
+    for n in [BOSS_BLIND_COUNT, DECK_TYPE_FEATURES, STAKE_FEATURES] {
+        out[o] = onehot_id(&full[i..i + n]);
+        i += n;
+        o += 1;
+    }
+    copy(VOUCHER_FEATURES, &mut i, &mut o, out);
+    for _ in 0..CONSUMABLE_SLOT_COUNT {
+        out[o] = onehot_id(&full[i..i + CONSUMABLE_FEATURES]);
+        i += CONSUMABLE_FEATURES;
+        o += 1;
+    }
+    copy(TAG_FEATURES, &mut i, &mut o, out);
+    debug_assert_eq!(i, OBS_SIZE as usize);
+    debug_assert_eq!(o, COMPACT_RAW);
+    for v in &mut out[o..] {
+        *v = 0.0;
+    }
+}
+
+/// 緊湊觀測 → 完整觀測（測試 / 除錯用；訓練時在 GPU 端直接用 ID）
+pub fn decompress_observation(c: &[f32]) -> Vec<f32> {
+    let mut full = Vec::with_capacity(OBS_SIZE as usize);
+    let onehot = |full: &mut Vec<f32>, id: f32, n: usize| {
+        let id = id as usize;
+        for k in 0..n {
+            full.push(if id > 0 && k == id - 1 { 1.0 } else { 0.0 });
+        }
+    };
+    let mut o = 0usize;
+    full.extend_from_slice(&c[o..o + SCALAR_COUNT + HAND_SIZE]);
+    o += SCALAR_COUNT + HAND_SIZE;
+    for _ in 0..HAND_SIZE {
+        onehot(&mut full, c[o], 13);
+        onehot(&mut full, c[o + 1], 4);
+        full.extend_from_slice(&c[o + 2..o + 6]);
+        o += COMPACT_CARD;
+    }
+    onehot(&mut full, c[o], HAND_TYPE_COUNT);
+    o += 1;
+    full.extend_from_slice(&c[o..o + DECK_FEATURES]);
+    o += DECK_FEATURES;
+    for _ in 0..JOKER_SLOTS {
+        onehot(&mut full, c[o], JOKER_ID_SIZE);
+        full.extend_from_slice(&c[o + 1..o + 4]);
+        o += 4;
+    }
+    for _ in 0..SHOP_JOKER_COUNT {
+        onehot(&mut full, c[o], JOKER_ID_SIZE);
+        full.push(c[o + 1]);
+        o += 2;
+    }
+    for n in [BOSS_BLIND_COUNT, DECK_TYPE_FEATURES, STAKE_FEATURES] {
+        onehot(&mut full, c[o], n);
+        o += 1;
+    }
+    full.extend_from_slice(&c[o..o + VOUCHER_FEATURES]);
+    o += VOUCHER_FEATURES;
+    for _ in 0..CONSUMABLE_SLOT_COUNT {
+        onehot(&mut full, c[o], CONSUMABLE_FEATURES);
+        o += 1;
+    }
+    full.extend_from_slice(&c[o..o + TAG_FEATURES]);
+    full
+}

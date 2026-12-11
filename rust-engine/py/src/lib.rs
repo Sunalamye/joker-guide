@@ -4,7 +4,7 @@
 //! 觀測 / mask / info 直接寫進 numpy 陣列。遊戲邏輯與 EnvInfo 組裝和 gRPC 服務共用同一份程式碼
 //! （joker_env::service::{execute_step_logic, info::step_env_info}）。
 
-use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
+use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadwriteArray1, PyReadwriteArray2};
 use pyo3::prelude::*;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -15,6 +15,7 @@ use joker_env::reward::{RewardCalculator as RustReward, StepInfo};
 use pyo3::types::PyDict;
 use joker_env::proto::EnvInfo;
 use joker_env::service::info::{reset_env_info, step_env_info};
+use joker_env::service::observation::{compress_observation, COMPACT_OBS_SIZE};
 use joker_env::service::{action_mask_from_state, execute_step_logic, observation_from_state, EnvState};
 
 const OBS: usize = OBS_SIZE as usize;
@@ -102,7 +103,12 @@ struct Track {
 }
 
 fn write_obs(state: &EnvState, done: bool, obs: &mut [f32], mask: &mut [bool]) {
-    obs.copy_from_slice(&observation_from_state(state).data);
+    let full = observation_from_state(state).data;
+    if obs.len() == COMPACT_OBS_SIZE {
+        compress_observation(&full, obs);
+    } else {
+        obs.copy_from_slice(&full);
+    }
     for (m, v) in mask.iter_mut().zip(action_mask_from_state(state, done).data) {
         *m = v > 0.5;
     }
@@ -113,6 +119,7 @@ struct BatchEnv {
     states: Vec<EnvState>,
     tracks: Vec<Track>,
     rng: Option<StdRng>,
+    width: usize, // 觀測寬度：OBS（完整 one-hot）或 COMPACT_OBS_SIZE
 }
 
 /// 單一環境一步的完整結果（在 rayon 工作執行緒內產生）
@@ -138,7 +145,12 @@ fn step_one(st: &mut EnvState, tr: &mut Track, a_type: i32, a_id: u32, seed: u64
     tr.ep_len += 1;
     let mut finished = None;
     if result.done {
-        t.copy_from_slice(&observation_from_state(st).data);
+        let full = observation_from_state(st).data;
+        if t.len() == COMPACT_OBS_SIZE {
+            compress_observation(&full, t);
+        } else {
+            t.copy_from_slice(&full);
+        }
         finished = Some([tr.ep_ret, tr.ep_len as f64, si.ante as f64, (si.game_end == 1) as i64 as f64]);
         *st = EnvState::new(seed);
         *tr = Track::default();
@@ -172,8 +184,8 @@ fn to_2d<'py, T: numpy::Element>(py: Python<'py>, v: Vec<T>, cols: usize) -> PyR
 impl BatchEnv {
     /// BatchEnv(n_envs, seed=None)：seed=None 時每局用 OS entropy
     #[new]
-    #[pyo3(signature = (n_envs, seed=None))]
-    fn new(n_envs: usize, seed: Option<u64>) -> Self {
+    #[pyo3(signature = (n_envs, seed=None, compact=false))]
+    fn new(n_envs: usize, seed: Option<u64>, compact: bool) -> Self {
         let mut rng = seed.map(StdRng::seed_from_u64);
         let states = (0..n_envs)
             .map(|_| {
@@ -181,7 +193,8 @@ impl BatchEnv {
                 EnvState::new(s)
             })
             .collect();
-        Self { states, tracks: vec![Track::default(); n_envs], rng }
+        let width = if compact { COMPACT_OBS_SIZE } else { OBS };
+        Self { states, tracks: vec![Track::default(); n_envs], rng, width }
     }
 
     #[getter]
@@ -189,16 +202,22 @@ impl BatchEnv {
         self.states.len()
     }
 
+    #[getter]
+    fn obs_width(&self) -> usize {
+        self.width
+    }
+
     /// 重置所有環境；seeds 可逐環境指定（用於與 gRPC 路徑對拍）
     /// 回傳 (obs[n,OBS] f32, mask[n,46] bool, info_i[n,26] i64, info_f[n,9] f32)
     #[pyo3(signature = (seeds=None))]
     fn reset<'py>(&mut self, py: Python<'py>, seeds: Option<Vec<u64>>) -> PyResult<Arrays<'py>> {
         let n = self.states.len();
+        let w = self.width;
         let seeds: Vec<u64> = match seeds {
             Some(s) => s,
             None => (0..n).map(|_| self.next_seed()).collect(),
         };
-        let mut obs = vec![0f32; n * OBS];
+        let mut obs = vec![0f32; n * w];
         let mut mask = vec![false; n * MASK];
         let mut ints = vec![0i64; n * KI];
         let mut floats = vec![0f32; n * KF];
@@ -208,7 +227,7 @@ impl BatchEnv {
             states
                 .par_iter_mut()
                 .zip(seeds.par_iter())
-                .zip(obs.par_chunks_mut(OBS))
+                .zip(obs.par_chunks_mut(w))
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
                 .for_each(|((((st, &seed), o), m), (ii, ff))| {
@@ -217,7 +236,7 @@ impl BatchEnv {
                     write_info(&reset_env_info(st), ii, ff);
                 });
         });
-        Ok((to_2d(py, obs, OBS)?, to_2d(py, mask, MASK)?, to_2d(py, ints, KI)?, to_2d(py, floats, KF)?))
+        Ok((to_2d(py, obs, w)?, to_2d(py, mask, MASK)?, to_2d(py, ints, KI)?, to_2d(py, floats, KF)?))
     }
 
     /// 推進所有環境一步（結束的環境自動 reset）。
@@ -239,6 +258,7 @@ impl BatchEnv {
         Bound<'py, PyArray2<f32>>,
     )> {
         let n = self.states.len();
+        let w = self.width;
         let at = action_type.as_slice()?.to_vec();
         let aid = action_id.as_slice()?.to_vec();
         if at.len() != n || aid.len() != n {
@@ -249,8 +269,8 @@ impl BatchEnv {
             )));
         }
         let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
-        let mut obs = vec![0f32; n * OBS];
-        let mut term = vec![0f32; n * OBS];
+        let mut obs = vec![0f32; n * w];
+        let mut term = vec![0f32; n * w];
         let mut mask = vec![false; n * MASK];
         let mut ints = vec![0i64; n * KI];
         let mut floats = vec![0f32; n * KF];
@@ -262,7 +282,7 @@ impl BatchEnv {
                 .par_iter_mut()
                 .zip(tracks.par_iter_mut())
                 .enumerate()
-                .zip(obs.par_chunks_mut(OBS).zip(term.par_chunks_mut(OBS)))
+                .zip(obs.par_chunks_mut(w).zip(term.par_chunks_mut(w)))
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
                 .zip(done.par_iter_mut())
@@ -272,23 +292,90 @@ impl BatchEnv {
                 });
         });
         let k = done.iter().filter(|&&d| d).count();
-        let mut term_rows = Vec::with_capacity(k * OBS);
+        let mut term_rows = Vec::with_capacity(k * w);
         for (i, &d) in done.iter().enumerate() {
             if d {
-                term_rows.extend_from_slice(&term[i * OBS..(i + 1) * OBS]);
+                term_rows.extend_from_slice(&term[i * w..(i + 1) * w]);
             }
         }
         Ok((
-            to_2d(py, obs, OBS)?,
+            to_2d(py, obs, w)?,
             to_2d(py, mask, MASK)?,
             to_2d(py, ints, KI)?,
             to_2d(py, floats, KF)?,
             PyArray1::from_vec(py, done),
             if k == 0 {
-                PyArray1::<f32>::from_vec(py, vec![]).reshape([0, OBS])?
+                PyArray1::<f32>::from_vec(py, vec![]).reshape([0, w])?
             } else {
-                to_2d(py, term_rows, OBS)?
+                to_2d(py, term_rows, w)?
             },
+        ))
+    }
+
+    /// Zero-copy 快速路徑：Rust 直接寫入呼叫端預先配置的陣列（可為 PyTorch pinned memory 的 numpy 視圖），
+    /// 不配置任何新的大型陣列。回傳 (terminal_obs[k,W], finished[k,4])（只有結束的環境，通常很少）。
+    #[allow(clippy::too_many_arguments)]
+    fn step_fast_into<'py>(
+        &mut self,
+        py: Python<'py>,
+        action_type: PyReadonlyArray1<'py, i64>,
+        action_id: PyReadonlyArray1<'py, i64>,
+        mut obs_out: PyReadwriteArray2<'py, f32>,
+        mut mask_out: PyReadwriteArray2<'py, bool>,
+        mut rew_out: PyReadwriteArray1<'py, f32>,
+        mut term_out: PyReadwriteArray1<'py, bool>,
+        mut trunc_out: PyReadwriteArray1<'py, bool>,
+    ) -> PyResult<(Bound<'py, PyArray2<f32>>, Bound<'py, PyArray2<f64>>)> {
+        let n = self.states.len();
+        let w = self.width;
+        let at = action_type.as_slice()?.to_vec();
+        let aid = action_id.as_slice()?.to_vec();
+        let obs = obs_out.as_slice_mut()?;
+        let mask = mask_out.as_slice_mut()?;
+        let rew = rew_out.as_slice_mut()?;
+        let term_f = term_out.as_slice_mut()?;
+        let trunc_f = trunc_out.as_slice_mut()?;
+        if at.len() != n || aid.len() != n || obs.len() != n * w || mask.len() != n * MASK || rew.len() != n
+            || term_f.len() != n || trunc_f.len() != n
+        {
+            return Err(pyo3::exceptions::PyValueError::new_err("buffer shape mismatch"));
+        }
+        let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
+        let mut term = vec![0f32; 0];
+        let mut fin_rows: Vec<(usize, [f64; 4], Vec<f32>)> = Vec::new();
+        let states = &mut self.states;
+        let tracks = &mut self.tracks;
+        py.allow_threads(|| {
+            let results: Vec<Option<(usize, [f64; 4], Vec<f32>)>> = states
+                .par_iter_mut()
+                .zip(tracks.par_iter_mut())
+                .enumerate()
+                .zip(obs.par_chunks_mut(w))
+                .zip(mask.par_chunks_mut(MASK))
+                .zip(rew.par_iter_mut().zip(term_f.par_iter_mut().zip(trunc_f.par_iter_mut())))
+                .map(|((((i, (st, tr)), o), m), (r, (te, tu)))| {
+                    let mut t = vec![0f32; w];
+                    let mut ii = [0i64; KI];
+                    let mut ff = [0f32; KF];
+                    let out = step_one(st, tr, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, &mut t, m, &mut ii, &mut ff);
+                    *r = out.reward;
+                    *te = out.done && !out.truncated;
+                    *tu = out.truncated;
+                    out.finished.map(|f| (i, f, t))
+                })
+                .collect();
+            fin_rows = results.into_iter().flatten().collect();
+        });
+        let k = fin_rows.len();
+        let mut fin = Vec::with_capacity(k * 4);
+        term.reserve(k * w);
+        for (_, f, t) in &fin_rows {
+            fin.extend_from_slice(f);
+            term.extend_from_slice(t);
+        }
+        Ok((
+            if k == 0 { PyArray1::<f32>::from_vec(py, vec![]).reshape([0, w])? } else { to_2d(py, term, w)? },
+            if k == 0 { PyArray1::<f64>::from_vec(py, vec![]).reshape([0, 4])? } else { to_2d(py, fin, 4)? },
         ))
     }
 
@@ -311,6 +398,7 @@ impl BatchEnv {
         Bound<'py, PyArray2<f64>>,
     )> {
         let n = self.states.len();
+        let w = self.width;
         let at = action_type.as_slice()?;
         let aid = action_id.as_slice()?;
         if at.len() != n || aid.len() != n {
@@ -319,8 +407,8 @@ impl BatchEnv {
         let at = at.to_vec();
         let aid = aid.to_vec();
         let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
-        let mut obs = vec![0f32; n * OBS];
-        let mut term = vec![0f32; n * OBS];
+        let mut obs = vec![0f32; n * w];
+        let mut term = vec![0f32; n * w];
         let mut mask = vec![false; n * MASK];
         let mut outs: Vec<Option<StepOut>> = (0..n).map(|_| None).collect();
         let states = &mut self.states;
@@ -330,7 +418,7 @@ impl BatchEnv {
                 .par_iter_mut()
                 .zip(tracks.par_iter_mut())
                 .enumerate()
-                .zip(obs.par_chunks_mut(OBS).zip(term.par_chunks_mut(OBS)))
+                .zip(obs.par_chunks_mut(w).zip(term.par_chunks_mut(w)))
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(outs.par_iter_mut())
                 .for_each(|((((i, (st, tr)), (o, t)), m), out)| {
@@ -350,17 +438,17 @@ impl BatchEnv {
             terminated.push(o.done && !o.truncated);
             truncated.push(o.truncated);
             if o.done {
-                term_rows.extend_from_slice(&term[i * OBS..(i + 1) * OBS]);
+                term_rows.extend_from_slice(&term[i * w..(i + 1) * w]);
                 fin.extend_from_slice(&o.finished.expect("finished stats"));
             }
         }
         Ok((
-            to_2d(py, obs, OBS)?,
+            to_2d(py, obs, w)?,
             to_2d(py, mask, MASK)?,
             PyArray1::from_vec(py, reward),
             PyArray1::from_vec(py, terminated),
             PyArray1::from_vec(py, truncated),
-            if term_rows.is_empty() { PyArray1::<f32>::from_vec(py, vec![]).reshape([0, OBS])? } else { to_2d(py, term_rows, OBS)? },
+            if term_rows.is_empty() { PyArray1::<f32>::from_vec(py, vec![]).reshape([0, w])? } else { to_2d(py, term_rows, w)? },
             if fin.is_empty() { PyArray1::<f64>::from_vec(py, vec![]).reshape([0, 4])? } else { to_2d(py, fin, 4)? },
         ))
     }
@@ -457,6 +545,7 @@ fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<BatchEnv>()?;
     m.add_class::<PyRewardCalculator>()?;
     m.add("MAX_STEPS", MAX_STEPS)?;
+    m.add("COMPACT_OBS_SIZE", COMPACT_OBS_SIZE)?;
     m.add("OBS_SIZE", OBS)?;
     m.add("ACTION_MASK_SIZE", MASK)?;
     m.add("INT_FIELDS", INT_FIELDS.to_vec())?;

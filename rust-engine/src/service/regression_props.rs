@@ -287,3 +287,27 @@ mod p10_tests {
         }
     }
 }
+
+
+#[cfg(test)]
+mod compact_obs_tests {
+    use proptest::prelude::*;
+
+    use crate::service::invariant_tests::{run_game_until, Report};
+    use crate::service::observation::{compress_observation, decompress_observation, COMPACT_OBS_SIZE};
+    use crate::service::observation_from_state;
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 512, .. ProptestConfig::default() })]
+
+        /// B4：緊湊觀測無損 —— decode(compress(obs)) == obs，逐位元相同
+        #[test]
+        fn compact_observation_is_lossless(seed in 1u64..u64::MAX, explore in 0.0f64..1.0, enrich: bool, stop in 0usize..300) {
+            let s = run_game_until(seed, explore, enrich, false, &mut Report::default(), stop);
+            let full = observation_from_state(&s).data;
+            let mut c = vec![0f32; COMPACT_OBS_SIZE];
+            compress_observation(&full, &mut c);
+            prop_assert_eq!(decompress_observation(&c), full);
+        }
+    }
+}
