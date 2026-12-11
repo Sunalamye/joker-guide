@@ -60,9 +60,9 @@ static PLANET_DEFS: [PlanetDef; PLANET_COUNT] = [
     PlanetDef { name: "Uranus", hand_type_index: 2 },   // Two Pair
     PlanetDef { name: "Neptune", hand_type_index: 8 },  // Straight Flush
     PlanetDef { name: "Pluto", hand_type_index: 0 },    // High Card
-    PlanetDef { name: "Planet X", hand_type_index: 9 }, // Five of a Kind
-    PlanetDef { name: "Ceres", hand_type_index: 10 },   // Flush House
-    PlanetDef { name: "Eris", hand_type_index: 11 },    // Flush Five
+    PlanetDef { name: "Planet X", hand_type_index: 10 }, // Five of a Kind（HandId 第 9 格是 Royal Flush，不是牌型）
+    PlanetDef { name: "Ceres", hand_type_index: 11 },   // Flush House
+    PlanetDef { name: "Eris", hand_type_index: 12 },    // Flush Five
 ];
 
 // ============================================================================
@@ -375,7 +375,7 @@ impl SpectralId {
 }
 
 /// 消耗品
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Consumable {
     Tarot(TarotId),
     Planet(PlanetId),
@@ -536,8 +536,11 @@ impl HandLevels {
 
     /// 全部升級（Black Hole 效果）
     pub fn upgrade_all(&mut self) {
-        for level in &mut self.levels {
-            *level += 1;
+        // 遊戲的 12 種牌型；第 9 格（Royal Flush）只是顯示名稱，不是牌型
+        for (i, level) in self.levels.iter_mut().enumerate() {
+            if i != 9 {
+                *level += 1;
+            }
         }
     }
 

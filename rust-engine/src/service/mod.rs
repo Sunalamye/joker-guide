@@ -17,7 +17,7 @@ pub use scoring::{
     build_held_hand, build_selected_hand, calculate_play_score, calculate_play_score_with_held,
     CardScoreResult,
 };
-pub use state::EnvState;
+pub use state::{ConsumableKind, EnvState};
 pub use step::{
     apply_boss_blind_start_effects, calculate_hand_potential, evaluate_active_hand_type,
     execute_step_logic, execute_use_consumable, purge_destroyed_jokers, StepResult,
@@ -31,6 +31,8 @@ mod audit_ab_tests;
 mod audit_l_tests;
 #[cfg(test)]
 mod audit_f_tests;
+#[cfg(test)]
+mod audit_g_tests;
 #[cfg(test)]
 pub(crate) mod invariant_tests;
 #[cfg(test)]

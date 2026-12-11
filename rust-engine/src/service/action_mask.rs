@@ -4,61 +4,58 @@ use crate::proto::Tensor;
 
 use super::state::EnvState;
 use crate::game::{
-    BlindType, BossBlind, Consumable, SpectralId, Stage, TarotId, ACTION_MASK_SIZE,
+    BlindType, BossBlind, Consumable, Edition, SpectralId, Stage, TarotId, ACTION_MASK_SIZE,
     ACTION_TYPE_COUNT, CONSUMABLE_SLOT_COUNT, HAND_SIZE, JOKER_SLOTS, SHOP_JOKER_COUNT,
     SHOP_PACK_COUNT, SHOP_VOUCHER_COUNT,
 };
 
-/// 判斷消耗品是否可在商店（無手牌狀態）直接使用
-pub fn consumable_usable_in_shop(c: &Consumable, state: &EnvState) -> bool {
-    match c {
-        Consumable::Planet(_) => true,
-        Consumable::Tarot(tid) => match tid {
-            TarotId::TheHermit
-            | TarotId::Temperance
-            | TarotId::TheHighPriestess
-            | TarotId::TheEmperor => true,
-            TarotId::Judgement => state.jokers.len() < state.effective_joker_slot_limit(),
-            TarotId::TheWheelOfFortune => state.jokers.iter().any(|j| j.enabled),
-            TarotId::TheFool => state.last_used_consumable.is_some(),
-            _ => false, // 其餘強化牌需在 Blind 階段選中手牌使用
-        },
-        Consumable::Spectral(sid) => match sid {
-            SpectralId::BlackHole | SpectralId::Wraith => true,
-            SpectralId::TheSoul => state.jokers.len() < state.effective_joker_slot_limit(),
-            SpectralId::Ectoplasm => state.jokers.iter().any(|j| j.enabled && !j.is_negative),
-            SpectralId::Ankh | SpectralId::Hex => state.jokers.iter().any(|j| j.enabled),
-            _ => false,
-        },
-    }
-}
-
-/// 判斷消耗品是否可在 Blind 階段使用（選牌型 Tarot/Spectral 需先選中足夠手牌）
-pub fn consumable_usable_in_blind(c: &Consumable, state: &EnvState) -> bool {
-    let selected_count = (0..state.hand.len())
+/// 消耗品能不能用（遊戲 can_use_consumeable）。`in_hand`：正在選手牌（Blind 中）。
+///
+/// 不需要手牌的：Hermit、Temperance、Planet、Black Hole 隨時可用；Emperor / High Priestess 用掉自己就有空位；
+/// The Fool 要有上一張 Tarot/Planet 且不是 The Fool；Judgement / Wraith / The Soul 要有 Joker 空位；
+/// Wheel of Fortune、Ectoplasm、Hex 要有沒版本的 Joker；Ankh 要有 Joker、Joker 上限 > 1 且還有空位。
+/// 需要手牌的（只在選手牌時）：選 1..=上限張（Death 剛好 2 張；Aura 1 張且沒版本）；
+/// Familiar、Grim、Incantation、Immolate、Sigil、Ouija 手上要多於 1 張。
+pub fn consumable_usable(c: &Consumable, state: &EnvState, in_hand: bool) -> bool {
+    let selected: Vec<usize> = (0..state.hand.len())
         .filter(|&i| ((state.selected_mask >> i) & 1) == 1)
-        .count();
+        .collect();
+    let n = selected.len();
+    let joker_room = state.jokers.len() < state.effective_joker_slot_limit();
+    // Negative 也是版本（引擎另存在 is_negative）
+    let editionless = state.jokers.iter().any(|j| j.enabled && j.edition == Edition::Base && !j.is_negative);
+    let pick = |max: usize| in_hand && n >= 1 && n <= max;
+    let whole_hand = in_hand && state.hand.len() > 1;
     match c {
         Consumable::Planet(_) => true,
-        Consumable::Tarot(tid) => match tid {
-            TarotId::TheHermit
-            | TarotId::Temperance
-            | TarotId::TheHighPriestess
-            | TarotId::TheEmperor => true,
-            TarotId::Judgement => state.jokers.len() < state.effective_joker_slot_limit(),
-            TarotId::TheWheelOfFortune => state.jokers.iter().any(|j| j.enabled),
-            TarotId::TheFool => state.last_used_consumable.is_some(),
-            TarotId::Death => selected_count >= 2,
-            _ => selected_count >= 1 && selected_count <= 3,
+        Consumable::Tarot(t) => match t {
+            TarotId::TheHermit | TarotId::Temperance | TarotId::TheHighPriestess | TarotId::TheEmperor => true,
+            TarotId::TheFool => matches!(state.last_used_consumable, Some(c) if c != Consumable::Tarot(TarotId::TheFool)),
+            TarotId::Judgement => joker_room,
+            TarotId::TheWheelOfFortune => editionless,
+            TarotId::Death => in_hand && n == 2,
+            TarotId::TheMagician | TarotId::TheEmpress | TarotId::TheHierophant | TarotId::Strength
+            | TarotId::TheHangedMan => pick(2),
+            TarotId::TheStar | TarotId::TheMoon | TarotId::TheSun | TarotId::TheWorld => pick(3),
+            TarotId::TheLovers | TarotId::TheChariot | TarotId::Justice | TarotId::TheDevil | TarotId::TheTower => {
+                pick(1)
+            }
         },
-        Consumable::Spectral(sid) => match sid {
-            SpectralId::BlackHole | SpectralId::Wraith => true,
-            SpectralId::Sigil | SpectralId::Ouija => !state.hand.is_empty(),
-            SpectralId::TheSoul => state.jokers.len() < state.effective_joker_slot_limit(),
-            SpectralId::Ectoplasm => state.jokers.iter().any(|j| j.enabled && !j.is_negative),
-            SpectralId::Ankh | SpectralId::Hex => state.jokers.iter().any(|j| j.enabled),
-            SpectralId::Immolate => !state.hand.is_empty(),
-            _ => selected_count >= 1,
+        Consumable::Spectral(s) => match s {
+            SpectralId::BlackHole => true,
+            SpectralId::Wraith | SpectralId::TheSoul => joker_room,
+            SpectralId::Ectoplasm | SpectralId::Hex => editionless,
+            SpectralId::Ankh => !state.jokers.is_empty() && state.effective_joker_slot_limit() > 1 && joker_room,
+            SpectralId::Aura => in_hand && n == 1 && state.hand[selected[0]].edition == Edition::Base,
+            SpectralId::Talisman | SpectralId::DejaVu | SpectralId::Trance | SpectralId::Medium | SpectralId::Cryptid => {
+                pick(1)
+            }
+            SpectralId::Familiar
+            | SpectralId::Grim
+            | SpectralId::Incantation
+            | SpectralId::Immolate
+            | SpectralId::Sigil
+            | SpectralId::Ouija => whole_hand,
         },
     }
 }
@@ -124,13 +121,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     let mut consumable_slot_mask = [false; CONSUMABLE_SLOT_COUNT];
     for i in 0..CONSUMABLE_SLOT_COUNT {
         if let Some(c) = state.consumables.items.get(i) {
-            consumable_slot_mask[i] = if in_blind {
-                consumable_usable_in_blind(c, state)
-            } else if in_shop {
-                consumable_usable_in_shop(c, state)
-            } else {
-                false
-            };
+            consumable_slot_mask[i] = (in_blind || in_shop) && consumable_usable(c, state, in_blind);
         }
     }
     let any_usable_consumable = consumable_slot_mask.iter().any(|&u| u);

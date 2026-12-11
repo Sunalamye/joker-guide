@@ -427,7 +427,7 @@ pub fn compress_observation(full: &[f32], out: &mut [f32]) {
     debug_assert_eq!(out.len(), COMPACT_OBS_SIZE);
     let mut i = 0usize; // full 游標
     let mut o = 0usize; // out 游標
-    let mut copy = |n: usize, i: &mut usize, o: &mut usize, out: &mut [f32]| {
+    let copy = |n: usize, i: &mut usize, o: &mut usize, out: &mut [f32]| {
         out[*o..*o + n].copy_from_slice(&full[*i..*i + n]);
         *i += n;
         *o += n;
