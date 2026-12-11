@@ -659,9 +659,6 @@ impl EnvState {
             return false;
         }
 
-        // 遊戲：每過一個 Ante 換一張新的 Voucher
-        self.ante_voucher = None;
-        self.ante_voucher_bought = false;
         if let Some(next_ante) = self.ante.next() {
             self.ante = next_ante;
             true

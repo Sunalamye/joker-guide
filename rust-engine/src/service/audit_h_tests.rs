@@ -180,9 +180,11 @@ fn j_one_voucher_per_ante() {
     assert!(s.voucher_effects.has(v.unwrap()));
     s.refresh_shop();
     assert_eq!(s.shop_voucher, None);
-    // 下一個 Ante 換新的
-    s.advance_ante();
-    s.refresh_shop();
+    // 打過 Boss、結算之後的商店就是新的 Voucher
+    s.stage = Stage::PostBlind;
+    s.blind_type = Some(crate::game::BlindType::Boss);
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_CASH_OUT, 0, &[]);
+    assert_eq!(s.stage, Stage::Shop);
     assert!(s.shop_voucher.is_some());
     assert_ne!(s.shop_voucher, v);
 }
@@ -258,4 +260,27 @@ fn h_tag_freebies_and_astronomer_from_any_source() {
     execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
     assert!(!s.jokers.iter().any(|j| j.id == JokerId::Astronomer));
     assert_eq!(s.shop_packs[0].cost, 4);
+}
+
+#[test]
+fn h_edition_tags_pick_editionless_jokers_and_wait() {
+    use crate::game::{Tag, TagId};
+    use crate::service::step::apply_edition_tags;
+    let mut s = shop(12);
+    s.shop.items.truncate(2);
+    for it in &mut s.shop.items {
+        it.joker.edition = Edition::Foil;
+        it.couponed = false;
+    }
+    s.tags = vec![Tag::new(TagId::NegativeTag)];
+    // 都有版本：Tag 留著
+    apply_edition_tags(&mut s);
+    assert!(!s.tags[0].used);
+    assert!(s.shop.items.iter().all(|i| !i.joker.is_negative));
+    // 第二張沒有版本：給它
+    s.shop.items[1].joker.edition = Edition::Base;
+    apply_edition_tags(&mut s);
+    assert!(s.tags[0].used);
+    assert!(s.shop.items[1].joker.is_negative && s.shop.items[1].cost == 0);
+    assert!(!s.shop.items[0].joker.is_negative);
 }

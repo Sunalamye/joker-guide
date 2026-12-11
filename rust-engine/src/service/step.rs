@@ -968,6 +968,9 @@ fn execute_post_blind_logic(
 
         // （Reserved Parking 是計分時手上人頭牌的效果，見 pipeline）
         if state.blind_type == Some(BlindType::Boss) {
+            // 遊戲：打過 Boss 就換新的 Voucher（在這家商店之前）
+            state.ante_voucher = None;
+            state.ante_voucher_bought = false;
             let mut inv_bonus = 0i64;
             for tag in &mut state.tags {
                 if !tag.used && tag.id == TagId::InvestmentTag {
@@ -1011,6 +1014,33 @@ pub fn end_of_round_jokers(state: &mut EnvState) {
     let boss = state.blind_type == Some(BlindType::Boss);
     super::joker_events::end_of_round(state, boss);
     purge_destroyed_jokers(state);
+}
+
+/// 版本 Tag（Foil / Holographic / Polychrome / Negative）：下一張沒有版本的商店 Joker 變成該版本並免費。
+/// 遊戲在商店建立每張 Joker 時都會試（含 Reroll），所以 Reroll 之後也跑一次
+pub(crate) fn apply_edition_tags(state: &mut EnvState) {
+    for ti in 0..state.tags.len() {
+        if state.tags[ti].used {
+            continue;
+        }
+        let tid = state.tags[ti].id;
+        if !matches!(tid, TagId::NegativeTag | TagId::FoilTag | TagId::HolographicTag | TagId::PolychromeTag) {
+            continue;
+        }
+        if let Some(item) =
+            state.shop.items.iter_mut().find(|i| !i.couponed && i.joker.edition == Edition::Base && !i.joker.is_negative)
+        {
+            match tid {
+                TagId::NegativeTag => item.joker.is_negative = true,
+                TagId::FoilTag => item.joker.edition = Edition::Foil,
+                TagId::HolographicTag => item.joker.edition = Edition::Holographic,
+                _ => item.joker.edition = Edition::Polychrome,
+            }
+            item.cost = 0;
+            item.couponed = true;
+            state.tags[ti].used = true;
+        }
+    }
 }
 
 fn execute_tag_effects(state: &mut EnvState) {
@@ -1134,7 +1164,13 @@ fn execute_tag_effects(state: &mut EnvState) {
                 state.tags[ti].used = true;
             }
             TagId::NegativeTag => {
-                if let Some(first_shop) = state.shop.items.first_mut() {
+                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
+                if let Some(first_shop) = state
+                    .shop
+                    .items
+                    .iter_mut()
+                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
+                {
                     first_shop.joker.is_negative = true;
                     first_shop.cost = 0;
                     first_shop.couponed = true;
@@ -1142,7 +1178,13 @@ fn execute_tag_effects(state: &mut EnvState) {
                 }
             }
             TagId::FoilTag => {
-                if let Some(first_shop) = state.shop.items.first_mut() {
+                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
+                if let Some(first_shop) = state
+                    .shop
+                    .items
+                    .iter_mut()
+                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
+                {
                     first_shop.joker.edition = Edition::Foil;
                     first_shop.cost = 0;
                     first_shop.couponed = true;
@@ -1150,7 +1192,13 @@ fn execute_tag_effects(state: &mut EnvState) {
                 }
             }
             TagId::HolographicTag => {
-                if let Some(first_shop) = state.shop.items.first_mut() {
+                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
+                if let Some(first_shop) = state
+                    .shop
+                    .items
+                    .iter_mut()
+                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
+                {
                     first_shop.joker.edition = Edition::Holographic;
                     first_shop.cost = 0;
                     first_shop.couponed = true;
@@ -1158,7 +1206,13 @@ fn execute_tag_effects(state: &mut EnvState) {
                 }
             }
             TagId::PolychromeTag => {
-                if let Some(first_shop) = state.shop.items.first_mut() {
+                // 遊戲：下一張沒有版本的商店 Joker；沒有的話 Tag 留著（Reroll 之後再試）
+                if let Some(first_shop) = state
+                    .shop
+                    .items
+                    .iter_mut()
+                    .find(|i| i.joker.edition == Edition::Base && !i.joker.is_negative)
+                {
                     first_shop.joker.edition = Edition::Polychrome;
                     first_shop.cost = 0;
                     first_shop.couponed = true;
@@ -1275,9 +1329,15 @@ fn execute_shop_logic(
     action_id: u32,
     result: &mut StepResult,
 ) {
+    let fp = |s: &EnvState| {
+        let ids: Vec<(JokerId, bool)> = s.jokers.iter().map(|j| (j.id, j.enabled)).collect();
+        (s.money, ids, s.consumables.items.len(), s.shop.items.len(), s.shop_packs.len(), s.rerolls_this_run)
+    };
+    let before = fp(state);
     execute_shop_action(state, action_type, action_id, result);
-    // 遊戲 set_cost 隨時反映持有的牌（Astronomer 從 Judgement、卡包得到或被 Hex 摧毀也一樣）
-    if state.stage == Stage::Shop {
+    // 遊戲 set_cost 隨時反映持有的牌（Astronomer 從 Judgement、卡包得到或被 Hex 摧毀也一樣）。
+    // 只在動作真的改了東西時重新定價（不合法的動作必須什麼都不變）
+    if state.stage == Stage::Shop && fp(state) != before {
         state.reprice_all();
     }
 }
@@ -1365,6 +1425,7 @@ fn execute_shop_action(
 
                 state.rerolls_this_run += 1;
                 super::joker_events::shop_rerolled(state);
+                apply_edition_tags(state);
             }
         }
 
