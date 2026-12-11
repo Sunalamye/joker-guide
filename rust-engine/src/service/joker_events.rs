@@ -186,7 +186,8 @@ pub fn setting_blind(st: &mut EnvState, is_boss: bool) -> BlindStart {
             .filter(|x| x.rarity() == 1 && !excluded.contains(x))
             .collect();
         if let Some(&c) = commons.choose(&mut st.rng) {
-            st.add_joker(JokerSlot::new(c));
+            let j = st.create_joker(c);
+            st.add_joker(j);
         }
     }
     res
@@ -357,7 +358,10 @@ pub fn end_of_round(st: &mut EnvState, boss: bool) {
                         st.jokers[j].ab.n = h as i64;
                     }
                 }
-                JokerId::Egg => st.jokers[j].sell_value += 3,
+                JokerId::Egg => {
+                    st.jokers[j].sell_value += 3;
+                    st.jokers[j].extra_value += 3;
+                }
                 JokerId::Hit_The_Road if st.jokers[j].ab.x_mult > 1.0 => st.jokers[j].ab.x_mult = 1.0,
                 JokerId::Gros_Michel => {
                     if st.roll() < prob / 6.0 {
@@ -376,6 +380,7 @@ pub fn end_of_round(st: &mut EnvState, boss: bool) {
         // Gift Card：每張持有的 Joker 售價 +1（含被 debuff 的）
         if gift > 0 && st.jokers[j].enabled {
             st.jokers[j].sell_value += gift;
+            st.jokers[j].extra_value += gift;
         }
         if destroy && !st.jokers[j].is_eternal {
             st.jokers.remove(j);

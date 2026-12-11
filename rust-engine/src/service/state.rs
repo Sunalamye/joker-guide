@@ -17,6 +17,8 @@ use crate::game::{
 pub struct BoosterPack {
     pub pack_type: BoosterPackType,
     pub cost: i64,
+    /// Coupon Tag：這家商店免費
+    pub couponed: bool,
 }
 
 /// 卡包類型
@@ -30,6 +32,16 @@ pub enum BoosterPackType {
 }
 
 impl BoosterPackType {
+    /// 遊戲的卡包基礎價格（一般大小 $4）
+    pub fn base_cost(self) -> i64 {
+        4
+    }
+
+    /// Celestial 卡包（Astronomer 讓它免費）
+    pub fn is_celestial(self) -> bool {
+        self == BoosterPackType::Celestial
+    }
+
     /// 轉換為 PackType（用於生成卡包內容）
     pub fn to_pack_type(self) -> crate::game::PackType {
         use crate::game::PackType;
@@ -60,7 +72,11 @@ impl BoosterPack {
             BoosterPackType::Standard => 4,
             BoosterPackType::Buffoon => 6,
         };
-        Self { pack_type, cost }
+        Self {
+            pack_type,
+            cost,
+            couponed: false,
+        }
     }
 }
 
@@ -119,6 +135,9 @@ pub struct EnvState {
     // Voucher
     pub voucher_effects: VoucherEffects,
     pub shop_voucher: Option<VoucherId>,
+    /// 這個 Ante 的 Voucher（遊戲 current_round.voucher）與是否已買
+    pub ante_voucher: Option<VoucherId>,
+    pub ante_voucher_bought: bool,
 
     // 卡包
     pub shop_packs: Vec<BoosterPack>,
@@ -301,6 +320,8 @@ impl EnvState {
             hand_levels: HandLevels::new(),
             voucher_effects: VoucherEffects::new(),
             shop_voucher: None,
+            ante_voucher: None,
+            ante_voucher_bought: false,
             shop_packs: Vec::new(),
             deck_type: DeckType::Standard,
             stake: Stake::White,
@@ -375,6 +396,8 @@ impl EnvState {
             hand_levels: HandLevels::new(),
             voucher_effects: VoucherEffects::new(),
             shop_voucher: None,
+            ante_voucher: None,
+            ante_voucher_bought: false,
             shop_packs: Vec::new(),
             deck_type,
             stake,
@@ -460,11 +483,14 @@ impl EnvState {
         }
     }
 
+    /// 遊戲 calculate_reroll_cost：還有免費次數（Chaos the Clown）時 $0；
+    /// 否則（D6 Tag 這家商店從 $0 起算，或 $5 − Reroll Surplus / Glut）+ 這家商店已付費 Reroll 的次數
     pub fn current_reroll_cost(&self) -> i64 {
         if self.jokers.iter().any(|j| j.is_active() && j.has_chaos_free_reroll()) {
             0
         } else {
-            self.voucher_effects.actual_reroll_cost(self.shop.current_reroll_cost())
+            let base = if self.shop.d6_this_shop { 0 } else { self.voucher_effects.reroll_base() };
+            (base + self.shop.reroll_count as i64).max(0)
         }
     }
 
@@ -633,6 +659,9 @@ impl EnvState {
             return false;
         }
 
+        // 遊戲：每過一個 Ante 換一張新的 Voucher
+        self.ante_voucher = None;
+        self.ante_voucher_bought = false;
         if let Some(next_ante) = self.ante.next() {
             self.ante = next_ante;
             true
@@ -723,14 +752,76 @@ impl EnvState {
         super::joker_events::dollar_bonus(self)
     }
 
-    fn apply_shop_voucher_modifiers(&mut self) {
-        for item in &mut self.shop.items {
-            item.cost = self.voucher_effects.apply_discount(item.cost).max(1);
-            item.joker.sell_value = (item.cost / 2 + self.voucher_effects.joker_sell_bonus).max(1);
+    /// 遊戲 set_cost：所有牌重新定價（進商店、買了 Clearance Sale / Liquidation 之後）。
+    /// 商店 Joker、卡包、持有 Joker 的售價都跟著折扣變；Astronomer 讓 Celestial 卡包免費
+    pub fn reprice_all(&mut self) {
+        for i in 0..self.shop.items.len() {
+            if self.shop.items[i].couponed {
+                self.shop.items[i].cost = 0;
+            } else {
+                self.shop.items[i].cost = self.joker_price(&self.shop.items[i].joker);
+            }
+            let mut j = self.shop.items[i].joker.clone();
+            self.set_joker_sell_value(&mut j);
+            self.shop.items[i].joker = j;
         }
+        let astronomer = self.has_joker(JokerId::Astronomer);
         for pack in &mut self.shop_packs {
-            pack.cost = self.voucher_effects.apply_discount(pack.cost).max(1);
+            pack.cost = if pack.couponed || (astronomer && pack.pack_type.is_celestial()) {
+                0
+            } else {
+                self.voucher_effects.price(pack.pack_type.base_cost(), 0)
+            };
         }
+        for k in 0..self.jokers.len() {
+            let mut j = self.jokers[k].clone();
+            self.set_joker_sell_value(&mut j);
+            self.jokers[k].sell_value = j.sell_value;
+        }
+    }
+
+    /// 遊戲 set_cost 的 Joker 價格：Rental $1；否則 max(1, ⌊(基礎 + 版本 + 0.5) × (100 − 折扣%) / 100⌋)，
+    /// 版本加價 Foil +2、Holographic +3、Polychrome +5、Negative +5
+    pub fn joker_price(&self, j: &JokerSlot) -> i64 {
+        if j.is_rental {
+            return 1;
+        }
+        let edition = match j.edition {
+            crate::game::Edition::Foil => 2,
+            crate::game::Edition::Holographic => 3,
+            crate::game::Edition::Polychrome => 5,
+            _ => 0,
+        } + if j.is_negative { 5 } else { 0 };
+        self.voucher_effects.price(j.id.base_cost(), edition)
+    }
+
+    /// 遊戲 set_cost 的售價：max(1, ⌊價格 / 2⌋) + extra_value（Egg、Gift Card）
+    pub fn set_joker_sell_value(&self, j: &mut JokerSlot) {
+        j.sell_value = (self.joker_price(j) / 2).max(1) + j.extra_value;
+    }
+
+    /// 遊戲 poll_edition（一般機率）：Negative 0.3%（不受 Hone / Glow Up 影響）、
+    /// Polychrome 0.6% × rate、Holographic 2% × rate、Foil 4% × rate（rate：Hone 2、Glow Up 4）
+    pub fn poll_joker_edition(&mut self, j: &mut JokerSlot) {
+        let r: f64 = self.rng.gen();
+        let rate = self.voucher_effects.edition_rate;
+        if r > 1.0 - 0.003 {
+            j.is_negative = true;
+        } else if r > 1.0 - 0.006 * rate {
+            j.edition = crate::game::Edition::Polychrome;
+        } else if r > 1.0 - 0.02 * rate {
+            j.edition = crate::game::Edition::Holographic;
+        } else if r > 1.0 - 0.04 * rate {
+            j.edition = crate::game::Edition::Foil;
+        }
+    }
+
+    /// 遊戲 create_card('Joker')：新 Joker 都擲版本，再定售價（Judgement、Riff-raff、Wraith、The Soul、卡包、商店…）
+    pub fn create_joker(&mut self, id: JokerId) -> JokerSlot {
+        let mut j = JokerSlot::new(id);
+        self.poll_joker_edition(&mut j);
+        self.set_joker_sell_value(&mut j);
+        j
     }
 
     pub fn refresh_shop(&mut self) {
@@ -743,15 +834,23 @@ impl EnvState {
 
         self.apply_shop_stickers();
 
-        // 生成 Voucher（如果還有可購買的）
-        self.shop_voucher = VoucherId::random_available(&mut self.rng, &self.voucher_effects.owned);
+        // Voucher：每個 Ante 一張（遊戲 current_round.voucher），買掉之前每家商店都是同一張
+        if self.ante_voucher.is_none() && !self.ante_voucher_bought {
+            self.ante_voucher =
+                VoucherId::random_available(&mut self.rng, &self.voucher_effects.owned);
+        }
+        self.shop_voucher = if self.ante_voucher_bought {
+            None
+        } else {
+            self.ante_voucher
+        };
 
         // 生成卡包
         self.shop_packs.clear();
         for _ in 0..SHOP_PACK_COUNT {
             self.shop_packs.push(BoosterPack::random(&mut self.rng));
         }
-        self.apply_shop_voucher_modifiers();
+        self.reprice_all();
     }
 
     /// 商店 Joker 的貼紙（遊戲 create_card）：Black 起 Eternal、Orange 起 Perishable（同一次擲骰：>0.7 Eternal、
@@ -759,20 +858,18 @@ impl EnvState {
     fn apply_shop_stickers(&mut self) {
         for i in 0..self.shop.items.len() {
             let mut joker = self.shop.items[i].joker.clone();
-            let rental = roll_stickers(&mut self.rng, self.stake, &mut joker);
+            roll_stickers(&mut self.rng, self.stake, &mut joker);
+            self.shop.items[i].cost = self.joker_price(&joker);
+            self.set_joker_sell_value(&mut joker);
             self.shop.items[i].joker = joker;
-            if rental {
-                self.shop.items[i].cost = 1;
-            }
         }
     }
 
     /// Buffoon 卡包裡拿到的 Joker 也會擲貼紙（遊戲對商店與卡包的 Joker 都擲）
     pub fn roll_pack_joker_stickers(&mut self, joker: &mut JokerSlot) {
-        if roll_stickers(&mut self.rng, self.stake, joker) {
-            // Rental 的價格是 $1，售價跟著價格算：max(1, ⌊1/2⌋) = $1
-            joker.sell_value = (1 / 2 + self.voucher_effects.joker_sell_bonus).max(1);
-        }
+        roll_stickers(&mut self.rng, self.stake, joker);
+        // Rental 的價格是 $1，售價跟著價格算：max(1, ⌊1/2⌋) = $1
+        self.set_joker_sell_value(joker);
     }
 
     /// 回合結束（打過 Blind、結算前）的貼紙效果，與遊戲的 end_round 相同：
@@ -790,11 +887,20 @@ impl EnvState {
         }
     }
 
-    /// 商店 Joker：不重複已持有的 Joker（有 Showman 時允許重複，與遊戲相同）
+    /// 遊戲 create_card_for_shop（目前只有 Joker，見 AUDIT_FULL H）：池不含已持有的、這家商店已出現的
+    /// （Showman 例外）、pool flag 與強化門檻；每張擲版本
     fn refresh_shop_jokers(&mut self) {
-        let owned: Vec<JokerId> = self.jokers.iter().map(|j| j.id).collect();
-        let showman = self.has_showman();
-        self.shop.refresh_excluding(&mut self.rng, SHOP_JOKER_COUNT, &owned, showman);
+        self.shop.items.clear();
+        let mut seen: Vec<JokerId> = Vec::new();
+        for _ in 0..SHOP_JOKER_COUNT {
+            let exclude = self.joker_exclusions(&seen);
+            if let Some(id) = JokerId::roll_offerable(&mut self.rng, &exclude) {
+                seen.push(id);
+                let joker = self.create_joker(id);
+                let cost = self.joker_price(&joker);
+                self.shop.items.push(crate::game::shop::ShopItem { joker, cost, couponed: false });
+            }
+        }
     }
 
     /// 持有啟用中的 Showman（Ring_Master）：所有生成 Joker 的地方都允許重複
@@ -860,21 +966,33 @@ impl EnvState {
         };
         // 遊戲的 pool flag：Gros Michel 滅絕前不會出現 Cavendish，滅絕後不再出現 Gros Michel
         v.push(if self.gros_michel_extinct { JokerId::Gros_Michel } else { JokerId::Cavendish });
+        // 遊戲的 enhancement_gate：牌組裡沒有對應強化的牌時不會出現
+        let has = |e: Enhancement| {
+            self.deck
+                .iter()
+                .chain(self.hand.iter())
+                .chain(self.discarded.iter())
+                .any(|c| c.enhancement == e)
+        };
+        for (j, e) in [
+            (JokerId::SteelJoker, Enhancement::Steel),
+            (JokerId::Stone, Enhancement::Stone),
+            (JokerId::Lucky_Cat, Enhancement::Lucky),
+            (JokerId::Ticket, Enhancement::Gold),
+            (JokerId::GlassJoker, Enhancement::Glass),
+        ] {
+            if !has(e) {
+                v.push(j);
+            }
+        }
         v
     }
 
     /// Reroll 商店（增加 reroll 計數並刷新 Joker）
     /// Voucher 和卡包不會被 reroll 影響
     pub fn reroll_shop(&mut self) {
-        self.shop.reroll_count += 1;
-
         self.refresh_shop_jokers();
-
         self.apply_shop_stickers();
-        for item in &mut self.shop.items {
-            item.cost = self.voucher_effects.apply_discount(item.cost).max(1);
-            item.joker.sell_value = (item.cost / 2 + self.voucher_effects.joker_sell_bonus).max(1);
-        }
     }
 
     /// TheHook: 隨機棄 2 張手牌
@@ -1288,6 +1406,9 @@ impl EnvState {
         if self.active_boss() == Some(BossBlind::TheManacle) {
             modifier = modifier.saturating_sub(1);
         }
+
+        // Paint Brush / Palette：手牌上限 +1
+        modifier = modifier.saturating_add(self.voucher_effects.hand_size_bonus);
 
         // Spectral 永久效果 (Ouija, Ectoplasm)
         modifier = modifier.saturating_add(self.hand_size_modifier);

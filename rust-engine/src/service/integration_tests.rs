@@ -52,7 +52,7 @@ mod tests {
             0,
             &hand_levels,
             state.deck_type.uses_plasma_scoring(),
-            state.voucher_effects.observatory_x_mult,
+            1.0,
             state.planet_used_hand_types,
             &mut rng,
         );
@@ -86,10 +86,12 @@ mod tests {
         state.shop_voucher = Some(VoucherId::Grabber);
         state.shop_packs = vec![
             BoosterPack {
+                couponed: false,
                 pack_type: BoosterPackType::Arcana,
                 cost: 4,
             },
             BoosterPack {
+                couponed: false,
                 pack_type: BoosterPackType::Celestial,
                 cost: 4,
             },
@@ -130,6 +132,7 @@ mod tests {
 
     #[test]
     fn test_all_voucher_effects_apply() {
+        // 遊戲 Card:apply_to_run
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::Overstock);
         effects.grant(VoucherId::OverstockPlus);
@@ -137,37 +140,35 @@ mod tests {
 
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::ClearanceSale);
+        assert_eq!(effects.discount_percent, 25);
         effects.grant(VoucherId::Liquidation);
-        assert!((effects.discount_rate - 0.5).abs() < 0.001);
+        assert_eq!(effects.discount_percent, 50);
 
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::Hone);
+        assert_eq!(effects.edition_rate, 2.0);
         effects.grant(VoucherId::GlowUp);
-        assert!((effects.edition_rate_mult - 4.0).abs() < 0.001);
+        assert_eq!(effects.edition_rate, 4.0);
 
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::RerollSurplus);
         effects.grant(VoucherId::RerollGlut);
-        assert_eq!(effects.reroll_discount, 4);
+        assert_eq!(effects.reroll_base(), 1);
 
+        // Crystal Ball +1 消耗品格；Omen Globe 是卡包效果
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::CrystalBall);
         effects.grant(VoucherId::OmenGlobe);
-        assert_eq!(effects.extra_consumable_slots, 2);
-
-        let mut effects = VoucherEffects::new();
-        effects.grant(VoucherId::Telescope);
-        effects.grant(VoucherId::Nadir);
-        assert!((effects.planet_rate_mult - 4.0).abs() < 0.001);
+        assert_eq!(effects.extra_consumable_slots, 1);
 
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::Grabber);
-        effects.grant(VoucherId::GrabberPlus);
+        effects.grant(VoucherId::GrabberPlus); // Nacho Tong
         assert_eq!(effects.extra_hands, 2);
 
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::Wasteful);
-        effects.grant(VoucherId::WastefulPlus);
+        effects.grant(VoucherId::WastefulPlus); // Recyclomancy
         assert_eq!(effects.extra_discards, 2);
 
         let mut effects = VoucherEffects::new();
@@ -175,47 +176,30 @@ mod tests {
         effects.grant(VoucherId::MoneyTree);
         assert_eq!(effects.interest_cap_bonus, 50);
 
+        // Paint Brush / Palette：手牌上限 +1
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::PaintBrush);
         effects.grant(VoucherId::Palette);
-        assert_eq!(effects.joker_sell_bonus, 6);
+        assert_eq!(effects.hand_size_bonus, 2);
 
-        let mut effects = VoucherEffects::new();
-        effects.grant(VoucherId::Tarot_Merchant);
-        effects.grant(VoucherId::Tarot_Tycoon);
-        assert_eq!(effects.extra_tarot_draw, 2);
-
-        let mut effects = VoucherEffects::new();
-        effects.grant(VoucherId::Magic_Trick);
-        effects.grant(VoucherId::Illusion);
-        assert_eq!(effects.extra_shop_slots, 2);
-
+        // Blank 沒有效果；Antimatter（Blank 的升級）+1 Joker 格
         let mut effects = VoucherEffects::new();
         effects.grant(VoucherId::Blank);
-        effects.grant(VoucherId::BlankPlus);
+        assert_eq!(effects.joker_slot_bonus, 0);
         effects.grant(VoucherId::Antimatter);
-        effects.grant(VoucherId::Antimatter_Plus);
-        assert_eq!(effects.joker_slot_bonus, 4);
+        assert_eq!(effects.joker_slot_bonus, 1);
 
-        let mut effects = VoucherEffects::new();
-        effects.grant(VoucherId::Hieroglyph);
-        effects.grant(VoucherId::Petroglyph);
-        assert_eq!(effects.ante_reduction, 2);
-        assert_eq!(effects.extra_hands, -1);
-        assert_eq!(effects.extra_discards, -1);
-
-        let mut effects = VoucherEffects::new();
-        effects.grant(VoucherId::Observatory);
-        assert!((effects.observatory_x_mult - 1.5).abs() < 0.001);
-        effects.grant(VoucherId::ObservatoryPlus);
-        assert!((effects.observatory_x_mult - 2.0).abs() < 0.001);
-
-        let mut effects = VoucherEffects::new();
-        effects.grant(VoucherId::DirectorsCut);
-        assert_eq!(effects.boss_rerolls_available, 1);
-        effects.grant(VoucherId::Retcon);
-        assert!(effects.boss_rerolls_available > 1_000);
-        assert!(effects.free_boss_reroll);
+        // 配對：Telescope → Observatory、Blank → Antimatter
+        assert_eq!(VoucherId::Telescope.upgrade(), Some(VoucherId::Observatory));
+        assert_eq!(VoucherId::Observatory.prerequisite(), Some(VoucherId::Telescope));
+        assert_eq!(VoucherId::Blank.upgrade(), Some(VoucherId::Antimatter));
+        assert_eq!(VoucherId::Antimatter.prerequisite(), Some(VoucherId::Blank));
+        let official = (0..crate::game::VOUCHER_COUNT)
+            .filter_map(VoucherId::from_index)
+            .filter(|v| v.is_official())
+            .count();
+        assert_eq!(official, 32);
+        assert_eq!(VoucherId::base_vouchers().len(), 16);
     }
 
     #[test]
@@ -513,13 +497,15 @@ mod showman_tests {
     fn showman_lifts_duplicate_exclusion_everywhere() {
         let mut state = EnvState::new(3);
         state.jokers.push(JokerSlot::new(JokerId::Joker));
-        // 最後一個是 Gros Michel 的 pool flag（滅絕前排除 Cavendish），與 Showman 無關
-        assert_eq!(
-            state.joker_exclusions(&[JokerId::Banner]),
-            vec![JokerId::Joker, JokerId::Banner, JokerId::Cavendish]
-        );
+        // 之後是 Gros Michel 的 pool flag（滅絕前排除 Cavendish）與強化門檻（標準牌組沒有 Steel / Stone / Lucky / Gold / Glass），與 Showman 無關
+        let gates = [JokerId::SteelJoker, JokerId::Stone, JokerId::Lucky_Cat, JokerId::Ticket, JokerId::GlassJoker];
+        let mut want = vec![JokerId::Joker, JokerId::Banner, JokerId::Cavendish];
+        want.extend(gates);
+        assert_eq!(state.joker_exclusions(&[JokerId::Banner]), want);
         state.jokers.push(JokerSlot::new(JokerId::Ring_Master));
-        assert_eq!(state.joker_exclusions(&[JokerId::Banner]), vec![JokerId::Cavendish]);
+        let mut want = vec![JokerId::Cavendish];
+        want.extend(gates);
+        assert_eq!(state.joker_exclusions(&[JokerId::Banner]), want);
         state.jokers[1].enabled = false; // 被停用的 Showman 不算
         assert!(!state.joker_exclusions(&[]).is_empty());
     }

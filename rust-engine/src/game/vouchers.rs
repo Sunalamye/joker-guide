@@ -52,15 +52,15 @@ pub static VOUCHER_DEFS: [VoucherDef; VOUCHER_COUNT] = [
     // 4
     VoucherDef { id: VoucherId::CrystalBall, name: "Crystal Ball", cost: 10, prerequisite: None, upgrade: Some(VoucherId::OmenGlobe) },
     // 5
-    VoucherDef { id: VoucherId::Telescope, name: "Telescope", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Nadir) },
+    VoucherDef { id: VoucherId::Telescope, name: "Telescope", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Observatory) },
     // 6
-    VoucherDef { id: VoucherId::Grabber, name: "Grabber", cost: 10, prerequisite: None, upgrade: Some(VoucherId::GrabberPlus) },
+    VoucherDef { id: VoucherId::Grabber, name: "Grabber", cost: 10, prerequisite: None, upgrade: Some(VoucherId::GrabberPlus) }, // 升級版是 Nacho Tong
     // 7
     VoucherDef { id: VoucherId::Wasteful, name: "Wasteful", cost: 10, prerequisite: None, upgrade: Some(VoucherId::WastefulPlus) },
     // 8
     VoucherDef { id: VoucherId::SeedMoney, name: "Seed Money", cost: 10, prerequisite: None, upgrade: Some(VoucherId::MoneyTree) },
     // 9
-    VoucherDef { id: VoucherId::Blank, name: "Blank", cost: 10, prerequisite: None, upgrade: Some(VoucherId::BlankPlus) },
+    VoucherDef { id: VoucherId::Blank, name: "Blank", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Antimatter) },
     // 10
     VoucherDef { id: VoucherId::PaintBrush, name: "Paint Brush", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Palette) },
     // 11
@@ -70,7 +70,7 @@ pub static VOUCHER_DEFS: [VoucherDef; VOUCHER_COUNT] = [
     // 13
     VoucherDef { id: VoucherId::Magic_Trick, name: "Magic Trick", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Illusion) },
     // 14
-    VoucherDef { id: VoucherId::Antimatter, name: "Antimatter", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Antimatter_Plus) },
+    VoucherDef { id: VoucherId::Antimatter, name: "Antimatter", cost: 10, prerequisite: Some(VoucherId::Blank), upgrade: None },
     // 15
     VoucherDef { id: VoucherId::Hieroglyph, name: "Hieroglyph", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Petroglyph) },
     // ========== 升級 Voucher (16-31) ==========
@@ -85,11 +85,11 @@ pub static VOUCHER_DEFS: [VoucherDef; VOUCHER_COUNT] = [
     // 20
     VoucherDef { id: VoucherId::OmenGlobe, name: "Omen Globe", cost: 10, prerequisite: Some(VoucherId::CrystalBall), upgrade: None },
     // 21
-    VoucherDef { id: VoucherId::Nadir, name: "Nadir", cost: 10, prerequisite: Some(VoucherId::Telescope), upgrade: None },
+    VoucherDef { id: VoucherId::Nadir, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創，遊戲沒有：保留位
     // 22
-    VoucherDef { id: VoucherId::GrabberPlus, name: "Grabber Plus", cost: 10, prerequisite: Some(VoucherId::Grabber), upgrade: None },
+    VoucherDef { id: VoucherId::GrabberPlus, name: "Nacho Tong", cost: 10, prerequisite: Some(VoucherId::Grabber), upgrade: None },
     // 23
-    VoucherDef { id: VoucherId::WastefulPlus, name: "Wasteful Plus", cost: 10, prerequisite: Some(VoucherId::Wasteful), upgrade: None },
+    VoucherDef { id: VoucherId::WastefulPlus, name: "Recyclomancy", cost: 10, prerequisite: Some(VoucherId::Wasteful), upgrade: None },
     // 24
     VoucherDef { id: VoucherId::MoneyTree, name: "Money Tree", cost: 10, prerequisite: Some(VoucherId::SeedMoney), upgrade: None },
     // 25
@@ -101,16 +101,16 @@ pub static VOUCHER_DEFS: [VoucherDef; VOUCHER_COUNT] = [
     // 28
     VoucherDef { id: VoucherId::Illusion, name: "Illusion", cost: 10, prerequisite: Some(VoucherId::Magic_Trick), upgrade: None },
     // 29
-    VoucherDef { id: VoucherId::Antimatter_Plus, name: "Antimatter Plus", cost: 10, prerequisite: Some(VoucherId::Antimatter), upgrade: None },
+    VoucherDef { id: VoucherId::Antimatter_Plus, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創：保留位
     // 30
     VoucherDef { id: VoucherId::Petroglyph, name: "Petroglyph", cost: 10, prerequisite: Some(VoucherId::Hieroglyph), upgrade: None },
     // 31
-    VoucherDef { id: VoucherId::BlankPlus, name: "Blank Plus", cost: 10, prerequisite: Some(VoucherId::Blank), upgrade: None },
+    VoucherDef { id: VoucherId::BlankPlus, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創：保留位
     // ========== 後期新增 Voucher (32-35) ==========
     // 32
-    VoucherDef { id: VoucherId::Observatory, name: "Observatory", cost: 10, prerequisite: None, upgrade: Some(VoucherId::ObservatoryPlus) },
+    VoucherDef { id: VoucherId::Observatory, name: "Observatory", cost: 10, prerequisite: Some(VoucherId::Telescope), upgrade: None },
     // 33
-    VoucherDef { id: VoucherId::ObservatoryPlus, name: "Observatory Plus", cost: 10, prerequisite: Some(VoucherId::Observatory), upgrade: None },
+    VoucherDef { id: VoucherId::ObservatoryPlus, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創：保留位
     // 34
     VoucherDef { id: VoucherId::DirectorsCut, name: "Director's Cut", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Retcon) },
     // 35
@@ -216,11 +216,20 @@ impl VoucherId {
             VoucherId::Tarot_Merchant,
             VoucherId::Planet_Merchant,
             VoucherId::Magic_Trick,
-            VoucherId::Antimatter,
             VoucherId::Hieroglyph,
-            VoucherId::Observatory,
             VoucherId::DirectorsCut,
         ]
+    }
+
+    /// 遊戲的 32 張 Voucher（16 組基礎 / 升級）；Nadir、Blank Plus、Antimatter Plus、Observatory Plus 是自創的保留位
+    pub fn is_official(&self) -> bool {
+        !matches!(
+            self,
+            VoucherId::Nadir
+                | VoucherId::BlankPlus
+                | VoucherId::Antimatter_Plus
+                | VoucherId::ObservatoryPlus
+        )
     }
 
     /// 獲取此 Voucher 的前置需求（使用 VOUCHER_DEFS 表查詢）
@@ -296,7 +305,7 @@ impl VoucherId {
 
         // 檢查基礎 Voucher
         for &voucher in Self::base_vouchers() {
-            if !owned.contains(&voucher) {
+            if !owned.contains(&voucher) && voucher.is_official() {
                 available.push(voucher);
             }
         }
@@ -322,159 +331,101 @@ pub struct VoucherEffects {
     /// 已購買的 Voucher 列表
     pub owned: Vec<VoucherId>,
 
-    // ========== 累計效果 ==========
-    /// 額外 Joker 商店槽位
+    // ========== 遊戲的效果（apply_to_run） ==========
+    /// Overstock / Overstock Plus：商店卡片格 +1（觀測只有 2 格，見 AUDIT_FULL H）
     pub extra_shop_joker_slots: i32,
-    /// 商品折扣比例 (0.0 - 1.0)
-    pub discount_rate: f32,
-    /// 版本出現率倍數
-    pub edition_rate_mult: f32,
-    /// Reroll 費用減免
+    /// Clearance Sale 25%、Liquidation 50%（遊戲 discount_percent，直接設定）
+    pub discount_percent: i64,
+    /// Hone 2、Glow Up 4（遊戲 edition_rate，直接設定）
+    pub edition_rate: f64,
+    /// Reroll Surplus / Reroll Glut：每張 −$2
     pub reroll_discount: i64,
-    /// 額外消耗品槽位
+    /// Crystal Ball：消耗品格 +1
     pub extra_consumable_slots: i32,
-    /// 天體牌出現率倍數
-    pub planet_rate_mult: f32,
-    /// 每回合額外出牌數
+    /// Grabber / Nacho Tong：每回合出牌 +1
     pub extra_hands: i32,
-    /// 每回合額外棄牌數
+    /// Wasteful / Recyclomancy：每回合棄牌 +1
     pub extra_discards: i32,
-    /// 利息上限增加
+    /// Seed Money / Money Tree：利息上限（見 EnvState::calc_interest）
     pub interest_cap_bonus: i64,
-    /// Joker 售價加成
-    pub joker_sell_bonus: i64,
-    /// 抽塔羅牌額外數量
-    pub extra_tarot_draw: i32,
-    /// 額外商店卡槽
-    pub extra_shop_slots: i32,
-    /// 額外 Joker 槽位 (Blank/Antimatter)
+    /// Paint Brush / Palette：手牌上限 +1
+    pub hand_size_bonus: i32,
+    /// Antimatter：Joker 格 +1
     pub joker_slot_bonus: i32,
-    /// Ante 減免 (Hieroglyph/Petroglyph)
+    /// Hieroglyph / Petroglyph（舊行為，見 issue #9）
     pub ante_reduction: i32,
-    /// Observatory 計分牌 Planet 對應牌型 X Mult 倍數
-    pub observatory_x_mult: f32,
-    /// Boss Blind reroll 可用次數 (DirectorsCut: 1，Retcon: 無限)
+    /// Director's Cut / Retcon：重抽 Boss（引擎還沒有這個動作，見 AUDIT_FULL J）
     pub boss_rerolls_available: i32,
-    /// Boss Blind reroll 是否免費 (Retcon)
     pub free_boss_reroll: bool,
 }
 
 impl VoucherEffects {
     pub fn new() -> Self {
         Self {
-            owned: Vec::new(),
-            extra_shop_joker_slots: 0,
-            discount_rate: 0.0,
-            edition_rate_mult: 1.0,
-            reroll_discount: 0,
-            extra_consumable_slots: 0,
-            planet_rate_mult: 1.0,
-            extra_hands: 0,
-            extra_discards: 0,
-            interest_cap_bonus: 0,
-            joker_sell_bonus: 0,
-            extra_tarot_draw: 0,
-            extra_shop_slots: 0,
-            joker_slot_bonus: 0,
-            ante_reduction: 0,
-            observatory_x_mult: 1.0,
-            boss_rerolls_available: 0,
-            free_boss_reroll: false,
+            edition_rate: 1.0,
+            ..Default::default()
         }
     }
 
     /// 購買 Voucher
     pub fn buy(&mut self, voucher: VoucherId) -> bool {
-        // 檢查是否已擁有
-        if self.owned.contains(&voucher) {
+        if self.owned.contains(&voucher) || !voucher.is_official() {
             return false;
         }
-
-        // 檢查前置需求
         if let Some(prereq) = voucher.prerequisite() {
             if !self.owned.contains(&prereq) {
                 return false;
             }
         }
-
-        // 應用效果
         self.apply_effect(voucher);
         self.owned.push(voucher);
         true
     }
 
-    /// 應用 Voucher 效果
+    /// Voucher 效果（遊戲 Card:apply_to_run）
     fn apply_effect(&mut self, voucher: VoucherId) {
         match voucher {
-            VoucherId::Overstock => self.extra_shop_joker_slots += 1,
-            VoucherId::OverstockPlus => self.extra_shop_joker_slots += 1,
-            VoucherId::ClearanceSale => self.discount_rate += 0.25,
-            VoucherId::Liquidation => self.discount_rate += 0.25,
-            VoucherId::Hone => self.edition_rate_mult *= 2.0,
-            VoucherId::GlowUp => self.edition_rate_mult *= 2.0,
-            VoucherId::RerollSurplus => self.reroll_discount += 2,
-            VoucherId::RerollGlut => self.reroll_discount += 2,
+            VoucherId::Overstock | VoucherId::OverstockPlus => self.extra_shop_joker_slots += 1,
+            VoucherId::ClearanceSale => self.discount_percent = 25,
+            VoucherId::Liquidation => self.discount_percent = 50,
+            VoucherId::Hone => self.edition_rate = 2.0,
+            VoucherId::GlowUp => self.edition_rate = 4.0,
+            VoucherId::RerollSurplus | VoucherId::RerollGlut => self.reroll_discount += 2,
             VoucherId::CrystalBall => self.extra_consumable_slots += 1,
-            VoucherId::OmenGlobe => self.extra_consumable_slots += 1,
-            VoucherId::Telescope => self.planet_rate_mult *= 2.0,
-            VoucherId::Nadir => self.planet_rate_mult *= 2.0, // 簡化：提高出現率
-            VoucherId::Grabber => self.extra_hands += 1,
-            VoucherId::GrabberPlus => self.extra_hands += 1,
-            VoucherId::Wasteful => self.extra_discards += 1,
-            VoucherId::WastefulPlus => self.extra_discards += 1,
-            VoucherId::SeedMoney => self.interest_cap_bonus += 25,
-            VoucherId::MoneyTree => self.interest_cap_bonus += 25,
-            VoucherId::PaintBrush => self.joker_sell_bonus += 3,
-            VoucherId::Palette => self.joker_sell_bonus += 3,
-            VoucherId::Tarot_Merchant => self.extra_tarot_draw += 1,
-            VoucherId::Tarot_Tycoon => self.extra_tarot_draw += 1,
-            VoucherId::Magic_Trick => self.extra_shop_slots += 1,
-            VoucherId::Illusion => self.extra_shop_slots += 1,
-            VoucherId::Blank => self.joker_slot_bonus += 1,
-            VoucherId::BlankPlus => self.joker_slot_bonus += 1,
+            VoucherId::Grabber | VoucherId::GrabberPlus => self.extra_hands += 1,
+            VoucherId::Wasteful | VoucherId::WastefulPlus => self.extra_discards += 1,
+            VoucherId::SeedMoney | VoucherId::MoneyTree => self.interest_cap_bonus += 25,
+            VoucherId::PaintBrush | VoucherId::Palette => self.hand_size_bonus += 1,
             VoucherId::Antimatter => self.joker_slot_bonus += 1,
-            VoucherId::Antimatter_Plus => self.joker_slot_bonus += 1,
-            // Hieroglyph: -1 Ante, -1 hand per round
             VoucherId::Hieroglyph => {
                 self.ante_reduction += 1;
                 self.extra_hands -= 1;
             }
-            // Petroglyph: -1 Ante, -1 discard per round
             VoucherId::Petroglyph => {
                 self.ante_reduction += 1;
                 self.extra_discards -= 1;
             }
-            // Observatory: 計分牌 Planet 對應牌型時 X1.5 Mult
-            VoucherId::Observatory => {
-                self.observatory_x_mult = 1.5;
-            }
-            // ObservatoryPlus: 計分牌 Planet 對應牌型時 X2 Mult
-            VoucherId::ObservatoryPlus => {
-                self.observatory_x_mult = 2.0;
-            }
-            // DirectorsCut: 可以 reroll Boss Blind 一次 ($10)
-            VoucherId::DirectorsCut => {
-                self.boss_rerolls_available = 1;
-            }
-            // Retcon: 無限免費 Boss Blind reroll
-            VoucherId::Retcon => {
-                self.boss_rerolls_available = i32::MAX;
-                self.free_boss_reroll = true;
-            }
-            // 其他 Voucher 的效果較為複雜，暫時不實作
+            VoucherId::DirectorsCut => self.boss_rerolls_available = 1,
+            VoucherId::Retcon => self.boss_rerolls_available = i32::MAX,
+            // Blank：沒有效果；Omen Globe、Telescope（卡包）、Observatory（計分）、
+            // Tarot / Planet Merchant、Magic Trick（商店卡片）在用到的地方查 has()
             _ => {}
         }
     }
 
-    /// 計算折扣後價格
-    pub fn apply_discount(&self, base_price: i64) -> i64 {
-        let discounted = base_price as f32 * (1.0 - self.discount_rate);
-        discounted.ceil() as i64
+    /// 遊戲 set_cost 的價格：max(1, ⌊(基礎 + 額外 + 0.5) × (100 − 折扣%) / 100⌋)
+    pub fn price(&self, base: i64, extra: i64) -> i64 {
+        (((2 * (base + extra) + 1) * (100 - self.discount_percent)) / 200).max(1)
     }
 
-    /// 計算實際 reroll 費用
-    pub fn actual_reroll_cost(&self, base_cost: i64) -> i64 {
-        (base_cost - self.reroll_discount).max(0)
+    /// 舊介面：只有基礎價格
+    pub fn apply_discount(&self, base_price: i64) -> i64 {
+        self.price(base_price, 0)
+    }
+
+    /// Reroll 的基本費用（遊戲 round_resets.reroll_cost：$5，Reroll Surplus / Glut 各 −$2）
+    pub fn reroll_base(&self) -> i64 {
+        5 - self.reroll_discount
     }
 
     /// 檢查是否擁有某個 Voucher
@@ -503,7 +454,7 @@ mod tests {
     fn test_voucher_effects_new() {
         let effects = VoucherEffects::new();
         assert_eq!(effects.extra_hands, 0);
-        assert_eq!(effects.discount_rate, 0.0);
+        assert_eq!(effects.discount_percent, 0);
         assert!(effects.owned.is_empty());
     }
 
@@ -532,11 +483,13 @@ mod tests {
     #[test]
     fn test_discount_calculation() {
         let mut effects = VoucherEffects::new();
+        // 遊戲 set_cost：⌊(價格 + 0.5) × (100 − 折扣%) / 100⌋，最少 $1
         effects.buy(VoucherId::ClearanceSale);
-        assert_eq!(effects.apply_discount(100), 75);
-
+        assert_eq!(effects.apply_discount(10), 7);
+        assert_eq!(effects.apply_discount(1), 1);
         effects.buy(VoucherId::Liquidation);
-        assert_eq!(effects.apply_discount(100), 50);
+        assert_eq!(effects.apply_discount(10), 5);
+        assert_eq!(effects.price(6, 3), 4);
     }
 
     #[test]
