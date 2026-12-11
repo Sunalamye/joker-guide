@@ -218,7 +218,7 @@ pub fn execute_step_logic(
         result.done = true;
     }
 
-    result.score_delta = state.score - score_before;
+    result.score_delta = (state.score - score_before) as i64;
     result.money_delta = state.money - money_before;
 
     result
@@ -291,7 +291,7 @@ fn execute_select_blind_logic(state: &mut EnvState) {
 
     state.plays_left = plays;
     state.discards_left = discards;
-    state.score = 0;
+    state.score = 0.0;
     state.played_hand_types.clear();
     state.first_hand_type = None;
     state.discards_used_this_blind = 0;
@@ -521,7 +521,7 @@ fn execute_blind_stage_logic(
                 if out.joker_x > 1.0 {
                     result.joker_xmult_contrib = (out.joker_x.ln() / 4f64.ln()).min(1.0) as f32;
                 }
-                state.score = state.score.saturating_add(if out.score >= i64::MAX as f64 { i64::MAX } else { out.score as i64 });
+                state.score += out.score;
                 state.hands_played_this_blind += 1;
                 // 打出的牌：被摧毀的消失，其餘進棄牌堆
                 for (k, mut c) in cards_after.into_iter().enumerate() {
@@ -543,7 +543,7 @@ fn execute_blind_stage_logic(
                     state.reward = state.calc_reward();
                     state.stage = Stage::PostBlind;
                 } else if state.plays_left == 0 {
-                    if state.score * 4 >= required {
+                    if state.score * 4.0 >= required {
                         if let Some(bones_idx) = state
                             .jokers
                             .iter()
@@ -748,7 +748,13 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
         TarotId::TheWorld => state.change_card_suits(&selected_indices[..selected_indices.len().min(3)], 0),
         TarotId::TheHangedMan => {
             let to_destroy: Vec<usize> = selected_indices.iter().take(2).copied().collect();
+            // 遊戲：Glass Joker 在「用了 The Hanged Man」時，每張被毀的 Glass +0.75
+            let glass = to_destroy
+                .iter()
+                .filter(|&&i| state.hand.get(i).map(|c| c.enhancement == Enhancement::Glass).unwrap_or(false))
+                .count();
             state.destroy_cards_from_hand(&to_destroy);
+            super::joker_events::consumable_used(state, consumable, glass);
             state.selected_mask = 0;
         }
         TarotId::Death => {
@@ -1214,7 +1220,7 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
         state.tags.push(Tag::new(TagId::DoubleTag));
     }
 
-    if had_ability && sold_joker.id == JokerId::InvisibleJoker && sold_joker.counter >= 2 {
+    if had_ability && sold_joker.id == JokerId::InvisibleJoker && sold_joker.ab.n >= 2 {
         // 遊戲：從持有的 Joker 中隨機複製一張（含被 debuff 的）
         let owned: Vec<usize> =
             state.jokers.iter().enumerate().filter(|(_, j)| j.enabled).map(|(i, _)| i).collect();
@@ -1225,7 +1231,7 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
                 copied.is_negative = false;
             }
             if copied.id == JokerId::InvisibleJoker {
-                copied.counter = 0;
+                copied.ab.n = 0;
             }
             state.add_joker(copied);
         }
@@ -1380,12 +1386,8 @@ fn execute_shop_logic(
                     result.action_cost = cost;
                     state.money -= cost;
 
-                    if state.has_joker(JokerId::Hallucination) && state.rng.gen_range(0..2) == 0 {
-                        let tarot_id = TarotId::from_index(state.rng.gen_range(0..22));
-                        if let Some(tarot) = tarot_id {
-                            state.consumables.add(Consumable::Tarot(tarot));
-                        }
-                    }
+                    // 開包：Hallucination（1/2 機率 Tarot，可被 Blueprint 複製）
+                    super::joker_events::booster_opened(state);
 
                     let full_pack_type = pack.pack_type.to_pack_type();
                     let owned: Vec<JokerId> = state.jokers.iter().map(|j| j.id).collect();

@@ -51,7 +51,7 @@ impl JokerRules {
                 JokerId::Splash => rules.splash = true,
                 JokerId::Pareidolia => rules.pareidolia = true,
                 JokerId::Smeared => rules.smeared = true,
-                JokerId::OopsAll6s => rules.oops_all_6s = true,
+                // （Oops! All 6s 在遊戲裡是把機率加倍，不影響牌型；舊版的「6 當 Wild」是自創的）
                 _ => {}
             }
         }
@@ -111,7 +111,8 @@ impl CardFeat {
         if !card.counts_for_hand() {
             return Self::INACTIVE;
         }
-        let wild = card.enhancement == Enhancement::Wild || (rules.oops_all_6s && card.rank == 6);
+        // 遊戲：被 debuff 的 Wild 在同花判定時不算萬用
+        let wild = card.enhancement == Enhancement::Wild && !card.debuffed;
         let suit = if rules.smeared {
             match card.suit {
                 1 | 2 => 1,
@@ -163,7 +164,8 @@ fn classify_feats(feats: &[CardFeat], rules: &JokerRules) -> HandId {
         return HandId::FlushHouse;
     }
     if is_flush && is_straight {
-        return if rank_mask & ROYAL_MASK == ROYAL_MASK { HandId::RoyalFlush } else { HandId::StraightFlush };
+        // Royal Flush 在遊戲裡只是 Straight Flush 的顯示名稱
+        return HandId::StraightFlush;
     }
     if c1 == 4 {
         return HandId::FourKind;
@@ -185,132 +187,44 @@ fn classify_feats(feats: &[CardFeat], rules: &JokerRules) -> HandId {
     }
 }
 
-/// 順子判定（13-bit rank 遮罩，bit 0 = A … bit 12 = K），與 check_straight_with_rules 完全等價
+/// 順子判定（13-bit rank 遮罩，bit 0 = A … bit 12 = K），照遊戲的 get_straight 寫：
+/// 從 A(低) 走到 A(高)，連續出現的點數累計長度；Shortcut 可以跳過一個空的點數（不能接在 A(高) 之後）
 pub fn straight_from_mask(m: u16, rules: &JokerRules) -> bool {
-    let k = rules.min_cards_for_straight_flush() as u32;
-    let ace = m & 1 != 0;
-    if rules.shortcut {
-        let w = k + 1; // 窗口 = k 張 + 1 個空洞
-        let win = (1u16 << w) - 1;
-        for start in 0..=(13 - w) {
-            if (m & (win << start)).count_ones() >= k {
-                return true;
-            }
+    let need = rules.min_cards_for_straight_flush() as u32;
+    let has = |j: u32| -> bool {
+        // j = 1..=14：1 與 14 都是 A（bit 0），其餘是 bit j-1
+        if j == 1 || j == 14 {
+            m & 1 != 0
+        } else {
+            m & (1 << (j - 1)) != 0
         }
-        if ace {
-            let low = ((1u16 << (w - 1)) - 1) << 1; // index 1 ..= w-1
-            if (m & low).count_ones() + 1 >= k {
-                return true;
-            }
-            let high = (win << (13 - w)) & !1u16; // index 13-w ..= 12（排除 A）
-            if (m & high).count_ones() + 1 >= k {
-                return true;
-            }
+    };
+    let mut len = 0;
+    let mut skipped = false;
+    for j in 1..=14u32 {
+        if has(j) {
+            len += 1;
+            skipped = false;
+        } else if rules.shortcut && !skipped && j != 14 {
+            skipped = true;
+        } else {
+            len = 0;
+            skipped = false;
         }
-        false
-    } else {
-        let mut run = m;
-        for j in 1..k {
-            run &= m >> j;
-        }
-        if run != 0 {
+        if len >= need {
             return true;
         }
-        ace && ((m & 0b1_1110).count_ones() + 1 >= k || (m & (0b1111 << 9)).count_ones() + 1 >= k)
     }
+    false
 }
 
 /// 參考實作（修正牌型後的直譯版本），僅供性質測試對拍
 #[cfg(test)]
 pub fn reference_classify(hand: &[Card], rules: &JokerRules) -> HandId {
-    if hand.is_empty() {
-        return HandId::HighCard;
-    }
-
-    // 過濾 Stone 牌（不參與牌型判定）。面朝下只是看不到，照常參與
-    let scoring_cards: Vec<&Card> = hand
-        .iter()
-        .take(MAX_SELECTED)
-        .filter(|c| c.counts_for_hand())
-        .collect();
-
-    if scoring_cards.is_empty() {
-        return HandId::HighCard;
-    }
-
-    let mut rank_counts = [0u8; 13];
-    let mut suit_counts = [0u8; 4];
-    let mut wild_count = 0u8;
-
-    for card in &scoring_cards {
-        rank_counts[(card.rank - 1) as usize] += 1;
-
-        // OopsAll6s: 所有 6 算作每種花色（如同 Wild）
-        let is_wild_6 = rules.oops_all_6s && card.rank == 6;
-
-        if card.enhancement == Enhancement::Wild || is_wild_6 {
-            wild_count += 1;
-        } else if rules.smeared {
-            // Smeared (#129): 紅黑花色合併
-            // Hearts (2) + Diamonds (1) = 紅色花色 -> 使用 1
-            // Spades (0) + Clubs (3) = 黑色花色 -> 使用 0
-            let effective_suit = match card.suit {
-                1 | 2 => 1, // 紅色
-                0 | 3 => 0, // 黑色
-                _ => card.suit,
-            };
-            suit_counts[effective_suit as usize] += 1;
-        } else {
-            suit_counts[card.suit as usize] += 1;
-        }
-    }
-
-    // Wild 牌可以加入任何花色來湊同花
-    let max_suit_count = *suit_counts.iter().max().unwrap_or(&0);
-    let effective_suit_count = max_suit_count + wild_count;
-
-    let min_for_flush = rules.min_cards_for_straight_flush() as u8;
-    let is_flush = effective_suit_count >= min_for_flush;
-    let is_straight = check_straight_with_rules(&rank_counts, rules);
-
-    let mut count_values: Vec<u8> = rank_counts
-        .iter()
-        .cloned()
-        .filter(|&count| count > 0)
-        .collect();
-    count_values.sort_unstable_by(|a, b| b.cmp(a));
-
-    if count_values.first().copied().unwrap_or(0) >= 5 {
-        return if is_flush { HandId::FlushFive } else { HandId::FiveKind };
-    }
-    if count_values.first() == Some(&3) && count_values.get(1) == Some(&2) && is_flush {
-        return HandId::FlushHouse;
-    }
-    let id = if is_flush && is_straight {
-        if is_royal(&rank_counts) {
-            HandId::RoyalFlush
-        } else {
-            HandId::StraightFlush
-        }
-    } else if count_values.first() == Some(&4) {
-        HandId::FourKind
-    } else if count_values.first() == Some(&3) && count_values.get(1) == Some(&2) {
-        HandId::FullHouse
-    } else if is_flush {
-        HandId::Flush
-    } else if is_straight {
-        HandId::Straight
-    } else if count_values.first() == Some(&3) {
-        HandId::ThreeKind
-    } else if count_values.first() == Some(&2) && count_values.get(1) == Some(&2) {
-        HandId::TwoPair
-    } else if count_values.first() == Some(&2) {
-        HandId::Pair
-    } else {
-        HandId::HighCard
-    };
-
-    id
+    // 參考實作：照遊戲寫的 poker::evaluate（Royal Flush 不是獨立牌型）
+    let pr = super::poker::PokerRules { four_fingers: rules.four_fingers, shortcut: rules.shortcut, smeared: rules.smeared };
+    let n = hand.len().min(MAX_SELECTED);
+    super::poker::evaluate(&hand[..n], &pr).hand
 }
 
 /// 檢查是否為順子
@@ -561,7 +475,8 @@ mod tests {
     fn test_royal_flush() {
         let cards = make_cards(&[(10, 3), (11, 3), (12, 3), (13, 3), (1, 3)]);
         let score = score_hand(&cards);
-        assert_eq!(score.id, HandId::RoyalFlush);
+        // 遊戲：Royal Flush 只是 Straight Flush 的顯示名稱
+        assert_eq!(score.id, HandId::StraightFlush);
         assert_eq!(score.base_chips, 100);
         assert_eq!(score.base_mult, 8);
     }
@@ -707,13 +622,13 @@ mod tests {
 
     #[test]
     fn test_shortcut_with_two_gaps_fails() {
-        // 有兩個間隔：2-3-5-7-8（跳過 4 和 6）- 應該失敗
+        // 遊戲：Shortcut 允許多個「單一」空格（不能連續兩個），2-3-5-7-8 是順子
         let cards = make_cards(&[(2, 0), (3, 1), (5, 2), (7, 3), (8, 0)]);
 
         let mut rules = JokerRules::new();
         rules.shortcut = true;
         let score = score_hand_with_rules(&cards, &rules);
-        assert_eq!(score.id, HandId::HighCard); // 兩個間隔不是順子
+        assert_eq!(score.id, HandId::Straight);
     }
 
     #[test]
@@ -1074,14 +989,6 @@ mod classify_props {
             prop_assert_eq!(classify_hand(&hand, &r), reference_classify(&hand, &r));
         }
 
-        /// 位元順子判定與原本的陣列版本等價（所有 13-bit 遮罩都會被抽到）
-        #[test]
-        fn straight_mask_matches_array(m in 0u16..(1 << 13), r in rules()) {
-            let mut rc = [0u8; 13];
-            for i in 0..13 { if m >> i & 1 == 1 { rc[i] = 1; } }
-            prop_assert_eq!(straight_from_mask(m, &r), check_straight_with_rules(&rc, &r));
-        }
-
         /// 單調性 ⇒ 只列舉 min(n,5) 張子集即可：與暴力列舉所有 ≤5 張子集結果相同
         #[test]
         fn best_hand_equals_brute_force(hand in prop::collection::vec(card(), 1..=8), r in rules()) {
@@ -1103,6 +1010,6 @@ mod classify_props {
         assert_eq!(classify_hand(&[c(13, 2); 5], &r), HandId::FlushFive);
         assert_eq!(classify_hand(&[c(13, 2), c(13, 2), c(13, 2), c(4, 2), c(4, 2)], &r), HandId::FlushHouse);
         assert_eq!(classify_hand(&[c(13, 2), c(13, 0), c(13, 2), c(4, 2), c(4, 2)], &r), HandId::FullHouse);
-        assert_eq!(classify_hand(&[c(1, 2), c(10, 2), c(11, 2), c(12, 2), c(13, 2)], &r), HandId::RoyalFlush);
+        assert_eq!(classify_hand(&[c(1, 2), c(10, 2), c(11, 2), c(12, 2), c(13, 2)], &r), HandId::StraightFlush);
     }
 }

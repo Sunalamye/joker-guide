@@ -105,7 +105,7 @@ fn l_debuffed_cards_still_form_the_hand_but_do_not_score() {
     h.extend(cards(&[(2, 2), (3, 3), (4, 0), (6, 1)]));
     set_hand(&mut s, h);
     play(&mut s, 0b11);
-    assert_eq!(s.score, 20);
+    assert_eq!(s.score, 20.0);
     assert_eq!(s.hand_type_counts[HandId::Pair.to_index()], 1);
 }
 
@@ -203,7 +203,7 @@ fn l_arm_lowers_the_hand_before_scoring_only_above_level_1() {
     play(&mut s, 1 << idx);
     assert_eq!(s.hand_levels.get(HandId::HighCard.to_index()), 1);
     // 用降過的等級（Level 1：5 Chips × 1 Mult）計分
-    assert_eq!(s.score - before, 5 + rank_chips);
+    assert_eq!(s.score - before, (5 + rank_chips) as f64);
 }
 
 #[test]
@@ -212,14 +212,14 @@ fn l_psychic_eye_mouth_block_hands_and_pay_matador() {
     set_hand(&mut s, eight_low());
     s.money = 0;
     play(&mut s, 0b11);
-    assert_eq!(s.score, 0);
+    assert_eq!(s.score, 0.0);
     assert_eq!(s.money, 8);
 
     let mut s = boss_state(13, BossBlind::TheEye, &[]);
     set_hand(&mut s, eight_low());
     play(&mut s, 0b1);
     let after_first = s.score;
-    assert!(after_first > 0);
+    assert!(after_first > 0.0);
     play(&mut s, 0b1); // 又是 High Card
     assert_eq!(s.score, after_first);
 
@@ -289,7 +289,7 @@ fn l_face_down_cards_score_normally_but_are_hidden_in_the_observation() {
         assert_eq!(f[20], 1.0);
     }
     play(&mut s, 0b11);
-    assert_eq!(s.score, (10 + 10 + 10) * 2); // 照常是一對 K
+    assert_eq!(s.score, ((10 + 10 + 10) * 2) as f64); // 照常是一對 K
 }
 
 #[test]
@@ -393,7 +393,7 @@ fn l_water_needle_wall_violet_and_disabling() {
         let mut s = boss_state(29, boss, &[]);
         let full = s.required_score();
         s.disable_boss();
-        assert_eq!(s.required_score() * boss.score_multiplier() as i64 / 2, full);
+        assert_eq!(s.required_score() * boss.score_multiplier() as f64 / 2.0, full);
     }
 }
 
@@ -401,7 +401,7 @@ fn l_water_needle_wall_violet_and_disabling() {
 fn l_disabling_a_boss_clears_the_blind_when_the_score_is_already_met() {
     let mut s = boss_state(30, BossBlind::TheWall, &[JokerId::Luchador]);
     let full = s.required_score();
-    s.score = full * 3 / 4; // 達到 2× 但沒到 4×
+    s.score = full * 3.0 / 4.0; // 達到 2× 但沒到 4×
     execute_step_logic(&mut s, ACTION_TYPE_SELL_JOKER, 0, &[]);
     assert_eq!(s.stage, Stage::PostBlind);
 }
@@ -473,10 +473,10 @@ fn l_review_followups() {
     // 停用的 The Wall 過關後，目標分數維持 ×2
     let mut s = boss_state(41, BossBlind::TheWall, &[JokerId::Luchador]);
     let full = s.required_score();
-    s.score = full * 3 / 4;
+    s.score = full * 3.0 / 4.0;
     execute_step_logic(&mut s, ACTION_TYPE_SELL_JOKER, 0, &[]);
     assert_eq!(s.stage, Stage::PostBlind);
-    assert_eq!(s.required_score(), full / 2);
+    assert_eq!(s.required_score(), full / 2.0);
     assert!(s.score >= s.required_score());
 
     // Death 不會搬動 Cerulean Bell 的強制選取

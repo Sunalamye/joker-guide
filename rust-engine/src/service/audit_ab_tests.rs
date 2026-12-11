@@ -80,11 +80,11 @@ fn b_required_score_uses_stake_table_and_plasma() {
     let mut s = EnvState::new_with_config(1, DeckType::Red, Stake::Purple);
     s.ante = Ante::Four;
     s.blind_type = Some(BlindType::Big);
-    assert_eq!(s.required_score(), 13_500); // 9,000 × 1.5
+    assert_eq!(s.required_score(), 13_500.0); // 9,000 × 1.5
     let mut p = EnvState::new_with_config(1, DeckType::Plasma, Stake::White);
     p.ante = Ante::One;
     p.blind_type = Some(BlindType::Small);
-    assert_eq!(p.required_score(), 600); // Plasma Deck: X2 base blind size
+    assert_eq!(p.required_score(), 600.0); // Plasma Deck: X2 base blind size
 }
 
 #[test]

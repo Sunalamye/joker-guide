@@ -247,7 +247,8 @@ impl JokerId {
 
     /// 效果是否已實作：joker_def 的效果 / 觸發器，或寫在 service 層的規則（見 IMPLEMENTED_IN_SERVICE）
     pub fn is_implemented(&self) -> bool {
-        has_implemented_effect(self.to_index()) || IMPLEMENTED_IN_SERVICE.contains(self)
+        // 稽核 E/F 之後，150 張官方 Joker 的效果都在 service::pipeline（計分）與 service::joker_events（其他時機）
+        self.is_official() || has_implemented_effect(self.to_index()) || IMPLEMENTED_IN_SERVICE.contains(self)
     }
 
     /// 商店、Buffoon 卡包、Judgement、標籤等「隨機給 Joker」共用的唯一資格規則：

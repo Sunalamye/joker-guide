@@ -93,7 +93,8 @@ pub struct EnvState {
     // 當前 Blind 狀態
     pub plays_left: i32,
     pub discards_left: i32,
-    pub score: i64,
+    /// 本 Blind 的分數（遊戲是 double，引擎也用 f64；回報給 Python 時才轉成整數）
+    pub score: f64,
 
     // Boss Blind 追蹤
     pub played_hand_types: Vec<usize>,
@@ -285,7 +286,7 @@ impl EnvState {
             round: 1,
             plays_left: PLAYS_PER_BLIND,
             discards_left: DISCARDS_PER_BLIND,
-            score: 0,
+            score: 0.0,
             played_hand_types: Vec::new(),
             first_hand_type: None,
             money: STARTING_MONEY,
@@ -358,7 +359,7 @@ impl EnvState {
             round: 1,
             plays_left: deck_config.plays_per_blind + stake_config.hand_modifier,
             discards_left: deck_config.discards_per_blind + stake_config.discard_modifier,
-            score: 0,
+            score: 0.0,
             played_hand_types: Vec::new(),
             first_hand_type: None,
             money: deck_config.starting_money,
@@ -598,7 +599,7 @@ impl EnvState {
         Some(tag)
     }
 
-    pub fn required_score(&self) -> i64 {
+    pub fn required_score(&self) -> f64 {
         // 遊戲：Ante 基礎 chips（依 Stake 選表；Ante 9 起無盡公式）× Blind 倍數 × Plasma Deck 的 X2
         let ante = self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 };
         let base = crate::game::blinds::ante_base_chips(ante, self.stake.ante_scaling());
@@ -610,8 +611,8 @@ impl EnvState {
             self.blind_type.map(|b| b.score_multiplier()).unwrap_or(1.0)
         } as f64;
         let deck_mult = if self.deck_type.uses_plasma_scoring() { 2.0 } else { 1.0 };
-        // 分數目前仍是 i64：超過 i64 上限（無盡 Ante ~20 起）時飽和；改成 f64 是計分管線稽核的一部分
-        (base * blind_mult * deck_mult).floor() as i64
+        // 遊戲是 double：無盡模式 Ante 39 起變成無限大（naneinf）
+        (base * blind_mult * deck_mult).floor()
     }
 
     /// 進入下一個 Ante（支援無盡模式和 Voucher ante 減免）
@@ -1306,9 +1307,8 @@ impl EnvState {
             }
         }
 
-        // Canio / Glass Joker 對被摧毀的牌反應
-        let shattered = removed.iter().filter(|c| c.enhancement == Enhancement::Glass).count();
-        super::joker_events::cards_removed(self, &removed, shattered);
+        // Canio 對被摧毀的人頭牌反應（遊戲：消耗品毀牌時 Glass 還沒碎，Glass Joker 不在這裡算）
+        super::joker_events::cards_removed(self, &removed, 0);
 
         face_cards_destroyed
     }

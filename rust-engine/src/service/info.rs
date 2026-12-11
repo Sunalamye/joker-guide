@@ -7,7 +7,8 @@ use crate::service::{calculate_hand_potential, EnvState, StepResult};
 /// 單步結果 → EnvInfo
 pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) -> EnvInfo {
     let (flush_pot, straight_pot, pairs_pot) = calculate_hand_potential(&state.hand);
-    let blind_target = state.required_score();
+    // proto 是 int64：f64 轉整數時飽和（無限大 → i64::MAX）
+    let blind_target = state.required_score() as i64;
     let expected_per_play = blind_target as f32 / 4.0;
     let score_efficiency = if expected_per_play > 0.0 && result.score_delta > 0 {
         result.score_delta as f32 / expected_per_play
@@ -23,7 +24,7 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
 
     EnvInfo {
         episode_step: state.episode_step,
-        chips: state.score,
+        chips: state.score as i64,
         mult: 1,
         blind_target,
         ante: state.ante.to_int(),
@@ -77,9 +78,9 @@ pub fn reset_env_info(state: &EnvState) -> EnvInfo {
     let (flush_pot, straight_pot, pairs_pot) = calculate_hand_potential(&state.hand);
     EnvInfo {
         episode_step: state.episode_step,
-        chips: state.score,
+        chips: state.score as i64,
         mult: 1,
-        blind_target: state.required_score(),
+        blind_target: state.required_score() as i64,
         ante: state.ante.to_int(),
         stage: 0,
         blind_type: -1,

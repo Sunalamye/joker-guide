@@ -161,7 +161,7 @@ fn best_scoring_mask(s: &EnvState) -> (u32, i64) {
         c.selected_mask = mask;
         let before = c.score;
         execute_step_logic(&mut c, ACTION_TYPE_PLAY, 0, &[]);
-        let gain = c.score - before;
+        let gain = (c.score - before) as i64;
         if gain > best.1 {
             best = (mask, gain);
         }
@@ -491,7 +491,7 @@ mod tests {
                     if s.selected_mask == 0 {
                         if score_mode {
                             let (mask, gain) = best_scoring_mask(&s);
-                            let need = (s.required_score() - s.score).max(0);
+                            let need = (s.required_score() - s.score).max(0.0).min(i64::MAX as f64) as i64;
                             // 期望不夠過關且還有棄牌：保留最佳組合，棄掉其餘最多 5 張
                             if gain * (s.plays_left as i64) < need && s.discards_left > 0 && has(ACTION_TYPE_DISCARD).is_some() {
                                 let n = s.hand.len().min(HAND_SIZE);

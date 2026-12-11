@@ -57,7 +57,7 @@ mod tests {
             &mut rng,
         );
 
-        state.score += score_result.score;
+        state.score += score_result.score as f64;
         state.plays_left -= 1;
         assert!(state.score >= state.required_score());
 
@@ -553,7 +553,7 @@ mod play_context_tests {
         let (score, money) = (s.score, s.money);
         execute_step_logic(&mut s, ACTION_TYPE_SELECT, (1u32 << n) - 1, &[]);
         execute_step_logic(&mut s, ACTION_TYPE_PLAY, 0, &[]);
-        (s.score - score, s.money - money, s)
+        ((s.score - score) as i64, s.money - money, s)
     }
 
     #[test]

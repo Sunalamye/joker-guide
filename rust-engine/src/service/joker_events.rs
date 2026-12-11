@@ -391,7 +391,8 @@ pub fn dollar_bonus(st: &EnvState) -> i64 {
             JokerId::GoldenJoker => 4,
             JokerId::CloudNine => nines,
             JokerId::Rocket => j.ab.n,
-            JokerId::Satellite => st.planets_used_this_run as i64,
+            // 用過的「不同」星球牌數（每種星球對應一種牌型）
+            JokerId::Satellite => st.planet_used_hand_types.count_ones() as i64,
             JokerId::Delayed if st.discards_used_this_blind == 0 && st.discards_left > 0 => 2 * st.discards_left as i64,
             _ => 0,
         };

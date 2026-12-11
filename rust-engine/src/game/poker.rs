@@ -380,3 +380,37 @@ pub(crate) mod golden {
         assert!(bad.is_empty(), "{} mismatches, first:\n{}", bad.len(), bad.iter().take(5).cloned().collect::<Vec<_>>().join("\n"));
     }
 }
+
+#[cfg(test)]
+mod agree_with_fast_classifier {
+    use super::*;
+    use crate::game::scoring::{classify_hand, JokerRules};
+    use proptest::prelude::*;
+
+    fn card() -> impl Strategy<Value = Card> {
+        (1u8..=13, 0u8..4, 0u8..12, any::<bool>()).prop_map(|(r, s, e, d)| {
+            let mut c = Card::new(r, s);
+            c.enhancement = match e {
+                0 => Enhancement::Wild,
+                1 => Enhancement::Stone,
+                _ => Enhancement::None,
+            };
+            c.debuffed = d && e < 3;
+            c
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 20000, .. ProptestConfig::default() })]
+        /// 觀測與獎勵用的快速牌型判定（scoring::classify_hand）必須與照遊戲寫的 poker::evaluate 相同
+        #[test]
+        fn fast_classifier_matches_game_rules(hand in prop::collection::vec(card(), 1..=5), ff: bool, sc: bool, sm: bool) {
+            let rules = JokerRules { four_fingers: ff, shortcut: sc, smeared: sm, ..Default::default() };
+            let pr = PokerRules { four_fingers: ff, shortcut: sc, smeared: sm };
+            let fast = classify_hand(&hand, &rules);
+            let game = evaluate(&hand, &pr).hand;
+            let fast = if fast == HandId::RoyalFlush { HandId::StraightFlush } else { fast };
+            prop_assert_eq!(fast, game, "{:?}", hand);
+        }
+    }
+}
