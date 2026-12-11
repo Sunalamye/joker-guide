@@ -44,7 +44,7 @@ All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh)
 | + compact obs + zero-copy (2048 envs × 128 steps) | 128,356 | 73.1× |
 | **Learning-preserving config** (1024 envs × 16 steps = 16k samples/iteration, like SB3) + Inductor-fused update | **148,532** | **84.6×** |
 
-Learning-efficiency parity (same code, same steps, same evaluator & seeds, 1,000 games): at 1M steps SB3 scores mean return −0.637 / mean ante 1.125, fast_ppo with SB3's geometry −0.674 and −0.504 / 1.115 and 1.140 (two seeds). Large rollouts (131k samples/iteration) learn noticeably slower per step, so the recommended fast configuration keeps 16k samples per iteration.
+Learning-efficiency parity (same code, same steps, same evaluator & seeds, 1,000 games): at 1M steps SB3 scores mean return −0.637 / mean ante 1.125, fast_ppo with SB3's geometry −0.674 and −0.504 / 1.115 and 1.140 (two seeds). At 3M steps (fast_ppo only): SB3 geometry −0.300 / −0.013 (ante 1.171 / 1.215), **recommended 1024×16: −0.146 / −0.213 (ante 1.211 / 1.199)**, large-rollout 1024×128 (131k samples/iteration): −0.480 / −0.537 (ante 1.147 / 1.144). Large rollouts learn noticeably slower per step, so the recommended fast configuration keeps 16k samples per iteration.
 
 ```bash
 # build the in-process engine

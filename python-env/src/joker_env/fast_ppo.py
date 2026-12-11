@@ -1118,8 +1118,8 @@ def train(a: argparse.Namespace) -> None:
         win = np.mean([e["win"] for e in recent]) if recent else 0.0
         epret = np.mean([e["ret"] for e in recent]) if recent else 0.0
         print(
-            f"it {it} | {num_steps:,} steps | FPS {fps:,} | rollout {t1 - t0:.1f}s (env {env_time:.1f}s) "
-            f"update {t2 - t1:.1f}s | ante {ante:.2f} win {win:.3f} ret {epret:.2f} | "
+            f"it {it} | {num_steps:,} steps | FPS {fps:,} | rollout {1e3 * (t1 - t0):.1f}ms (env {1e3 * env_time:.1f}ms) "
+            f"update {1e3 * (t2 - t1):.1f}ms | ante {ante:.2f} win {win:.3f} ret {epret:.2f} | "
             f"ent {stats['ent'] / n:.2f} kl {stats['kl'] / n:.4f}{' (early stop)' if early else ''}",
             flush=True,
         )
