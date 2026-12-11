@@ -160,6 +160,8 @@ pub struct EnvState {
     pub starting_deck_size: i32,
     /// 測試用：固定所有機率擲骰的值（golden test 對齊遊戲時用）
     pub fixed_roll: Option<f64>,
+    /// Gros Michel 已經滅絕（之後商店才會出現 Cavendish）
+    pub gros_michel_extinct: bool,
 
     // Spectral 永久效果
     pub hand_size_modifier: i32, // Ouija/Ectoplasm: 永久手牌大小修改
@@ -315,6 +317,7 @@ impl EnvState {
             targets: RoundTargets::default(),
             starting_deck_size: 52,
             fixed_roll: None,
+            gros_michel_extinct: false,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -387,6 +390,7 @@ impl EnvState {
             targets: RoundTargets::default(),
             starting_deck_size: deck_len,
             fixed_roll: None,
+            gros_michel_extinct: false,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -662,14 +666,24 @@ impl EnvState {
             blind.reward_for(self.boss_blind)
         };
 
-        // 利息（10%，最高 $5）
-        // Green Deck: 無利息
-        let interest = if self.deck_type.disables_interest() {
+        // 利息（遊戲）：持有 $5 以上時，每 $5 給 $1（To the Moon 每張再 +$1），最多算到 $25
+        //（Seed Money $50、Money Tree $100）。Green Deck 沒有利息；負債時沒有利息
+        let interest = if self.deck_type.disables_interest() || self.money < 5 {
             0
         } else {
-            let base_cap = MAX_INTEREST + self.voucher_effects.interest_cap_bonus;
-            // 負債（Credit Card）時沒有利息，不會是負的
-            ((self.money.max(0) as f32 * INTEREST_RATE).floor() as i64).min(base_cap)
+            let cap = if self.voucher_effects.has(VoucherId::MoneyTree) {
+                100
+            } else if self.voucher_effects.has(VoucherId::SeedMoney) {
+                50
+            } else {
+                25
+            };
+            let per = 1 + self
+                .jokers
+                .iter()
+                .filter(|j| j.is_active() && j.id == crate::game::JokerId::ToTheMoon)
+                .count() as i64;
+            per * (self.money / 5).min(cap / 5)
         };
 
         // 剩餘出牌獎勵
@@ -700,67 +714,7 @@ impl EnvState {
     /// - Delayed: 此 Blind 沒有棄牌時 +$2
     /// - Golden_Ticket: 手牌中每張 Gold 卡 +$3（已在 gold_card_money 中）
     fn calc_joker_money_bonus(&self) -> i64 {
-        use crate::game::JokerId;
-        let mut bonus = 0i64;
-
-        for joker in &self.jokers {
-            if !joker.is_active() {
-                continue;
-            }
-            match joker.id {
-                // （Banner 的遊戲效果是計分時每剩餘棄牌 +30 Chips；舊版另給的「每剩餘棄牌 +$2」是自創的，已移除）
-                JokerId::GoldenJoker => {
-                    // GoldenJoker: 回合結束 +$4
-                    bonus += 4;
-                }
-                JokerId::ToTheMoon => {
-                    // ToTheMoon: 回合結束持有 $5+ 時 +$1
-                    if self.money >= 5 {
-                        bonus += 1;
-                    }
-                }
-                JokerId::CloudNine | JokerId::Cloud9 => {
-                    // CloudNine: 完整牌組中每張 9 +$1
-                    let nine_count = self
-                        .deck
-                        .iter()
-                        .chain(self.hand.iter())
-                        .chain(self.discarded.iter())
-                        .filter(|c| c.rank == 9)
-                        .count() as i64;
-                    bonus += nine_count;
-                }
-                JokerId::Rocket => {
-                    // Rocket: 回合結束 +rocket_money 金幣
-                    // 優先使用新的統一狀態系統
-                    bonus += joker.get_rocket_money() as i64;
-                }
-                JokerId::Satellite => {
-                    // Satellite: 每使用過的 Planet +$1
-                    bonus += self.planets_used_this_run as i64;
-                }
-                JokerId::Delayed => {
-                    // Delayed Gratification: 本回合沒有棄牌時，每剩餘一次棄牌 +$2（舊版固定 +$2）
-                    if self.discards_used_this_blind == 0 {
-                        bonus += 2 * self.discards_left.max(0) as i64;
-                    }
-                }
-                JokerId::Golden_Ticket => {
-                    // Golden_Ticket: 完整牌組中每張 Gold 卡回合結束 +$3（手牌 Gold 本身另有 gold_card_money）
-                    let gold_total = self
-                        .deck
-                        .iter()
-                        .chain(self.hand.iter())
-                        .chain(self.discarded.iter())
-                        .filter(|c| c.enhancement == Enhancement::Gold)
-                        .count() as i64;
-                    bonus += gold_total * 3;
-                }
-                _ => {}
-            }
-        }
-
-        bonus
+        super::joker_events::dollar_bonus(self)
     }
 
     fn apply_shop_voucher_modifiers(&mut self) {
@@ -844,11 +798,14 @@ impl EnvState {
 
     /// 隨機生成 Joker 時要排除的 id：已持有的（加上 `extra`），有 Showman 時不排除
     pub fn joker_exclusions(&self, extra: &[JokerId]) -> Vec<JokerId> {
-        if self.has_showman() {
+        let mut v: Vec<JokerId> = if self.has_showman() {
             Vec::new()
         } else {
             self.jokers.iter().map(|j| j.id).chain(extra.iter().copied()).collect()
-        }
+        };
+        // 遊戲的 pool flag：Gros Michel 滅絕前不會出現 Cavendish，滅絕後不再出現 Gros Michel
+        v.push(if self.gros_michel_extinct { JokerId::Gros_Michel } else { JokerId::Cavendish });
+        v
     }
 
     /// Reroll 商店（增加 reroll 計數並刷新 Joker）
@@ -1261,10 +1218,12 @@ impl EnvState {
                 continue;
             }
             let delta = match joker.id {
+                // 遊戲 add_to_deck 的手牌上限：Juggler +1、Troubadour +2、Merry Andy −1、Stuntman −2、Turtle Bean +剩餘值
                 JokerId::Juggler => 1,
                 JokerId::Troubadour => 2,
+                JokerId::Merry => -1,
                 JokerId::Stuntman => -2,
-                JokerId::TurtleBean => joker.get_turtle_hand_mod(),
+                JokerId::TurtleBean => joker.ab.n as i32,
                 _ => 0,
             };
             modifier = modifier.saturating_add(delta);
@@ -1340,20 +1299,16 @@ impl EnvState {
         sorted_indices.dedup();
 
         // 移除卡牌
+        let mut removed = Vec::new();
         for idx in sorted_indices {
             if idx < self.hand.len() {
-                self.hand.remove(idx);
+                removed.push(self.hand.remove(idx));
             }
         }
 
-        // 更新 Joker 狀態（Canio/Caino）
-        if face_cards_destroyed > 0 {
-            for joker in &mut self.jokers {
-                if joker.is_active() {
-                    joker.update_canio_on_face_destroyed(face_cards_destroyed);
-                }
-            }
-        }
+        // Canio / Glass Joker 對被摧毀的牌反應
+        let shattered = removed.iter().filter(|c| c.enhancement == Enhancement::Glass).count();
+        super::joker_events::cards_removed(self, &removed, shattered);
 
         face_cards_destroyed
     }
@@ -1370,14 +1325,7 @@ impl EnvState {
         // 加入牌組
         self.deck.extend(cards);
 
-        // 更新 Joker 狀態（Hologram）
-        if count > 0 {
-            for joker in &mut self.jokers {
-                if joker.is_active() {
-                    joker.update_hologram_on_card_added(count as i32);
-                }
-            }
-        }
+        super::joker_events::playing_cards_added(self, count);
 
         count
     }
@@ -1537,6 +1485,12 @@ impl EnvState {
     }
 
     /// 更新所有指定 ID 的啟用 Joker
+    /// 加入一張 Joker（做遊戲建立時的設定：To Do List 抽牌型、Loyalty Card 記下出牌數）
+    pub fn add_joker(&mut self, j: JokerSlot) {
+        self.jokers.push(j);
+        super::joker_events::init_new_jokers(self);
+    }
+
     pub fn update_jokers(&mut self, id: JokerId, mut f: impl FnMut(&mut JokerSlot)) {
         for joker in &mut self.jokers {
             if joker.is_active() && joker.id == id {

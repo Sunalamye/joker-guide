@@ -19,13 +19,16 @@ pub struct Ability {
     /// 計數器：Seltzer 剩餘次數、Invisible Joker 經過回合、Yorick 剩餘棄牌、Rocket 的錢、Turtle Bean 手牌、
     /// Loyalty Card 建立時的出牌數、To Do List 的目標牌型
     pub n: i64,
+    /// 已做過「建立時」的設定（To Do List 抽牌型、Loyalty Card 記下當時的出牌數）
+    pub ready: bool,
 }
 
 impl Ability {
     pub fn initial(id: JokerId) -> Self {
-        let mut a = Ability { mult: 0.0, x_mult: 1.0, chips: 0.0, n: 0 };
+        let mut a = Ability { mult: 0.0, x_mult: 1.0, chips: 0.0, n: 0, ready: false };
         match id {
             JokerId::Popcorn => a.mult = 20.0,
+            JokerId::Joker => a.mult = 4.0,
             JokerId::Ramen => a.x_mult = 2.0,
             JokerId::IceCream => a.chips = 100.0,
             JokerId::Selzer => a.n = 10,

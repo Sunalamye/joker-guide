@@ -52,7 +52,7 @@ dofile(SRC .. "/blind.lua")
 dofile(SRC .. "/back.lua")
 
 -- UI / sound / animation stubs (after the game files so they win)
-for _, name in ipairs({
+for _, name in ipairs({ "stop_use", "draw_card",
   'play_sound', 'update_hand_text', 'card_eval_status_text', 'play_area_status_text', 'highlight_card',
   'check_for_unlock', 'check_and_set_high_score', 'inc_career_stat', 'juice_card_until', 'delay',
   'set_hand_usage', 'discover_card', 'unlock_card', 'attention_text', 'save_run', 'add_round_eval_row',
@@ -106,7 +106,7 @@ G.ARGS.spin = G.ARGS.spin or { real = 0, amount = 0, eased = 0 }
 G.SETTINGS = G.SETTINGS or { reduced_motion = true, SOUND = { volume = 0 } }
 G.SETTINGS.GAMESPEED = 1
 G.ROOM = { jiggle = 0 }
-G.CONTROLLER = setmetatable({ interrupt = {}, locks = {} }, { __index = function() return noop end })
+G.CONTROLLER = setmetatable({ interrupt = {}, locks = {}, focused = {} }, { __index = function() return noop end })
 G.STATES = G.STATES or {}
 
 local function area(limit)
@@ -289,4 +289,44 @@ function poker_info(cards, jokers)
     for i, v in ipairs(list) do if v == c then idx[#idx + 1] = i end end
   end
   return { hand = text, contains = contains, scoring = idx }
+end
+
+-- discard `discard` (card specs) from a hand that also holds `held`; returns money / joker state / levels / tarots
+function discard_play(discard, held, jokers, opts)
+  opts = opts or {}
+  reset_world()
+  if opts.dollars then G.GAME.dollars = opts.dollars end
+  if opts.discards_used then G.GAME.current_round.discards_used = opts.discards_used end
+  if opts.roll then pseudorandom = function() return opts.roll end end
+  if opts.targets then
+    local t = opts.targets
+    local SN = { 'Spades', 'Diamonds', 'Hearts', 'Clubs' }
+    G.GAME.current_round.castle_card = { suit = SN[(t.castle_suit or 0) + 1] }
+    local mr = t.mail_rank or 1
+    G.GAME.current_round.mail_card = { id = (mr == 1) and 14 or mr }
+  end
+  for i, j in ipairs(jokers or {}) do G.jokers:emplace(make_joker(j, i)) end
+  for i, s in ipairs(held or {}) do G.hand:emplace(make_card(s, i)) end
+  local hl = {}
+  for i, s in ipairs(discard) do
+    local c = make_card(s, #G.hand.cards + i)
+    G.hand:emplace(c)
+    hl[#hl + 1] = c
+  end
+  G.hand.highlighted = hl
+  G.STATES = G.STATES or {}
+  local destroyed_before = #G.playing_cards
+  G.FUNCS.discard_cards_from_highlighted(nil, opts.hook)
+  flush_events()
+  local js = {}
+  for i, j in ipairs(G.jokers.cards) do
+    local a = j.ability
+    js[i] = { key = j.config.center.key or j.config.center_key, mult = a.mult, x_mult = a.x_mult,
+              chips = type(a.extra) == 'table' and a.extra.chips or nil, yorick = a.yorick_discards }
+  end
+  local levels = {}
+  for k, v in pairs(G.GAME.hands) do levels[k] = v.level end
+  local removed = 0
+  for _, c in ipairs(hl) do if not c.ability.discarded then removed = removed + 1 end end
+  return { dollars = G.GAME.dollars, jokers = js, levels = levels, tarots = #G.consumeables.cards, removed = removed }
 end

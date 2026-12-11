@@ -434,11 +434,10 @@ fn a_round_end_abilities_run_before_perishable_expiry() {
     let mut s = EnvState::new_with_config(9, DeckType::Red, Stake::Orange);
     s.jokers.clear();
     let mut p = JokerSlot::new(JokerId::Popcorn);
-    p.state.add_mult(4 - p.state.get_mult());
+    p.ab.mult = 4.0;
     p.is_perishable = true;
     p.perishable_rounds = 1;
     s.jokers.push(p);
     crate::service::step::end_of_round_jokers(&mut s);
-    s.end_of_round_stickers();
     assert!(s.jokers.is_empty());
 }

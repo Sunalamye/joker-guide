@@ -175,33 +175,8 @@ pub fn execute_step_logic(
             }
             ACTION_TYPE_SKIP_BLIND => {
                 if state.skip_blind().is_some() {
+                    // 遊戲：跳過 Blind 時沒有 Joker 立刻反應（Throwback 的 ×Mult 由跳過次數即時算）
                     state.blinds_skipped += 1;
-
-                    let trigger_ctx = TriggerContext {
-                        rng_value: state.rng.gen(),
-                        ..Default::default()
-                    };
-                    let trigger_result = trigger_joker_slot_events(
-                        GameEvent::BlindSkipped,
-                        &mut state.jokers,
-                        &trigger_ctx,
-                    );
-
-                    for _ in 0..trigger_result.tarot_to_create {
-                        if !state.consumables.is_full() {
-                            let all_tarots = TarotId::all();
-                            let idx = state.rng.gen_range(0..all_tarots.len());
-                            state.consumables.add(Consumable::Tarot(all_tarots[idx]));
-                        }
-                    }
-
-                    for _ in 0..trigger_result.planet_to_create {
-                        if !state.consumables.is_full() {
-                            let all_planets = PlanetId::all();
-                            let idx = state.rng.gen_range(0..all_planets.len());
-                            state.consumables.add(Consumable::Planet(all_planets[idx]));
-                        }
-                    }
                     purge_destroyed_jokers(state);
                 }
             }
@@ -287,6 +262,9 @@ fn execute_select_blind_logic(state: &mut EnvState) {
         .filter(|j| j.is_active() && j.id == JokerId::Drunkard)
         .count() as i32;
     discards += drunkard_count;
+    // Merry Andy：每回合 +3 棄牌
+    let merry_count = state.jokers.iter().filter(|j| j.is_active() && j.id == JokerId::Merry).count() as i32;
+    discards += 3 * merry_count;
 
     let troubadour_count = state
         .jokers
@@ -325,115 +303,11 @@ fn execute_select_blind_logic(state: &mut EnvState) {
         state.boss_hands_sub = 0;
     }
 
-    for joker in &mut state.jokers {
-        if joker.is_active() && joker.id == JokerId::Hit_The_Road {
-            if let JokerState::Accumulator { x_mult, .. } = &mut joker.state {
-                *x_mult = 1.0;
-            }
-        }
-    }
-
-    let marble_joker_count = state
-        .jokers
-        .iter()
-        .filter(|j| j.is_active() && j.id == JokerId::MarbleJoker)
-        .count();
-    if marble_joker_count > 0 {
-        let stones: Vec<Card> = (0..marble_joker_count)
-            .map(|_| {
-                let mut c = Card::new(1, 0);
-                c.enhancement = Enhancement::Stone;
-                c
-            })
-            .collect();
-        state.add_cards_to_deck(stones);
-    }
-
-    let riff_raff_count = state
-        .jokers
-        .iter()
-        .filter(|j| j.is_active() && j.id == JokerId::RiffRaff)
-        .count();
-    if riff_raff_count > 0 {
-        let common_jokers: Vec<JokerId> = JokerId::all_shop_eligible()
-            .into_iter()
-            .filter(|j| j.rarity() == 1)
-            .collect();
-        let effective_slots = state.effective_joker_slot_limit();
-        for _ in 0..riff_raff_count {
-            for _ in 0..2 {
-                if state.jokers.len() < effective_slots && !common_jokers.is_empty() {
-                    let idx = state.rng.gen_range(0..common_jokers.len());
-                    state.jokers.push(JokerSlot::new(common_jokers[idx]));
-                }
-            }
-        }
-    }
-
-    let ancient_suit: u8 = state.rng.gen_range(0..4);
-    state.update_jokers(JokerId::AncientJoker, |j| j.set_ancient_suit(ancient_suit));
-
-    let castle_suit: u8 = state.rng.gen_range(0..4);
-    state.update_jokers(JokerId::Castle, |j| j.set_castle_suit(castle_suit));
-
-    let idol_rank: u8 = state.rng.gen_range(1..=13);
-    let idol_suit: u8 = state.rng.gen_range(0..4);
-    state.update_jokers(JokerId::TheIdol, |j| j.set_idol_target(idol_rank, idol_suit));
-
     state.update_jokers(JokerId::ChaosTheClown, |j| j.reset_chaos_free_reroll());
-    state.update_jokers(JokerId::GreenJoker, |j| j.reset_green_joker());
 
-    // Ceremonial: 銷毀緊鄰右側非 Eternal 小丑，2x sell_value 寫入統一 JokerState::Accumulator.mult
-    let mut ceremonial_idx = 0usize;
-    while ceremonial_idx < state.jokers.len() {
-        if state.jokers[ceremonial_idx].enabled
-            && state.jokers[ceremonial_idx].id == JokerId::Ceremonial
-            && ceremonial_idx + 1 < state.jokers.len()
-            && !state.jokers[ceremonial_idx + 1].is_eternal
-        {
-            let victim = state.jokers.remove(ceremonial_idx + 1);
-            state.jokers[ceremonial_idx]
-                .state
-                .add_mult((victim.sell_value * 2) as i32);
-        }
-        ceremonial_idx += 1;
-    }
-
-    let is_small_or_big_blind = next_blind == BlindType::Small || next_blind == BlindType::Big;
+    // 遊戲 setting_blind：Madness、Riff-raff、Cartomancer、Ceremonial Dagger、Marble Joker、Chicot（見 joker_events）
     let is_boss_blind = next_blind == BlindType::Boss;
-    let trigger_ctx = TriggerContext {
-        rng_value: state.rng.gen(),
-        is_boss_blind,
-        is_small_or_big_blind,
-        ..Default::default()
-    };
-    let trigger_result =
-        trigger_joker_slot_events(GameEvent::BlindSelected, &mut state.jokers, &trigger_ctx);
-
-    // Chicot：Boss 一設定就被停用（下面 set_blind 的效果都不會發生）
-    let chicot_disables = trigger_result.disable_boss_blind && is_boss_blind;
-
-    let mut jokers_destroyed_by_madness = 0i32;
-    for _ in 0..trigger_result.madness_destroys {
-        let targets: Vec<usize> = state
-            .jokers
-            .iter()
-            .enumerate()
-            .filter(|(_, j)| j.enabled && !j.is_eternal && j.id != JokerId::Madness)
-            .map(|(i, _)| i)
-            .collect();
-        if !targets.is_empty() {
-            let target_idx = targets[state.rng.gen_range(0..targets.len())];
-            state.jokers.remove(target_idx);
-            jokers_destroyed_by_madness += 1;
-        }
-    }
-    let total_madness_stacks = trigger_result.madness_destroys.max(jokers_destroyed_by_madness);
-    if total_madness_stacks > 0 {
-        state.update_jokers(JokerId::Madness, |j| {
-            j.update_madness_on_joker_destroyed(total_madness_stacks);
-        });
-    }
+    let chicot_disables = super::joker_events::setting_blind(state, is_boss_blind);
 
     state.deal();
 
@@ -456,10 +330,10 @@ fn execute_select_blind_logic(state: &mut EnvState) {
         // HSM-10: 手牌已滿時放入牌庫（避免超出觀測的第 9 張手牌）
         if state.hand.len() < HAND_SIZE {
             state.hand.push(card);
+            super::joker_events::playing_cards_added(state, 1);
         } else {
             state.add_cards_to_deck(vec![card]);
         }
-        state.update_jokers(JokerId::Hologram, |j| j.update_hologram_on_card_added(1));
     }
 
     apply_boss_blind_start_effects(state);
@@ -560,13 +434,17 @@ fn execute_blind_stage_logic(
                             card.face_down = false;
                             card.forced = false;
                             hooked.push(card);
-                            state.discarded.push(card);
                             let low = play_mask & ((1u32 << i) - 1);
                             play_mask = low | ((play_mask >> (i + 1)) << i);
                         }
                         state.selected_mask = play_mask;
                         hooked.reverse();
-                        run_discard_effects(state, &hooked);
+                        let destroyed = super::joker_events::discard(state, &hooked, true);
+                        for (i, c) in hooked.into_iter().enumerate() {
+                            if !destroyed.contains(&i) {
+                                state.discarded.push(c);
+                            }
+                        }
                     }
                     Some(BossBlind::TheTooth) => {
                         // 每打出一張 -$1（可以變負）
@@ -577,26 +455,36 @@ fn execute_blind_stage_logic(
                     _ => {}
                 }
                 state.boss_triggered = false;
-                let selected = build_selected_hand(&state.hand, play_mask);
-                let held_hand = build_held_hand(&state.hand, play_mask);
-                let selected_count = selected.len();
+                // 遊戲：出牌時先扣出牌次數（Dusk / Acrobat 看到的是扣過的值）
+                state.plays_left -= 1;
+                let mut played = Vec::new();
+                let mut held = Vec::new();
+                for (idx, c) in state.hand.drain(..).enumerate() {
+                    if ((play_mask >> idx) & 1) == 1 {
+                        played.push(c);
+                    } else {
+                        held.push(c);
+                    }
+                }
+                state.hand = held;
+                state.selected_mask = 0;
+                let selected_count = played.len();
                 result.cards_played = selected_count as i32;
 
-
-                let rules = JokerRules::from_jokers(&state.jokers);
-                let preview_hand_id = score_hand_with_rules(&selected, &rules).id;
-                let hand_type_idx = preview_hand_id.to_index();
+                let rules = crate::game::poker::PokerRules {
+                    four_fingers: state.has_joker(JokerId::FourFingers),
+                    shortcut: state.has_joker(JokerId::Shortcut),
+                    smeared: state.has_joker(JokerId::Smeared),
+                };
+                let hand_type_idx = crate::game::poker::evaluate(&played, &rules).hand.to_index();
                 result.hand_type_id = hand_type_idx as i32;
 
                 // ---- 遊戲的 debuff_hand（計分前）----
-                // Royal Flush 在遊戲裡就是 Straight Flush
-                let game_hand = |h: usize| if h == 9 { 8 } else { h };
                 let boss_now = state.active_boss();
                 let psychic_violated = boss_now.map(|b| b.requires_five_cards() && selected_count < 5).unwrap_or(false);
-                let eye_violated = boss_now == Some(BossBlind::TheEye)
-                    && state.played_hand_types.iter().any(|&h| game_hand(h) == game_hand(hand_type_idx));
+                let eye_violated = boss_now == Some(BossBlind::TheEye) && state.played_hand_types.contains(&hand_type_idx);
                 let mouth_violated = boss_now == Some(BossBlind::TheMouth)
-                    && state.first_hand_type.map(|h| game_hand(h) != game_hand(hand_type_idx)).unwrap_or(false);
+                    && state.first_hand_type.map(|h| h != hand_type_idx).unwrap_or(false);
                 let violated_boss_rule = psychic_violated || eye_violated || mouth_violated;
                 if violated_boss_rule {
                     state.boss_triggered = true;
@@ -608,336 +496,50 @@ fn execute_blind_stage_logic(
                             state.boss_triggered = true;
                         }
                         // The Ox：打出目標牌型時金錢歸 0
-                        Some(BossBlind::TheOx) if game_hand(hand_type_idx) == state.ox_hand => {
+                        Some(BossBlind::TheOx) if hand_type_idx == state.ox_hand => {
                             state.money = 0;
                             state.boss_triggered = true;
                         }
-                        // The Flint 在計分時減半基礎值，也算觸發
-                        Some(BossBlind::TheFlint) => state.boss_triggered = true,
                         _ => {}
                     }
+                    if boss_now == Some(BossBlind::TheMouth) && state.first_hand_type.is_none() {
+                        state.first_hand_type = Some(hand_type_idx);
+                    }
                 }
-
-                let enhanced_cards_in_deck = state
-                    .deck
-                    .iter()
-                    .chain(state.hand.iter())
-                    .chain(state.discarded.iter())
-                    .filter(|c| c.enhancement != Enhancement::None)
-                    .count() as i32;
-                let is_first_hand = state.hands_played_this_blind == 0;
-                let is_final_hand = state.plays_left == 1;
-                let selzer_charges = state
-                    .jokers
-                    .iter()
-                    .find(|j| j.is_active() && j.id == JokerId::Selzer)
-                    .map(|j| j.get_selzer_charges())
-                    .unwrap_or(0);
-
-                let score_result = if violated_boss_rule {
-                    let matador_money = state
-                        .jokers
-                        .iter()
-                        .filter(|j| j.is_active() && j.id == JokerId::Matador)
-                        .count() as i64
-                        * 8;
-                    super::scoring::CardScoreResult {
-                        score: 0,
-                        hand_id: preview_hand_id,
-                        money_gained: matador_money,
-                        glass_to_break: Vec::new(),
-                        selzer_charges_used: 0,
-                        lucky_triggers: 0,
-                        joker_chip_contrib: 0.0,
-                        joker_mult_contrib: 0.0,
-                        joker_xmult_contrib: 0.0,
-                    }
-                } else {
-                    // 計分前先成長的 Joker（遊戲裡同一手就吃到加成）
-                    if matches!(preview_hand_id, crate::game::HandId::Straight | crate::game::HandId::StraightFlush | crate::game::HandId::RoyalFlush) {
-                        state.update_jokers(JokerId::Runner, |j| j.state.add_chips(15));
-                    }
-                    if selected_count == 4 {
-                        state.update_jokers(JokerId::Square, |j| j.state.add_chips(4));
-                    }
-                    let full_deck = || state.deck.iter().chain(state.hand.iter()).chain(state.discarded.iter());
-                    let ext = super::scoring::ExtendedScoreEnv {
-                        money_held: state.money,
-                        deck_size: state.deck.len() as i32,
-                        stone_cards_in_deck: full_deck().filter(|c| c.enhancement == Enhancement::Stone).count() as i32,
-                        boss_ability_triggered: state.boss_triggered,
-                        full_deck_size: full_deck().count() as i32,
-                        steel_cards_in_full_deck: full_deck().filter(|c| c.enhancement == Enhancement::Steel).count() as i32,
-                        tarots_used_this_run: state.tarots_used_this_run,
-                        hand_type_times_played_run: state.hand_type_counts[hand_type_idx] + 1,
-                        hand_type_already_played_round: state.played_hand_types.contains(&hand_type_idx),
-                    };
-                    let jokers_clone = state.jokers.clone();
-                    let hand_levels_clone = state.hand_levels.clone();
-                    super::scoring::calculate_play_score_ext(
-                        &selected,
-                        &held_hand,
-                        &jokers_clone,
-                        state.active_boss(),
-                        state.discards_left,
-                        state.rerolls_this_run,
-                        state.blinds_skipped,
-                        state.effective_joker_slot_limit(),
-                        enhanced_cards_in_deck,
-                        is_first_hand,
-                        is_final_hand,
-                        selzer_charges,
-                        &hand_levels_clone,
-                        state.deck_type.uses_plasma_scoring(),
-                        state.voucher_effects.observatory_x_mult,
-                        state.planet_used_hand_types,
-                        ext,
-                        &mut state.rng,
-                    )
-                };
-
-                result.joker_chip_contrib = score_result.joker_chip_contrib;
-                result.joker_mult_contrib = score_result.joker_mult_contrib;
-                result.joker_xmult_contrib = score_result.joker_xmult_contrib;
-
-                state.played_hand_types.push(hand_type_idx);
-                if state.first_hand_type.is_none() && !psychic_violated {
+                if state.first_hand_type.is_none() && !violated_boss_rule {
                     state.first_hand_type = Some(hand_type_idx);
                 }
 
-                state.hand_type_counts[hand_type_idx] += 1;
-                let max_count = *state.hand_type_counts.iter().max().unwrap_or(&0);
-                let is_most_played =
-                    max_count > 0 && state.hand_type_counts[hand_type_idx] == max_count;
-
-                state.score += score_result.score;
-                state.plays_left -= 1;
+                // ---- 計分（遊戲 evaluate_play；見 pipeline.rs）----
+                let (out, cards_after) = super::pipeline::evaluate_play(state, played, violated_boss_rule);
+                if out.chips > 0.0 {
+                    result.joker_chip_contrib = (out.joker_chips / out.chips).clamp(0.0, 1.0) as f32;
+                }
+                if out.add_mult_total > 0.0 {
+                    result.joker_mult_contrib = (out.joker_mult / out.add_mult_total).clamp(0.0, 1.0) as f32;
+                }
+                if out.joker_x > 1.0 {
+                    result.joker_xmult_contrib = (out.joker_x.ln() / 4f64.ln()).min(1.0) as f32;
+                }
+                state.score = state.score.saturating_add(if out.score >= i64::MAX as f64 { i64::MAX } else { out.score as i64 });
                 state.hands_played_this_blind += 1;
-                state.money += score_result.money_gained;
-
-                if !violated_boss_rule {
-                    if score_result.selzer_charges_used > 0 {
-                        for joker in &mut state.jokers {
-                            if joker.is_active() && joker.id == JokerId::Selzer {
-                                if joker.use_selzer_charges(score_result.selzer_charges_used) {
-                                    joker.enabled = false;
-                                }
-                                break;
-                            }
-                        }
+                // 打出的牌：被摧毀的消失，其餘進棄牌堆
+                for (k, mut c) in cards_after.into_iter().enumerate() {
+                    if out.destroyed.contains(&k) {
+                        continue;
                     }
-
-                    if score_result.lucky_triggers > 0 {
-                        state.update_jokers(JokerId::Lucky_Cat, |j| {
-                            j.update_lucky_cat_on_trigger(score_result.lucky_triggers);
-                        });
-                    }
-
-                    let space_joker_count = state
-                        .jokers
-                        .iter()
-                        .filter(|j| j.is_active() && j.id == JokerId::SpaceJoker)
-                        .count();
-                    for _ in 0..space_joker_count {
-                        if state.rng.gen_range(0..4) == 0 {
-                            state.hand_levels.upgrade(hand_type_idx);
-                        }
-                    }
-
-
-                    if selected_count <= 4 && state.money <= 4 {
-                        let vagabond_count = state
-                            .jokers
-                            .iter()
-                            .filter(|j| j.is_active() && j.id == JokerId::Vagabond)
-                            .count();
-                        for _ in 0..vagabond_count {
-                            if !state.consumables.is_full() {
-                                let all_tarots = TarotId::all();
-                                let idx = state.rng.gen_range(0..all_tarots.len());
-                                state.consumables.add(Consumable::Tarot(all_tarots[idx]));
-                            }
-                        }
-                    }
-
-                    if selected.iter().any(|c| c.rank == 8) {
-                        let eight_ball_count = state
-                            .jokers
-                            .iter()
-                            .filter(|j| j.is_active() && j.id == JokerId::EightBall)
-                            .count();
-                        for _ in 0..eight_ball_count {
-                            if state.rng.gen_range(0..4) == 0 && !state.consumables.is_full() {
-                                let all_tarots = TarotId::all();
-                                let idx = state.rng.gen_range(0..all_tarots.len());
-                                state.consumables.add(Consumable::Tarot(all_tarots[idx]));
-                            }
-                        }
-                    }
-
-                    if state.has_joker(JokerId::MidasMask) {
-                        for (idx, card) in state.hand.iter_mut().enumerate() {
-                            if ((play_mask >> idx) & 1) == 1 && card.is_face() {
-                                card.enhancement = Enhancement::Gold;
-                            }
-                        }
-                    }
-
-                    if let Some(v_idx) = state
-                        .jokers
-                        .iter()
-                        .position(|j| j.is_active() && j.id == JokerId::Vampire)
-                    {
-                        let mut enhancements_absorbed = 0;
-                        for (idx, card) in state.hand.iter_mut().enumerate() {
-                            if ((play_mask >> idx) & 1) == 1
-                                && card.enhancement != Enhancement::None
-                            {
-                                enhancements_absorbed += 1;
-                                card.enhancement = Enhancement::None;
-                            }
-                        }
-                        if enhancements_absorbed > 0 {
-                            state.jokers[v_idx]
-                                .update_vampire_on_enhancement(enhancements_absorbed);
-                        }
-                    }
-
-                    let hiker_count = state
-                        .jokers
-                        .iter()
-                        .filter(|j| j.is_active() && j.id == JokerId::Hiker)
-                        .count() as i64;
-                    if hiker_count > 0 {
-                        for (idx, card) in state.hand.iter_mut().enumerate() {
-                            if ((play_mask >> idx) & 1) == 1 {
-                                card.bonus_chips += 5 * hiker_count;
-                            }
-                        }
-                    }
-
-                    let todo_matches: Vec<usize> = state
-                        .jokers
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, j)| {
-                            j.enabled
-                                && j.id == JokerId::ToDoList
-                                && hand_type_idx == j.get_todo_hand_type() as usize
-                        })
-                        .map(|(i, _)| i)
-                        .collect();
-                    for idx in todo_matches {
-                        let new_type = state.rng.gen_range(0..13) as u8;
-                        state.jokers[idx].set_todo_hand_type(new_type);
-                    }
-
-                    if hand_type_idx == 8 || hand_type_idx == 9 {
-                        let seance_count = state
-                            .jokers
-                            .iter()
-                            .filter(|j| j.is_active() && j.id == JokerId::Seance)
-                            .count();
-                        for _ in 0..seance_count {
-                            if !state.consumables.is_full() {
-                                let all_spectrals = SpectralId::all();
-                                let idx = state.rng.gen_range(0..all_spectrals.len());
-                                state
-                                    .consumables
-                                    .add(Consumable::Spectral(all_spectrals[idx]));
-                            }
-                        }
-                    }
+                    c.face_down = false;
+                    c.forced = false;
+                    state.discarded.push(c);
                 }
-
-                let trigger_ctx = TriggerContext {
-                    rng_value: state.rng.gen(),
-                    has_face_card: selected.iter().any(|c| c.is_face()),
-                    has_rank_2: selected.iter().any(|c| c.rank == 2),
-                    has_rank_13: selected.iter().any(|c| c.rank == 13),
-                    played_hand_type: hand_type_idx,
-                    is_most_played_hand: is_most_played,
-                    ..Default::default()
-                };
-                let play_trig = trigger_joker_slot_events(
-                    GameEvent::HandPlayed,
-                    &mut state.jokers,
-                    &trigger_ctx,
-                );
-                for &idx in &play_trig.jokers_to_destroy {
-                    if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
-                        state.jokers[idx].enabled = false;
-                    }
-                }
-
-                for joker in &mut state.jokers {
-                    if joker.is_active() && joker.id == JokerId::IceCream && joker.state.get_chips() <= 0 {
-                        joker.enabled = false;
-                    }
-                }
-
-                let glass_broken_count = score_result.glass_to_break.len() as i32;
-                let mut face_cards_destroyed = 0;
-                let mut surviving_play_mask = play_mask;
-                if glass_broken_count > 0 {
-                    let mut selected_idx = 0usize;
-                    let mut hand_indices_to_break = Vec::new();
-                    for (idx, card) in state.hand.iter().enumerate() {
-                        if ((play_mask >> idx) & 1) == 1 {
-                            if score_result.glass_to_break.contains(&selected_idx) {
-                                if card.is_face() {
-                                    face_cards_destroyed += 1;
-                                }
-                                hand_indices_to_break.push(idx);
-                            }
-                            selected_idx += 1;
-                        }
-                    }
-                    let mut remaining_cards = Vec::with_capacity(state.hand.len());
-                    let mut new_play_mask = 0u32;
-                    for (idx, card) in state.hand.drain(..).enumerate() {
-                        if hand_indices_to_break.contains(&idx) {
-                            continue;
-                        }
-                        let new_idx = remaining_cards.len();
-                        if ((play_mask >> idx) & 1) == 1 {
-                            new_play_mask |= 1u32 << new_idx;
-                        }
-                        remaining_cards.push(card);
-                    }
-                    state.hand = remaining_cards;
-                    surviving_play_mask = new_play_mask;
-
-                    for joker in &mut state.jokers {
-                        if joker.is_active() {
-                            joker.update_glass_on_break(glass_broken_count);
-                            if face_cards_destroyed > 0 {
-                                joker.update_canio_on_face_destroyed(face_cards_destroyed);
-                            }
-                        }
-                    }
-                }
-
                 purge_destroyed_jokers(state);
 
                 let required = state.required_score();
                 if state.score >= required {
-                    let mut held_after = Vec::new();
-                    for (idx, card) in state.hand.drain(..).enumerate() {
-                        if ((surviving_play_mask >> idx) & 1) == 1 {
-                            state.discarded.push(card);
-                        } else {
-                            held_after.push(card);
-                        }
-                    }
-                    state.hand = held_after;
-                    state.selected_mask = 0;
-
                     result.blind_cleared = true;
                     let boss_defeated = state.blind_type == Some(BlindType::Boss);
                     state.end_blind_boss_state(boss_defeated);
                     end_of_round_jokers(state);
-                    state.end_of_round_stickers();
                     state.reward = state.calc_reward();
                     state.stage = Stage::PostBlind;
                 } else if state.plays_left == 0 {
@@ -948,24 +550,22 @@ fn execute_blind_stage_logic(
                             .position(|j| j.is_active() && j.id == JokerId::MrBones)
                         {
                             state.jokers.remove(bones_idx);
-                            state.selected_mask = 0;
                             result.blind_cleared = true;
                             let boss_defeated = state.blind_type == Some(BlindType::Boss);
                             state.end_blind_boss_state(boss_defeated);
                             end_of_round_jokers(state);
-                    state.end_of_round_stickers();
                             state.reward = state.calc_reward();
                             state.stage = Stage::PostBlind;
                             return;
                         }
                     }
-                    state.selected_mask = 0;
                     state.end_blind_boss_state(false);
                     state.stage = Stage::End(GameEnd::Lose);
                     result.done = true;
                 } else {
                     // 補牌（The Serpent / 翻面 / Cerulean Bell / Crimson Heart 都在 draw_to_hand 裡處理）
-                    state.consume_played_and_draw(surviving_play_mask);
+                    let n = state.draw_count_after_action(state.hand.len());
+                    state.draw_to_hand(n);
                 }
             }
         }
@@ -986,11 +586,27 @@ fn execute_blind_stage_logic(
                 }
 
                 result.cards_discarded = selected_cards.len() as i32;
-                state.discard_with_seals(mask);
+                // 從手牌移出（遊戲：棄牌時清除 Cerulean Bell 的強制選取，抽完牌再選一張）
+                let mut kept = Vec::new();
+                for (i, mut c) in state.hand.drain(..).enumerate() {
+                    if ((mask >> i) & 1) == 0 {
+                        c.forced = false;
+                        kept.push(c);
+                    }
+                }
+                state.hand = kept;
+                state.selected_mask = 0;
+                // 紫色封印與棄牌類 Joker；Trading Card 摧毀的牌不進棄牌堆
+                let destroyed = super::joker_events::discard(state, &selected_cards, false);
+                for (i, mut c) in selected_cards.into_iter().enumerate() {
+                    if !destroyed.contains(&i) {
+                        c.face_down = false;
+                        c.forced = false;
+                        state.discarded.push(c);
+                    }
+                }
                 state.discards_left -= 1;
                 state.discards_used_this_blind += 1;
-                state.selected_mask = 0;
-                run_discard_effects(state, &selected_cards);
                 state.draw_after_discard();
 
                 result.hand_type_id = evaluate_active_hand_type_memo(state);
@@ -1017,78 +633,6 @@ fn execute_blind_stage_logic(
 
         _ => {}
     }
-}
-
-/// 棄牌後的效果：紫色封印、棄牌類 Joker。一般棄牌與 The Hook 的強制棄牌共用。
-/// 被 debuff 的牌沒有封印效果，也不算進看花色 / 點數的 Joker（遊戲的 is_suit / is_face / get_id 會略過 debuff 的牌）
-fn run_discard_effects(state: &mut EnvState, cards: &[Card]) {
-    if cards.is_empty() {
-        return;
-    }
-    let live: Vec<Card> = cards.iter().copied().filter(|c| !c.debuffed).collect();
-    let purple_count = live.iter().filter(|c| c.seal == Seal::Purple).count();
-    for _ in 0..purple_count {
-        if !state.consumables.is_full() {
-            let all_tarots = TarotId::all();
-            let idx = state.rng.gen_range(0..all_tarots.len());
-            state.consumables.add(Consumable::Tarot(all_tarots[idx]));
-        }
-    }
-        let face_count = live.iter().filter(|c| c.is_face()).count() as i32;
-        let jack_count = live.iter().filter(|c| c.rank == 11).count() as i32;
-        let king_count = live.iter().filter(|c| c.rank == 13).count() as i32;
-        let mut suit_count = [0i32; 4];
-        for card in &live {
-            if (card.suit as usize) < 4 {
-                suit_count[card.suit as usize] += 1;
-            }
-        }
-
-        let discarded_hand_type = score_hand(cards).id.to_index();
-        let trigger_ctx = TriggerContext {
-            discarded_face_count: face_count,
-            discarded_jack_count: jack_count,
-            discarded_king_count: king_count,
-            discarded_suit_count: suit_count,
-            discarded_count: cards.len() as i32,
-            discarded_hand_type,
-            ..Default::default()
-        };
-
-        let trigger_result = trigger_joker_slot_events(
-            GameEvent::CardDiscarded,
-            &mut state.jokers,
-            &trigger_ctx,
-        );
-
-        state.money += trigger_result.money_delta;
-
-        for _ in 0..trigger_result.tarot_to_create {
-            if !state.consumables.is_full() {
-                let all_tarots = TarotId::all();
-                let idx = state.rng.gen_range(0..all_tarots.len());
-                state.consumables.add(Consumable::Tarot(all_tarots[idx]));
-            }
-        }
-
-        for _ in 0..trigger_result.spectral_to_create {
-            if !state.consumables.is_full() {
-                let all_spectrals = SpectralId::all();
-                let idx = state.rng.gen_range(0..all_spectrals.len());
-                state.consumables.add(Consumable::Spectral(all_spectrals[idx]));
-            }
-        }
-
-        for hand_idx in &trigger_result.hand_levels_to_upgrade {
-            state.hand_levels.upgrade(*hand_idx);
-        }
-
-        for &idx in &trigger_result.jokers_to_destroy {
-            if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
-                state.jokers[idx].enabled = false;
-            }
-        }
-        purge_destroyed_jokers(state);
 }
 
 pub fn execute_use_consumable(state: &mut EnvState, index: usize, in_blind: bool) {
@@ -1124,12 +668,7 @@ fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) {
             state.hand_levels.upgrade(hand_type_idx);
             state.planet_used_hand_types |= 1 << hand_type_idx;
 
-            let trigger_ctx = TriggerContext::default();
-            let _ = trigger_joker_slot_events(
-                GameEvent::PlanetUsed,
-                &mut state.jokers,
-                &trigger_ctx,
-            );
+            super::joker_events::consumable_used(state, &consumable, 0);
             state.planets_used_this_run += 1;
             state.last_used_consumable = Some(consumable);
         }
@@ -1227,7 +766,7 @@ fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Co
                 // Judgement：依遊戲機率（70/25/5）生成一張隨機 Joker，不與已持有的重複（Showman 例外）
                 let exclude = state.joker_exclusions(&[]);
                 if let Some(joker_id) = JokerId::roll_offerable(&mut state.rng, &exclude) {
-                    state.jokers.push(JokerSlot::new(joker_id));
+                    state.add_joker(JokerSlot::new(joker_id));
                 }
             }
         }
@@ -1307,7 +846,7 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
         SpectralId::Wraith => {
             if state.jokers.len() < state.effective_joker_slot_limit() {
                 let joker_id = JokerId::random_rare(&mut state.rng);
-                state.jokers.push(JokerSlot::new(joker_id));
+                state.add_joker(JokerSlot::new(joker_id));
             }
             state.money = 0;
         }
@@ -1371,7 +910,7 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
                 }
                 state.jokers = survivors;
                 if state.jokers.len() < state.effective_joker_slot_limit() {
-                    state.jokers.push(copied);
+                    state.add_joker(copied);
                 }
             }
         }
@@ -1418,7 +957,7 @@ fn execute_spectral_effect(state: &mut EnvState, spectral_id: SpectralId, consum
         SpectralId::TheSoul => {
             if state.jokers.len() < state.effective_joker_slot_limit() {
                 let joker_id = JokerId::random_legendary(&mut state.rng);
-                state.jokers.push(JokerSlot::new(joker_id));
+                state.add_joker(JokerSlot::new(joker_id));
             }
         }
     }
@@ -1434,23 +973,7 @@ fn execute_post_blind_logic(
         state.money += state.reward;
         state.reward = 0;
 
-        let face_cards_in_hand = state
-            .hand
-            .iter()
-            .filter(|c| !c.debuffed && c.is_face())
-            .count();
-        let reserved_parking_count = state
-            .jokers
-            .iter()
-            .filter(|j| j.is_active() && j.id == JokerId::ReservedParking)
-            .count();
-        let mime_mult = if state.has_joker(JokerId::Mime) { 2 } else { 1 };
-        for _ in 0..(face_cards_in_hand * reserved_parking_count * mime_mult) {
-            if state.rng.gen_bool(0.5) {
-                state.money += 1;
-            }
-        }
-
+        // （Reserved Parking 是計分時手上人頭牌的效果，見 pipeline）
         if state.blind_type == Some(BlindType::Boss) {
             let mut inv_bonus = 0i64;
             for tag in &mut state.tags {
@@ -1490,60 +1013,10 @@ fn execute_post_blind_logic(
 }
 
 
-/// 回合結束（打過 Blind）時 Joker 自己的能力：Gift Card、Egg、Turtle Bean、Invisible Joker、Popcorn…。
-/// 遊戲在同一個回合結束迴圈裡，每張 Joker 先做自己的能力，再算 Rental / Perishable，所以要在 end_of_round_stickers 之前
+/// 回合結束（打過 Blind）時 Joker 的能力，再付 Rental、算 Perishable（遊戲同一個迴圈，見 joker_events::end_of_round）
 pub fn end_of_round_jokers(state: &mut EnvState) {
-    let gift_card_count = state
-        .jokers
-        .iter()
-        .filter(|j| j.is_active() && j.id == JokerId::GiftCard)
-        .count() as i64;
-    for joker in state.jokers.iter_mut() {
-        if !joker.enabled {
-            continue;
-        }
-        // Gift Card 給所有持有的 Joker 加售價（含被 debuff 的）
-        if gift_card_count > 0 {
-            joker.sell_value += gift_card_count;
-        }
-        // 以下是 Joker 自己的能力，被 debuff 時不觸發
-        if joker.debuffed {
-            continue;
-        }
-        if joker.id == JokerId::Egg {
-            joker.sell_value += 3;
-        }
-        if joker.id == JokerId::SteakJoker {
-            joker.sell_value -= 1;
-            if joker.sell_value <= 0 {
-                joker.enabled = false;
-            }
-        }
-        if joker.id == JokerId::TurtleBean && joker.update_turtle_bean_on_round() {
-            joker.enabled = false;
-        }
-        if joker.id == JokerId::InvisibleJoker {
-            joker.counter += 1;
-        }
-    }
-
-    let trigger_ctx = TriggerContext {
-        rng_value: state.rng.gen(),
-        ..Default::default()
-    };
-    let trigger_result =
-        trigger_joker_slot_events(GameEvent::RoundEnded, &mut state.jokers, &trigger_ctx);
-
-    for &idx in &trigger_result.jokers_to_destroy {
-        if idx < state.jokers.len() && !state.jokers[idx].is_eternal {
-            state.jokers[idx].enabled = false;
-        }
-    }
-    for joker in &mut state.jokers {
-        if joker.is_active() && joker.id == JokerId::Popcorn && joker.state.get_mult() <= 0 {
-            joker.enabled = false;
-        }
-    }
+    let boss = state.blind_type == Some(BlindType::Boss);
+    super::joker_events::end_of_round(state, boss);
     purge_destroyed_jokers(state);
 }
 
@@ -1559,7 +1032,7 @@ fn execute_tag_effects(state: &mut EnvState) {
             for _ in 0..2 {
                 if state.jokers.len() < effective_slots && !common_jokers.is_empty() {
                     let idx = state.rng.gen_range(0..common_jokers.len());
-                    state.jokers.push(JokerSlot::new(common_jokers[idx]));
+                    state.add_joker(JokerSlot::new(common_jokers[idx]));
                 }
             }
         }
@@ -1754,14 +1227,14 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
             if copied.id == JokerId::InvisibleJoker {
                 copied.counter = 0;
             }
-            state.jokers.push(copied);
+            state.add_joker(copied);
         }
     }
 
     state.money += sell_value;
 
-    let trigger_ctx = TriggerContext::default();
-    let _ = trigger_joker_slot_events(GameEvent::JokerSold, &mut state.jokers, &trigger_ctx);
+    // 賣出任何一張牌：Campfire
+    super::joker_events::card_sold(state);
 
     if state.stage == Stage::Blind {
         // 持有的 Joker 變了（例如賣掉 Smeared Joker），牌的 debuff 要重算
@@ -1775,7 +1248,6 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
                 result.blind_cleared = true;
                 state.end_blind_boss_state(true);
                 end_of_round_jokers(state);
-                    state.end_of_round_stickers();
                 state.reward = state.calc_reward();
                 state.stage = Stage::PostBlind;
             }
@@ -1802,12 +1274,9 @@ fn execute_shop_logic(
                     result.action_cost = cost;
                     state.money -= cost;
                     if let Some(bought) = state.shop.buy(index) {
-                        let mut joker = bought.joker;
-                        if joker.id == JokerId::ToDoList {
-                            let hand_type = state.rng.gen_range(0..13) as u8;
-                            joker.set_todo_hand_type(hand_type);
-                        }
-                        state.jokers.push(joker);
+                        let joker = bought.joker;
+
+                        state.add_joker(joker);
                     }
                 }
             }
@@ -1816,29 +1285,12 @@ fn execute_shop_logic(
         ACTION_TYPE_NEXT_ROUND => {
             state.shop.reroll_cost = 5;
 
-            let perkeo_count = state
-                .jokers
-                .iter()
-                .filter(|j| j.is_active() && j.id == JokerId::Perkeo)
-                .count();
-            for _ in 0..perkeo_count {
-                let items_len = state.consumables.items.len();
-                if items_len > 0 {
-                    let idx = state.rng.gen_range(0..items_len);
-                    let copy = state.consumables.items[idx].clone();
-                    // HSM-10: 原本直接 push 繞過容量，消耗品會無限增長且超出觀測
-                    state.consumables.add(copy);
-                }
-            }
+            // 離開商店：Perkeo（可被 Blueprint 複製）
+            super::joker_events::shop_ended(state);
 
             let current_blind = state.blind_type.unwrap_or(BlindType::Small);
             if current_blind == BlindType::Boss {
-                for joker in &mut state.jokers {
-                    if joker.is_active() && joker.id == JokerId::Campfire {
-                        joker.state = JokerState::accumulator(0, 0, 1.0);
-                    }
-                }
-
+                // （Campfire 在打過 Boss 的回合結束時歸 1，見 joker_events::end_of_round）
                 if state.advance_ante() {
                     state.blind_type = None;
                     state.boss_blind = None;
@@ -1851,9 +1303,6 @@ fn execute_shop_logic(
                         state.tags.push(Tag::new(TagId::DoubleTag));
                     }
 
-                    state.update_jokers(JokerId::Rocket, |j| {
-                        j.increment_rocket_money();
-                    });
                 } else {
                     state.stage = Stage::End(GameEnd::Win);
                     result.done = true;
@@ -1885,9 +1334,7 @@ fn execute_shop_logic(
                 }
 
                 state.rerolls_this_run += 1;
-                state.update_jokers(JokerId::Flash, |j| {
-                    j.state.add_mult(2);
-                });
+                super::joker_events::shop_rerolled(state);
             }
         }
 
@@ -1963,7 +1410,7 @@ fn execute_shop_logic(
                                     let mut new_joker = JokerSlot::new(joker_id);
                                     new_joker.edition = edition;
                                     state.roll_pack_joker_stickers(&mut new_joker);
-                                    state.jokers.push(new_joker);
+                                    state.add_joker(new_joker);
                                 }
                             }
                             PackItem::PlayingCard(card) => {
@@ -2051,10 +1498,10 @@ mod state_machine_tests {
         for _ in 0..JOKER_SLOTS {
             let mut j = JokerSlot::new(JokerId::Joker);
             j.is_negative = true;
-            state.jokers.push(j);
+            state.add_joker(j);
         }
         assert_eq!(state.effective_joker_slot_limit(), JOKER_SLOTS);
-        state.jokers.push(JokerSlot::new(JokerId::Joker));
+        state.add_joker(JokerSlot::new(JokerId::Joker));
         state.stage = Stage::Shop;
         execute_step_logic(&mut state, ACTION_TYPE_REROLL, 0, &[]);
         assert!(state.jokers.len() <= JOKER_SLOTS);
@@ -2065,7 +1512,7 @@ mod state_machine_tests {
         let mut state = EnvState::new(5);
         state.stage = Stage::Shop;
         state.blind_type = Some(BlindType::Small);
-        state.jokers.push(JokerSlot::new(JokerId::Perkeo));
+        state.add_joker(JokerSlot::new(JokerId::Perkeo));
         state.consumables.add(Consumable::Tarot(TarotId::TheFool));
         state.consumables.add(Consumable::Tarot(TarotId::TheFool));
         execute_step_logic(&mut state, ACTION_TYPE_NEXT_ROUND, 0, &[]);

@@ -7,6 +7,7 @@ pub mod info;
 pub mod observation;
 pub mod scoring;
 pub mod pipeline;
+pub mod joker_events;
 pub mod state;
 pub mod step;
 

@@ -59,6 +59,12 @@ pub struct PlayOutcome {
     pub destroyed: Vec<usize>,
     /// 計分中 Lucky 牌觸發次數（舊介面）
     pub lucky_triggers: i32,
+    /// Joker 加的 chips、加的 mult、乘上的 ×mult（獎勵函數的「Joker 貢獻」資訊用，不影響計分）
+    pub joker_chips: f64,
+    pub joker_mult: f64,
+    pub joker_x: f64,
+    /// 所有 +mult 的總和（含牌型基礎值）
+    pub add_mult_total: f64,
 }
 
 impl Default for HandId {
@@ -827,7 +833,7 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
         .collect();
     st.hand_type_counts[hand.to_index()] += 1;
     st.played_hand_types.push(hand.to_index());
-    let mut out = PlayOutcome { hand, blocked, ..Default::default() };
+    let mut out = PlayOutcome { hand, blocked, joker_x: 1.0, ..Default::default() };
     let n_jokers = st.jokers.len();
 
     if blocked {
@@ -847,6 +853,7 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
             }
         }
         let (mut chips, mut mult) = st.hand_levels.values(hand.to_index());
+        out.add_mult_total = mult;
         if st.active_boss() == Some(BossBlind::TheFlint) {
             mult = (mult * 0.5 + 0.5).floor().max(1.0);
             chips = (chips * 0.5 + 0.5).floor().max(0.0);
@@ -886,8 +893,15 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
                 if ed.2 != 0.0 {
                     mult *= ed.2;
                 }
+                out.add_mult_total += e.mult + ed.1;
                 for je in &joker_effs {
                     apply(&mut chips, &mut mult, st, je);
+                    out.joker_chips += je.chips;
+                    out.joker_mult += je.mult;
+                    out.add_mult_total += je.mult;
+                    if je.x_mult != 0.0 {
+                        out.joker_x *= je.x_mult;
+                    }
                 }
             }
         }
@@ -921,8 +935,11 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
                 for e in &effs {
                     st.money += e.dollars;
                     mult += e.mult;
+                    out.joker_mult += e.mult;
+                    out.add_mult_total += e.mult;
                     if e.x_mult != 0.0 {
                         mult *= e.x_mult;
+                        out.joker_x *= e.x_mult;
                     }
                 }
                 k += 1;
@@ -935,8 +952,15 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
             let ed = st.jokers[j].edition;
             if active {
                 match ed {
-                    Edition::Foil => chips += 50.0,
-                    Edition::Holographic => mult += 10.0,
+                    Edition::Foil => {
+                        chips += 50.0;
+                        out.joker_chips += 50.0;
+                    }
+                    Edition::Holographic => {
+                        mult += 10.0;
+                        out.joker_mult += 10.0;
+                        out.add_mult_total += 10.0;
+                    }
                     _ => {}
                 }
             }
@@ -944,20 +968,26 @@ pub fn evaluate_play(st: &mut EnvState, cards: Vec<Card>, blocked: bool) -> (Pla
                 // 遊戲順序：+mult → +chips → ×mult；金錢在效果裡直接給
                 mult += e.mult;
                 chips += e.chips;
+                out.joker_mult += e.mult;
+                out.add_mult_total += e.mult;
+                out.joker_chips += e.chips;
                 st.money += e.dollars;
                 if e.x_mult != 0.0 {
                     mult *= e.x_mult;
+                    out.joker_x *= e.x_mult;
                 }
             }
             for v in 0..st.jokers.len() {
                 if let Some(e) = calc(st, &mut play, v, Ctx::OtherJoker(j), 0) {
                     if e.x_mult != 0.0 {
                         mult *= e.x_mult;
+                        out.joker_x *= e.x_mult;
                     }
                 }
             }
             if active && ed == Edition::Polychrome {
                 mult *= 1.5;
+                out.joker_x *= 1.5;
             }
         }
         if st.voucher_effects.has(crate::game::VoucherId::Observatory) {
