@@ -668,25 +668,24 @@ fn execute_blind_stage_logic(
 }
 
 pub fn execute_use_consumable(state: &mut EnvState, index: usize, in_blind: bool) {
-    use_consumable_inner(state, index, in_blind);
+    let used = use_consumable_inner(state, index, in_blind);
     // 遊戲：改花色、改強化（set_base / set_ability）時會重新判定 Boss debuff。
-    // 只在真的用掉消耗品時（last_consumable_id 是每步開頭重置的閂鎖），否則不合法的 USE 會改變狀態（不變式 I5）
-    if state.stage == Stage::Blind && state.last_consumable_id >= 0 {
+    // 只在真的用掉消耗品時，否則不合法的 USE 會改變狀態（不變式 I5）
+    if used && state.stage == Stage::Blind {
         state.refresh_card_debuffs();
     }
 }
 
-fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) {
+/// 用第 index 張消耗品；回傳有沒有用成（不能用時什麼都不變）
+fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) -> bool {
     let Some(preview) = state.consumables.items().get(index) else {
-        return;
+        return false;
     };
-    let usable = consumable_usable(preview, state, in_blind);
-    if !usable {
-        return;
+    if !consumable_usable(preview, state, in_blind) {
+        return false;
     }
-
     let Some(consumable) = state.consumables.use_item(index) else {
-        return;
+        return false;
     };
     state.last_consumable_id = consumable.to_global_index() as i32;
 
@@ -711,6 +710,7 @@ fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) {
 
     purge_destroyed_jokers(state);
     state.sanitize_selection_mask();
+    true
 }
 
 fn execute_tarot_effect(state: &mut EnvState, tarot_id: TarotId, consumable: &Consumable) {
@@ -1127,10 +1127,7 @@ pub fn pack_card_pickable(state: &EnvState, i: usize) -> bool {
     let Some(p) = state.open_pack.as_ref() else { return false };
     match p.cards.get(i) {
         None => false,
-        Some(PackCard::Joker(j)) => {
-            state.jokers.len()
-                < (state.effective_joker_slot_limit() + usize::from(j.is_negative)).min(crate::game::JOKER_SLOTS)
-        }
+        Some(PackCard::Joker(j)) => joker_has_room(state, j),
         Some(PackCard::Playing(_)) => true,
         Some(PackCard::Consumable(c)) => {
             // 遊戲 can_use_consumeable：從卡包用 Emperor / High Priestess / Fool 要有消耗品空位
@@ -1147,8 +1144,9 @@ pub fn pack_card_pickable(state: &EnvState, i: usize) -> bool {
 /// 卡包的動作：選手牌、拿一張、跳過，也能賣 Joker / 消耗品、用消耗品
 fn execute_pack_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
     match action_type {
-        ACTION_TYPE_SELECT if !state.hand.is_empty() => {
-            // 卡包裡沒有出牌 / 棄牌可以清掉選牌，所以隨時可以重選（遊戲：點牌選取 / 取消）
+        ACTION_TYPE_SELECT => {
+            // 卡包裡沒有出牌 / 棄牌可以清掉選牌，所以隨時可以重選（遊戲：點牌選取 / 取消）；
+            // 沒有手牌時 clamp_selection 回傳 0，什麼都不變
             let mask = crate::game::rules::clamp_selection(action_id, state.hand.len());
             state.selected_mask = mask;
         }
@@ -1160,14 +1158,11 @@ fn execute_pack_logic(state: &mut EnvState, action_type: i32, action_id: u32, re
             let Some(pack) = state.open_pack.as_mut() else { return };
             let card = pack.cards.remove(i);
             match card {
-                PackCard::Consumable(c @ Consumable::Tarot(_)) | PackCard::Consumable(c @ Consumable::Spectral(_))
-                    if !matches!(c, Consumable::Spectral(SpectralId::BlackHole)) =>
-                {
-                    // 遊戲：當場在卡包的手牌上使用（不佔消耗品格）
+                PackCard::Consumable(c @ (Consumable::Tarot(_) | Consumable::Spectral(_))) => {
+                    // 遊戲：Tarot / Spectral（含 Black Hole）當場在卡包的手牌上使用（不佔消耗品格）
                     let at = state.consumables.add_from_pack(c);
                     let in_hand = !state.hand.is_empty();
-                    use_consumable_inner(state, at, in_hand);
-                    if state.last_consumable_id < 0 {
+                    if !use_consumable_inner(state, at, in_hand) {
                         // 沒用成（pack_card_pickable 已先檢查，理論上不會發生）：不能留在消耗品格
                         state.consumables.use_item(at);
                     }
@@ -1206,9 +1201,7 @@ pub fn execute_sell_consumable(state: &mut EnvState, i: usize) {
     state.consumables.use_item(i);
     state.money += v;
     super::joker_events::card_sold(state);
-    if state.stage == Stage::Shop {
-        state.reprice_all();
-    }
+    // （賣消耗品不改變持有的 Joker：商店價格不用重算；商店路徑的指紋比對也會處理）
 }
 
 /// 重抽 Boss：Director's Cut 每個 Ante 一次、Retcon 不限次數，每次 $10（遊戲 reroll_boss）
@@ -1220,13 +1213,15 @@ pub fn can_reroll_boss(state: &EnvState) -> bool {
         && state.can_afford(10)
 }
 
+/// 這張 Joker 放得進來嗎：Joker 格（Negative 自帶一格），不超過觀測格數
+pub fn joker_has_room(state: &EnvState, j: &JokerSlot) -> bool {
+    state.jokers.len() < (state.effective_joker_slot_limit() + usize::from(j.is_negative)).min(crate::game::JOKER_SLOTS)
+}
+
 /// 買這格要有空位：Joker 要有 Joker 格（Negative 自帶一格），消耗品要有消耗品格，撲克牌不用
 pub fn shop_item_has_room(state: &EnvState, item: &crate::game::shop::ShopItem) -> bool {
     match &item.other {
-        None => {
-            state.jokers.len()
-                < (state.effective_joker_slot_limit() + usize::from(item.joker.is_negative)).min(crate::game::JOKER_SLOTS)
-        }
+        None => joker_has_room(state, &item.joker),
         Some(crate::game::shop::ShopCard::Consumable(_)) => !state.consumables.is_full(),
         Some(crate::game::shop::ShopCard::Playing(_)) => true,
     }

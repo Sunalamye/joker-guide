@@ -577,3 +577,101 @@ fn o_pack_steps_count_and_report_deltas() {
     let r = execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0, &[]);
     assert!(r.done && matches!(s.stage, Stage::End(_)) && s.open_pack.is_none());
 }
+
+#[test]
+fn o_step_reports_score_delta_of_this_step_only() {
+    let mut s = EnvState::new_with_config(32, DeckType::Red, Stake::White);
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_SELECT_BLIND, 0, &[]);
+    s.score = 100.0; // 已經有分數：delta 只算這一步的
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1, &[]);
+    let before = s.score;
+    let r = execute_step_logic(&mut s, crate::game::ACTION_TYPE_PLAY, 0, &[]);
+    assert!(s.score > before || matches!(s.stage, Stage::PostBlind));
+    let gained = if s.stage == Stage::Blind { s.score - before } else { r.score_delta as f64 };
+    assert_eq!(r.score_delta as f64, gained);
+    assert!(r.score_delta > 0 && (r.score_delta as f64) < before + gained);
+}
+
+#[test]
+fn o_pack_jokers_need_a_slot_unless_negative() {
+    let mut s = shop(33);
+    s.jokers = (0..5).map(|_| JokerSlot::new(JokerId::Joker)).collect();
+    open_pack(&mut s, BoosterPackType::Buffoon, PackSize::Normal);
+    let mut neg = JokerSlot::new(JokerId::GreedyJoker);
+    neg.is_negative = true;
+    s.open_pack.as_mut().unwrap().cards = vec![PackCard::Joker(JokerSlot::new(JokerId::LustyJoker)), PackCard::Joker(neg)];
+    assert!(!pack_card_pickable(&s, 0));
+    assert!(pack_card_pickable(&s, 1));
+    s.jokers.pop();
+    assert!(pack_card_pickable(&s, 0));
+}
+
+#[test]
+fn o_beating_the_boss_resets_cards_played_this_ante() {
+    for (boss, reset) in [(true, true), (false, false)] {
+        let mut s = EnvState::new_with_config(34, DeckType::Red, Stake::White);
+        s.stage = Stage::Blind;
+        s.blind_type = Some(if boss { crate::game::BlindType::Boss } else { crate::game::BlindType::Small });
+        s.deck.append(&mut s.hand);
+        s.draw_to_hand(8);
+        for c in s.deck.iter_mut().chain(s.hand.iter_mut()) {
+            c.played_this_ante = true;
+        }
+        s.score = s.required_score();
+        // 賣 Joker 之外最直接的過關路徑：打一手（分數已達標）
+        execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1, &[]);
+        execute_step_logic(&mut s, crate::game::ACTION_TYPE_PLAY, 0, &[]);
+        assert_eq!(s.stage, Stage::PostBlind);
+        let any_marked = s.deck.iter().chain(s.discarded.iter()).any(|c| c.played_this_ante);
+        assert_eq!(any_marked, !reset, "boss={boss}");
+    }
+}
+
+#[test]
+fn o_pack_fool_and_black_hole_are_used_on_the_spot() {
+    use crate::game::PlanetId;
+    // The Fool 從卡包用：做出上一張用過的牌，那張留在消耗品格
+    let mut s = shop(35);
+    s.last_used_consumable = Some(Consumable::Planet(PlanetId::Mars));
+    open_pack(&mut s, BoosterPackType::Arcana, PackSize::Normal);
+    s.open_pack.as_mut().unwrap().cards = vec![PackCard::Consumable(Consumable::Tarot(TarotId::TheFool))];
+    execute_step_logic(&mut s, ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
+    assert_eq!(s.consumables.items(), &[Consumable::Planet(PlanetId::Mars)]);
+    assert!(!s.consumables.is_negative(0));
+    // Black Hole 從 Spectral 卡包：當場用掉，所有牌型 +1
+    let mut s = shop(36);
+    open_pack(&mut s, BoosterPackType::Spectral, PackSize::Normal);
+    s.open_pack.as_mut().unwrap().cards = vec![PackCard::Consumable(Consumable::Spectral(SpectralId::BlackHole))];
+    let before: u32 = (0..13).map(|h| s.hand_levels.get(h)).sum();
+    execute_step_logic(&mut s, ACTION_TYPE_PICK_PACK_CARD, 0, &[]);
+    let after: u32 = (0..13).map(|h| s.hand_levels.get(h)).sum();
+    assert_eq!(after, before + 12);
+    assert!(s.consumables.items().is_empty());
+}
+
+#[test]
+fn o_inventory_tarot_used_inside_an_arcana_pack_changes_the_pack_hand() {
+    let mut s = shop(37);
+    s.consumables.add(Consumable::Tarot(TarotId::Strength));
+    open_pack(&mut s, BoosterPackType::Arcana, PackSize::Normal);
+    let rank = s.hand[0].rank;
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1, &[]);
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
+    assert!(s.consumables.items().is_empty());
+    assert_eq!(s.hand[0].rank, if rank == 13 { 1 } else { rank + 1 });
+    assert!(s.open_pack.is_some());
+}
+
+#[test]
+fn o_shop_jokers_need_a_slot_unless_negative() {
+    use crate::game::shop::ShopItem;
+    let mut s = shop(38);
+    s.jokers = (0..5).map(|_| JokerSlot::new(JokerId::Joker)).collect();
+    let plain = ShopItem::new(JokerId::LustyJoker, 5);
+    let mut neg = ShopItem::new(JokerId::GreedyJoker, 5);
+    neg.joker.is_negative = true;
+    assert!(!crate::service::step::shop_item_has_room(&s, &plain));
+    assert!(crate::service::step::shop_item_has_room(&s, &neg));
+    s.jokers.pop();
+    assert!(crate::service::step::shop_item_has_room(&s, &plain));
+}
