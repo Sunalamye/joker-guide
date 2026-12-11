@@ -56,26 +56,34 @@ impl BoosterPackType {
 }
 
 impl BoosterPack {
+    /// 遊戲 get_pack：依種類的權重總和抽（各大小加總）：Arcana / Celestial / Standard 6.5、Buffoon 1.95、Spectral 0.97。
+    /// 引擎目前只有一般大小的卡包（Jumbo / Mega 見 AUDIT_FULL I）
     pub fn random(rng: &mut StdRng) -> Self {
-        let types = [
-            BoosterPackType::Arcana,
-            BoosterPackType::Celestial,
-            BoosterPackType::Spectral,
-            BoosterPackType::Standard,
-            BoosterPackType::Buffoon,
+        const W: [(BoosterPackType, f64); 5] = [
+            (BoosterPackType::Arcana, 6.5),
+            (BoosterPackType::Celestial, 6.5),
+            (BoosterPackType::Spectral, 0.97),
+            (BoosterPackType::Standard, 6.5),
+            (BoosterPackType::Buffoon, 1.95),
         ];
-        let pack_type = *types.choose(rng).unwrap();
-        let cost = match pack_type {
-            BoosterPackType::Arcana => 4,
-            BoosterPackType::Celestial => 4,
-            BoosterPackType::Spectral => 4,
-            BoosterPackType::Standard => 4,
-            BoosterPackType::Buffoon => 6,
-        };
-        Self {
-            pack_type,
-            cost,
-            couponed: false,
+        let total: f64 = W.iter().map(|w| w.1).sum();
+        let mut r = rng.gen::<f64>() * total;
+        let mut pack_type = BoosterPackType::Arcana;
+        for (t, w) in W {
+            if r < w {
+                pack_type = t;
+                break;
+            }
+            r -= w;
+        }
+        Self { pack_type, cost: pack_type.base_cost(), couponed: false }
+    }
+
+    /// 遊戲：一般大小的卡包有幾張（Arcana / Celestial / Standard 3，Spectral / Buffoon 2）
+    pub fn size(&self) -> usize {
+        match self.pack_type {
+            BoosterPackType::Spectral | BoosterPackType::Buffoon => 2,
+            _ => 3,
         }
     }
 }
@@ -138,6 +146,8 @@ pub struct EnvState {
     /// 這個 Ante 的 Voucher（遊戲 current_round.voucher）與是否已買
     pub ante_voucher: Option<VoucherId>,
     pub ante_voucher_bought: bool,
+    /// 第一家商店的 Buffoon 卡包已經給過
+    pub first_shop_buffoon: bool,
 
     // 卡包
     pub shop_packs: Vec<BoosterPack>,
@@ -322,6 +332,7 @@ impl EnvState {
             shop_voucher: None,
             ante_voucher: None,
             ante_voucher_bought: false,
+            first_shop_buffoon: false,
             shop_packs: Vec::new(),
             deck_type: DeckType::Standard,
             stake: Stake::White,
@@ -398,6 +409,7 @@ impl EnvState {
             shop_voucher: None,
             ante_voucher: None,
             ante_voucher_bought: false,
+            first_shop_buffoon: false,
             shop_packs: Vec::new(),
             deck_type,
             stake,
@@ -845,7 +857,13 @@ impl EnvState {
         // 生成卡包
         self.shop_packs.clear();
         for _ in 0..SHOP_PACK_COUNT {
-            self.shop_packs.push(BoosterPack::random(&mut self.rng));
+            // 遊戲：整局第一家商店的第一個卡包一定是 Buffoon
+            let mut p = BoosterPack::random(&mut self.rng);
+            if !self.first_shop_buffoon {
+                self.first_shop_buffoon = true;
+                p.pack_type = BoosterPackType::Buffoon;
+            }
+            self.shop_packs.push(p);
         }
         self.reprice_all();
     }
@@ -937,6 +955,135 @@ impl EnvState {
             });
         }
         pool
+    }
+
+    /// 卡包裡的消耗品（遊戲 create_card 的 soulable）：Tarot / Spectral 0.3% 是 The Soul，
+    /// Planet / Spectral 0.3% 是 Black Hole（已持有或已在包裡就不會，Showman 例外）；其餘照池
+    pub fn roll_pack_consumable(&mut self, kind: ConsumableKind, also: &[Consumable]) -> Consumable {
+        let showman = self.has_showman();
+        let free = |s: &Self, c: Consumable| showman || !(s.consumables.items.contains(&c) || also.contains(&c));
+        let mut forced = None;
+        if matches!(kind, ConsumableKind::Tarot | ConsumableKind::Spectral) {
+            let soul = Consumable::Spectral(SpectralId::TheSoul);
+            if free(self, soul) && self.rng.gen::<f64>() > 0.997 {
+                forced = Some(soul);
+            }
+        }
+        if matches!(kind, ConsumableKind::Planet | ConsumableKind::Spectral) {
+            let bh = Consumable::Spectral(SpectralId::BlackHole);
+            if free(self, bh) && self.rng.gen::<f64>() > 0.997 {
+                forced = Some(bh);
+            }
+        }
+        match forced {
+            Some(c) => c,
+            None => self.roll_consumable(kind, also),
+        }
+    }
+
+    /// 遊戲 Card:open 的卡包內容（`size` 張）：
+    /// Arcana（Omen Globe 時每張 20% 改成 Spectral）、Celestial（Telescope 時第一張是最常打牌型的 Planet）、
+    /// Spectral、Standard（40% 有強化；版本機率 ×2 不含 Negative；20% 有封印，四種各 1/4）、Buffoon（同商店的 Joker）
+    pub fn roll_pack_contents(&mut self, kind: BoosterPackType, size: usize) -> Vec<PackCard> {
+        let mut out: Vec<PackCard> = Vec::with_capacity(size);
+        let held = |out: &Vec<PackCard>| -> Vec<Consumable> {
+            out.iter().filter_map(|c| if let PackCard::Consumable(x) = c { Some(*x) } else { None }).collect()
+        };
+        for i in 0..size {
+            let card = match kind {
+                BoosterPackType::Arcana => {
+                    let also = held(&out);
+                    let spectral = self.voucher_effects.has(VoucherId::OmenGlobe) && self.rng.gen::<f64>() > 0.8;
+                    let k = if spectral { ConsumableKind::Spectral } else { ConsumableKind::Tarot };
+                    PackCard::Consumable(self.roll_pack_consumable(k, &also))
+                }
+                BoosterPackType::Celestial => {
+                    let also = held(&out);
+                    match (i == 0 && self.voucher_effects.has(VoucherId::Telescope)).then(|| self.most_played_planet()).flatten() {
+                        Some(p) => PackCard::Consumable(Consumable::Planet(p)),
+                        None => PackCard::Consumable(self.roll_pack_consumable(ConsumableKind::Planet, &also)),
+                    }
+                }
+                BoosterPackType::Spectral => {
+                    let also = held(&out);
+                    PackCard::Consumable(self.roll_pack_consumable(ConsumableKind::Spectral, &also))
+                }
+                BoosterPackType::Standard => PackCard::Playing(self.roll_standard_card()),
+                BoosterPackType::Buffoon => {
+                    let seen: Vec<JokerId> =
+                        out.iter().filter_map(|c| if let PackCard::Joker(j) = c { Some(j.id) } else { None }).collect();
+                    let exclude = self.joker_exclusions(&seen);
+                    match JokerId::roll_offerable(&mut self.rng, &exclude) {
+                        Some(id) => {
+                            let mut j = self.create_joker(id);
+                            self.roll_pack_joker_stickers(&mut j);
+                            PackCard::Joker(j)
+                        }
+                        None => continue,
+                    }
+                }
+            };
+            out.push(card);
+        }
+        out
+    }
+
+    /// Telescope：打過次數最多的牌型的 Planet（同票時取牌型表中較高的）；還沒打過任何牌型時沒有
+    pub fn most_played_planet(&self) -> Option<PlanetId> {
+        // 遊戲 handlist 的順序：Flush Five → … → High Card
+        const ORDER: [usize; 12] = [12, 11, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+        let mut best: Option<(usize, i32)> = None;
+        for &h in &ORDER {
+            let n = self.hand_type_counts[h];
+            if n > best.map(|b| b.1).unwrap_or(0) {
+                best = Some((h, n));
+            }
+        }
+        best.and_then(|(h, _)| PlanetId::from_hand_type_index(h))
+    }
+
+    /// Standard 卡包的一張牌
+    pub fn roll_standard_card(&mut self) -> Card {
+        let enhanced = self.rng.gen::<f64>() > 0.6;
+        let mut c = Card::new(self.rng.gen_range(1..=13), self.rng.gen_range(0..4));
+        if enhanced {
+            const ENH: [Enhancement; 8] = [
+                Enhancement::Bonus,
+                Enhancement::Mult,
+                Enhancement::Wild,
+                Enhancement::Glass,
+                Enhancement::Steel,
+                Enhancement::Stone,
+                Enhancement::Gold,
+                Enhancement::Lucky,
+            ];
+            c.enhancement = ENH[self.rng.gen_range(0..ENH.len())];
+        }
+        // poll_edition(mod 2, 不含 Negative)
+        let r: f64 = self.rng.gen();
+        let rate = 2.0 * self.voucher_effects.edition_rate;
+        c.edition = if r > 1.0 - 0.006 * rate {
+            crate::game::Edition::Polychrome
+        } else if r > 1.0 - 0.02 * rate {
+            crate::game::Edition::Holographic
+        } else if r > 1.0 - 0.04 * rate {
+            crate::game::Edition::Foil
+        } else {
+            crate::game::Edition::Base
+        };
+        if self.rng.gen::<f64>() > 0.8 {
+            let t: f64 = self.rng.gen();
+            c.seal = if t > 0.75 {
+                Seal::Red
+            } else if t > 0.5 {
+                Seal::Blue
+            } else if t > 0.25 {
+                Seal::Gold
+            } else {
+                Seal::Purple
+            };
+        }
+        c
     }
 
     /// 從消耗品池抽一張（均勻）
@@ -1699,6 +1846,14 @@ mod tests {
 }
 
 /// 擲一張 Joker 的貼紙；回傳是否為 Rental（呼叫端把售價設為 $1）
+/// 卡包裡的一張牌
+#[derive(Clone, Debug)]
+pub enum PackCard {
+    Consumable(Consumable),
+    Joker(JokerSlot),
+    Playing(Card),
+}
+
 /// 消耗品種類（產生用）
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConsumableKind {

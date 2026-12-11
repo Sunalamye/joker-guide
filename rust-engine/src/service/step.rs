@@ -8,11 +8,11 @@ use rand::Rng;
 
 use super::action_mask::consumable_usable;
 use super::scoring::{build_held_hand, build_selected_hand};
-use super::state::{ConsumableKind, EnvState};
+use super::state::{ConsumableKind, EnvState, PackCard};
 use crate::game::{
     joker_def::JokerState, score_hand, score_hand_with_rules, trigger_joker_slot_events, BlindType,
     BossBlind, Card, Consumable, DeckType, Edition, Enhancement, GameEnd, GameEvent, JokerId,
-    JokerRules, JokerSlot, PackContents, PackItem, PlanetId, Seal, SpectralId, Stage, Tag, TagId,
+    JokerRules, JokerSlot, PlanetId, Seal, SpectralId, Stage, Tag, TagId,
     TarotId, TriggerContext, VoucherId, ACTION_TYPE_BUY_JOKER, ACTION_TYPE_BUY_PACK,
     ACTION_TYPE_BUY_VOUCHER, ACTION_TYPE_CASH_OUT, ACTION_TYPE_DISCARD, ACTION_TYPE_NEXT_ROUND,
     ACTION_TYPE_PLAY, ACTION_TYPE_REROLL, ACTION_TYPE_SELECT, ACTION_TYPE_SELECT_BLIND,
@@ -1465,33 +1465,34 @@ fn execute_shop_action(
                     // 開包：Hallucination（1/2 機率 Tarot，可被 Blueprint 複製）
                     super::joker_events::booster_opened(state);
 
-                    let full_pack_type = pack.pack_type.to_pack_type();
-                    let owned: Vec<JokerId> = state.jokers.iter().map(|j| j.id).collect();
-                    let showman = state.has_showman();
-                    let contents = PackContents::generate_excluding(full_pack_type, &mut state.rng, &owned, showman);
-                    let pick_count = full_pack_type.pick_count();
+                    // 遊戲 Card:open 的內容；引擎還沒有「從卡包選牌」的動作（見 AUDIT_FULL I），自動拿第一張
+                    let contents = state.roll_pack_contents(pack.pack_type, pack.size());
                     let effective_joker_slots = state.effective_joker_slot_limit();
-
-                    for item in contents.items.into_iter().take(pick_count) {
+                    for item in contents.into_iter().take(1) {
                         match item {
-                            PackItem::Tarot(tarot_id) => {
-                                state.consumables.add(Consumable::Tarot(tarot_id));
+                            // 遊戲：卡包裡的 Planet 當場使用（升級牌型），不佔消耗品格
+                            PackCard::Consumable(c @ Consumable::Planet(p)) => {
+                                let h = p.hand_type_index();
+                                state.hand_levels.upgrade(h);
+                                state.planet_used_hand_types |= 1 << h;
+                                super::joker_events::consumable_used(state, &c, 0);
+                                state.planets_used_this_run += 1;
+                                state.last_used_consumable = Some(c);
                             }
-                            PackItem::Planet(planet_id) => {
-                                state.consumables.add(Consumable::Planet(planet_id));
+                            // Black Hole 也當場使用
+                            PackCard::Consumable(Consumable::Spectral(SpectralId::BlackHole)) => {
+                                state.hand_levels.upgrade_all();
                             }
-                            PackItem::Spectral(spectral_id) => {
-                                state.consumables.add(Consumable::Spectral(spectral_id));
+                            // Tarot / Spectral：遊戲在卡包的手牌上當場使用；引擎還沒有卡包手牌，先放進消耗品格
+                            PackCard::Consumable(c) => {
+                                state.consumables.add(c);
                             }
-                            PackItem::Joker(joker_id, edition) => {
-                                if state.jokers.len() < effective_joker_slots {
-                                    let mut new_joker = JokerSlot::new(joker_id);
-                                    new_joker.edition = edition;
-                                    state.roll_pack_joker_stickers(&mut new_joker);
-                                    state.add_joker(new_joker);
+                            PackCard::Joker(j) => {
+                                if state.jokers.len() < effective_joker_slots + usize::from(j.is_negative) {
+                                    state.add_joker(j);
                                 }
                             }
-                            PackItem::PlayingCard(card) => {
+                            PackCard::Playing(card) => {
                                 state.add_cards_to_deck(vec![card]);
                             }
                         }
