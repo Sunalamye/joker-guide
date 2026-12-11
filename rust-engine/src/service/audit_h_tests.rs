@@ -233,3 +233,29 @@ fn j_paint_brush_antimatter_astronomer() {
     execute_step_logic(&mut s, ACTION_TYPE_SELL_JOKER, k as u32, &[]);
     assert_eq!(s.shop_packs[0].cost, 4);
 }
+
+#[test]
+fn h_tag_freebies_and_astronomer_from_any_source() {
+    use crate::game::{Consumable, SpectralId, TarotId, ACTION_TYPE_USE_CONSUMABLE};
+    // 版本 Tag 讓第一個商店 Joker 免費：之後重新定價也保持免費
+    let mut s = shop(10);
+    s.shop.items[0].cost = 0;
+    s.shop.items[0].couponed = true;
+    s.reprice_all();
+    assert_eq!(s.shop.items[0].cost, 0);
+    // Judgement 給的 Astronomer 也讓 Celestial 卡包免費；Hex 毀掉之後恢復
+    let mut s = shop(11);
+    s.shop_packs[0].pack_type = BoosterPackType::Celestial;
+    s.reprice_all();
+    assert_eq!(s.shop_packs[0].cost, 4);
+    s.jokers = vec![JokerSlot::new(JokerId::Astronomer), JokerSlot::new(JokerId::Joker)];
+    s.consumables.items = vec![Consumable::Tarot(TarotId::TheHermit)];
+    execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
+    assert_eq!(s.shop_packs[0].cost, 0);
+    // Hex 只挑沒版本的 Joker：Astronomer 有 Foil，所以 Joker 留下、Astronomer 被摧毀
+    s.jokers[0].edition = Edition::Foil;
+    s.consumables.items = vec![Consumable::Spectral(SpectralId::Hex)];
+    execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
+    assert!(!s.jokers.iter().any(|j| j.id == JokerId::Astronomer));
+    assert_eq!(s.shop_packs[0].cost, 4);
+}

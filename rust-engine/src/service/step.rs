@@ -1137,6 +1137,7 @@ fn execute_tag_effects(state: &mut EnvState) {
                 if let Some(first_shop) = state.shop.items.first_mut() {
                     first_shop.joker.is_negative = true;
                     first_shop.cost = 0;
+                    first_shop.couponed = true;
                     state.tags[ti].used = true;
                 }
             }
@@ -1144,6 +1145,7 @@ fn execute_tag_effects(state: &mut EnvState) {
                 if let Some(first_shop) = state.shop.items.first_mut() {
                     first_shop.joker.edition = Edition::Foil;
                     first_shop.cost = 0;
+                    first_shop.couponed = true;
                     state.tags[ti].used = true;
                 }
             }
@@ -1151,6 +1153,7 @@ fn execute_tag_effects(state: &mut EnvState) {
                 if let Some(first_shop) = state.shop.items.first_mut() {
                     first_shop.joker.edition = Edition::Holographic;
                     first_shop.cost = 0;
+                    first_shop.couponed = true;
                     state.tags[ti].used = true;
                 }
             }
@@ -1158,6 +1161,7 @@ fn execute_tag_effects(state: &mut EnvState) {
                 if let Some(first_shop) = state.shop.items.first_mut() {
                     first_shop.joker.edition = Edition::Polychrome;
                     first_shop.cost = 0;
+                    first_shop.couponed = true;
                     state.tags[ti].used = true;
                 }
             }
@@ -1266,6 +1270,19 @@ pub fn execute_sell_joker(state: &mut EnvState, index: usize, result: &mut StepR
 }
 
 fn execute_shop_logic(
+    state: &mut EnvState,
+    action_type: i32,
+    action_id: u32,
+    result: &mut StepResult,
+) {
+    execute_shop_action(state, action_type, action_id, result);
+    // 遊戲 set_cost 隨時反映持有的牌（Astronomer 從 Judgement、卡包得到或被 Hex 摧毀也一樣）
+    if state.stage == Stage::Shop {
+        state.reprice_all();
+    }
+}
+
+fn execute_shop_action(
     state: &mut EnvState,
     action_type: i32,
     action_id: u32,
