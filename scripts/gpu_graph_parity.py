@@ -5,7 +5,7 @@ import copy
 import torch
 
 from joker_env.env import ACTION_MASK_SIZE, TOTAL_OBS_SIZE
-from joker_env.fast_ppo import N_HEADS, ActorCritic, GraphedPolicy, GraphedUpdate
+from joker_env.fast_ppo import N_HEADS, ActorCritic, GraphedEpoch, GraphedPolicy, GraphedUpdate
 
 dev = torch.device("cuda")
 torch.manual_seed(0)
@@ -65,4 +65,46 @@ assert bool(picked.all()), "graph sampled an illegal action"
 from joker_env.fast_ppo import pack_actions_torch
 
 assert torch.equal(gp.packed, pack_actions_torch(act_g)), "graph-captured packing differs"
+
+# whole-epoch graph vs per-minibatch graph: same permutations, 2 epochs × 2 minibatches
+def rel(x, y):
+    return max(((p1 - p2).norm() / (p2.norm() + 1e-12)).item() for p1, p2 in zip(x.parameters(), y.parameters()))
+
+
+for amp, compiled in ((False, False), (True, False), (True, True)):
+    for tkl in (0.0, 1e-9):
+        ae = argparse.Namespace(**{**vars(a), "target_kl": tkl, "n_envs": B, "n_steps": 1})
+        m_u, m_ep = copy.deepcopy(ref), copy.deepcopy(ref)
+        m_u.amp = m_ep.amp = amp
+        o_u = torch.optim.Adam(m_u.parameters(), lr=3e-4, eps=1e-5, fused=True)
+        o_ep = torch.optim.Adam(m_ep.parameters(), lr=3e-4, eps=1e-5, fused=True, capturable=True)
+        gu = GraphedUpdate(m_u, o_u, (obs, mask, act, logp, adv, ret, val), ae, dev, compile_loss=compiled)
+        ge = GraphedEpoch(m_ep, o_ep, (obs, mask, act, logp, adv, ret, val), ae, dev, B // BS, compile_loss=compiled)
+        gu.ent_coef.fill_(0.06)
+        ge.ent_coef.fill_(0.06)
+        before = copy.deepcopy(m_ep)
+        n_ok_u, stop_u, stop_e = 0, False, False
+        ge.reset_stats()
+        for ep in range(2):
+            perm = torch.randperm(B, device=dev)
+            if not stop_u:
+                for s_ in range(0, B, BS):
+                    status, _ = gu.step(perm[s_ : s_ + BS])
+                    if status == "early":
+                        stop_u = True
+                        break
+                    n_ok_u += status == "ok"
+            if not stop_e:
+                stop_e, _, n_ok_e = ge.run_epoch(perm)
+        r = rel(m_ep, m_u)
+        print(f"epoch-graph amp={amp} compiled={compiled} target_kl={tkl}: rel param diff vs per-minibatch = {r:.3e}, "
+              f"ok steps {n_ok_u} vs {n_ok_e:.0f}, early-stop {stop_u} vs {stop_e}")
+        assert stop_u == stop_e and n_ok_u == round(n_ok_e), "early-stop / step count mismatch"
+        if tkl > 0:
+            assert stop_e, "tiny target_kl should early-stop"
+        if tkl > 0 and n_ok_u == 0:  # 第一個 minibatch 就停：參數與 Adam step 計數都不能變
+            assert rel(m_ep, before) == 0.0, "params changed although every step was skipped"
+            assert all(float(st["step"]) == 0 for st in o_ep.state.values()), "Adam step counter advanced"
+        if tkl == 0:
+            assert r < (1e-5 if not amp else 1e-2), r
 print("GRAPH_PARITY_OK")

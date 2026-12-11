@@ -373,17 +373,31 @@ class GraphedUpdate:
         self.params = [p for p in model.parameters() if p.requires_grad]
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
+        epoch_mode = isinstance(self, GraphedEpoch)
         with torch.cuda.stream(side):
             for _ in range(3):
                 for p in self.params:
                     p.grad = None
-                self._body()
+                if epoch_mode:
+                    self._warmup_grads()  # 不呼叫 optimizer.step，避免暖機時改到參數
+                else:
+                    self._body()
         torch.cuda.current_stream().wait_stream(side)
-        for p in self.params:
-            p.grad = None
+        if epoch_mode:
+            # capturable fused Adam 需要先有 device 上的 state；用 found_inf=1 做一次「空」step 建立 state
+            for p in self.params:
+                p.grad = torch.zeros_like(p)
+            self.skip.fill_(1.0)
+            self.opt.step()
+            self.skip.fill_(0.0)
+        else:
+            for p in self.params:
+                p.grad = None
         self.graph = torch.cuda.CUDAGraph()
         with torch.cuda.graph(self.graph):
             self.out = self._body()
+        if epoch_mode:
+            self.reset_stats()
 
     def _loss_impl(self, mb: torch.Tensor, ent_coef: torch.Tensor):
         a, m = self.a, self.model
@@ -427,6 +441,72 @@ class GraphedUpdate:
             return "skip", out
         self.opt.step()
         return "ok", out
+
+
+class GraphedEpoch(GraphedUpdate):
+    """整個 epoch（所有 minibatch，含 optimizer step）錄成一個 CUDA Graph，每個 epoch 只同步一次。
+
+    語義與逐 minibatch 版本（及 SB3）完全相同：
+    - 某個 minibatch 的 approx_kl > 1.5·target_kl ⇒ GPU 端 stop_flag = 1；該 minibatch 與之後所有 minibatch
+      的 optimizer step 都被跳過（fused Adam 讀 found_inf，跳過更新並回滾 step 計數），CPU 在 epoch 結束讀到
+      stop_flag 後不再進行後續 epoch —— 等同 SB3「在 backward 前 break 並結束更新」。
+    - 梯度非有限 ⇒ 只跳過該步並把 loss scale 減半（與 GraphedUpdate 相同）。
+    需要 Adam(fused=True, capturable=True)。
+    """
+
+    def __init__(self, model, opt, bufs, a, dev, n_minibatches: int, compile_loss: bool = False):
+        self.n_mb = n_minibatches
+        if n_minibatches * a.batch_size != a.n_envs * a.n_steps:
+            raise ValueError("--epoch-graph 需要 n_envs*n_steps 能被 batch_size 整除")
+        self.perm = torch.zeros(n_minibatches * a.batch_size, dtype=torch.long, device=dev)
+        self.stop = torch.zeros((), device=dev)
+        self.skip = torch.zeros((), device=dev)
+        self.acc = torch.zeros(5, device=dev)
+        self.n_ok = torch.zeros((), device=dev)
+        self.kl_limit = 1.5 * a.target_kl if a.target_kl > 0 else float("inf")
+        opt.found_inf = self.skip  # fused Adam 讀這個 tensor：1 ⇒ 跳過更新、回滾 step
+        super().__init__(model, opt, bufs, a, dev, compile_loss=compile_loss)
+
+    def _minibatch(self, k: int) -> None:
+        a = self.a
+        # 複製到固定的 idx buffer：每個 minibatch 都用同一個 tensor，torch.compile 不會因 view offset 重新編譯
+        self.idx.copy_(self.perm[k * a.batch_size : (k + 1) * a.batch_size])
+        loss, st = self._loss(self.idx, self.ent_coef)
+        torch._foreach_zero_([p.grad for p in self.params])
+        (loss / self.inv_scale).backward()
+        grads = [p.grad for p in self.params]
+        torch._foreach_mul_(grads, self.inv_scale)
+        total_norm = nn.utils.clip_grad_norm_(self.params, a.max_grad_norm)
+        nonfinite = (~torch.isfinite(total_norm)).float()
+        self.stop.copy_(torch.maximum(self.stop, (st[0] > self.kl_limit).float()))
+        self.skip.copy_(torch.maximum(self.stop, nonfinite))
+        self.opt.step()
+        ok = 1.0 - self.skip
+        self.acc.add_(st * ok)
+        self.n_ok.add_(ok)
+        # 非有限（且未停止）⇒ loss scale 減半 ⇔ inv_scale 加倍（上限 1）
+        self.inv_scale.copy_(torch.clamp(self.inv_scale * (1.0 + nonfinite * (1.0 - self.stop)), max=1.0))
+
+    def _body(self) -> torch.Tensor:  # 覆寫：一次錄完整個 epoch
+        for k in range(self.n_mb):
+            self._minibatch(k)
+        return self.acc
+
+    def _warmup_grads(self) -> None:
+        # 建立 .grad（之後在 graph 內只做 zero_ + 累加），不做 optimizer step
+        loss, _ = self._loss(self.perm[: self.a.batch_size], self.ent_coef)
+        loss.backward()
+
+    def run_epoch(self, perm: torch.Tensor) -> Tuple[bool, List[float], float]:
+        self.perm.copy_(perm)
+        self.graph.replay()
+        vals = torch.cat([self.acc, self.n_ok.unsqueeze(0), self.stop.unsqueeze(0)]).tolist()  # 每個 epoch 唯一同步
+        return vals[6] > 0.5, vals[:5], vals[5]
+
+    def reset_stats(self) -> None:
+        self.acc.zero_()
+        self.n_ok.zero_()
+        self.stop.zero_()
 
 
 # ============================================================================
@@ -746,7 +826,8 @@ def train(a: argparse.Namespace) -> None:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc)
     model = ActorCritic(a.net_arch, compact=a.compact_obs).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
-    opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda")
+    opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
+                           capturable=bool(a.epoch_graph and dev.type == "cuda"))
     scaler = torch.amp.GradScaler("cuda", enabled=model.amp)
     rnorm = RewardNormalizer(a.n_envs, a.gamma)
     num_steps = 0
@@ -785,8 +866,12 @@ def train(a: argparse.Namespace) -> None:
     gupdate = None
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
-        gupdate = GraphedUpdate(model, opt, (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store,
-                                             f_views[6]), a, dev, compile_loss=a.compile_update)
+        bufs_ = (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store, f_views[6])
+        if a.epoch_graph:
+            gupdate = GraphedEpoch(model, opt, bufs_, a, dev, n_minibatches=(T * N) // a.batch_size,
+                                   compile_loss=a.compile_update)
+        else:
+            gupdate = GraphedUpdate(model, opt, bufs_, a, dev, compile_loss=a.compile_update)
 
     if a.double_buffer:
         halves_state = []
@@ -998,7 +1083,18 @@ def train(a: argparse.Namespace) -> None:
             sums = np.zeros(5)
             n_mb = 0
             early = False
-            for _epoch in range(a.n_epochs):
+            if isinstance(gupdate, GraphedEpoch):
+                gupdate.reset_stats()
+                vals, n_ok = [0.0] * 5, 0.0
+                for _epoch in range(a.n_epochs):
+                    stopped, vals, n_ok = gupdate.run_epoch(torch.randperm(B, device=dev))
+                    if stopped:
+                        early = True
+                        break
+                # acc 是 [kl, pg, vf, ent, clipfrac] 的累加
+                sums = np.array([vals[1], vals[2], vals[3], vals[0], vals[4]])
+                n_mb = int(round(n_ok))
+            for _epoch in range(0 if isinstance(gupdate, GraphedEpoch) else a.n_epochs):
                 perm = torch.randperm(B, device=dev)
                 for s_ in range(0, B, a.batch_size):
                     status, mb_out = gupdate.step(perm[s_ : s_ + a.batch_size])
@@ -1111,6 +1207,8 @@ def main() -> None:
     p.add_argument("--double-buffer", action="store_true",
                    help="CPU/GPU 雙緩衝：兩半環境交錯，GPU 推論與 Rust 步進重疊（需要 pyo3 後端）")
     p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")
+    p.add_argument("--epoch-graph", action="store_true",
+                   help="整個 epoch（含 optimizer step）錄成一個 CUDA Graph，每 epoch 只同步一次（需 --cuda-graph）")
     p.add_argument("--compile-update", action="store_true",
                    help="以 Inductor 融合更新的 loss 區塊（encoder→MLP→分佈→PPO loss），再錄進 CUDA Graph")
     p.add_argument("--amp", action="store_true", help="FP16 Tensor Core（僅 MLP matmul；logits/mask/loss 為 FP32）")
