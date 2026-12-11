@@ -222,7 +222,16 @@ pub fn execute_step_logic(
     }
 
     purge_destroyed_jokers(state);
-    state.sanitize_selection_mask();
+    // HSM-10: 維持「agent 看得到的就是全部」不變式
+    state.enforce_observable_capacity();
+
+    // HSM-11: 死鎖偵測 —— Blind 階段若沒有任何合法 action_type（手牌與牌庫皆空、無可用消耗品），
+    // agent 只能送出 no-op 直到 MAX_STEPS；直接判定失敗結束本局
+    if !result.done && state.stage == Stage::Blind && !has_any_legal_action_type(state) {
+        state.selected_mask = 0;
+        state.stage = Stage::End(GameEnd::Lose);
+        result.done = true;
+    }
 
     state.episode_step += 1;
     if !result.done && state.episode_step >= MAX_STEPS {
@@ -236,15 +245,22 @@ pub fn execute_step_logic(
     result
 }
 
+/// 是否存在任何合法的 action_type（與 action mask 前 ACTION_TYPE_COUNT 位一致）
+pub fn has_any_legal_action_type(state: &EnvState) -> bool {
+    let mask = super::action_mask::action_mask_from_state(state, false);
+    mask.data[..crate::game::ACTION_TYPE_COUNT as usize]
+        .iter()
+        .any(|&v| v > 0.5)
+}
+
 fn execute_select_blind_logic(state: &mut EnvState) {
     let next_blind = state.next_blind();
     state.blind_type = Some(next_blind);
     state.stage = Stage::Blind;
 
     if next_blind == BlindType::Boss {
-        if state.boss_blind.is_none() {
-            state.select_random_boss();
-        }
+        // HSM-9: 啟用本 Ante 開始時已揭示的 Boss
+        state.select_random_boss();
     } else {
         state.boss_blind = None;
     }
@@ -432,7 +448,12 @@ fn execute_select_blind_logic(state: &mut EnvState) {
         };
         let mut card = Card::new(rank, suit);
         card.seal = seal;
-        state.hand.push(card);
+        // HSM-10: 手牌已滿時放入牌庫（避免超出觀測的第 9 張手牌）
+        if state.hand.len() < HAND_SIZE {
+            state.hand.push(card);
+        } else {
+            state.add_cards_to_deck(vec![card]);
+        }
         state.update_jokers(JokerId::Hologram, |j| j.update_hologram_on_card_added(1));
     }
 
@@ -520,9 +541,18 @@ fn execute_blind_stage_logic(
             } else {
                 (1u32 << state.hand.len().min(HAND_SIZE)) - 1
             };
-            let mask = action_id & valid_hand_bits;
-            let count = mask.count_ones() as usize;
-            if count > 0 && count <= MAX_SELECTED {
+            // HSM-17: 已有選牌時 SELECT 不合法（與 action mask 一致），引擎端同樣拒絕
+            if state.selected_mask != 0 {
+                result.hand_type_id = evaluate_active_hand_type(state);
+                return;
+            }
+            let mut mask = action_id & valid_hand_bits;
+            // HSM-12: 8 個獨立的二元選牌動作頭無法用 mask 表達「最多 5 張」，
+            // 超過 5 張時保留索引最小的 5 張，而非靜默 no-op（原行為約 10% 的 SELECT 被浪費）
+            while mask.count_ones() as usize > MAX_SELECTED {
+                mask &= !(1u32 << (31 - mask.leading_zeros()));
+            }
+            if mask != 0 {
                 state.selected_mask = mask;
             }
             result.hand_type_id = evaluate_active_hand_type(state);
@@ -1035,6 +1065,8 @@ fn execute_blind_stage_logic(
         ACTION_TYPE_USE_CONSUMABLE => {
             if state.boss_blind != Some(BossBlind::Amber) {
                 execute_use_consumable(state, action_id as usize, true);
+                // HSM-17: 使用消耗品即「提交」本次選牌，解除選牌鎖定讓 agent 重新選牌
+                state.selected_mask = 0;
                 result.hand_type_id = evaluate_active_hand_type(state);
             }
         }
@@ -1662,7 +1694,8 @@ fn execute_shop_logic(
             if let Some(item) = state.shop.items.get(index) {
                 let extra_neg_slot = usize::from(item.joker.is_negative);
                 if state.can_afford(item.cost)
-                    && state.jokers.len() < state.effective_joker_slot_limit() + extra_neg_slot
+                    && state.jokers.len()
+                        < (state.effective_joker_slot_limit() + extra_neg_slot).min(crate::game::JOKER_SLOTS)
                 {
                     let cost = item.cost;
                     result.action_cost = cost;
@@ -1692,7 +1725,8 @@ fn execute_shop_logic(
                 if items_len > 0 {
                     let idx = state.rng.gen_range(0..items_len);
                     let copy = state.consumables.items[idx].clone();
-                    state.consumables.items.push(copy);
+                    // HSM-10: 原本直接 push 繞過容量，消耗品會無限增長且超出觀測
+                    state.consumables.add(copy);
                 }
             }
 
@@ -1707,6 +1741,8 @@ fn execute_shop_logic(
                 if state.advance_ante() {
                     state.blind_type = None;
                     state.boss_blind = None;
+                    // HSM-9: 新 Ante 開始即揭示 Boss（advance_ante 之後，Ante 8 會抽 showdown boss）
+                    state.roll_upcoming_boss();
                     state.stage = Stage::PreBlind;
                     state.round += 1;
 
@@ -1911,5 +1947,153 @@ fn execute_shop_logic(
         }
 
         _ => {}
+    }
+}
+
+// ============================================================================
+// 狀態機回歸測試（HSM-9 ~ HSM-12）
+// ============================================================================
+#[cfg(test)]
+mod state_machine_tests {
+    use super::*;
+    use crate::game::{BlindType, Stage, ACTION_TYPE_SELECT, HAND_SIZE, JOKER_SLOTS};
+    use crate::service::state::EnvState;
+
+    fn into_blind(state: &mut EnvState) {
+        state.stage = Stage::PreBlind;
+        execute_step_logic(state, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+        assert_eq!(state.stage, Stage::Blind);
+    }
+
+    #[test]
+    fn hsm9_boss_is_visible_from_ante_start_and_activated_on_boss_blind() {
+        let mut state = EnvState::new(7);
+        let upcoming = state.upcoming_boss;
+        assert!(upcoming.is_some(), "boss must be rolled at game start");
+        assert_eq!(state.visible_boss(), upcoming);
+        // Small blind: boss effects must NOT be active
+        into_blind(&mut state);
+        assert_eq!(state.blind_type, Some(BlindType::Small));
+        assert_eq!(state.boss_blind, None);
+        // Jump to the boss: activates exactly the revealed boss
+        state.stage = Stage::PreBlind;
+        state.blind_type = Some(BlindType::Big);
+        execute_step_logic(&mut state, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+        assert_eq!(state.blind_type, Some(BlindType::Boss));
+        assert_eq!(state.boss_blind, upcoming);
+    }
+
+    #[test]
+    fn hsm9_skipping_big_does_not_activate_boss_effects_in_preblind() {
+        let mut state = EnvState::new(11);
+        execute_step_logic(&mut state, ACTION_TYPE_SKIP_BLIND, 0, &[]);
+        execute_step_logic(&mut state, ACTION_TYPE_SKIP_BLIND, 0, &[]);
+        assert_eq!(state.stage, Stage::PreBlind);
+        assert_eq!(state.boss_blind, None);
+        assert!(state.visible_boss().is_some());
+    }
+
+    #[test]
+    fn hsm9_new_ante_rolls_new_boss() {
+        let mut state = EnvState::new(3);
+        state.stage = Stage::Shop;
+        state.blind_type = Some(BlindType::Boss);
+        state.upcoming_boss = None;
+        execute_step_logic(&mut state, ACTION_TYPE_NEXT_ROUND, 0, &[]);
+        assert_eq!(state.ante.to_int(), 2);
+        assert_eq!(state.stage, Stage::PreBlind);
+        assert!(state.upcoming_boss.is_some());
+    }
+
+    #[test]
+    fn hsm10_hand_never_exceeds_observable_slots() {
+        let mut state = EnvState::new(5);
+        state.hand_size_modifier = 5; // e.g. several Ouija / Juggler effects
+        assert_eq!(state.effective_hand_size(), HAND_SIZE);
+        into_blind(&mut state);
+        assert!(state.hand.len() <= HAND_SIZE);
+    }
+
+    #[test]
+    fn hsm10_jokers_capped_at_observable_slots() {
+        let mut state = EnvState::new(5);
+        for _ in 0..JOKER_SLOTS {
+            let mut j = JokerSlot::new(JokerId::Joker);
+            j.is_negative = true;
+            state.jokers.push(j);
+        }
+        assert_eq!(state.effective_joker_slot_limit(), JOKER_SLOTS);
+        state.jokers.push(JokerSlot::new(JokerId::Joker));
+        state.stage = Stage::Shop;
+        execute_step_logic(&mut state, ACTION_TYPE_REROLL, 0, &[]);
+        assert!(state.jokers.len() <= JOKER_SLOTS);
+    }
+
+    #[test]
+    fn hsm10_perkeo_respects_consumable_capacity() {
+        let mut state = EnvState::new(5);
+        state.stage = Stage::Shop;
+        state.blind_type = Some(BlindType::Small);
+        state.jokers.push(JokerSlot::new(JokerId::Perkeo));
+        state.consumables.add(Consumable::Tarot(TarotId::TheFool));
+        state.consumables.add(Consumable::Tarot(TarotId::TheFool));
+        execute_step_logic(&mut state, ACTION_TYPE_NEXT_ROUND, 0, &[]);
+        assert!(state.consumables.items.len() <= state.consumables.capacity);
+    }
+
+    #[test]
+    fn hsm11_empty_hand_in_blind_ends_game_instead_of_deadlock() {
+        let mut state = EnvState::new(9);
+        into_blind(&mut state);
+        state.deck.clear();
+        state.discarded.append(&mut state.hand);
+        state.consumables.items.clear();
+        let r = execute_step_logic(&mut state, ACTION_TYPE_SELECT, 1, &[]);
+        assert!(r.done);
+        assert!(matches!(state.stage, Stage::End(GameEnd::Lose)));
+    }
+
+    #[test]
+    fn hsm12_select_more_than_five_keeps_lowest_five() {
+        let mut state = EnvState::new(13);
+        into_blind(&mut state);
+        assert_eq!(state.hand.len(), HAND_SIZE);
+        execute_step_logic(&mut state, ACTION_TYPE_SELECT, 0b1111_1111, &[]);
+        assert_eq!(state.selected_mask, 0b0001_1111);
+    }
+
+    #[test]
+    fn hsm17_selection_must_be_committed_before_reselecting() {
+        let mut state = EnvState::new(17);
+        into_blind(&mut state);
+        execute_step_logic(&mut state, ACTION_TYPE_SELECT, 0b0000_0011, &[]);
+        let mask = crate::service::action_mask_from_state(&state, false).data;
+        assert_eq!(mask[0], 0.0, "SELECT locked while a selection is pending");
+        assert_eq!(mask[1], 1.0, "PLAY available");
+        // engine also refuses the re-select
+        execute_step_logic(&mut state, ACTION_TYPE_SELECT, 0b0000_0110, &[]);
+        assert_eq!(state.selected_mask, 0b0000_0011);
+        // committing (discard) unlocks selection
+        execute_step_logic(&mut state, ACTION_TYPE_DISCARD, 0, &[]);
+        assert_eq!(state.selected_mask, 0);
+        let mask = crate::service::action_mask_from_state(&state, false).data;
+        assert_eq!(mask[0], 1.0);
+    }
+
+    #[test]
+    fn hsm17_no_infinite_select_loop_under_any_policy() {
+        // 只選「第一個合法 action_type」的策略也必定在有限步內推進遊戲
+        let mut state = EnvState::new(23);
+        for _ in 0..3000 {
+            if matches!(state.stage, Stage::End(_)) {
+                break;
+            }
+            let mask = crate::service::action_mask_from_state(&state, false).data;
+            let t = (0..crate::game::ACTION_TYPE_COUNT as usize).find(|&i| mask[i] > 0.5).unwrap() as i32;
+            let aid = if t == ACTION_TYPE_SELECT { 0b1 } else { 0 };
+            execute_step_logic(&mut state, t, aid, &[]);
+        }
+        assert!(matches!(state.stage, Stage::End(_)));
+        assert!(state.episode_step < crate::game::MAX_STEPS, "game should end by play, not by step cap");
     }
 }

@@ -798,16 +798,25 @@ mod tests {
             JokerSlot::new(JokerId::MailInRebate),
             castle,
             ramen,
-            JokerSlot::new(JokerId::BurntJoker),
         ];
-        let lvl_before = s_disc.hand_levels.get(HandId::HighCard.to_index());
         let _ = execute_step_logic(&mut s_disc, ACTION_TYPE_SELECT, 0b00111, &[]);
         let _ = execute_step_logic(&mut s_disc, ACTION_TYPE_DISCARD, 0, &[]);
         assert_eq!(s_disc.money, 20);
         assert!((s_disc.jokers[1].state.get_x_mult() - 1.5).abs() < 1e-5);
         assert_eq!(s_disc.jokers[3].state.get_target_value(), 9);
         assert!((s_disc.jokers[4].state.get_x_mult() - 1.97).abs() < 1e-5);
-        assert_eq!(s_disc.hand_levels.get(HandId::HighCard.to_index()), lvl_before + 1);
+
+        // 4b) BurntJoker（獨立狀態：HSM-10 後 Joker 上限為 JOKER_SLOTS=5，原 6 Joker fixture 不再合法）
+        let mut s_burnt = EnvState::new(105);
+        s_burnt.stage = Stage::Blind;
+        s_burnt.blind_type = Some(BlindType::Small);
+        s_burnt.discards_left = 2;
+        s_burnt.hand = vec![Card::new(11, 1), Card::new(12, 1), Card::new(13, 1), Card::new(4, 0)];
+        s_burnt.jokers = vec![JokerSlot::new(JokerId::BurntJoker)];
+        let lvl_before = s_burnt.hand_levels.get(HandId::HighCard.to_index());
+        let _ = execute_step_logic(&mut s_burnt, ACTION_TYPE_SELECT, 0b00111, &[]);
+        let _ = execute_step_logic(&mut s_burnt, ACTION_TYPE_DISCARD, 0, &[]);
+        assert_eq!(s_burnt.hand_levels.get(HandId::HighCard.to_index()), lvl_before + 1);
 
         // 5) RoundEnded rng_value on CASH_OUT with Gros_Michel
         let mut s_cash = EnvState::new(106);

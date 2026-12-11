@@ -35,6 +35,7 @@ from joker_env.env import (
     _parse_action,
     _split_observation,
     _tensor_to_numpy,
+    apply_step_limit_truncation,
     EpisodeMetrics,
     AggregatedMetrics,
 )
@@ -172,6 +173,9 @@ class JokerBatchVecEnv(VecEnv):
             obs = _split_observation(flat)
             info = _info_to_dict(resp.info)
             terminated = resp.done
+            # HSM-13: MAX_STEPS 結束視為時間截斷（SB3 依 TimeLimit.truncated bootstrap value，且不給失敗懲罰）
+            truncated = apply_step_limit_truncation(info, terminated)
+            info["TimeLimit.truncated"] = truncated
 
             reward = self._reward_calculators[i].calculate(info)
             rewards[i] = reward

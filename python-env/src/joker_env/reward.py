@@ -1894,9 +1894,7 @@ class RewardCalculator:
                 elif info.money >= 6:
                     reward += 0.04  # 有 $6+ = 勉強能買
                 # $5 以下不給額外獎勵
-                self._build_tracker.record_hand(info.hand_type)
-
-                self._build_tracker.record_hand(info.hand_type)
+                # HSM-14: 移除重複的 record_hand（原本過 Big Blind 的致勝牌被記錄 3 次，扭曲 BuildTracker）
 
             # v6.4: 過關後重置棄牌追蹤狀態
             self._consecutive_discards = 0
@@ -2107,6 +2105,11 @@ class RewardCalculator:
             # 檢查是否進入新 Ante
             if prev is not None and info.ante > prev.ante:
                 reward += ante_progress_reward(prev.ante, info.ante)
+            # HSM-15: Joker 不足懲罰改為「離開商店時結算一次」。
+            # 原本在商店每一步都扣分（且存錢獎勵每一步都加分），這是與停留步數掛鉤的非 potential-based shaping：
+            # 缺 Joker 時 agent 學到「越快離開商店越好」（而不是 reroll/買 Joker），足 Joker 時則可原地刷分。
+            if prev is not None and prev.stage == STAGE_SHOP:
+                reward += 3.0 * joker_shortage_penalty(info.joker_count, prev.ante)
 
         # 通用 no-op 偵測：任何未產生狀態變化的動作施加小懲罰
         # 防止 agent 利用 SELECT/DISCARD/PLAY 的 no-op 漏洞
@@ -2125,17 +2128,7 @@ class RewardCalculator:
                 and info.game_end == GAME_END_NONE):
             reward -= 0.03
 
-        # v6.0: Joker 不足懲罰 — 持續施加壓力
-        # 只在商店階段檢查（避免戰鬥中干擾）
-        if info.stage == STAGE_SHOP:
-            reward += joker_shortage_penalty(info.joker_count, info.ante)
-            # v6.7: 存錢獎勵 — 鼓勵累積金幣買 Joker
-            reward += shop_saving_reward(
-                info.money,
-                info.joker_count,
-                info.ante,
-                info.best_shop_joker_cost
-            )
+        # HSM-15: 原「商店每步」Joker 不足懲罰與存錢獎勵已移除（見 NEXT_ROUND 分支的一次性結算）
 
         # v6.3: Boss 階段動作獎勵 — 鼓勵積極面對 Boss
         # 只有 PLAY 和 DISCARD 才給獎勵（SELECT 不算）

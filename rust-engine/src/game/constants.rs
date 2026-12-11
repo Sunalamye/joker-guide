@@ -13,7 +13,7 @@ pub const STARTING_MONEY: i64 = 4; // 起始金幣
 pub const INTEREST_RATE: f32 = 0.1; // 利息率
 pub const MAX_INTEREST: i64 = 5; // 最大利息
 pub const SHOP_JOKER_COUNT: usize = 2; // 商店 Joker 數量
-pub const MAX_STEPS: i32 = 600; // 最大步數（支援完整 8 Ante 不跳關流程）
+pub const MAX_STEPS: i32 = 1500; // HSM-13: 600 步會在 8 Ante 完整流程（含商店/棄牌探索）前就強制判輸；Python 端視為 truncation
 
 // ============================================================================
 // Observation 常量

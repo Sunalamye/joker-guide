@@ -28,6 +28,24 @@ SHOP_PACK_COUNT = 2
 
 # Observation 常量
 SCALAR_COUNT = 32  # 標量特徵數（需與 Rust 端一致）
+
+# HSM-13: 與 rust-engine/src/game/constants.rs MAX_STEPS 一致。
+# 步數上限結束的局是「時間截斷」而非「輸」：不給失敗懲罰，並以 truncated 回報讓 PPO bootstrap value。
+MAX_EPISODE_STEPS = 1500
+GAME_END_LOSE_CODE = 2
+
+
+def apply_step_limit_truncation(info: Dict[str, Any], done: bool) -> bool:
+    """若本局因 MAX_STEPS 結束，將 info 改寫為非終局並回傳 True（truncated）。"""
+    if (
+        done
+        and int(info.get("game_end", 0)) == GAME_END_LOSE_CODE
+        and int(info.get("episode_step", 0)) >= MAX_EPISODE_STEPS
+    ):
+        info["game_end"] = 0
+        info["step_limit_truncated"] = True
+        return True
+    return False
 SELECTION_FEATURES = HAND_SIZE
 CARD_BASE_FEATURES = 17  # 13 rank + 4 suit
 CARD_ENHANCE_FEATURES = 4  # enhancement, seal, edition, face_down
@@ -614,12 +632,14 @@ class JokerGymEnv(gym.Env):
         action_mask = _tensor_to_numpy(response.observation.action_mask) if response.observation else None
         info = _info_to_dict(response.info)
         terminated = response.done
-        truncated = False
+        truncated = apply_step_limit_truncation(info, terminated)
+        if truncated:
+            terminated = False
 
         # Python 端計算獎勵
         reward = self._reward_calculator.calculate(info)
 
-        self._last_done = terminated
+        self._last_done = terminated or truncated
         self._last_obs = observation
         self._last_action_mask = _normalize_action_mask(action_mask)
         self._last_action_type = action_type
@@ -628,11 +648,11 @@ class JokerGymEnv(gym.Env):
         if self._track_metrics and self._episode_metrics is not None:
             scalars = observation[:SCALAR_COUNT]
             self._episode_metrics.update_from_step(
-                info, scalars, action_type, reward, terminated
+                info, scalars, action_type, reward, terminated or truncated
             )
 
             # HSM-8: episode 結束當下立即更新聚合統計，消除落後 1 局的錯位
-            if terminated:
+            if terminated or truncated:
                 if not getattr(self, "_episode_aggregated", False):
                     self._aggregated_metrics.update(self._episode_metrics)
                     self._episode_aggregated = True
@@ -808,12 +828,14 @@ class JokerGymDictEnv(gym.Env):
         observation = _split_observation(flat)
         info = _info_to_dict(response.info)
         terminated = response.done
-        truncated = False
+        truncated = apply_step_limit_truncation(info, terminated)
+        if truncated:
+            terminated = False
 
         # Python 端計算獎勵
         reward = self._reward_calculator.calculate(info)
 
-        self._last_done = terminated
+        self._last_done = terminated or truncated
         self._last_obs = flat
         self._last_action_mask = _normalize_action_mask(action_mask)
         self._last_action_type = action_type
@@ -822,11 +844,11 @@ class JokerGymDictEnv(gym.Env):
         if self._track_metrics and self._episode_metrics is not None:
             scalars = observation["scalars"]
             self._episode_metrics.update_from_step(
-                info, scalars, action_type, reward, terminated
+                info, scalars, action_type, reward, terminated or truncated
             )
 
             # HSM-8: episode 結束當下立即更新聚合統計，消除落後 1 局的錯位
-            if terminated:
+            if terminated or truncated:
                 if not getattr(self, "_episode_aggregated", False):
                     self._aggregated_metrics.update(self._episode_metrics)
                     self._episode_aggregated = True

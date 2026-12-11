@@ -84,6 +84,8 @@ pub struct EnvState {
     pub stage: Stage,
     pub blind_type: Option<BlindType>,
     pub boss_blind: Option<BossBlind>,
+    /// HSM-9: 本 Ante 的 Boss（Ante 開始即揭示，供觀測；進入 Boss Blind 時才啟用為 boss_blind）
+    pub upcoming_boss: Option<BossBlind>,
     pub ante: Ante,
     pub round: i32,
 
@@ -173,7 +175,7 @@ impl EnvState {
         let rng = rng_from_seed(seed);
         let deck = standard_deck();
 
-        Self {
+        let mut state = Self {
             rng,
             deck,
             hand: Vec::new(),
@@ -185,6 +187,7 @@ impl EnvState {
             stage: Stage::PreBlind,
             blind_type: None,
             boss_blind: None,
+            upcoming_boss: None,
             ante: Ante::One,
             round: 1,
             plays_left: PLAYS_PER_BLIND,
@@ -219,7 +222,9 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
-        }
+        };
+        state.roll_upcoming_boss();
+        state
     }
 
     /// 創建指定牌組和難度的遊戲
@@ -242,6 +247,7 @@ impl EnvState {
             stage: Stage::PreBlind,
             blind_type: None,
             boss_blind: None,
+            upcoming_boss: None,
             ante: Ante::One,
             round: 1,
             plays_left: deck_config.plays_per_blind + stake_config.hand_modifier,
@@ -301,6 +307,7 @@ impl EnvState {
             state.consumables.add(Consumable::Tarot(TarotId::TheFool));
         }
 
+        state.roll_upcoming_boss();
         state
     }
 
@@ -339,7 +346,9 @@ impl EnvState {
 
     pub fn sync_consumable_capacity(&mut self) {
         let base_cap = if self.deck_type == DeckType::Nebula { 1i32 } else { 2i32 };
-        self.consumables.capacity = (base_cap + self.voucher_effects.extra_consumable_slots).max(0) as usize;
+        // HSM-10: 觀測只有 CONSUMABLE_SLOT_COUNT 個消耗品槽位 → 容量硬上限
+        self.consumables.capacity = ((base_cap + self.voucher_effects.extra_consumable_slots).max(0) as usize)
+            .min(crate::game::CONSUMABLE_SLOT_COUNT);
     }
 
     pub fn prune_destroyed_jokers(&mut self) {
@@ -456,9 +465,7 @@ impl EnvState {
 
         // 記錄剛跳過的關卡（None->Some(Small) 代表即將打 Big；Some(Small)->Some(Big) 代表即將打 Boss）
         self.blind_type = Some(skipped_blind);
-        if skipped_blind == BlindType::Big {
-            self.select_random_boss();
-        }
+        // HSM-9: Boss 已在 Ante 開始時抽選（upcoming_boss），跳過 Big 不再提前啟用 Boss 效果
 
         // 進入下一輪（跳過的 Blind 不計入 round）
         self.stage = Stage::PreBlind;
@@ -761,14 +768,31 @@ impl EnvState {
         }
     }
 
-    /// 選擇隨機 Boss Blind
-    pub fn select_random_boss(&mut self) {
+    /// HSM-9: 為當前 Ante 抽選 Boss（Ante 開始時呼叫；只影響觀測，不啟用效果）
+    pub fn roll_upcoming_boss(&mut self) {
         let bosses = if self.ante == Ante::Eight {
             BossBlind::showdown_bosses()
         } else {
             BossBlind::regular_bosses()
         };
-        self.boss_blind = bosses.choose(&mut self.rng).copied();
+        self.upcoming_boss = bosses.choose(&mut self.rng).copied();
+    }
+
+    /// 啟用本 Ante 的 Boss（進入 Boss Blind 時呼叫）；若尚未抽選則先抽選
+    pub fn select_random_boss(&mut self) {
+        if self.upcoming_boss.is_none() {
+            self.roll_upcoming_boss();
+        }
+        self.boss_blind = self.upcoming_boss;
+    }
+
+    /// 觀測用 Boss：Boss Blind 中顯示啟用中的 Boss，其餘時間顯示本 Ante 即將到來的 Boss
+    pub fn visible_boss(&self) -> Option<BossBlind> {
+        if self.blind_type == Some(BlindType::Boss) && self.stage == Stage::Blind {
+            self.boss_blind
+        } else {
+            self.boss_blind.or(self.upcoming_boss)
+        }
     }
 
     /// 處理 Glass 牌破碎
@@ -855,7 +879,8 @@ impl EnvState {
         let base = self.joker_slot_limit;
         let voucher_bonus = self.voucher_effects.joker_slot_bonus as usize;
         let negative_count = self.jokers.iter().filter(|j| j.is_negative).count();
-        base + voucher_bonus + negative_count
+        // HSM-10: 觀測與 SELL 動作頭只有 JOKER_SLOTS 個槽位，超出者對 agent 不可見也無法賣出 → 硬上限
+        (base + voucher_bonus + negative_count).min(JOKER_SLOTS)
     }
 
     /// 計算有效手牌大小
@@ -895,7 +920,26 @@ impl EnvState {
         // Purple Stake 及以上: -1 手牌大小
         modifier += self.stake.hand_size_modifier();
 
-        (base + modifier).max(1) as usize
+        // HSM-10: 觀測與選牌動作頭只有 HAND_SIZE 個位置，超出的手牌不可見也無法選取 → 硬上限
+        ((base + modifier).max(1) as usize).min(HAND_SIZE)
+    }
+
+    /// HSM-10: 強制可觀測容量不變式（手牌 ≤ HAND_SIZE、Joker ≤ JOKER_SLOTS、消耗品 ≤ 容量）
+    /// 超出的手牌放回牌庫頂（下次優先抽到），不會遺失
+    pub fn enforce_observable_capacity(&mut self) {
+        while self.hand.len() > HAND_SIZE {
+            if let Some(card) = self.hand.pop() {
+                self.deck.push(card);
+            }
+        }
+        if self.jokers.len() > JOKER_SLOTS {
+            self.jokers.truncate(JOKER_SLOTS);
+        }
+        let cap = self.consumables.capacity.min(crate::game::CONSUMABLE_SLOT_COUNT);
+        if self.consumables.items.len() > cap {
+            self.consumables.items.truncate(cap);
+        }
+        self.sanitize_selection_mask();
     }
 
     // =========================================================================

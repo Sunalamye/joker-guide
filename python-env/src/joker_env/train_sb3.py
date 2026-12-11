@@ -170,8 +170,19 @@ def _save_checkpoint(
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
     target = checkpoint.with_name(f"{checkpoint.name}_{steps}")
     model.save(target)
+    # HSM-16: VecNormalize 的 reward 統計量是訓練狀態的一部分，必須與模型一起保存，
+    # 否則 resume 時 ret_rms 從零開始，value function 的尺度瞬間失配。
+    venv = model.get_env()
+    if isinstance(venv, VecNormalize):
+        venv.save(str(_vecnormalize_path(target)))
     _record_checkpoint(target, steps, total_timesteps, save_interval)
     print(f"Saved SB3 checkpoint to {target}")
+
+
+def _vecnormalize_path(model_path: Path) -> Path:
+    model_path = Path(model_path)
+    name = model_path.name[:-4] if model_path.name.endswith(".zip") else model_path.name
+    return model_path.with_name(f"{name}_vecnormalize.pkl")
 
 
 def _record_checkpoint(
@@ -271,14 +282,25 @@ def train(
                 for i in range(n_envs)
             ])
         # v5.0: 添加 VecNormalize 進行獎勵正規化
-        env = VecNormalize(
-            env,
-            norm_obs=False,      # Dict obs 不正規化
-            norm_reward=True,    # 正規化獎勵到 ~N(0,1)
-            clip_reward=10.0,    # 防止異常值
-            gamma=gamma,         # 使用訓練的 gamma 值
-            training=True,
-        )
+        vecnorm_path = _vecnormalize_path(resume) if resume is not None else None
+        if vecnorm_path is not None and vecnorm_path.exists() and not reset_vec_normalize:
+            # HSM-16: resume 時還原 reward 正規化統計量
+            print(f"Loading VecNormalize statistics from {vecnorm_path}")
+            env = VecNormalize.load(str(vecnorm_path), env)
+            env.training = True
+            env.norm_reward = True
+            env.gamma = gamma
+        else:
+            if resume is not None:
+                print("Warning: no VecNormalize statistics found for resume; starting fresh")
+            env = VecNormalize(
+                env,
+                norm_obs=False,      # Dict obs 不正規化
+                norm_reward=True,    # 正規化獎勵到 ~N(0,1)
+                clip_reward=10.0,    # 防止異常值
+                gamma=gamma,         # 使用訓練的 gamma 值
+                training=True,
+            )
     else:
         env = JokerGymDictEnv()
         env = ActionMasker(env, lambda e: e.action_masks())
@@ -345,22 +367,30 @@ def train(
             initial_ent=ent_coef,
             final_ent=0.025,  # v10.1: 從 0.01 提升（防止 entropy collapse）
             total_steps=total_timesteps,
+            start_steps=model.num_timesteps,
         ),
     ]
     if fps_only:
         callbacks.append(FpsOnlyCallback(interval_seconds=fps_interval))
-    while remaining > 0:
-        step = min(chunk, remaining)
-        model.learn(total_timesteps=step, reset_num_timesteps=False, callback=callbacks)
-        remaining -= step
+    try:
+        while remaining > 0:
+            step = min(chunk, remaining)
+            model.learn(total_timesteps=step, reset_num_timesteps=False, callback=callbacks)
+            remaining -= step
+            if checkpoint:
+                _save_checkpoint(
+                    model,
+                    checkpoint,
+                    model.num_timesteps,
+                    total_timesteps,
+                    save_interval,
+                )
+    except KeyboardInterrupt:
+        # 中斷時（Ctrl+C / SIGINT）仍保存模型與 VecNormalize，避免遺失最後一個區段的進度
         if checkpoint:
-            _save_checkpoint(
-                model,
-                checkpoint,
-                model.num_timesteps,
-                total_timesteps,
-                save_interval,
-            )
+            print("Interrupted — saving checkpoint before exit")
+            _save_checkpoint(model, checkpoint, model.num_timesteps, total_timesteps, save_interval)
+        raise
 
 
 def main() -> None:

@@ -54,16 +54,16 @@ pub fn observation_from_state(state: &EnvState) -> Tensor {
     data.push(state.money as f32 / 100.0); // 6: 金幣
     data.push(state.reward as f32 / 20.0); // 7: 待領獎勵
     data.push(state.deck.len() as f32 / 52.0); // 8: 牌組剩餘比例
-    data.push(state.jokers.len() as f32 / state.joker_slot_limit as f32); // 9: Joker 使用率
+    data.push(state.jokers.len() as f32 / state.joker_slot_limit.max(1) as f32); // 9: Joker 使用率
     data.push(state.round as f32 / 24.0); // 10: 回合進度
     data.push(state.episode_step as f32 / MAX_STEPS as f32); // 11: 步數進度
     data.push(
         state
-            .boss_blind
+            .visible_boss()
             .map(|b| b.to_int() as f32 / BOSS_BLIND_COUNT as f32)
             .unwrap_or(-0.1),
     ); // 12: Boss Blind
-    data.push(state.consumables.items.len() as f32 / state.consumables.capacity as f32); // 13: 消耗品使用率
+    data.push(state.consumables.items.len() as f32 / state.consumables.capacity.max(1) as f32); // 13: 消耗品使用率
     data.push(state.voucher_effects.owned.len() as f32 / VOUCHER_FEATURES as f32); // 14: Voucher 進度
                                                                                    // 15-27: 13 種牌型等級
     for hand_type in 0..HAND_TYPE_COUNT {
@@ -184,7 +184,8 @@ pub fn observation_from_state(state: &EnvState) -> Tensor {
     // ============================================================================
     // Boss Blind one-hot (27)
     // ============================================================================
-    let boss_idx = state.boss_blind.map(|b| b.to_int() as usize);
+    // HSM-9: 顯示本 Ante 的 Boss（含尚未進入 Boss Blind 時），讓 agent 能在商店提前準備
+    let boss_idx = state.visible_boss().map(|b| b.to_int() as usize);
     for i in 0..BOSS_BLIND_COUNT {
         data.push(if boss_idx == Some(i) { 1.0 } else { 0.0 });
     }

@@ -91,7 +91,10 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
         state.selected_mask & ((1u32 << state.hand.len().min(31)) - 1)
     };
 
-    data[0] = if in_blind && !state.hand.is_empty() { 1.0 } else { 0.0 }; // SELECT
+    // HSM-17: 選牌兩段式狀態機 —— 已有選牌時必須以 PLAY / DISCARD / USE_CONSUMABLE 提交，不能再 SELECT。
+    // 原本 SELECT 永遠合法，策略可無限 SELECT→SELECT 原地打轉直到 MAX_STEPS（確定性評估時 100% 卡死）。
+    let selection_locked = valid_hand_mask != 0;
+    data[0] = if in_blind && !state.hand.is_empty() && !selection_locked { 1.0 } else { 0.0 }; // SELECT
     data[1] = if in_blind && state.plays_left > 0 && valid_hand_mask > 0 {
         1.0
     } else {
@@ -155,9 +158,9 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     offset += ACTION_TYPE_COUNT as usize;
 
     // Card selection (8 * 2 = 16)
-    let can_select = in_blind && !state.hand.is_empty();
+    let can_select = in_blind && !state.hand.is_empty() && !selection_locked;
     for i in 0..HAND_SIZE {
-        data[offset] = if can_select { 1.0 } else { 0.0 }; // 不選
+        data[offset] = 1.0; // 不選（永遠合法：非選牌步時此動作頭為確定值，不貢獻梯度雜訊）
         data[offset + 1] = if can_select && i < state.hand.len() { 1.0 } else { 0.0 }; // 選（僅對實際存在的手牌索引開放）
         offset += 2;
     }
@@ -260,9 +263,10 @@ mod tests {
         assert_eq!(data[3], 1.0); // SELECT_BLIND
         assert_eq!(data[9], 1.0); // SKIP_BLIND
 
-        // Card selection should be disabled out of blind
+        // Card selection: only "不選" is legal out of blind
         let selection_start = ACTION_TYPE_COUNT as usize;
-        assert_eq!(data[selection_start], 0.0);
+        assert_eq!(data[selection_start], 1.0);
+        assert_eq!(data[selection_start + 1], 0.0);
 
         // Blind selection: only Small is available initially
         let blind_start = selection_start + HAND_SIZE * 2;
@@ -286,9 +290,10 @@ mod tests {
         assert_eq!(data[2], 0.0); // DISCARD（無已選牌）
         assert_eq!(data[10], 0.0); // USE_CONSUMABLE blocked by Amber
 
-        // 選中牌後 PLAY/DISCARD 應該開啟
+        // 選中牌後 PLAY/DISCARD 應該開啟，SELECT 鎖定（HSM-17）
         state.selected_mask = 0b00001; // 選了第一張牌
         let data2 = mask_data(&state, false);
+        assert_eq!(data2[0], 0.0); // SELECT（已選牌 → 必須提交）
         assert_eq!(data2[1], 1.0); // PLAY（有已選牌）
         assert_eq!(data2[2], 1.0); // DISCARD（有已選牌）
     }
