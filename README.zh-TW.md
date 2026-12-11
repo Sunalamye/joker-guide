@@ -49,9 +49,14 @@ Rust 引擎 + Rust 獎勵（PyO3 `joker_core`，rayon 平行、釋放 GIL）
 
 剩餘時間分佈（每輪 16k 樣本，約 86 ms）：PPO 更新 53 ms（GPU 運算瓶頸：24 個 minibatch × 約 2.05 ms kernel；GEMM 約 45%、fused Adam 約 10% 已達記憶體頻寬上限），rollout 32 ms（16 步 × 2 個半批次 GPU 推論，與 Rust 環境重疊）。rollout 與更新若要重疊，PPO 就會變成 off-policy，因此不做。
 
-學習效率對齊（同程式碼、同步數、同評估器與 seed、1,000 局）：1M 步時 SB3 平均回報 −0.637 / 平均 ante 1.125；fast_ppo（SB3 相同幾何）兩個 seed 為 −0.674、−0.504 / 1.115、1.140。3M 步（僅 fast_ppo）：SB3 幾何 −0.300 / −0.013（ante 1.171 / 1.215），**建議設定 1024×16：−0.146 / −0.213（ante 1.211 / 1.199）**，大 rollout 1024×128（每輪 131k 樣本）：−0.480 / −0.537（ante 1.147 / 1.144）。每輪樣本過大時每步學得明顯較慢，因此建議的高速設定維持每輪 16k 樣本。
+學習效率對齊（紅線：每個環境步的學習量要與 SB3 設定相同）。評估：`scripts/eval_compare.py`，固定 seed 1,000 局、每個環境恰好 10 局（舊版取「最先結束的 1,000 局」，會偏向短的輸局；舊數字不再使用）。同一個 seed 重跑也會差到 ±0.5 回報（GPU 訓練不是逐位元決定性的），所以用多個 seed 比較：
 
-最終設定（全部最佳化，189k SPS）兩個 seed：1M 步 −0.724 / −0.780（ante 1.103 / 1.109），**3M 步 −0.035 / −0.066（ante 1.225 / 1.219）**，是所有測試設定中 3M 步最好的結果。
+| 平均回報（1,000 局） | SB3 幾何：64 環境 × 256 步，FP32 | 高速設定：1024 × 16，FP16 + 全部最佳化¹ | 差距（95% 信賴區間） |
+|---|---|---|---|
+| 1M 步 | −0.329（6 seeds，sd 0.19） | −0.464（8 seeds，sd 0.13） | −0.135 [−0.31, +0.04]，p = 0.18 |
+| 3M 步 | +0.304（9 seeds，sd 0.32） | **+0.378**（8 seeds，sd 0.20） | +0.075 [−0.18, +0.33]，p = 0.57 |
+
+¹ 8 個 seed 中有 2 個沒開兩個 Inductor 旗標（`--compile-update`、`--compile-policy`），兩者只改變浮點捨入。SB3 本身（1 seed，1M 步）：−0.188。SB3 幾何的 fast_ppo 也在動作分佈、encoder 與獎勵正規化層級和 SB3 對拍過（`test_fast_ppo_parity.py`）。rollout 過大（1024 × 128 = 每輪 131k 樣本）每步確實學得較慢，因此建議設定維持與 SB3 相同的每輪 16k 樣本。
 
 ```bash
 # 編譯同行程引擎
@@ -300,7 +305,7 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani 形式證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
 cargo kani --lib
 
-# Python 測試（158 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試）
+# Python 測試（160 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試）
 cd python-env && PYTHONPATH=src pytest tests/
 ```
 

@@ -75,7 +75,7 @@ os.environ["PROTOC"] = "/content/bin/protoc"
 """)
 
 code("""
-#@title 🦀 編譯引擎 + joker_core，跑全部測試（Rust 240 個、Python 159 個、GPU 對拍）
+#@title 🦀 編譯引擎 + joker_core，跑全部測試（Rust 240 個、Python 160 個、GPU 對拍）
 %cd /content/joker-guide/rust-engine
 !cargo test --release --lib -q 2>&1 | grep -E "test result|FAILED|panicked"
 %cd /content/joker-guide/rust-engine/py

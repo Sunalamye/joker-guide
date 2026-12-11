@@ -49,9 +49,14 @@ All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh)
 
 Where the remaining time goes (per 16k-sample iteration, ~86 ms): PPO update 53 ms (GPU-bound: 24 minibatches × ~2.05 ms of kernels; GEMMs ~45%, fused Adam ~10% at memory bandwidth), rollout 32 ms (16 steps × 2 half-batch inferences on the GPU, overlapped with the Rust env). Rollout and update cannot overlap without making PPO off-policy.
 
-Learning-efficiency parity (same code, same steps, same evaluator & seeds, 1,000 games): at 1M steps SB3 scores mean return −0.637 / mean ante 1.125, fast_ppo with SB3's geometry −0.674 and −0.504 / 1.115 and 1.140 (two seeds). At 3M steps (fast_ppo only): SB3 geometry −0.300 / −0.013 (ante 1.171 / 1.215), **recommended 1024×16: −0.146 / −0.213 (ante 1.211 / 1.199)**, large-rollout 1024×128 (131k samples/iteration): −0.480 / −0.537 (ante 1.147 / 1.144). Large rollouts learn noticeably slower per step, so the recommended fast configuration keeps 16k samples per iteration.
+Learning-efficiency parity (red line: same learning per environment step as SB3's settings). Evaluation: `scripts/eval_compare.py`, 1,000 games on fixed seeds, every env contributes exactly 10 games (an earlier version took the first 1,000 games to finish, which over-weights short losing games; numbers from that version are not used here). Run-to-run variance is large (the same seed differs by up to ±0.5 return because GPU training is not bit-deterministic), so the comparison uses many seeds:
 
-Final configuration (all optimizations, 189k SPS), two seeds: 1M steps −0.724 / −0.780 (ante 1.103 / 1.109), **3M steps −0.035 / −0.066 (ante 1.225 / 1.219)**, the best 3M result of all configurations tested.
+| Mean return (1,000 games) | SB3 geometry: 64 envs × 256 steps, FP32 | Fast config: 1024 × 16, FP16 + all optimizations¹ | Difference (95% CI) |
+|---|---|---|---|
+| 1M steps | −0.329 (6 seeds, sd 0.19) | −0.464 (8 seeds, sd 0.13) | −0.135 [−0.31, +0.04], p = 0.18 |
+| 3M steps | +0.304 (9 seeds, sd 0.32) | **+0.378** (8 seeds, sd 0.20) | +0.075 [−0.18, +0.33], p = 0.57 |
+
+¹ 2 of the 8 seeds ran without the two Inductor flags (`--compile-update`, `--compile-policy`), which change only floating-point rounding. SB3 itself (1 seed, 1M steps): −0.188. Same-geometry fast_ppo was also checked against SB3 at the level of the action distribution, encoder and reward normaliser (`test_fast_ppo_parity.py`). Very large rollouts (1024 × 128 = 131k samples per iteration) do learn more slowly per step, so the recommended configuration keeps 16k samples per iteration like SB3.
 
 ```bash
 # build the in-process engine
@@ -300,7 +305,7 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani proofs K1-K5 (requires `cargo install kani-verifier && cargo kani setup`)
 cargo kani --lib
 
-# Python tests (158: reward, P1-P10 on Python AND Rust reward, parity tests)
+# Python tests (160: reward, P1-P10 on Python AND Rust reward, parity tests)
 cd python-env && PYTHONPATH=src pytest tests/
 ```
 
