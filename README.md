@@ -55,10 +55,26 @@ Output goes to `--out`: `ckpt_latest.pt` (training resumes from it automatically
 
 Colab: `notebooks/colab_train.ipynb` (uses `fast_ppo`).
 
+### As a Gymnasium environment (bring your own algorithm)
+
+After installing `joker_core` as above:
+
+```python
+import gymnasium as gym
+import joker_env  # registers JokerGuide/Balatro-v0
+
+env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # optional: reward_config="configs/reward/minimal.json"
+obs, info = env.reset(seed=0)
+mask = info["action_mask"]           # 46 bools: the 17 heads' masks concatenated; also env.action_masks()
+obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
+```
+
+It works with sb3-contrib's `MaskablePPO` as is. At the end of a game `info` holds `win`, `ante`, `episode_return` and `episode_length`.
+
 ### gRPC path (SB3 MaskablePPO)
 
 ```bash
-./scripts/setup.sh                   # checks Python/Rust/protoc, builds the engine, installs python-env
+./scripts/setup.sh                   # checks Python/Rust, builds the engine, installs python-env
 # or by hand:
 cd rust-engine && cargo build --release && cd ..
 cd python-env && pip install -e . && cd ..
@@ -268,6 +284,7 @@ joker-guide/
 │   ├── src/joker_env/
 │   │   ├── fast_ppo.py          # fast PPO trainer (PyO3 / gRPC backends, CUDA Graphs, FP16)
 │   │   ├── reward.py            # reward (v10.1) + RewardConfig
+│   │   ├── core_env.py          # Gymnasium env on the in-process engine (JokerGuide/Balatro-v0)
 │   │   ├── env.py               # Gymnasium wrapper (gRPC)
 │   │   ├── batch_vec_env.py     # batched gRPC VecEnv for SB3
 │   │   ├── client.py            # gRPC client
@@ -296,10 +313,12 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani proofs K1-K5 (requires `cargo install kani-verifier && cargo kani setup`)
 cargo kani --lib
 
-# Python tests (172: reward, P1-P10 on the Python AND Rust reward, parity tests).
+# Python tests (186: reward, P1-P10 on the Python AND Rust reward, parity tests, Gymnasium env, deck/stake options).
 # Needs joker_core installed; the 4 gRPC<->PyO3 parity tests also need the server binary (cargo build --release).
 cd python-env && PYTHONPATH=src pytest tests/
 ```
+
+Both suites run on every push and pull request (`.github/workflows/ci.yml`); version tags `v*` build `joker_core` wheels for Linux, macOS and Windows (`.github/workflows/wheels.yml`).
 
 GPU-only checks live in `scripts/`: `gpu_graph_parity.py` (CUDA graph vs eager), `epoch_graph_compiled_parity.py`, and the benchmarks `env_throughput.py`, `gpu_microbench.py`, `update_profile.py`.
 
@@ -317,7 +336,7 @@ MIT — see [LICENSE](LICENSE). The license covers this repository's code only, 
 
 ## Requirements
 
-- Rust: a recent stable toolchain (`Cargo.toml` alone needs 1.74+); `protoc` for the gRPC build
+- Rust: a recent stable toolchain (`Cargo.toml` alone needs 1.74+); `protoc` is bundled (set `PROTOC` to use your own)
 - Python 3.10+
 - Python packages: `torch`, `gymnasium`, `numpy`, `stable-baselines3`, `sb3-contrib`, `grpcio`, `grpcio-tools`, `protobuf`, `tensorboard` (see `python-env/pyproject.toml`)
 - Fast path: `maturin` to build `joker_core`; a CUDA GPU for `--cuda-graph` / `--amp`

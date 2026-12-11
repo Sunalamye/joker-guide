@@ -55,10 +55,26 @@ PYTHONPATH=python-env/src python scripts/eval_compare.py --fast runs/fast1/ckpt_
 
 Colab：`notebooks/colab_train.ipynb`（使用 `fast_ppo`）。
 
+### 當成 Gymnasium 環境使用（搭配你自己的演算法）
+
+依上面的步驟安裝 `joker_core` 之後：
+
+```python
+import gymnasium as gym
+import joker_env  # 註冊 JokerGuide/Balatro-v0
+
+env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # 可選：reward_config="configs/reward/minimal.json"
+obs, info = env.reset(seed=0)
+mask = info["action_mask"]           # 46 個布林值：17 個動作頭的遮罩串接；也可用 env.action_masks()
+obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
+```
+
+可直接搭配 sb3-contrib 的 `MaskablePPO`。一局結束時，`info` 裡有 `win`、`ante`、`episode_return` 與 `episode_length`。
+
 ### gRPC 路徑（SB3 MaskablePPO）
 
 ```bash
-./scripts/setup.sh                   # 檢查 Python/Rust/protoc、編譯引擎、安裝 python-env
+./scripts/setup.sh                   # 檢查 Python/Rust、編譯引擎、安裝 python-env
 # 或手動：
 cd rust-engine && cargo build --release && cd ..
 cd python-env && pip install -e . && cd ..
@@ -268,6 +284,7 @@ joker-guide/
 │   ├── src/joker_env/
 │   │   ├── fast_ppo.py          # 高速 PPO 訓練器（PyO3 / gRPC 後端、CUDA Graph、FP16）
 │   │   ├── reward.py            # 獎勵（v10.1）+ RewardConfig
+│   │   ├── core_env.py          # 同行程引擎的 Gymnasium 環境（JokerGuide/Balatro-v0）
 │   │   ├── env.py               # Gymnasium 包裝（gRPC）
 │   │   ├── batch_vec_env.py     # 給 SB3 用的批次 gRPC VecEnv
 │   │   ├── client.py            # gRPC 客戶端
@@ -296,10 +313,12 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani 證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
 cargo kani --lib
 
-# Python 測試（172 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試）
+# Python 測試（186 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試、Gymnasium 環境、牌組/難度選項）
 # 需要已安裝 joker_core；其中 4 個 gRPC<->PyO3 對拍測試另需伺服器執行檔（cargo build --release）
 cd python-env && PYTHONPATH=src pytest tests/
 ```
+
+每次 push 與 PR 都會自動跑這兩組測試（`.github/workflows/ci.yml`）；推送 `v*` 版本標籤時會為 Linux、macOS、Windows 建置 `joker_core` wheel（`.github/workflows/wheels.yml`）。
 
 只能在 GPU 上跑的檢查放在 `scripts/`：`gpu_graph_parity.py`（CUDA Graph vs eager）、`epoch_graph_compiled_parity.py`，以及基準測試 `env_throughput.py`、`gpu_microbench.py`、`update_profile.py`。
 
@@ -317,7 +336,7 @@ MIT，見 [LICENSE](LICENSE)。授權只涵蓋本 repo 的程式碼，不包括 
 
 ## 需求
 
-- Rust：近期的 stable 版本（光 `Cargo.toml` 就需要 1.74+）；gRPC 建置需要 `protoc`
+- Rust：近期的 stable 版本（光 `Cargo.toml` 就需要 1.74+）；`protoc` 已內建（要用自己的可設定 `PROTOC`）
 - Python 3.10+
 - Python 套件：`torch`、`gymnasium`、`numpy`、`stable-baselines3`、`sb3-contrib`、`grpcio`、`grpcio-tools`、`protobuf`、`tensorboard`（見 `python-env/pyproject.toml`）
 - 高速路徑：編譯 `joker_core` 需要 `maturin`；`--cuda-graph` / `--amp` 需要 CUDA GPU
