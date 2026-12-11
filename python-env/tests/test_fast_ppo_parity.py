@@ -153,3 +153,15 @@ def test_zero_copy_path_matches_allocating_path():
         np.testing.assert_array_equal(ra, rb)
         np.testing.assert_array_equal(ta, tb)
         assert fa == fb
+
+
+@given(st.lists(st.lists(st.integers(0, 12), min_size=len(ACTION_PARAM_SIZES), max_size=len(ACTION_PARAM_SIZES)),
+                min_size=1, max_size=64))
+def test_gpu_action_packing_matches_numpy(rows):
+    from joker_env.fast_ppo import pack_actions_torch
+
+    acts = np.array(rows, dtype=np.int64) % np.array(ACTION_PARAM_SIZES)
+    at, aid = actions_to_type_id(acts)
+    packed = pack_actions_torch(torch.as_tensor(acts)).numpy()
+    np.testing.assert_array_equal(packed[:, 0], at)
+    np.testing.assert_array_equal(packed[:, 1], aid)

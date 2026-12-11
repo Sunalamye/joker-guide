@@ -445,6 +445,22 @@ def actions_to_type_id(actions: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return at, aid
 
 
+_PARAM_COL = np.zeros(13, dtype=np.int64)  # action_type → 參數所在欄（0 = 無參數）
+for _t, _c in _PARAM_FOR_TYPE.items():
+    _PARAM_COL[_t] = _c
+
+
+def pack_actions_torch(act: torch.Tensor) -> torch.Tensor:
+    """GPU 版 actions_to_type_id：(B, 17) → (B, 2) = (action_type, action_id)，只需把 2 欄搬回 CPU"""
+    at = act[:, 0]
+    bits = torch.as_tensor(_BITS, device=act.device)
+    cards = (act[:, 1 : 1 + HAND_SIZE] * bits).sum(1)
+    col = torch.as_tensor(_PARAM_COL, device=act.device)[at]
+    param = act.gather(1, col.unsqueeze(1)).squeeze(1) * (col > 0)
+    aid = torch.where(at == ACTION_TYPE_SELECT, cards, param)
+    return torch.stack([at, aid], 1)
+
+
 class FlatBatchEnv:
     def __init__(self, address: str, n_envs: int, seed: Optional[int] = None):
         self.n = n_envs
@@ -616,6 +632,11 @@ class RustBatchEnv:
 
     def step(self, actions: np.ndarray):
         at, aid = actions_to_type_id(actions)
+        return self.step_packed(at, aid)
+
+    def step_packed(self, at: np.ndarray, aid: np.ndarray):
+        at = np.ascontiguousarray(at, dtype=np.int64)
+        aid = np.ascontiguousarray(aid, dtype=np.int64)
         if self.zero_copy:
             term_obs, fin = self.core.step_fast_into(
                 at, aid, self.obs_buf.numpy(), self.mask_buf.numpy(), self.rew, self.term, self.trunc
@@ -808,7 +829,8 @@ def train(a: argparse.Namespace) -> None:
             act_b[t, sl[k]] = act_
             logp_b[t, sl[k]] = lp_
             val_b[t, sl[k]] = v_
-            return act_.cpu().numpy()
+            packed = pack_actions_torch(act_).cpu().numpy()  # (H, 2)：唯一必要的 D2H
+            return packed
 
         def handle(k: int, res, rew_full, dones_full):
             o_, m_, r_, term_, trunc_, finished_, term_obs_ = res
@@ -819,7 +841,7 @@ def train(a: argparse.Namespace) -> None:
             return {i_ + sl[k].start: v for i_, v in term_obs_.items()}
 
         acts[0] = infer(0, 0)
-        fut_a = pool.submit(env_halves[0].step, acts[0])
+        fut_a = pool.submit(env_halves[0].step_packed, acts[0][:, 0], acts[0][:, 1])
         for t in range(t_steps):
             rew_full = np.zeros(N, dtype=np.float32)
             dones_full = np.zeros(N, dtype=bool)
@@ -827,7 +849,7 @@ def train(a: argparse.Namespace) -> None:
             tw = time.time()
             res_a = fut_a.result()
             waited += time.time() - tw
-            fut_b = pool.submit(env_halves[1].step, acts[1])
+            fut_b = pool.submit(env_halves[1].step_packed, acts[1][:, 0], acts[1][:, 1])
             term_obs_all = handle(0, res_a, rew_full, dones_full)
             if t + 1 < t_steps:
                 acts[0] = infer(0, t + 1)              # GPU：A 半邊下一步（與 B 半邊的 Rust 步進重疊）
@@ -836,7 +858,7 @@ def train(a: argparse.Namespace) -> None:
             waited += time.time() - tw
             term_obs_all.update(handle(1, res_b, rew_full, dones_full))
             if t + 1 < t_steps:
-                fut_a = pool.submit(env_halves[0].step, acts[0])
+                fut_a = pool.submit(env_halves[0].step_packed, acts[0][:, 0], acts[0][:, 1])
             rn = rnorm(rew_full, dones_full)           # 整個 N 一次正規化（與單緩衝相同的統計順序）
             if term_obs_all:
                 idx = list(term_obs_all)
