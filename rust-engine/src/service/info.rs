@@ -103,14 +103,7 @@ pub fn reset_env_info(state: &EnvState) -> EnvInfo {
         tag_id: -1,
         consumable_id: -1,
         joker_sold_id: -1,
-        best_shop_joker_cost: state
-            .shop
-            .items
-            .iter()
-            .filter(|item| item.is_joker())
-            .map(|item| item.cost as i32)
-            .max()
-            .unwrap_or(0),
+        // reset 時商店還沒開：best_shop_joker_cost 等其他欄位是 0（Default）
         flush_potential: flush_pot,
         straight_potential: straight_pot,
         pairs_potential: pairs_pot,

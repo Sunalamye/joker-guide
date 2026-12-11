@@ -382,3 +382,182 @@ fn o_shop_quality_counts_only_jokers() {
     only_jokers.items.retain(|it| it.is_joker());
     assert_eq!(crate::game::calculate_shop_quality(&only_jokers, &s.jokers), q);
 }
+
+#[test]
+fn o_inventory_tarots_use_the_pack_hand_only_when_there_is_one() {
+    // Arcana 卡包有手牌：持有的 Strength 選 1 張就能用
+    let mut s = shop(20);
+    s.consumables.add(Consumable::Tarot(TarotId::Strength));
+    s.consumables.add(Consumable::Spectral(SpectralId::Sigil));
+    open_pack(&mut s, BoosterPackType::Arcana, PackSize::Normal);
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT, 0b1, &[]);
+    let off = mask_offsets().use_c;
+    assert_eq!(mask(&s)[off], 1.0, "Strength on the pack hand");
+    // Buffoon 卡包沒有手牌：要手牌的 Sigil / Strength 都不能用
+    let mut s = shop(21);
+    s.consumables.add(Consumable::Tarot(TarotId::Strength));
+    s.consumables.add(Consumable::Spectral(SpectralId::Sigil));
+    open_pack(&mut s, BoosterPackType::Buffoon, PackSize::Normal);
+    assert!(s.hand.is_empty());
+    assert_eq!(&mask(&s)[off..off + 2], &[0.0, 0.0]);
+}
+
+#[test]
+fn o_shop_quality_values() {
+    use crate::game::shop::ShopItem;
+    let mut s = shop(22);
+    s.jokers.clear();
+    // 一張 Common（Joker，原價 $2）：稀有度 0.2×0.4 + 價格 1.0×0.2 = 0.28
+    s.shop.items = vec![ShopItem::new(JokerId::Joker, 2)];
+    let q1 = crate::game::calculate_shop_quality(&s.shop, &s.jokers);
+    assert!((q1 - 0.28).abs() < 1e-6, "{q1}");
+    // 兩張一樣的取平均（仍是 0.28）；加一張消耗品不影響
+    s.shop.items.push(ShopItem::new(JokerId::Joker, 2));
+    let mut card = ShopItem::new(JokerId::Joker, 3);
+    card.other = Some(ShopCard::Consumable(Consumable::Tarot(TarotId::TheHermit)));
+    s.shop.items.push(card);
+    let q2 = crate::game::calculate_shop_quality(&s.shop, &s.jokers);
+    assert!((q2 - 0.28).abs() < 1e-6, "{q2}");
+    // 空的商店 0
+    s.shop.items.clear();
+    assert_eq!(crate::game::calculate_shop_quality(&s.shop, &s.jokers), 0.0);
+}
+
+#[test]
+fn o_consumable_slots_keep_flags_aligned() {
+    use crate::game::ConsumableSlots;
+    let mut c = ConsumableSlots::new();
+    c.capacity = 2;
+    assert!(c.add(Consumable::Tarot(TarotId::TheHermit)));
+    assert!(c.add_negative(Consumable::Tarot(TarotId::Strength)));
+    assert!(c.add(Consumable::Tarot(TarotId::TheFool)));
+    c.add_extra_value_all(3);
+    assert_eq!((c.used(), c.items().len()), (2, 3));
+    // 用掉中間那張：後面那張的標記跟著移
+    c.use_item(1);
+    assert_eq!(c.items(), &[Consumable::Tarot(TarotId::TheHermit), Consumable::Tarot(TarotId::TheFool)]);
+    assert!(!c.is_negative(1) && c.extra_value(1) == 3);
+    // truncate 三個欄位一起截
+    c.add_negative(Consumable::Tarot(TarotId::Death));
+    c.truncate(2);
+    assert_eq!(c.items().len(), 2);
+    assert!(!c.is_negative(2) && c.extra_value(2) == 0);
+    c.clear();
+    assert!(c.items().is_empty() && c.used() == 0 && c.extra_value(0) == 0);
+}
+
+#[test]
+fn o_consumables_over_the_observed_slots_are_clamped() {
+    let mut s = shop(23);
+    for _ in 0..crate::game::CONSUMABLE_SLOT_COUNT + 1 {
+        s.consumables.add_from_pack(Consumable::Tarot(TarotId::TheHermit));
+    }
+    s.enforce_observable_capacity();
+    assert_eq!(s.consumables.items().len(), crate::game::CONSUMABLE_SLOT_COUNT);
+    assert_eq!(s.capacity_clamps, 1);
+}
+
+#[test]
+fn o_gift_card_raises_consumable_sell_values_at_round_end() {
+    let mut s = shop(24);
+    s.jokers = vec![JokerSlot::new(JokerId::GiftCard)];
+    s.consumables.add(Consumable::Tarot(TarotId::TheHermit));
+    let before = s.consumable_sell_value(0);
+    crate::service::joker_events::end_of_round(&mut s, false);
+    assert_eq!(s.consumable_sell_value(0), before + 1);
+    // 沒有 Gift Card 就不變
+    let mut s = shop(25);
+    s.consumables.add(Consumable::Tarot(TarotId::TheHermit));
+    crate::service::joker_events::end_of_round(&mut s, false);
+    assert_eq!(s.consumable_sell_value(0), before);
+}
+
+#[test]
+fn o_reset_info_reports_the_starting_state() {
+    let s = EnvState::new_with_config(26, DeckType::Yellow, Stake::White);
+    let i = crate::service::info::reset_env_info(&s);
+    assert_eq!((i.ante, i.money, i.plays_left, i.discards_left), (1, 14, 4, 3));
+    assert_eq!((i.joker_slot_limit, i.last_action_type, i.boss_blind_id, i.tag_id), (5, -1, -1, -1));
+    assert_eq!(i.blind_target as f64, s.required_score());
+    assert_eq!(i.shop_item_bought, 0);
+}
+
+#[test]
+fn o_pack_kind_and_size_are_observed() {
+    let mut s = shop(27);
+    s.shop_packs = vec![
+        BoosterPack::new(BoosterPackType::Standard, PackSize::Jumbo),
+        BoosterPack::new(BoosterPackType::Buffoon, PackSize::Mega),
+    ];
+    let obs = observation_from_state(&s).data;
+    let hot = |name: &str| {
+        let (o, w) = full_offset(name).unwrap();
+        (0..w).filter(|&i| obs[o + i] == 1.0).collect::<Vec<_>>()
+    };
+    assert_eq!(hot("shop_pack0.kind"), vec![3]);
+    assert_eq!(hot("shop_pack0.size"), vec![1]);
+    assert_eq!(hot("shop_pack1.kind"), vec![4]);
+    assert_eq!(hot("shop_pack1.size"), vec![2]);
+    execute_step_logic(&mut s, ACTION_TYPE_BUY_PACK, 1, &[]);
+    let obs = observation_from_state(&s).data;
+    let (o, w) = full_offset("open_pack.kind").unwrap();
+    assert_eq!((0..w).filter(|&i| obs[o + i] == 1.0).collect::<Vec<_>>(), vec![4]);
+    let (o, w) = full_offset("open_pack.size").unwrap();
+    assert_eq!((0..w).filter(|&i| obs[o + i] == 1.0).collect::<Vec<_>>(), vec![2]);
+}
+
+#[test]
+fn o_illusion_playing_cards_are_sometimes_enhanced_or_with_an_edition() {
+    use crate::game::{Edition, Enhancement};
+    let count = |voucher: VoucherId, seed: u64| {
+        let mut s = shop(seed);
+        s.voucher_effects.grant(voucher);
+        let (mut n, mut enh, mut ed) = (0, 0, 0);
+        for _ in 0..1500 {
+            s.refresh_shop();
+            for it in &s.shop.items {
+                if let Some(ShopCard::Playing(c)) = &it.other {
+                    n += 1;
+                    enh += usize::from(c.enhancement != Enhancement::None);
+                    ed += usize::from(c.edition != Edition::Base);
+                }
+            }
+        }
+        (n, enh as f64 / n as f64, ed as f64 / n as f64)
+    };
+    // 遊戲：Illusion 時 40% 強化、20% 有版本；只有 Magic Trick 時都沒有
+    let (n, enh, ed) = count(VoucherId::Illusion, 28);
+    assert!(n > 300 && (enh - 0.4).abs() < 0.06 && (ed - 0.2).abs() < 0.05, "{n} {enh} {ed}");
+    let (n, enh, ed) = count(VoucherId::Magic_Trick, 29);
+    assert!(n > 300 && enh == 0.0 && ed == 0.0, "{n} {enh} {ed}");
+}
+
+#[test]
+fn o_shop_card_prices() {
+    use crate::game::shop::ShopItem;
+    use crate::game::{Card, Edition, PlanetId};
+    let mut s = shop(30);
+    let card = |other: ShopCard| {
+        let mut it = ShopItem::new(JokerId::Joker, 0);
+        it.other = Some(other);
+        it
+    };
+    let planet = card(ShopCard::Consumable(Consumable::Planet(PlanetId::Mercury)));
+    assert_eq!(s.shop_item_price(&card(ShopCard::Consumable(Consumable::Tarot(TarotId::TheHermit)))), 3);
+    assert_eq!(s.shop_item_price(&planet), 3);
+    assert_eq!(s.shop_item_price(&card(ShopCard::Consumable(Consumable::Spectral(SpectralId::Hex)))), 4);
+    for (e, p) in [(Edition::Base, 1), (Edition::Foil, 3), (Edition::Holographic, 4), (Edition::Polychrome, 6)] {
+        let mut c = Card::new(5, 0);
+        c.edition = e;
+        assert_eq!(s.shop_item_price(&card(ShopCard::Playing(c))), p, "{e:?}");
+    }
+    let mut foil = JokerSlot::new(JokerId::Joker);
+    foil.edition = Edition::Foil;
+    assert_eq!(s.joker_price(&foil), 4); // $2 + $2
+    // Astronomer：Planet 免費（Negative 的 Planet 售價也只剩 $1）
+    s.consumables.add_negative(Consumable::Planet(PlanetId::Mercury));
+    assert_eq!(s.consumable_sell_value(0), 4); // ⌊(3+5)/2⌋
+    s.jokers = vec![JokerSlot::new(JokerId::Astronomer)];
+    assert_eq!(s.shop_item_price(&planet), 0);
+    assert_eq!(s.consumable_sell_value(0), 1);
+}

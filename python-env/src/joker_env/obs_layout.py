@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -56,33 +56,37 @@ assert _o == FULL_SIZE
 assert (_c + 7) // 8 * 8 == COMPACT_SIZE
 
 
-def _group_of(name: str) -> Tuple[str, int]:
-    """'hand3.rank' → ('hand', 3)；'shop_voucher1.id' → ('shop_voucher', 1)；'open_pack.kind' → ('open_pack', -1)"""
+def _group_of(name: str) -> Tuple[str, Optional[int]]:
+    """'hand3.rank' → ('hand', 3)；'shop_voucher1.id' → ('shop_voucher', 1)；'open_pack.kind' → ('open_pack', None)"""
     head = name.split(".")[0]
     m = re.fullmatch(r"([a-z_]+?)(\d+)", head)
     if m:
         return m.group(1), int(m.group(2))
-    return head, -1
+    return head, None
 
 
 # 組名 → (起點, 槽位數, 每格寬度)；有編號的組是 (槽位, 寬度)，沒有的是一維
-GROUPS: "OrderedDict[str, Tuple[int, int, int]]" = OrderedDict()
+_start: Dict[str, int] = {}  # 組 → 第一個欄位的起點（dict 保持 SCHEMA 的順序）
 _total: Dict[str, int] = {}
 _slots: Dict[str, int] = {}
+SLOTTED = set()  # 有編號（hand0、hand1…）的組
 for _name, _kind, _w, _v in SCHEMA:
     _g, _slot = _group_of(_name)
-    if _g not in GROUPS:
-        GROUPS[_g] = (FIELD_OFFSETS[_name][0], 0, 0)
+    _start.setdefault(_g, FIELD_OFFSETS[_name][0])
     _total[_g] = _total.get(_g, 0) + _w
-    _slots[_g] = max(_slots.get(_g, 1), _slot + 1)
+    if _slot is not None:
+        SLOTTED.add(_g)
+        _slots[_g] = max(_slots.get(_g, 0), _slot + 1)
+GROUPS: "OrderedDict[str, Tuple[int, int, int]]" = OrderedDict()
 _end = 0
-for _g, (_gs, _, _) in list(GROUPS.items()):
-    assert _gs == _end and _total[_g] % _slots[_g] == 0, (_g, _gs, _end)
-    GROUPS[_g] = (_gs, _slots[_g], _total[_g] // _slots[_g])
+for _g, _gs in _start.items():
+    _n = _slots.get(_g, 1)
+    if _gs != _end or _total[_g] % _n:
+        raise AssertionError(f"group {_g} is not contiguous / evenly slotted")
+    GROUPS[_g] = (_gs, _n, _total[_g] // _n)
     _end = _gs + _total[_g]
-assert _end == FULL_SIZE
-
-SLOTTED = {g for g in GROUPS if any(_group_of(nm) == (g, 0) for nm, *_ in SCHEMA)}
+if _end != FULL_SIZE:
+    raise AssertionError("groups do not cover the observation")
 
 
 def group_shape(g: str) -> Tuple[int, ...]:
@@ -92,7 +96,7 @@ def group_shape(g: str) -> Tuple[int, ...]:
 
 def split_observation(flat: np.ndarray) -> Dict[str, np.ndarray]:
     """完整觀測 → Dict（每組一個陣列）"""
-    flat = np.asarray(flat, dtype=np.float32).reshape(-1)
+    flat = np.asarray(flat, dtype=np.float32).ravel()
     out: Dict[str, np.ndarray] = {}
     for g, (s, n, per) in GROUPS.items():
         out[g] = flat[s : s + n * per].reshape(group_shape(g))
@@ -109,7 +113,7 @@ def join_observation(groups: Dict[str, "np.ndarray"]):
     if hasattr(parts[0], "detach"):
         import torch
 
-        return torch.cat(parts, -1)
+        return torch.cat(parts, dim=-1)
     return np.concatenate(parts, -1)
 
 
@@ -161,7 +165,7 @@ def parse_action(action) -> Tuple[int, int]:
     """MultiDiscrete 動作 → (action_type, action_id)"""
     if isinstance(action, (int, np.integer)):
         return int(action), 0
-    action = np.asarray(action, dtype=int).reshape(-1)
+    action = np.asarray(action, dtype=int).ravel()
     if action.size < 1:
         return 0, 0
     at = int(action[0])

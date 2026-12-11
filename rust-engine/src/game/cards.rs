@@ -87,6 +87,16 @@ pub enum Edition {
 }
 
 impl Edition {
+    /// 遊戲 set_cost 的版本加價：Foil $2、Holographic $3、Polychrome $5、Negative $5
+    pub fn extra_cost(self) -> i64 {
+        match self {
+            Edition::Base => 0,
+            Edition::Foil => 2,
+            Edition::Holographic => 3,
+            Edition::Polychrome | Edition::Negative => 5,
+        }
+    }
+
     /// 轉換為整數 ID (用於 observation)
     pub fn to_int(&self) -> u8 {
         match self {

@@ -159,7 +159,8 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     data[4] = if in_post_blind { 1.0 } else { 0.0 }; // CASH_OUT
     data[5] = if in_shop && state.shop.items.iter().any(|it| can_buy_item(it)) { 1.0 } else { 0.0 }; // BUY（商店卡片）
     data[6] = if in_shop { 1.0 } else { 0.0 }; // NEXT_ROUND
-    data[7] = if in_shop && state.can_afford(state.current_reroll_cost()) { 1.0 } else { 0.0 }; // REROLL
+    let can_reroll = in_shop && state.can_afford(state.current_reroll_cost());
+    data[7] = if can_reroll { 1.0 } else { 0.0 }; // REROLL
     data[8] = if (0..JOKER_SLOTS).any(sellable) { 1.0 } else { 0.0 }; // SELL_JOKER（任何時候都能賣）
     data[9] = if can_skip { 1.0 } else { 0.0 }; // SKIP_BLIND
     data[10] = if (0..CONSUMABLE_SLOT_COUNT).any(usable) { 1.0 } else { 0.0 }; // USE_CONSUMABLE
@@ -192,7 +193,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     };
     put(SHOP_JOKER_COUNT, &|i| in_shop && state.shop.items.get(i).map(|it| can_buy_item(it)).unwrap_or(false), &mut data, &mut offset);
     put(JOKER_SLOTS, &sellable, &mut data, &mut offset);
-    put(1, &|_| data_reroll(state, in_shop), &mut data, &mut offset);
+    put(1, &|_| can_reroll, &mut data, &mut offset); // 參數頭與類型同一個條件
     put(1, &|_| can_skip, &mut data, &mut offset);
     put(CONSUMABLE_SLOT_COUNT, &usable, &mut data, &mut offset);
     put(SHOP_VOUCHER_COUNT, &voucher_ok, &mut data, &mut offset);
@@ -202,10 +203,6 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     debug_assert_eq!(offset, ACTION_MASK_SIZE as usize);
 
     Tensor { data, shape: vec![ACTION_MASK_SIZE] }
-}
-
-fn data_reroll(state: &EnvState, in_shop: bool) -> bool {
-    in_shop && state.can_afford(state.current_reroll_cost())
 }
 
 #[cfg(test)]

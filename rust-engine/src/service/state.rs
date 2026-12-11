@@ -68,10 +68,6 @@ impl BoosterPackType {
         }
     }
 
-    /// 舊介面：一般大小的價格
-    pub fn base_cost(self) -> i64 {
-        4
-    }
 }
 
 impl BoosterPack {
@@ -883,12 +879,8 @@ impl EnvState {
         if j.is_rental {
             return 1;
         }
-        let edition = match j.edition {
-            crate::game::Edition::Foil => 2,
-            crate::game::Edition::Holographic => 3,
-            crate::game::Edition::Polychrome => 5,
-            _ => 0,
-        } + if j.is_negative { 5 } else { 0 };
+        // Joker 的 Negative 是另一個旗標（edition 欄位不會是 Negative）
+        let edition = j.edition.extra_cost() + if j.is_negative { 5 } else { 0 };
         self.voucher_effects.price(j.id.base_cost(), edition)
     }
 
@@ -1085,20 +1077,18 @@ impl EnvState {
         use crate::game::shop::ShopCard;
         match &item.other {
             None => self.joker_price(&item.joker),
-            Some(ShopCard::Consumable(c)) => match c {
-                Consumable::Planet(_) if self.has_joker(JokerId::Astronomer) => 0,
-                Consumable::Spectral(_) => self.voucher_effects.price(4, 0),
-                _ => self.voucher_effects.price(3, 0),
-            },
-            Some(ShopCard::Playing(card)) => {
-                let extra = match card.edition {
-                    crate::game::Edition::Foil => 2,
-                    crate::game::Edition::Holographic => 3,
-                    crate::game::Edition::Polychrome => 5,
-                    _ => 0,
-                };
-                self.voucher_effects.price(1, extra)
-            }
+            Some(ShopCard::Consumable(c)) => self.consumable_price(c, 0),
+            Some(ShopCard::Playing(card)) => self.voucher_effects.price(1, card.edition.extra_cost()),
+        }
+    }
+
+    /// 消耗品的價格（遊戲 set_cost）：Tarot / Planet $3、Spectral $4，加版本加價後套折扣；
+    /// Astronomer 讓 Planet 變 $0（在版本加價之後）
+    fn consumable_price(&self, c: &Consumable, extra: i64) -> i64 {
+        match c {
+            Consumable::Planet(_) if self.has_joker(JokerId::Astronomer) => 0,
+            Consumable::Spectral(_) => self.voucher_effects.price(4, extra),
+            _ => self.voucher_effects.price(3, extra),
         }
     }
 
@@ -1106,12 +1096,8 @@ impl EnvState {
     pub fn consumable_sell_value(&self, i: usize) -> i64 {
         let Some(c) = self.consumables.items().get(i) else { return 0 };
         // 遊戲 set_cost：Negative 版本多 $5；Astronomer 讓 Planet 變 $0
-        let extra = if self.consumables.is_negative(i) { 5 } else { 0 };
-        let price = match c {
-            Consumable::Planet(_) if self.has_joker(JokerId::Astronomer) => 0,
-            Consumable::Spectral(_) => self.voucher_effects.price(4, extra),
-            _ => self.voucher_effects.price(3, extra),
-        };
+        let extra = if self.consumables.is_negative(i) { crate::game::Edition::Negative.extra_cost() } else { 0 };
+        let price = self.consumable_price(c, extra);
         (price / 2).max(1) + self.consumables.extra_value(i)
     }
 

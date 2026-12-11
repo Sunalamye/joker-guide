@@ -193,6 +193,47 @@ pub fn lifecycle_violations(before: &EnvState, t: i32, after: &EnvState) -> Vec<
     v
 }
 
+/// 遮罩自身一致：有參數的動作類型，類型那一格 = 參數段裡有沒有任何一格；選牌段只標得到真的手牌
+pub fn mask_consistency_violations(s: &EnvState) -> Vec<String> {
+    use crate::game::*;
+    use crate::service::action_mask::mask_offsets;
+    let m = crate::service::action_mask_from_state(s, false).data;
+    let o = mask_offsets();
+    let on = |i: usize| m[i] > 0.5;
+    let any = |a: usize, n: usize| (a..a + n).any(on);
+    let mut v = Vec::new();
+    let segs = [
+        (ACTION_TYPE_SELECT_BLIND, o.blind, 3),
+        (ACTION_TYPE_BUY_JOKER, o.buy, SHOP_JOKER_COUNT),
+        (ACTION_TYPE_SELL_JOKER, o.sell, JOKER_SLOTS),
+        (ACTION_TYPE_USE_CONSUMABLE, o.use_c, CONSUMABLE_SLOT_COUNT),
+        (ACTION_TYPE_BUY_VOUCHER, o.voucher, SHOP_VOUCHER_COUNT),
+        (ACTION_TYPE_BUY_PACK, o.pack, SHOP_PACK_COUNT),
+        (ACTION_TYPE_PICK_PACK_CARD, o.pick, PACK_SLOTS),
+        (ACTION_TYPE_SELL_CONSUMABLE, o.sell_c, CONSUMABLE_SLOT_COUNT),
+    ];
+    // 1 格的 Reroll / Skip 頭與類型同一個條件
+    let one = [(ACTION_TYPE_REROLL, o.reroll), (ACTION_TYPE_SKIP_BLIND, o.skip)];
+    for (t, a) in one {
+        if on(t as usize) != on(a) {
+            v.push(format!("mask type {} vs its head", action_name(t)));
+        }
+    }
+    for (t, a, n) in segs {
+        if on(t as usize) != any(a, n) {
+            v.push(format!("mask type {} vs its slots", action_name(t)));
+        }
+    }
+    for i in 0..HAND_SIZE {
+        let yes = on(o.select + 2 * i + 1);
+        let want = on(ACTION_TYPE_SELECT as usize) && i < s.hand.len();
+        if yes != want {
+            v.push(format!("select bit {i} (hand {}, SELECT {})", s.hand.len(), on(0)));
+        }
+    }
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,7 +255,7 @@ mod tests {
     fn phase_machine_and_hidden_state_lifecycles() {
         let mut bad: BTreeMap<String, usize> = BTreeMap::new();
         let edges = observe_edges(1500, |b, t, _aid, a| {
-            for m in lifecycle_violations(b, t, a) {
+            for m in lifecycle_violations(b, t, a).into_iter().chain(mask_consistency_violations(a)) {
                 *bad.entry(m).or_default() += 1;
             }
         });

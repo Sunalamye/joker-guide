@@ -74,3 +74,37 @@ def test_maskable_ppo_smoke():
     env = gym.make("JokerGuide/Balatro-v0").unwrapped
     model = sb3c.MaskablePPO("MlpPolicy", env, n_steps=64, batch_size=32, n_epochs=1, verbose=0, seed=0)
     model.learn(total_timesteps=128)
+
+
+def test_masked_samples_parse_to_actions_the_mask_allows():
+    """每個頭從遮罩的那一段取樣，解析出的 (類型, 參數) 必須是遮罩允許的那一格（參數欄位錯了就會失敗）"""
+    from joker_env.obs_layout import MASK_OFFSETS, PARAM_COLUMN, parse_action
+    from joker_env.obs_schema import ACTION_TYPE_SELECT, HAND_SIZE
+
+    seg_of_col = {}
+    starts = np.cumsum([0] + ACTION_PARAM_SIZES)
+    for name, off in MASK_OFFSETS.items():
+        for col, s in enumerate(starts[:-1]):
+            if s == off:
+                seg_of_col[col] = off
+    env = gym.make("JokerGuide/Balatro-v0")
+    rng = np.random.default_rng(3)
+    obs, info = env.reset(seed=4)
+    checked = 0
+    for _ in range(3000):
+        act = _masked_sample(env, info, rng)
+        at, aid = parse_action(act)
+        mask = info["action_mask"]
+        assert mask[at]
+        if at in PARAM_COLUMN:
+            col = PARAM_COLUMN[at]
+            assert mask[seg_of_col[col] + aid], (at, aid)
+            checked += 1
+        elif at == ACTION_TYPE_SELECT:
+            for i in range(HAND_SIZE):
+                if (aid >> i) & 1:
+                    assert mask[MASK_OFFSETS["select"] + 2 * i + 1]
+        obs, r, term, trunc, info = env.step(act)
+        if term or trunc:
+            obs, info = env.reset(seed=int(rng.integers(1, 10**6)))
+    assert checked > 100

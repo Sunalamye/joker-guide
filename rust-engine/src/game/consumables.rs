@@ -490,15 +490,10 @@ impl ConsumableSlots {
         self.extra.get(i).copied().unwrap_or(0)
     }
 
-    fn check(&self) {
-        debug_assert!(self.negative.len() == self.items.len() && self.extra.len() == self.items.len());
-    }
-
     fn push(&mut self, consumable: Consumable, negative: bool) {
         self.items.push(consumable);
         self.negative.push(negative);
         self.extra.push(0);
-        self.check();
     }
 
     /// 佔位的張數（Negative 不算）
@@ -538,9 +533,7 @@ impl ConsumableSlots {
         }
         self.negative.remove(index);
         self.extra.remove(index);
-        let c = self.items.remove(index);
-        self.check();
-        Some(c)
+        Some(self.items.remove(index))
     }
 
     /// 清空（測試與 golden 對拍用）
