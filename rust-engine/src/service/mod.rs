@@ -6,6 +6,8 @@ pub mod action_mask;
 pub mod info;
 pub mod observation;
 pub mod scoring;
+pub mod pipeline;
+pub mod joker_events;
 pub mod state;
 pub mod step;
 
@@ -27,6 +29,8 @@ mod integration_tests;
 mod audit_ab_tests;
 #[cfg(test)]
 mod audit_l_tests;
+#[cfg(test)]
+mod audit_f_tests;
 #[cfg(test)]
 pub(crate) mod invariant_tests;
 #[cfg(test)]

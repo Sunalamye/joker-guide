@@ -43,7 +43,12 @@ def render() -> str:
         + table("official_cost", "i64", "cost", str) + "\n"
         + table("eternal_compat", "bool", "eternal_compat", b) + "\n"
         + table("perishable_compat", "bool", "perishable_compat", b) + "\n"
-        + table("blueprint_compat", "bool", "blueprint_compat", b)
+        + table("blueprint_compat", "bool", "blueprint_compat", b) + "\n"
+        + table("game_key", "&'static str", "key", lambda k: '"' + k + '"') + "\n"
+        + "/// 遊戲內部代號（例如 \"j_joker\"）→ JokerId\n"
+        + "pub fn from_game_key(key: &str) -> Option<JokerId> {\n    match key {\n"
+        + "\n".join(f'        "{v["key"]}" => Some(JokerId::{e}),' for e, v in by_id.items())
+        + "\n        _ => None,\n    }\n}\n"
     )
 
 

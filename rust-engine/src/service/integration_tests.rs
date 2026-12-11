@@ -57,7 +57,7 @@ mod tests {
             &mut rng,
         );
 
-        state.score += score_result.score;
+        state.score += score_result.score as f64;
         state.plays_left -= 1;
         assert!(state.score >= state.required_score());
 
@@ -348,7 +348,6 @@ mod tests {
         use crate::service::{execute_step_logic, purge_destroyed_jokers};
 
         let mut state = EnvState::new(15);
-        let mut state = EnvState::new(15);
         state.jokers.push(JokerSlot::new(JokerId::Joker));
         state.jokers.push(JokerSlot::new(JokerId::GreedyJoker));
         state.jokers[1].enabled = false;
@@ -393,13 +392,16 @@ mod tests {
         use crate::service::state::EnvState;
         use crate::service::step::execute_step_logic;
 
-        // 1) BlindSkipped rng_value: Cartomancer creates Tarot when triggered
+        // 1) 遊戲：Cartomancer 在「設定 Blind」時給 Tarot，跳過 Blind 不給
         let mut s_skip = EnvState::new(101);
         s_skip.stage = Stage::PreBlind;
         s_skip.blind_type = None;
+        s_skip.consumables.items.clear();
         s_skip.jokers.push(JokerSlot::new(JokerId::Cartomancer));
         let _ = execute_step_logic(&mut s_skip, ACTION_TYPE_SKIP_BLIND, 0, &[]);
-        assert!(!s_skip.consumables.items.is_empty());
+        assert!(s_skip.consumables.items.is_empty());
+        let _ = execute_step_logic(&mut s_skip, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+        assert_eq!(s_skip.consumables.items.len(), 1);
 
         // 2) BlindSelected rng_value + is_boss_blind + is_small_or_big_blind
         let mut s_boss = EnvState::new(102);
@@ -434,7 +436,7 @@ mod tests {
             Card::new(6, 0),
         ];
         let mut bus = JokerSlot::new(JokerId::RideTheBus);
-        bus.state = JokerState::accumulator(0, 5, 1.0);
+        bus.ab.mult = 5.0;
         let wee = JokerSlot::new(JokerId::Wee);
         let merry = JokerSlot::new(JokerId::Merry);
         let obelisk = JokerSlot::new(JokerId::Obelisk);
@@ -442,10 +444,11 @@ mod tests {
         s_play.hand_type_counts[HandId::HighCard.to_index()] = 2;
         let _ = execute_step_logic(&mut s_play, ACTION_TYPE_SELECT, 0b00111, &[]);
         let _ = execute_step_logic(&mut s_play, ACTION_TYPE_PLAY, 0, &[]);
-        assert_eq!(s_play.jokers[0].state.get_mult(), 0);
-        assert_eq!(s_play.jokers[1].state.get_chips(), 8);
-        assert_eq!(s_play.jokers[2].state.get_mult(), 3);
-        assert_eq!(s_play.jokers[3].state.get_counter(), 0);
+        // 遊戲：J、2、K 是 High Card，只有 K 計分 → Ride the Bus 歸 0；2 沒計分，Wee 不長；
+        // High Card 已打 3 次、其他牌型 0 次 → Obelisk 歸 1
+        assert_eq!(s_play.jokers[0].ab.mult, 0.0);
+        assert_eq!(s_play.jokers[1].ab.chips, 0.0);
+        assert_eq!(s_play.jokers[3].ab.x_mult, 1.0);
 
         // 4) CardDiscarded TriggerContext fields: face, jack, king, suit, count, hand_type
         let mut s_disc = EnvState::new(105);
@@ -460,9 +463,11 @@ mod tests {
             Card::new(4, 0),
             Card::new(5, 2),
         ];
-        let mut castle = JokerSlot::new(JokerId::Castle);
-        castle.set_castle_suit(1);
+        let castle = JokerSlot::new(JokerId::Castle);
         let ramen = JokerSlot::new(JokerId::Ramen);
+        // 遊戲：Castle / Mail-In 的目標是每回合共用的 current_round 值
+        s_disc.targets.castle_suit = 1;
+        s_disc.targets.mail_rank = 11;
         s_disc.jokers = vec![
             JokerSlot::new(JokerId::Faceless),
             JokerSlot::new(JokerId::Hit_The_Road),
@@ -473,9 +478,9 @@ mod tests {
         let _ = execute_step_logic(&mut s_disc, ACTION_TYPE_SELECT, 0b00111, &[]);
         let _ = execute_step_logic(&mut s_disc, ACTION_TYPE_DISCARD, 0, &[]);
         assert_eq!(s_disc.money, 20);
-        assert!((s_disc.jokers[1].state.get_x_mult() - 1.5).abs() < 1e-5);
-        assert_eq!(s_disc.jokers[3].state.get_target_value(), 9);
-        assert!((s_disc.jokers[4].state.get_x_mult() - 1.97).abs() < 1e-5);
+        assert!((s_disc.jokers[1].ab.x_mult - 1.5).abs() < 1e-9);
+        assert_eq!(s_disc.jokers[3].ab.chips, 9.0);
+        assert!((s_disc.jokers[4].ab.x_mult - 1.97).abs() < 1e-9);
 
         // 4b) BurntJoker（獨立狀態：HSM-10 後 Joker 上限為 JOKER_SLOTS=5，原 6 Joker fixture 不再合法）
         let mut s_burnt = EnvState::new(105);
@@ -509,9 +514,13 @@ mod showman_tests {
     fn showman_lifts_duplicate_exclusion_everywhere() {
         let mut state = EnvState::new(3);
         state.jokers.push(JokerSlot::new(JokerId::Joker));
-        assert_eq!(state.joker_exclusions(&[JokerId::Banner]), vec![JokerId::Joker, JokerId::Banner]);
+        // 最後一個是 Gros Michel 的 pool flag（滅絕前排除 Cavendish），與 Showman 無關
+        assert_eq!(
+            state.joker_exclusions(&[JokerId::Banner]),
+            vec![JokerId::Joker, JokerId::Banner, JokerId::Cavendish]
+        );
         state.jokers.push(JokerSlot::new(JokerId::Ring_Master));
-        assert!(state.joker_exclusions(&[JokerId::Banner]).is_empty());
+        assert_eq!(state.joker_exclusions(&[JokerId::Banner]), vec![JokerId::Cavendish]);
         state.jokers[1].enabled = false; // 被停用的 Showman 不算
         assert!(!state.joker_exclusions(&[]).is_empty());
     }
@@ -543,7 +552,7 @@ mod play_context_tests {
         let (score, money) = (s.score, s.money);
         execute_step_logic(&mut s, ACTION_TYPE_SELECT, (1u32 << n) - 1, &[]);
         execute_step_logic(&mut s, ACTION_TYPE_PLAY, 0, &[]);
-        (s.score - score, s.money - money, s)
+        ((s.score - score) as i64, s.money - money, s)
     }
 
     #[test]
@@ -579,7 +588,7 @@ mod play_context_tests {
         let mut s = in_blind(4, &[(5, 0), (6, 1), (7, 2), (8, 3), (9, 0), (2, 1), (2, 2), (13, 3)]);
         s.jokers.push(JokerSlot::new(JokerId::Runner));
         let (with_runner, _, after) = play_first(s.clone(), 5);
-        assert_eq!(after.jokers[0].state.get_chips(), 15);
+        assert_eq!(after.jokers[0].ab.chips, 15.0);
         s.jokers.clear();
         let (plain, _, _) = play_first(s, 5);
         // Straight ×4 mult：多 15 chips ⇒ 多 60 分
@@ -588,7 +597,7 @@ mod play_context_tests {
         let mut s = in_blind(5, &[(5, 0), (5, 1), (9, 2), (9, 3), (2, 0)]);
         s.jokers.push(JokerSlot::new(JokerId::Square));
         let (_, _, after) = play_first(s, 4);
-        assert_eq!(after.jokers[0].state.get_chips(), 4);
+        assert_eq!(after.jokers[0].ab.chips, 4.0);
     }
 
     #[test]

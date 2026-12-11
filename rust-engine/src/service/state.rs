@@ -93,7 +93,8 @@ pub struct EnvState {
     // 當前 Blind 狀態
     pub plays_left: i32,
     pub discards_left: i32,
-    pub score: i64,
+    /// 本 Blind 的分數（遊戲是 double，引擎也用 f64；回報給 Python 時才轉成整數）
+    pub score: f64,
 
     // Boss Blind 追蹤
     pub played_hand_types: Vec<usize>,
@@ -154,6 +155,15 @@ pub struct EnvState {
     /// The Ox 的目標：上一次打過 Boss 時最常打的牌型（遊戲開局是 High Card）
     pub ox_hand: usize,
 
+    /// 每回合的目標牌（遊戲的 current_round.ancient_card / idol_card / castle_card / mail_card，全部 Joker 共用）
+    pub targets: RoundTargets,
+    /// 開局時牌組張數（Erosion 用）
+    pub starting_deck_size: i32,
+    /// 測試用：固定所有機率擲骰的值（golden test 對齊遊戲時用）
+    pub fixed_roll: Option<f64>,
+    /// Gros Michel 已經滅絕（之後商店才會出現 Cavendish）
+    pub gros_michel_extinct: bool,
+
     // Spectral 永久效果
     pub hand_size_modifier: i32, // Ouija/Ectoplasm: 永久手牌大小修改
 
@@ -183,6 +193,26 @@ pub struct EnvState {
 
     /// 每個 Boss 已出現（被抽到）的次數：遊戲只從次數最少的 Boss 中抽
     pub boss_appearances: [u16; crate::game::BOSS_BLIND_COUNT],
+}
+
+/// 每回合的目標牌（遊戲 current_round 上的值；引擎在設定 Blind 時抽）
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoundTargets {
+    /// Ancient Joker 的花色
+    pub ancient_suit: u8,
+    /// The Idol 的點數（1..13）與花色
+    pub idol_rank: u8,
+    pub idol_suit: u8,
+    /// Castle 的花色
+    pub castle_suit: u8,
+    /// Mail-In Rebate 的點數
+    pub mail_rank: u8,
+}
+
+impl Default for RoundTargets {
+    fn default() -> Self {
+        RoundTargets { ancient_suit: 0, idol_rank: 1, idol_suit: 0, castle_suit: 0, mail_rank: 1 }
+    }
 }
 
 /// 見 `EnvState::best_hand_cache`
@@ -256,7 +286,7 @@ impl EnvState {
             round: 1,
             plays_left: PLAYS_PER_BLIND,
             discards_left: DISCARDS_PER_BLIND,
-            score: 0,
+            score: 0.0,
             played_hand_types: Vec::new(),
             first_hand_type: None,
             money: STARTING_MONEY,
@@ -285,6 +315,10 @@ impl EnvState {
             boss_discards_sub: 0,
             boss_hands_sub: 0,
             ox_hand: 0,
+            targets: RoundTargets::default(),
+            starting_deck_size: 52,
+            fixed_roll: None,
+            gros_michel_extinct: false,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -306,6 +340,7 @@ impl EnvState {
         let deck_config = DeckConfig::from_deck_type(deck_type);
         let stake_config = StakeConfig::from_stake(stake);
         let deck = deck_type.create_deck(&mut rng);
+        let deck_len = deck.len() as i32;
 
         let mut state = Self {
             rng,
@@ -324,7 +359,7 @@ impl EnvState {
             round: 1,
             plays_left: deck_config.plays_per_blind + stake_config.hand_modifier,
             discards_left: deck_config.discards_per_blind + stake_config.discard_modifier,
-            score: 0,
+            score: 0.0,
             played_hand_types: Vec::new(),
             first_hand_type: None,
             money: deck_config.starting_money,
@@ -353,6 +388,10 @@ impl EnvState {
             boss_discards_sub: 0,
             boss_hands_sub: 0,
             ox_hand: 0,
+            targets: RoundTargets::default(),
+            starting_deck_size: deck_len,
+            fixed_roll: None,
+            gros_michel_extinct: false,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -560,7 +599,7 @@ impl EnvState {
         Some(tag)
     }
 
-    pub fn required_score(&self) -> i64 {
+    pub fn required_score(&self) -> f64 {
         // 遊戲：Ante 基礎 chips（依 Stake 選表；Ante 9 起無盡公式）× Blind 倍數 × Plasma Deck 的 X2
         let ante = self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 };
         let base = crate::game::blinds::ante_base_chips(ante, self.stake.ante_scaling());
@@ -572,8 +611,8 @@ impl EnvState {
             self.blind_type.map(|b| b.score_multiplier()).unwrap_or(1.0)
         } as f64;
         let deck_mult = if self.deck_type.uses_plasma_scoring() { 2.0 } else { 1.0 };
-        // 分數目前仍是 i64：超過 i64 上限（無盡 Ante ~20 起）時飽和；改成 f64 是計分管線稽核的一部分
-        (base * blind_mult * deck_mult).floor() as i64
+        // 遊戲是 double：無盡模式 Ante 39 起變成無限大（naneinf）
+        (base * blind_mult * deck_mult).floor()
     }
 
     /// 進入下一個 Ante（支援無盡模式和 Voucher ante 減免）
@@ -628,14 +667,24 @@ impl EnvState {
             blind.reward_for(self.boss_blind)
         };
 
-        // 利息（10%，最高 $5）
-        // Green Deck: 無利息
-        let interest = if self.deck_type.disables_interest() {
+        // 利息（遊戲）：持有 $5 以上時，每 $5 給 $1（To the Moon 每張再 +$1），最多算到 $25
+        //（Seed Money $50、Money Tree $100）。Green Deck 沒有利息；負債時沒有利息
+        let interest = if self.deck_type.disables_interest() || self.money < 5 {
             0
         } else {
-            let base_cap = MAX_INTEREST + self.voucher_effects.interest_cap_bonus;
-            // 負債（Credit Card）時沒有利息，不會是負的
-            ((self.money.max(0) as f32 * INTEREST_RATE).floor() as i64).min(base_cap)
+            let cap = if self.voucher_effects.has(VoucherId::MoneyTree) {
+                100
+            } else if self.voucher_effects.has(VoucherId::SeedMoney) {
+                50
+            } else {
+                25
+            };
+            let per = 1 + self
+                .jokers
+                .iter()
+                .filter(|j| j.is_active() && j.id == crate::game::JokerId::ToTheMoon)
+                .count() as i64;
+            per * (self.money / 5).min(cap / 5)
         };
 
         // 剩餘出牌獎勵
@@ -666,67 +715,7 @@ impl EnvState {
     /// - Delayed: 此 Blind 沒有棄牌時 +$2
     /// - Golden_Ticket: 手牌中每張 Gold 卡 +$3（已在 gold_card_money 中）
     fn calc_joker_money_bonus(&self) -> i64 {
-        use crate::game::JokerId;
-        let mut bonus = 0i64;
-
-        for joker in &self.jokers {
-            if !joker.is_active() {
-                continue;
-            }
-            match joker.id {
-                // （Banner 的遊戲效果是計分時每剩餘棄牌 +30 Chips；舊版另給的「每剩餘棄牌 +$2」是自創的，已移除）
-                JokerId::GoldenJoker => {
-                    // GoldenJoker: 回合結束 +$4
-                    bonus += 4;
-                }
-                JokerId::ToTheMoon => {
-                    // ToTheMoon: 回合結束持有 $5+ 時 +$1
-                    if self.money >= 5 {
-                        bonus += 1;
-                    }
-                }
-                JokerId::CloudNine | JokerId::Cloud9 => {
-                    // CloudNine: 完整牌組中每張 9 +$1
-                    let nine_count = self
-                        .deck
-                        .iter()
-                        .chain(self.hand.iter())
-                        .chain(self.discarded.iter())
-                        .filter(|c| c.rank == 9)
-                        .count() as i64;
-                    bonus += nine_count;
-                }
-                JokerId::Rocket => {
-                    // Rocket: 回合結束 +rocket_money 金幣
-                    // 優先使用新的統一狀態系統
-                    bonus += joker.get_rocket_money() as i64;
-                }
-                JokerId::Satellite => {
-                    // Satellite: 每使用過的 Planet +$1
-                    bonus += self.planets_used_this_run as i64;
-                }
-                JokerId::Delayed => {
-                    // Delayed Gratification: 本回合沒有棄牌時，每剩餘一次棄牌 +$2（舊版固定 +$2）
-                    if self.discards_used_this_blind == 0 {
-                        bonus += 2 * self.discards_left.max(0) as i64;
-                    }
-                }
-                JokerId::Golden_Ticket => {
-                    // Golden_Ticket: 完整牌組中每張 Gold 卡回合結束 +$3（手牌 Gold 本身另有 gold_card_money）
-                    let gold_total = self
-                        .deck
-                        .iter()
-                        .chain(self.hand.iter())
-                        .chain(self.discarded.iter())
-                        .filter(|c| c.enhancement == Enhancement::Gold)
-                        .count() as i64;
-                    bonus += gold_total * 3;
-                }
-                _ => {}
-            }
-        }
-
-        bonus
+        super::joker_events::dollar_bonus(self)
     }
 
     fn apply_shop_voucher_modifiers(&mut self) {
@@ -810,11 +799,14 @@ impl EnvState {
 
     /// 隨機生成 Joker 時要排除的 id：已持有的（加上 `extra`），有 Showman 時不排除
     pub fn joker_exclusions(&self, extra: &[JokerId]) -> Vec<JokerId> {
-        if self.has_showman() {
+        let mut v: Vec<JokerId> = if self.has_showman() {
             Vec::new()
         } else {
             self.jokers.iter().map(|j| j.id).chain(extra.iter().copied()).collect()
-        }
+        };
+        // 遊戲的 pool flag：Gros Michel 滅絕前不會出現 Cavendish，滅絕後不再出現 Gros Michel
+        v.push(if self.gros_michel_extinct { JokerId::Gros_Michel } else { JokerId::Cavendish });
+        v
     }
 
     /// Reroll 商店（增加 reroll 計數並刷新 Joker）
@@ -862,6 +854,14 @@ impl EnvState {
         }
     }
 
+    /// 擲一次 [0, 1) 的機率骰（測試可用 fixed_roll 固定）
+    pub fn roll(&mut self) -> f64 {
+        match self.fixed_roll {
+            Some(r) => r,
+            None => self.rng.gen::<f64>(),
+        }
+    }
+
     /// 遊戲的「一般機率」：每張 Oops! All 6s 加倍
     pub fn probability_normal(&self) -> f64 {
         let n = self.jokers.iter().filter(|j| j.is_active() && j.id == JokerId::OopsAll6s).count();
@@ -891,7 +891,8 @@ impl EnvState {
             return false;
         }
         if boss == BossBlind::ThePlant {
-            return card.is_face();
+            // 遊戲的 is_face(from_boss)：不看 debuff；Stone 沒有點數；Pareidolia 時每張牌都算
+            return self.has_active_joker(JokerId::Pareidolia) || matches!(crate::game::jokers::id(card), Some(11..=13));
         }
         if boss == BossBlind::ThePillar {
             return card.played_this_ante;
@@ -920,7 +921,9 @@ impl EnvState {
         match self.active_boss() {
             Some(BossBlind::TheWheel) => self.rng.gen::<f64>() < self.probability_normal() / 7.0,
             Some(BossBlind::TheHouse) => self.hands_played_this_blind == 0 && self.discards_used_this_blind == 0,
-            Some(BossBlind::TheMark) => card.is_face(),
+            Some(BossBlind::TheMark) => {
+                self.has_active_joker(JokerId::Pareidolia) || matches!(crate::game::jokers::id(card), Some(11..=13))
+            }
             Some(BossBlind::TheFish) => self.boss_prepped,
             _ => false,
         }
@@ -1216,10 +1219,12 @@ impl EnvState {
                 continue;
             }
             let delta = match joker.id {
+                // 遊戲 add_to_deck 的手牌上限：Juggler +1、Troubadour +2、Merry Andy −1、Stuntman −2、Turtle Bean +剩餘值
                 JokerId::Juggler => 1,
                 JokerId::Troubadour => 2,
+                JokerId::Merry => -1,
                 JokerId::Stuntman => -2,
-                JokerId::TurtleBean => joker.get_turtle_hand_mod(),
+                JokerId::TurtleBean => joker.ab.n as i32,
                 _ => 0,
             };
             modifier = modifier.saturating_add(delta);
@@ -1295,20 +1300,15 @@ impl EnvState {
         sorted_indices.dedup();
 
         // 移除卡牌
+        let mut removed = Vec::new();
         for idx in sorted_indices {
             if idx < self.hand.len() {
-                self.hand.remove(idx);
+                removed.push(self.hand.remove(idx));
             }
         }
 
-        // 更新 Joker 狀態（Canio/Caino）
-        if face_cards_destroyed > 0 {
-            for joker in &mut self.jokers {
-                if joker.is_active() {
-                    joker.update_canio_on_face_destroyed(face_cards_destroyed);
-                }
-            }
-        }
+        // Canio 對被摧毀的人頭牌反應（遊戲：消耗品毀牌時 Glass 還沒碎，Glass Joker 不在這裡算）
+        super::joker_events::cards_removed(self, &removed, 0);
 
         face_cards_destroyed
     }
@@ -1325,14 +1325,7 @@ impl EnvState {
         // 加入牌組
         self.deck.extend(cards);
 
-        // 更新 Joker 狀態（Hologram）
-        if count > 0 {
-            for joker in &mut self.jokers {
-                if joker.is_active() {
-                    joker.update_hologram_on_card_added(count as i32);
-                }
-            }
-        }
+        super::joker_events::playing_cards_added(self, count);
 
         count
     }
@@ -1492,6 +1485,12 @@ impl EnvState {
     }
 
     /// 更新所有指定 ID 的啟用 Joker
+    /// 加入一張 Joker（做遊戲建立時的設定：To Do List 抽牌型、Loyalty Card 記下出牌數）
+    pub fn add_joker(&mut self, j: JokerSlot) {
+        self.jokers.push(j);
+        super::joker_events::init_new_jokers(self);
+    }
+
     pub fn update_jokers(&mut self, id: JokerId, mut f: impl FnMut(&mut JokerSlot)) {
         for joker in &mut self.jokers {
             if joker.is_active() && joker.id == id {

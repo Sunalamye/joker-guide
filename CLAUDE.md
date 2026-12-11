@@ -391,83 +391,19 @@ service JokerEnv {
 
 ---
 
-## Joker 系統架構 (`rust-engine/src/game/joker_def.rs`)
+## Joker 系統架構（稽核 E/F 之後）
 
-**重構後的聲明式 Joker 效果系統**
+行為依遊戲 1.0.1o 的 calculate_joker 與 evaluate_play 重寫，並用遊戲自己的程式（`scripts/oracle`）算出的 golden 結果驗證。
 
-### 核心概念
-
-```
-JokerDef = 元數據 + 效果定義 + 初始狀態 + 觸發器
-
-效果定義 = 基礎效果類型 × 觸發條件 × 作用目標
-```
-
-### JokerState（統一狀態系統）
-
-取代原有 30+ 個專屬狀態欄位，精簡為 4 種通用狀態：
-
-| 狀態類型 | 用途 | 使用的 Joker |
-|----------|------|--------------|
-| `None` | 無狀態 | 大多數 Joker |
-| `Accumulator { chips, mult, x_mult }` | 累積加成 | Vampire, Hologram, Constellation, Campfire, etc. |
-| `Counter { current, threshold, bonus_mult }` | 計數觸發 | Yorick, Obelisk, Selzer, LoyaltyCard, etc. |
-| `Target { suit, rank, value }` | 目標追蹤 | AncientJoker, Castle, TheIdol, ToDoList |
-
-### EffectDef（效果類型）
-
-| 類型 | 說明 | 範例 |
-|------|------|------|
-| `Fixed` | 固定加成 | Joker (+4 Mult), Stuntman (+250 Chips) |
-| `Conditional` | 條件觸發 | JollyJoker (+8 Mult on Pair) |
-| `CountBonus` | 計數加成 | GreedyJoker (+$3 per Diamond) |
-| `PerCard` | 每張牌加成 | Fibonacci (+8 Mult for A/2/3/5/8) |
-| `Stateful` | 狀態相關 | AbstractJoker (+3 Mult per Joker) |
-| `RuleModifier` | 規則修改 | FourFingers, Shortcut, Smeared |
-| `Retrigger` | 重複觸發 | Dusk, Hack, Sock and Buskin |
-| `PowerMultiply` | 乘法加成 | Cavendish, Card Sharp |
-
-### GameEvent（事件觸發系統）
-
-| 事件 | 觸發時機 |
-|------|----------|
-| `BlindSelected` | 選擇進入 Blind |
-| `BlindSkipped` | 跳過 Blind |
-| `HandPlayed` | 出牌後 |
-| `CardDiscarded` | 棄牌後 |
-| `PlanetUsed` | 使用 Planet 卡 |
-| `RoundEnded` | 回合結束 |
-| `JokerSold` | 賣出 Joker |
-| `TarotUsed` | 使用 Tarot 卡 |
-| `BlindCleared` | 過關後 |
-
-### 添加新 Joker
-
-只需在 `JOKER_DEFINITIONS` 添加一個條目：
-
-```rust
-JokerDef {
-    id: JokerId::NewJoker,
-    cost: 6,
-    rarity: Rarity::Uncommon,
-    effect: EffectDef::CountBonus {
-        filter: CardFilter::Suit(DIAMOND),
-        per_card: BonusDef::Money(3),
-    },
-    initial_state: JokerState::None,
-    triggers: &[],
-}
-```
-
-### 關鍵 API
-
-| 函數 | 用途 |
+| 檔案 | 內容 |
 |------|------|
-| `compute_joker_effect_v2()` | 計算 Joker 效果（評分時）|
-| `trigger_joker_slot_events()` | 處理事件觸發（非評分時）|
-| `get_joker_def()` | 獲取 Joker 定義 |
+| `game/poker.rs` | 牌型判定、計分牌、「包含」的牌型（Jolly / Duo… 用） |
+| `game/jokers.rs` | `Ability`：每張 Joker 會變動的數值（mult / x_mult / chips / n，全部 f64） |
+| `service/pipeline.rs` | 出牌計分流程（遊戲順序，f64），以及計分時的 Joker 效果（出牌前、單牌、重觸發、手上牌、主效果、Baseball、出牌後、毀牌） |
+| `service/joker_events.rs` | 其他時機：設定 Blind、棄牌（含 The Hook）、回合結束（含 Rental / Perishable）、結算的錢、商店事件、消耗品、加牌 / 毀牌、新 Joker 的建立設定 |
+| `game/joker_def.rs` | 舊的宣告式效果系統：計分與事件已不再使用，只剩部分中繼資料，版本化發布時移除 |
 
----
+新增 / 修改 Joker 效果時：照遊戲原始碼改 pipeline.rs 或 joker_events.rs，再用 `scripts/oracle` 重新產生 golden 並跑對拍。
 
 ## 開發指南
 

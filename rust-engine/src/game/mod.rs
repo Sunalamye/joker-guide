@@ -25,6 +25,8 @@ pub mod constants;
 pub mod cards;
 pub mod blinds;
 pub mod hand_types;
+pub mod poker;
+pub mod jokers;
 pub mod scoring;
 pub mod joker;
 pub mod joker_rarity;

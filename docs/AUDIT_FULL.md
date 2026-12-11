@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.2.0-audit.3 | audit areas C, D, E, F: game-faithful poker hands, scoring pipeline (f64) and all 150 jokers; interest; observation size unchanged |
 | 0.2.0-audit.2 | audit area L (all 28 bosses); jokers can be sold during a blind; face-down cards and jokers hidden in the observation; **observation 1654 → 1655** (boss one-hot 27 → 28) |
 
 Until the audit is done, only small training runs are made, each labelled with the engine version.
@@ -27,12 +28,16 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**88 items listed.** OK: 31, WRONG: 37, MISSING: 17, INVENTED: 2, UNVERIFIED: 1. Of the WRONG / MISSING / INVENTED items, **48 fixed**, **8 still open**.
+**271 items listed.** OK: 99, WRONG: 141, MISSING: 23, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **160 fixed**, **8 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
 | A | 19 | 9 | 5 | 1 | 0 |
 | B | 5 | 7 | 4 | 0 | 1 |
+| C | 4 | 7 | 1 | 0 | 0 |
+| D | 1 | 6 | 0 | 2 | 0 |
+| E | 2 | 8 | 2 | 0 | 0 |
+| F | 61 | 83 | 3 | 0 | 3 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
@@ -95,7 +100,7 @@ Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
 | B | Cash reward Small / Big / Boss | $3 / $4 / $5 | same | game 1.0.1o | OK | b_blind_cash_rewards_and_red_stake_rule | |
 | B | Cash reward Showdown boss | $5 | $8 | game 1.0.1o | WRONG | b_blind_cash_rewards_and_red_stake_rule | #6 |
 | B | Endless scaling (ante 9+) | previous ×1.5 per ante | ante-8 value × (1.6 + (0.75k)^(1+0.2k))^k, k = ante−8, floored, then cut to 2 significant digits | game 1.0.1o (matches the wiki table) | WRONG | b_endless_scaling_matches_wiki_table | #6 |
-| B | Endless ceiling (naneinf at ante 39) | scores are i64 | chip target overflows the double range at ante 39 | game 1.0.1o | MISSING | b_endless_scaling_matches_wiki_table | |
+| B | Endless ceiling (naneinf at ante 39) | scores are i64 | chip target overflows the double range at ante 39 | game 1.0.1o | MISSING | b_endless_scaling_matches_wiki_table | #16 |
 | B | Boss minimum ante | none (any boss at any ante) | each boss has a minimum ante; 8 bosses possible at ante 1 | game 1.0.1o | MISSING | b_boss_min_antes_and_ante1_pool | #6 |
 | B | No boss repeats until all have appeared | uniform random | only the least-used eligible bosses can be drawn | game 1.0.1o | MISSING | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
 | B | Showdown bosses | ante 8 | antes that are a multiple of 8 | game 1.0.1o | WRONG | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
@@ -103,7 +108,7 @@ Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
 | B | Hieroglyph / Petroglyph | lower the ante needed to win | send you back one ante (−1 hand / −1 discard each round) | game 1.0.1o | WRONG | | |
 | B | Skipping: which tag | | | wiki Tags | UNVERIFIED | | |
 
-Open issues for B: #9 (Hieroglyph / Petroglyph, antes ≤ 0), #10 (f64 scores, endless ceiling).
+Open issues for B: #9 (Hieroglyph / Petroglyph, antes ≤ 0). #10 (f64 scores, endless ceiling) is fixed by #16.
 
 ## L. Boss blinds
 
@@ -146,11 +151,224 @@ All 28 bosses checked against the 1.0.1o blind table and blind behaviour. Effect
 | L | Disabling when the score is already met | — | the blind is won at once | game 1.0.1o | MISSING | l_disabling_a_boss_clears_the_blind_when_the_score_is_already_met | #14 |
 | L | Debuffed Luchador | — | no boss disable | game 1.0.1o | OK | l_debuffed_luchador_does_not_disable_the_boss |  |
 | L | Observation: per-card debuff and forced flags | — | the game shows both | game 1.0.1o | MISSING |  |  |
-| L | Pareidolia with The Plant / The Mark | — | every card is a face card | game 1.0.1o | MISSING |  |  |
-| L | Oops! All 6s and boss odds | — | doubles The Wheel's odds (done); rest of the card is area F | game 1.0.1o | MISSING |  |  |
+| L | Pareidolia with The Plant / The Mark | — | every card is a face card | game 1.0.1o | MISSING | l_pareidolia_makes_the_plant_debuff_every_card | #16 |
+| L | Oops! All 6s and boss odds | — | doubles The Wheel's odds (done); rest of the card is area F | game 1.0.1o | MISSING | l_oops_all_sixes_doubles_joker_odds | #16 |
 
-Open issues for L: #11 (observation flags), #12 (Pareidolia), #13 (Oops! All 6s).
+Open issues for L: #11 (observation flags). #12 (Pareidolia) and #13 (Oops! All 6s) are fixed by #16.
 
-## C–K, M–O
+## C. Cards
 
-Not audited yet: C (cards), D (poker hands), E (scoring pipeline), F (jokers), G (consumables), H (shop and economy), I (booster packs), J (vouchers), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.
+Enhancements, editions and seals, checked with the game's own scoring code (`scripts/oracle`).
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| C | Card chips | rank value (2–10, J/Q/K 10, A 11) | same | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| C | Bonus / Mult / Stone | +30 chips / +4 mult / 50 chips | same; a Stone card always scores and has no rank or suit | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| C | Glass | ×2, breaks 1 in 4 | ×2 after the card's chips and mult; breaks 1 in 4 (doubled by Oops! All 6s), not when debuffed | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| C | Lucky | +20 mult 1 in 5, $20 1 in 15 | same, rolled on every retrigger; sets Lucky Cat's trigger | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| C | Steel (held) | ×1.5 per held Steel card | same; Red Seal and Mime retrigger it | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| C | Gold (held at round end) | $3 per held Gold card, even when debuffed | $3 per held Gold card that is not debuffed | game 1.0.1o | WRONG | l_debuffed_cards_lose_seals_and_held_effects | #16 |
+| C | Editions on cards | Foil added to the card's chips, Polychrome applied with all other ×mult | after the card's own effect: Foil +50 chips, Holo +10 mult, Polychrome ×1.5 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| C | Gold Seal | $3 when scored | same (not when debuffed) | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| C | Red Seal | retrigger | retrigger played cards; held cards only if they have an effect | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| C | Purple Seal | Tarot on discard, even when debuffed | Tarot on discard if there is room and the card is not debuffed | game 1.0.1o | WRONG | f_discard_jokers_match_the_game | #16 |
+| C | Blue Seal / Gold card with Mime or Red Seal at round end | one trigger each | retriggered by Red Seal and Mime | game 1.0.1o | MISSING |  |  |
+| C | Permanent chips (Hiker) | added to all played cards after scoring | +5 to each scoring card while it scores (counts from its next trigger) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+
+## D. Poker hands
+
+The game's own hand evaluation was run on 3000 random hands; `game/poker.rs` matches all of them.
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| D | Poker hand detection | own classifier | 12 hands; checked against the game's code on 3000 hands (Four Fingers, Shortcut, Smeared, Wild, Stone, debuffed cards) | game 1.0.1o | WRONG | d_poker_hands_match_the_game | #16 |
+| D | Royal Flush | separate hand with its own level and planet slot | display name of a Straight Flush only | game 1.0.1o | INVENTED | d_poker_hands_match_the_game | #16 |
+| D | Hand level values | +10 chips / +1 mult per level for every hand | per-hand values (e.g. Straight +30/+3, Flush Five +50/+3); chips ≥ 0, mult ≥ 1 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| D | Scoring cards | every played card scored | only the cards that make the hand (plus Stone cards; Splash: all) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| D | Shortcut | at most one gap | any number of single gaps | game 1.0.1o | WRONG | test_shortcut_with_two_gaps_fails | #16 |
+| D | Debuffed Wild card in a flush | still wild | not wild while debuffed | game 1.0.1o | WRONG | d_poker_hands_match_the_game | #16 |
+| D | Contained hands | exact hand type only | a hand contains smaller ones (Full House has a Pair, Two Pair and Three of a Kind) — Jolly, Sly, Duo… use this | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| D | High Card scoring card | — | highest rank, then J<Q<K<A, then suit (♦<♣<♥<♠) | game 1.0.1o | OK | d_poker_hands_match_the_game |  |
+| D | Oops! All 6s in hands | 6s are wild for flushes | no effect on hands (it doubles probabilities) | game 1.0.1o | INVENTED | fast_classifier_matches_game_rules | #16 |
+
+## E. Scoring pipeline
+
+`service/pipeline.rs` follows the game's evaluate_play. Before this audit the engine got 308 of 600 random no-joker hands right; now all 80 000 random hands (with and without jokers, bosses, Plasma) match the game's own code.
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| E | Scoring order | all joker +chips/+mult summed, then all ×mult; cards and jokers not interleaved | cards left to right (each trigger: card, then each joker), held cards, then jokers left to right (edition chips/mult → effect → Baseball → Polychrome), then Observatory, then the deck's last step | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| E | Number type | i64 score, mult truncated to an integer | double (f64) everywhere; score = ⌊chips × mult⌋ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| E | Hands-played counters | after scoring | this hand counts before scoring (Supernova, Card Sharp, Obelisk) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| E | Jokers' before-scoring effects | after scoring (Space Joker, Vampire, Midas Mask, Runner…) | before scoring, so this hand uses them | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| E | Debuffed scoring card | skipped | skipped and marks the boss as triggered (Matador) | game 1.0.1o | MISSING | e_scoring_matches_the_game | #16 |
+| E | Observatory | ×1.5 per scoring card | ×1.5 per matching Planet card held | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| E | Per-frame counts (Steel / Stone Joker, Driver's License, Swashbuckler) | live | values from before the hand (the game updates them between frames) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| E | Money gained during a hand | added at the end | added at once (Bull / Bootstraps see it) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| E | DNA copy | — | goes into the hand before held cards score | game 1.0.1o | MISSING | e_scoring_matches_the_game | #16 |
+| E | Plasma Deck | balance | same | game 1.0.1o | OK | a_plasma_deck_balances_chips_and_mult |  |
+| E | Interest | 10% of money, cap $5 (+$25 with Seed Money) | $1 per $5 held, up to $25 held ($50 Seed Money, $100 Money Tree); To the Moon +$1 per $5 | game 1.0.1o | WRONG | e_interest_follows_the_game | #16 |
+| E | Golden tests | — | 600 scoring + 3000 poker-hand + 300 discard positions from the game's own code; 80 000 scoring and 23 000 discard positions matched locally | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+
+## F. Jokers (150)
+
+Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_events.rs`, all values in `JokerSlot.ab` (f64). "Before" verdicts for scoring jokers come from running the pre-audit engine on single-joker hands where its no-joker score was already right; event jokers were compared by reading the old code. The 9 engine-only jokers and 5 placeholders are never offered and are removed with the versioned release (O).
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| F | Joker | same effect (scoring order was wrong for every joker, see E) | +4 mult | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Greedy Joker | different (see real behaviour) | +3 mult per scoring ♦ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Lusty Joker | different (see real behaviour) | +3 mult per scoring ♥ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Wrathful Joker | different (see real behaviour) | +3 mult per scoring ♠ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Gluttonous Joker | different (see real behaviour) | +3 mult per scoring ♣ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Jolly Joker | different (see real behaviour) | +8 mult if the hand contains a Pair | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Zany Joker | different (see real behaviour) | +12 mult if it contains Three of a Kind | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Mad Joker | same effect (scoring order was wrong for every joker, see E) | +10 mult if it contains Two Pair | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Crazy Joker | different (see real behaviour) | +12 mult if it contains a Straight | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Droll Joker | different (see real behaviour) | +10 mult if it contains a Flush | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Sly Joker | different (see real behaviour) | +50 chips if it contains a Pair | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Wily Joker | different (see real behaviour) | +100 chips if it contains Three of a Kind | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Clever Joker | different (see real behaviour) | +80 chips if it contains Two Pair | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Devious Joker | different (see real behaviour) | +100 chips if it contains a Straight | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Crafty Joker | different (see real behaviour) | +80 chips if it contains a Flush | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Half Joker | different (see real behaviour) | +20 mult if 3 or fewer cards played | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Joker Stencil | different (see real behaviour) | ×(empty slots + Stencils) when above 1 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Four Fingers | same effect (scoring order was wrong for every joker, see E) | flushes and straights with 4 cards | game 1.0.1o | OK | d_poker_hands_match_the_game |  |
+| F | Mime | different (see real behaviour) | retrigger held cards that have an effect | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Credit Card | same effect (scoring order was wrong for every joker, see E) | may go to −$20 | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Ceremonial Dagger | different (see real behaviour) | on blind start, destroys the joker to its right and gains 2× its sell value as mult | game 1.0.1o | WRONG | f_blind_start_marks_removals_and_adds_new_jokers_afterwards | #16 |
+| F | Banner | same effect (scoring order was wrong for every joker, see E) | +30 chips per remaining discard | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Mystic Summit | same effect (scoring order was wrong for every joker, see E) | +15 mult with 0 discards left | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Marble Joker | same effect (scoring order was wrong for every joker, see E) | adds a Stone card to the deck on blind start | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Loyalty Card | different (see real behaviour) | ×4 every 6th hand since it was bought | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | 8 Ball | now matches the game (golden test); the old engine's random rolls could not be compared | 1 in 4 per scoring 8: Tarot | game 1.0.1o | UNVERIFIED | e_scoring_matches_the_game | |
+| F | Misprint | now matches the game (golden test); the old engine's random rolls could not be compared | +0..23 mult | game 1.0.1o | UNVERIFIED | e_scoring_matches_the_game | |
+| F | Dusk | different (see real behaviour) | retrigger scoring cards on the final hand | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Raised Fist | different (see real behaviour) | +2× the lowest held rank (last one on ties, not Stone) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Chaos the Clown | same effect (scoring order was wrong for every joker, see E) | 1 free reroll per shop | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Fibonacci | different (see real behaviour) | +8 mult per scoring A, 2, 3, 5, 8 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Steel Joker | different (see real behaviour) | ×(1 + 0.2 per Steel card in the deck) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Scary Face | different (see real behaviour) | +30 chips per scoring face card | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Abstract Joker | different (see real behaviour) | +3 mult per joker held | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Delayed Gratification | same effect (scoring order was wrong for every joker, see E) | $2 per discard left if none used | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Hack | different (see real behaviour) | retrigger scoring 2–5 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Pareidolia | not implemented | every card is a face card (also for The Plant / The Mark) | game 1.0.1o | MISSING | e_scoring_matches_the_game | #16 |
+| F | Gros Michel | different (see real behaviour) | +15 mult; 1 in 6 to go extinct at round end, then Cavendish can appear | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Even Steven | different (see real behaviour) | +4 mult per scoring even card (2–10) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Odd Todd | different (see real behaviour) | +31 chips per scoring odd card (A, 3–9) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Scholar | same effect (scoring order was wrong for every joker, see E) | +20 chips +4 mult per scoring Ace | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Business Card | same effect (scoring order was wrong for every joker, see E) | 1 in 2 per scoring face card: $2 | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Supernova | different (see real behaviour) | +mult = times this hand was played (this one included) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Ride the Bus | different (see real behaviour) | +1 mult per hand without a scoring face card, reset by one | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Space Joker | different (see real behaviour) | 1 in 4 to level up the hand before scoring | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Egg | same effect (scoring order was wrong for every joker, see E) | +$3 sell value per round | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Burglar | not copied by Blueprint / Brainstorm; still fired when Ceremonial Dagger had just cut it | +3 hands, no discards, on blind start (copyable; a joker being destroyed does nothing) | game 1.0.1o | WRONG | f_blind_start_skips_marked_jokers_and_counts_copied_burglars | #16 |
+| F | Blackboard | different (see real behaviour) | ×3 if all held cards are ♠/♣ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Runner | different (see real behaviour) | +15 chips each time a hand contains a Straight (before scoring) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Ice Cream | different (see real behaviour) | +100 chips, −5 after each hand | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | DNA | different (see real behaviour) | first hand of a round with 1 card: copy it into the hand at once (it counts as held this hand; other jokers hear of the new card) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Splash | same effect (scoring order was wrong for every joker, see E) | every played card scores | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Blue Joker | same effect (scoring order was wrong for every joker, see E) | +2 chips per card left in the deck | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Sixth Sense | same effect (scoring order was wrong for every joker, see E) | first hand, a single 6: destroy it and give a Spectral | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Constellation | same effect (scoring order was wrong for every joker, see E) | +×0.1 per Planet used | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Hiker | different (see real behaviour) | +5 permanent chips to each scoring card | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Faceless Joker | same effect (scoring order was wrong for every joker, see E) | $5 when 3+ face cards are discarded together | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
+| F | Green Joker | different (see real behaviour) | +1 mult per hand, −1 per discard (never resets) | game 1.0.1o | WRONG | f_discard_jokers_match_the_game | #16 |
+| F | Superposition | different (see real behaviour) | Tarot if the hand has a scoring Ace and contains a Straight | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | To Do List | different (see real behaviour) | $4 when the target hand is played; new target each round | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Cavendish | different (see real behaviour) | ×3; 1 in 1000 to go extinct; appears only after Gros Michel | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Card Sharp | different (see real behaviour) | ×3 if this hand was already played this round | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Red Card | grows only when a pack is skipped; the engine cannot skip a pack (area I) | +3 mult per booster pack skipped | game 1.0.1o | MISSING |  | |
+| F | Madness | different (see real behaviour) | on Small/Big blind start: +×0.5 and destroy another joker | game 1.0.1o | WRONG | f_blind_start_marks_removals_and_adds_new_jokers_afterwards | #16 |
+| F | Square Joker | different (see real behaviour) | +4 chips each time exactly 4 cards are played | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Seance | same effect (scoring order was wrong for every joker, see E) | Spectral if the hand contains a Straight Flush | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Riff-raff | new jokers took part in the same blind start and could repeat owned jokers | 2 Common jokers on blind start if room, added after the event, not already owned | game 1.0.1o | WRONG | f_blind_start_marks_removals_and_adds_new_jokers_afterwards | #16 |
+| F | Vampire | different (see real behaviour) | before scoring: removes enhancements of scoring cards, +×0.1 each | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Shortcut | different (see real behaviour) | straights may skip single ranks | game 1.0.1o | WRONG | test_shortcut_with_two_gaps_fails | #16 |
+| F | Hologram | same effect (scoring order was wrong for every joker, see E) | +×0.25 per card added to the deck | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Vagabond | different (see real behaviour) | Tarot if the hand is played with $4 or less | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Baron | same effect (scoring order was wrong for every joker, see E) | ×1.5 per held King | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Cloud 9 | same effect (scoring order was wrong for every joker, see E) | $1 per 9 in the deck at round end | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Rocket | different (see real behaviour) | $1 at round end, +$2 per boss beaten | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Obelisk | different (see real behaviour) | +×0.2 per hand that is not the strictly most played, reset otherwise | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Midas Mask | different (see real behaviour) | before scoring: scoring face cards become Gold | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Luchador | not implemented | sell during a boss to disable it | game 1.0.1o | MISSING | l_disabling_a_boss_clears_the_blind_when_the_score_is_already_met | #16 |
+| F | Photograph | same effect (scoring order was wrong for every joker, see E) | ×2 for the first scoring face card | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Gift Card | same effect (scoring order was wrong for every joker, see E) | +$1 sell value to every joker per round | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Turtle Bean | same effect (scoring order was wrong for every joker, see E) | +5 hand size, −1 per round | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Erosion | different (see real behaviour) | +4 mult per card below the starting deck size | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Reserved Parking | different (see real behaviour) | 1 in 2 per held face card: $1 (while scoring) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Mail-In Rebate | same effect (scoring order was wrong for every joker, see E) | $5 per discarded card of the round's rank | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
+| F | To the Moon | different (see real behaviour) | +$1 interest per $5 | game 1.0.1o | WRONG | e_interest_follows_the_game | #16 |
+| F | Hallucination | different (see real behaviour) | 1 in 2 on opening a pack: Tarot | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Fortune Teller | same effect (scoring order was wrong for every joker, see E) | +1 mult per Tarot used | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Juggler | same effect (scoring order was wrong for every joker, see E) | +1 hand size | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Drunkard | same effect (scoring order was wrong for every joker, see E) | +1 discard | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Stone Joker | different (see real behaviour) | +25 chips per Stone card in the deck | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Golden Joker | same effect (scoring order was wrong for every joker, see E) | $4 at round end | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Lucky Cat | different (see real behaviour) | +×0.25 each time a Lucky card triggers | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Baseball Card | same effect (scoring order was wrong for every joker, see E) | ×1.5 per Uncommon joker | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Bull | same effect (scoring order was wrong for every joker, see E) | +2 chips per $1 held | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Diet Cola | same effect (scoring order was wrong for every joker, see E) | sell: Double Tag | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Trading Card | different (see real behaviour) | first discard of 1 card: destroy it, +$3 | game 1.0.1o | WRONG | f_discard_jokers_match_the_game | #16 |
+| F | Flash Card | same effect (scoring order was wrong for every joker, see E) | +2 mult per reroll | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Popcorn | same effect (scoring order was wrong for every joker, see E) | +20 mult, −4 per round | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Spare Trousers | different (see real behaviour) | +2 mult per hand containing Two Pair | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Ancient Joker | different (see real behaviour) | ×1.5 per scoring card of the round's suit | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Ramen | same effect (scoring order was wrong for every joker, see E) | ×2, −0.01 per card discarded | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
+| F | Walkie Talkie | different (see real behaviour) | +10 chips +4 mult per scoring 10 or 4 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Seltzer | different (see real behaviour) | retrigger all scoring cards for 10 hands | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Castle | different (see real behaviour) | +3 chips per discarded card of the round's suit | game 1.0.1o | WRONG | f_discard_jokers_match_the_game | #16 |
+| F | Smiley Face | different (see real behaviour) | +5 mult per scoring face card | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Campfire | same effect (scoring order was wrong for every joker, see E) | +×0.25 per card sold, reset after a boss | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| F | Golden Ticket | same effect (scoring order was wrong for every joker, see E) | $4 per scoring Gold card | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Mr. Bones | same effect (scoring order was wrong for every joker, see E) | prevents a loss at 25% of the target, then destroyed | game 1.0.1o | OK | f_mr_bones_saves_at_a_quarter |  |
+| F | Acrobat | same effect (scoring order was wrong for every joker, see E) | ×3 on the final hand | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Sock and Buskin | different (see real behaviour) | retrigger scoring face cards | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Swashbuckler | different (see real behaviour) | +mult = other jokers' sell value | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Troubadour | same effect (scoring order was wrong for every joker, see E) | +2 hand size, −1 hand | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Certificate | same effect (scoring order was wrong for every joker, see E) | adds a random sealed card to the hand at round start | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Smeared Joker | same effect (scoring order was wrong for every joker, see E) | ♥=♦, ♠=♣ | game 1.0.1o | OK | d_poker_hands_match_the_game |  |
+| F | Throwback | different (see real behaviour) | ×0.25 per blind skipped | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Hanging Chad | different (see real behaviour) | retrigger the first scoring card twice | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Rough Gem | same effect (scoring order was wrong for every joker, see E) | $1 per scoring ♦ | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Bloodstone | different (see real behaviour) | 1 in 2 per scoring ♥: ×1.5 | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Arrowhead | different (see real behaviour) | +50 chips per scoring ♠ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Onyx Agate | different (see real behaviour) | +7 mult per scoring ♣ | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Glass Joker | counted only Glass cards that broke by chance | +×0.75 per Glass card destroyed, by any cause (e.g. Sixth Sense) | game 1.0.1o | WRONG | f_glass_destroyed_by_sixth_sense_counts_as_shattered | #16 |
+| F | Showman | same effect (scoring order was wrong for every joker, see E) | duplicates allowed | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Flower Pot | same effect (scoring order was wrong for every joker, see E) | ×3 if the scoring cards cover all four suits | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Blueprint | different (see real behaviour) | copies the joker to its right (nothing if it is debuffed) | game 1.0.1o | WRONG | copy_jokers_stop_at_a_debuffed_neighbour | #16 |
+| F | Wee Joker | different (see real behaviour) | +8 chips each time a 2 scores | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Merry Andy | different (see real behaviour) | +3 discards, −1 hand size | game 1.0.1o | WRONG | f_passive_jokers | #16 |
+| F | Oops! All 6s | different (see real behaviour) | doubles every probability | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | The Idol | different (see real behaviour) | ×2 per scoring card of the round's rank and suit | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Seeing Double | same effect (scoring order was wrong for every joker, see E) | ×2 if scoring cards include a ♣ and another suit | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Matador | different (see real behaviour) | $8 when the boss is triggered (The Flint always triggers) | game 1.0.1o | WRONG | l_flint_counts_as_triggered_for_matador | #16 |
+| F | Hit the Road | same effect (scoring order was wrong for every joker, see E) | +×0.5 per Jack discarded, reset each round | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
+| F | The Duo | same effect (scoring order was wrong for every joker, see E) | ×2 if the hand contains a Pair | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | The Trio | same effect (scoring order was wrong for every joker, see E) | ×3 if it contains Three of a Kind | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | The Family | same effect (scoring order was wrong for every joker, see E) | ×4 if it contains Four of a Kind | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | The Order | same effect (scoring order was wrong for every joker, see E) | ×3 if it contains a Straight | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | The Tribe | same effect (scoring order was wrong for every joker, see E) | ×2 if it contains a Flush | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Stuntman | same effect (scoring order was wrong for every joker, see E) | +250 chips, −2 hand size | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Invisible Joker | same effect (scoring order was wrong for every joker, see E) | sell after 2 rounds to copy another joker | game 1.0.1o | OK | f_passive_jokers |  |
+| F | Brainstorm | same effect (scoring order was wrong for every joker, see E) | copies the leftmost joker | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Satellite | different (see real behaviour) | $1 per distinct Planet used | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
+| F | Shoot the Moon | same effect (scoring order was wrong for every joker, see E) | +13 mult per held Queen | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Driver's License | same effect (scoring order was wrong for every joker, see E) | ×3 with 16+ enhanced cards | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Cartomancer | different (see real behaviour) | Tarot on blind start (not on skip; not when it is being destroyed, even through Blueprint) | game 1.0.1o | WRONG | f_blind_start_skips_marked_jokers_and_counts_copied_burglars | #16 |
+| F | Astronomer | checked with shop prices (area H) | Planets and Celestial packs are free | game 1.0.1o | UNVERIFIED |  | |
+| F | Burnt Joker | same effect (scoring order was wrong for every joker, see E) | first discard of the round levels up the discarded hand | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
+| F | Bootstraps | same effect (scoring order was wrong for every joker, see E) | +2 mult per $5 | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Canio | same effect (scoring order was wrong for every joker, see E) | +×1 per face card destroyed | game 1.0.1o | OK | e_scoring_matches_the_game |  |
+| F | Triboulet | different (see real behaviour) | ×2 per scoring K or Q | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Yorick | same effect (scoring order was wrong for every joker, see E) | +×1 every 23 cards discarded | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
+| F | Chicot | different (see real behaviour) | disables every boss | game 1.0.1o | WRONG | l_water_needle_wall_violet_and_disabling | #16 |
+| F | Perkeo | now copies a held consumable on leaving the shop, but the copy takes a slot: the engine has no Negative consumables (area G) | copy of a held consumable on leaving the shop (Negative in the game) | game 1.0.1o | WRONG | f_round_end_and_shop_events | |
+
+Open issues for C–F: #17 (Blue Seal / Gold card retriggers at round end), #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer stays UNVERIFIED until area H.
+
+## G–K, M–O
+
+Not audited yet: G (consumables), H (shop and economy), I (booster packs), J (vouchers), K (tags), M (probabilities), N (state machine), O (observation and mask). Each gets its own section when audited.

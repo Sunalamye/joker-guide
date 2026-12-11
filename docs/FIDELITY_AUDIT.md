@@ -8,6 +8,8 @@ The engine re-implements Balatro's rules. A win in the simulator only means some
 
 Two passes so far:
 1. Content lists by name (`scripts/fidelity_audit.py`).
+> **Update (engine 0.2.0-audit.3, PR #16):** the scoring pipeline and all 150 jokers were rewritten from the game's code and checked against the game's own scoring on 80 000 random hands; see sections C–F of `docs/AUDIT_FULL.md`.
+
 2. A second review that also read the effect implementations: all 28 bosses, and the joker ids that share a name with a real card. It found invented effects behind real-looking names and seven wrong boss effects. The effects of the other jokers have **not** been checked one by one yet.
 
 Re-run it any time:
