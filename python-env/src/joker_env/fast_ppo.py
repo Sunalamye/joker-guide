@@ -403,6 +403,37 @@ class CoreBatchEnv:
         return obs, mask, rewards, terminated, truncated, finished, terminal_obs
 
 
+class RustBatchEnv:
+    """PyO3 + Rust 獎勵（step_fast）：rollout 熱路徑中沒有任何逐環境 Python 程式碼。
+    獎勵與 reward.py 逐位元相同（tests/test_reward_rust_parity.py）。"""
+
+    def __init__(self, n_envs: int, seed: Optional[int] = None):
+        import joker_core
+
+        assert joker_core.OBS_SIZE == TOTAL_OBS_SIZE
+        self.n = n_envs
+        self.core = joker_core.BatchEnv(n_envs, seed=seed)
+
+    def reset(self, seeds: Optional[List[int]] = None):
+        obs, mask, _, _ = self.core.reset(seeds)
+        return obs, mask
+
+    def step(self, actions: np.ndarray):
+        at, aid = actions_to_type_id(actions)
+        obs, mask, rew, term, trunc, term_obs, fin = self.core.step_fast(at, aid)
+        terminal_obs: Dict[int, np.ndarray] = {}
+        done_idx = np.flatnonzero(term | trunc)
+        if trunc.any():
+            for k, i in enumerate(done_idx):
+                if trunc[i]:
+                    terminal_obs[int(i)] = term_obs[k]
+        finished = [
+            {"ret": float(f[0]), "len": int(f[1]), "ante": int(f[2]), "win": bool(f[3]), "truncated": bool(trunc[i])}
+            for f, i in zip(fin, done_idx)
+        ]
+        return obs, mask, rew, term, trunc, finished, terminal_obs
+
+
 def make_env(backend: str, port: int, n_envs: int, seed: Optional[int]):
     if backend == "auto":
         try:
@@ -413,6 +444,8 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int]):
             backend = "grpc"
     print(f"env backend: {backend}", flush=True)
     if backend == "pyo3":
+        return RustBatchEnv(n_envs, seed=seed)
+    if backend == "pyo3-pyreward":
         return CoreBatchEnv(n_envs, seed=seed)
     return FlatBatchEnv(f"127.0.0.1:{port}", n_envs, seed=seed)
 
@@ -654,8 +687,10 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--backend", choices=["auto", "pyo3", "grpc"], default="auto",
-                   help="環境後端：pyo3（joker_core 同行程，快）或 grpc（需先啟動 Rust 引擎）")
+    p.add_argument("--backend", choices=["auto", "pyo3", "pyo3-pyreward", "grpc"], default="auto",
+                   help="環境後端：pyo3（同行程 + Rust 獎勵，最快）、pyo3-pyreward（同行程 + Python 獎勵）、grpc")
+    p.add_argument("--rayon-threads", type=int, default=0, help="Rust 平行執行緒數（0 = rayon 預設）")
+    p.add_argument("--torch-threads", type=int, default=1, help="PyTorch CPU 執行緒數（避免與 rayon 搶核心）")
     p.add_argument("--port", type=int, default=int(os.environ.get("JOKER_BASE_PORT", "50051")))
     p.add_argument("--out", default="runs/fast")
     p.add_argument("--resume", default=None)
@@ -686,6 +721,9 @@ def main() -> None:
     p.add_argument("--episodes", type=int, default=300)
     p.add_argument("--stochastic", action="store_true")
     a = p.parse_args()
+    if a.rayon_threads > 0:
+        os.environ["RAYON_NUM_THREADS"] = str(a.rayon_threads)  # 必須在 joker_core 第一次使用 rayon 前設定
+    torch.set_num_threads(a.torch_threads)
     if a.eval:
         evaluate(a)
     else:

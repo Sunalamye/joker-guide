@@ -1,0 +1,841 @@
+//! 獎勵計算 —— `python-env/src/joker_env/reward.py`（RewardCalculator.calculate_info）的逐行移植。
+//!
+//! Python 版本仍是規格（spec）：gRPC / SB3 路徑照舊在 Python 算獎勵；這份實作只給 PyO3 快速路徑使用，
+//! 並以差分測試（Python vs Rust，同一輸入序列逐步比對）與 P1–P10 性質測試（兩邊都跑）保證一致。
+//! 全部使用 f64 並保持與 Python 相同的運算順序，使結果逐位元相同。
+
+pub const ACTION_SELECT: i64 = 0;
+pub const ACTION_PLAY: i64 = 1;
+pub const ACTION_DISCARD: i64 = 2;
+pub const ACTION_CASH_OUT: i64 = 4;
+pub const ACTION_BUY_JOKER: i64 = 5;
+pub const ACTION_NEXT_ROUND: i64 = 6;
+pub const ACTION_REROLL: i64 = 7;
+pub const ACTION_SELL_JOKER: i64 = 8;
+pub const ACTION_SKIP_BLIND: i64 = 9;
+pub const ACTION_USE_CONSUMABLE: i64 = 10;
+pub const ACTION_BUY_VOUCHER: i64 = 11;
+pub const ACTION_BUY_PACK: i64 = 12;
+
+const STAGE_BLIND: i64 = 1;
+const STAGE_SHOP: i64 = 3;
+const BLIND_SMALL: i64 = 0;
+const BLIND_BIG: i64 = 1;
+const BLIND_BOSS: i64 = 2;
+const GAME_END_NONE: i64 = 0;
+const GAME_END_WIN: i64 = 1;
+const GAME_END_LOSE: i64 = 2;
+const HAND_STRAIGHT_FLUSH: i64 = 8;
+
+const BUILD_PAIRS: usize = 0;
+const BUILD_STRAIGHT: usize = 1;
+const BUILD_FLUSH: usize = 2;
+
+/// 對應 Python StepInfo
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StepInfo {
+    pub episode_step: i64,
+    pub chips: i64,
+    pub blind_target: i64,
+    pub ante: i64,
+    pub stage: i64,
+    pub blind_type: i64,
+    pub plays_left: i64,
+    pub discards_left: i64,
+    pub money: i64,
+    pub score_delta: i64,
+    pub money_delta: i64,
+    pub last_action_type: i64,
+    pub last_action_cost: i64,
+    pub joker_count: i64,
+    pub joker_slot_limit: i64,
+    pub game_end: i64,
+    pub blind_cleared: bool,
+    pub cards_played: i64,
+    pub cards_discarded: i64,
+    pub hand_type: i64,
+    pub tag_id: i64,
+    pub consumable_id: i64,
+    pub joker_sold_id: i64,
+    pub best_shop_joker_cost: i64,
+    pub flush_potential: f64,
+    pub straight_potential: f64,
+    pub pairs_potential: f64,
+    pub joker_chip_contrib: f64,
+    pub joker_mult_contrib: f64,
+    pub joker_xmult_contrib: f64,
+    pub score_efficiency: f64,
+    pub boss_blind_id: i64,
+    pub shop_quality_score: f64,
+    pub reroll_count_this_shop: i64,
+}
+
+// ============================================================================
+// 表格
+// ============================================================================
+const BOSS_DIFFICULTY: [f64; 27] = [
+    0.8, 1.4, 0.9, 1.0, 1.3, 1.1, 1.1, 1.1, 1.1, 1.2, 1.2, 1.1, 1.2, 0.9, 0.85, 0.95, 1.0, 0.95, 1.1, 1.3,
+    1.4, 1.0, 1.5, 1.3, 1.1, 1.2, 1.2,
+];
+const TAG_VALUES: [f64; 25] = [
+    0.25, 0.40, 0.52, 0.20, 0.25, 0.35, 0.18, 0.30, 0.15, 0.12, 0.20, 0.15, 0.18, 0.15, 0.20, 0.22, 0.10, 0.15,
+    0.12, 0.06, 0.20, 0.12, 0.10, 0.08, 0.18,
+];
+const HAND_TYPE_BONUSES: [f64; 13] = [-0.03, -0.01, 0.02, 0.08, 0.11, 0.13, 0.16, 0.24, 0.30, 0.34, 0.30, 0.34, 0.40];
+
+fn avg_tag_value() -> f64 {
+    // Python: sum(TAG_VALUES.values()) / len(TAG_VALUES)（依插入順序加總）
+    let mut s = 0.0f64;
+    for v in TAG_VALUES {
+        s += v;
+    }
+    s / TAG_VALUES.len() as f64
+}
+
+/// hand_type 屬於哪些 build（_BUILD_HANDS）
+fn in_build(build: usize, hand: i64) -> bool {
+    match build {
+        BUILD_PAIRS => matches!(hand, 1 | 2 | 3 | 6 | 7 | 10 | 11),
+        BUILD_STRAIGHT => matches!(hand, 4 | 8 | 9),
+        BUILD_FLUSH => matches!(hand, 5 | 8 | 9 | 11 | 12),
+        _ => false,
+    }
+}
+
+// ============================================================================
+// 小工具（Python 語義）
+// ============================================================================
+fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
+    // Python: max(min_val, min(max_val, value))
+    lo.max(hi.min(v))
+}
+
+fn floordiv(a: i64, b: i64) -> i64 {
+    a.div_euclid(b) - if a.rem_euclid(b) != 0 && b < 0 { 1 } else { 0 }
+}
+
+fn stage_weight_early(ante: i64) -> f64 {
+    if ante <= 2 {
+        1.3
+    } else if ante <= 4 {
+        1.1
+    } else if ante <= 6 {
+        1.0
+    } else {
+        0.8
+    }
+}
+
+fn stage_weight_late(ante: i64) -> f64 {
+    if ante <= 2 {
+        0.9
+    } else if ante <= 4 {
+        1.0
+    } else if ante <= 6 {
+        1.1
+    } else {
+        1.2
+    }
+}
+
+// ============================================================================
+// 獎勵函數（與 reward.py 同名）
+// ============================================================================
+pub fn blind_progress_signal(score_before: i64, score_after: i64, blind_target: i64, plays_left: i64, total_plays: i64) -> f64 {
+    if blind_target <= 0 || score_after <= score_before {
+        return 0.0;
+    }
+    let before_ratio = score_before as f64 / blind_target as f64;
+    let after_ratio = score_after as f64 / blind_target as f64;
+    let progress = 0.0f64.max(after_ratio - before_ratio);
+    let mut reward = progress * 0.03;
+    if before_ratio < 0.8 && 0.8 <= after_ratio {
+        reward += 0.01;
+    }
+    let total_plays = total_plays.max(1);
+    let plays_used = 0.max(total_plays - 0.max(plays_left));
+    let expected_ratio = plays_used as f64 / total_plays as f64;
+    if after_ratio > expected_ratio + 0.2 {
+        reward += 0.005;
+    }
+    reward.min(0.05)
+}
+
+pub fn hand_setup_reward(prev_hand: i64, new_hand: i64, had_discard: bool) -> f64 {
+    if !had_discard || prev_hand < 0 || new_hand < 0 {
+        return 0.0;
+    }
+    let ps = if (0..13).contains(&prev_hand) { prev_hand } else { -1 };
+    let ns = if (0..13).contains(&new_hand) { new_hand } else { -1 };
+    if ps < 0 || ns < 0 {
+        return 0.0;
+    }
+    if ns < ps {
+        return -0.01;
+    }
+    if ns == ps {
+        return 0.0;
+    }
+    let diff = ns - ps;
+    let reward = if diff <= 2 {
+        0.02
+    } else if diff <= 4 {
+        0.04
+    } else {
+        0.06 + 0.02f64.min((diff - 5) as f64 * 0.01)
+    };
+    reward.min(0.08)
+}
+
+pub fn potential_change_reward(of: f64, os: f64, op: f64, nf: f64, ns: f64, np: f64) -> f64 {
+    let old_p = 0.40 * of + 0.35 * os + 0.25 * op;
+    let new_p = 0.40 * nf + 0.35 * ns + 0.25 * np;
+    (new_p - old_p) * 0.1
+}
+
+fn hand_type_bonus(hand_type: i64, ante: i64) -> f64 {
+    if hand_type < 0 {
+        return 0.0;
+    }
+    let base = HAND_TYPE_BONUSES.get(hand_type as usize).copied().unwrap_or(0.0);
+    let ante_mult = 1.0 + (ante - 1) as f64 * 0.1;
+    base * ante_mult
+}
+
+pub fn play_reward(score_gained: i64, required: i64, hand_type: i64, ante: i64, plays_left: i64) -> f64 {
+    let base_play_bonus = 0.02;
+    if required <= 0 {
+        return base_play_bonus;
+    }
+    let expected_per_play = required as f64 / 4.0;
+    let low_score_penalty;
+    if score_gained <= 0 {
+        return -0.03;
+    } else if (score_gained as f64) < expected_per_play * 0.3 {
+        low_score_penalty = -0.02;
+    } else if (score_gained as f64) < expected_per_play * 0.5 {
+        low_score_penalty = -0.01;
+    } else {
+        low_score_penalty = 0.0;
+    }
+    let ratio = score_gained as f64 / required as f64;
+    let progress_reward = if ratio >= 1.0 {
+        0.12 + 0.05 * (ratio - 1.0).ln_1p()
+    } else {
+        ratio * 0.12
+    };
+    let type_bonus = hand_type_bonus(hand_type, ante);
+    let efficiency_bonus = if ratio >= 1.0 && plays_left >= 2 { 0.02 * (plays_left - 1) as f64 } else { 0.0 };
+    let reward = base_play_bonus + progress_reward + type_bonus + low_score_penalty + efficiency_bonus;
+    clamp(reward, -0.10, 0.30)
+}
+
+pub fn discard_reward(cards_discarded: i64, _discards_left: i64) -> f64 {
+    if cards_discarded == 0 {
+        -0.05
+    } else {
+        -0.02
+    }
+}
+
+pub fn blind_clear_reward(plays_left: i64, blind_type: i64, ante: i64) -> f64 {
+    let base = match blind_type {
+        BLIND_SMALL => 0.20,
+        BLIND_BIG => 0.30,
+        BLIND_BOSS => 1.20,
+        _ => 0.20,
+    };
+    let boss_bonus = if blind_type == BLIND_BOSS { 0.10 } else { 0.0 };
+    let efficiency = plays_left as f64 * 0.02;
+    let ante_mult = 1.0 + (ante - 1) as f64 * 0.20;
+    clamp((base + boss_bonus + efficiency) * ante_mult, 0.20, 2.50)
+}
+
+pub fn ante_progress_reward(old_ante: i64, new_ante: i64) -> f64 {
+    let ante_value = |a: i64| if a < 1 { 0.0 } else { 0.12 * (a * a) as f64 + 0.08 * a as f64 };
+    let base_reward = ante_value(new_ante) - ante_value(old_ante);
+    let mut milestone = 0.0;
+    if old_ante < 3 && 3 <= new_ante {
+        milestone += 0.3;
+    }
+    if old_ante < 4 && 4 <= new_ante {
+        milestone += 0.4;
+    }
+    if old_ante < 5 && 5 <= new_ante {
+        milestone += 0.5;
+    }
+    if old_ante < 7 && 7 <= new_ante {
+        milestone += 0.8;
+    }
+    base_reward + milestone
+}
+
+pub fn game_end_reward(game_end: i64, ante: i64) -> f64 {
+    if game_end == GAME_END_WIN {
+        5.0
+    } else if game_end == GAME_END_LOSE {
+        let progress = ante as f64 / 8.0;
+        -2.0 + 1.5 * progress
+    } else {
+        0.0
+    }
+}
+
+pub fn money_reward(money: i64, ante: i64) -> f64 {
+    // Python: interest_tier = clamp(int(money / 5), 0, 5)  —— int() 向零截斷
+    let raw = (money as f64 / 5.0).trunc() as i64;
+    let interest_tier = 0.max(5.min(raw));
+    let base_interest = interest_tier as f64 * 0.025;
+    let next_threshold = (interest_tier + 1) * 5;
+    let gap_to_next = 0.max(next_threshold - money);
+    let threshold_bonus = if interest_tier < 5 && gap_to_next <= 2 { 0.015 } else { 0.0 };
+    let stage_weight = match ante {
+        1 | 2 => 1.4,
+        3 | 4 => 1.1,
+        5 | 6 => 0.8,
+        7 | 8 => 0.5,
+        _ => 1.0,
+    };
+    ((base_interest + threshold_bonus) * stage_weight).min(0.2)
+}
+
+fn smooth_economic_penalty(cost_ratio: f64) -> f64 {
+    if cost_ratio <= 0.0 {
+        0.0
+    } else {
+        0.05 * (cost_ratio * 3.0).ln_1p()
+    }
+}
+
+fn estimate_joker_rarity_from_cost(cost: i64) -> i64 {
+    if cost <= 4 {
+        1
+    } else if cost <= 6 {
+        2
+    } else if cost <= 8 {
+        3
+    } else {
+        4
+    }
+}
+
+fn rarity_value(r: i64) -> f64 {
+    match r {
+        1 => 0.08,
+        2 => 0.15,
+        3 => 0.25,
+        4 => 0.40,
+        _ => 0.1,
+    }
+}
+
+fn estimate_joker_value(cost: i64) -> f64 {
+    let base_value = rarity_value(estimate_joker_rarity_from_cost(cost));
+    let cost_bonus = if cost > 4 { ((cost - 4) as f64 * 0.01).min(0.05) } else { 0.0 };
+    base_value + cost_bonus
+}
+
+pub fn joker_buy_reward(cost: i64, money_before: i64, ante: i64, before: i64, after: i64, slot_limit: i64) -> f64 {
+    if after <= before {
+        return 0.0;
+    }
+    let mut joker_value = estimate_joker_value(cost);
+    if ante <= 3 && after == 1 {
+        joker_value *= 1.5;
+    } else if ante <= 3 && after == 2 {
+        joker_value *= 3.0;
+    } else if ante <= 4 && after == 3 {
+        joker_value *= 2.5;
+    } else if ante <= 4 && after <= 4 {
+        joker_value *= 1.5;
+    }
+    let (economic_penalty, interest_loss) = if ante <= 3 {
+        (0.0, 0.0)
+    } else {
+        let cost_ratio = if money_before > 0 { (cost as f64 / money_before as f64).min(1.0) } else { 1.0 };
+        let ep = smooth_economic_penalty(cost_ratio);
+        let money_after = money_before - cost;
+        let ib = floordiv(money_before, 5).min(5);
+        let ia = floordiv(money_after, 5).min(5);
+        let il = if ia < ib { 0.02 * (ib - ia) as f64 } else { 0.0 };
+        (ep, il)
+    };
+    let stage_mult = stage_weight_early(ante);
+    let slot_ratio = after as f64 / slot_limit as f64;
+    let slot_penalty = if slot_ratio > 0.8 { 0.03 * slot_ratio } else { 0.0 };
+    let reward = joker_value * stage_mult - economic_penalty - interest_loss - slot_penalty;
+    clamp(reward, -0.3, 0.8)
+}
+
+pub fn skip_blind_reward_v2(blind_type: i64, ante: i64, tag_id: i64, shop_quality: f64, joker_count: i64, money: i64) -> f64 {
+    let base_cost = match blind_type {
+        BLIND_SMALL => 0.18,
+        BLIND_BIG => 0.25,
+        BLIND_BOSS => 2.0,
+        _ => 0.18,
+    };
+    let context_mult = if joker_count >= 4 && money < 4 {
+        1.3
+    } else if joker_count <= 1 {
+        0.5
+    } else if joker_count <= 2 && money >= 5 {
+        0.7
+    } else {
+        1.0
+    };
+    let can_afford = if money >= 5 { 1.0 } else { 0.3 };
+    let shop_factor = shop_quality * (1.0 - joker_count as f64 / 5.0) * can_afford;
+    let dynamic_cost = base_cost + shop_factor * 0.15;
+    let risk_premium = if joker_count <= 1 {
+        0.25
+    } else if joker_count <= 2 {
+        0.15
+    } else if joker_count <= 3 {
+        0.08
+    } else if joker_count >= 5 {
+        0.0
+    } else {
+        0.05
+    };
+    let ante_factor = match ante {
+        1 => 0.9,
+        2 => 0.95,
+        3 | 4 => 1.0,
+        5 => 0.9,
+        6 => 0.8,
+        7 => 0.6,
+        8 => 0.4,
+        _ => 0.8,
+    };
+    let tag_value = if (0..25).contains(&tag_id) { TAG_VALUES[tag_id as usize] } else { avg_tag_value() };
+    let reward = (tag_value * context_mult * ante_factor) - dynamic_cost - risk_premium;
+    clamp(reward, -0.25, 0.30)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn reroll_reward_v2(
+    reroll_cost: i64,
+    money_before: i64,
+    ante: i64,
+    shop_quality: f64,
+    joker_count: i64,
+    joker_slot_limit: i64,
+    reroll_count: i64,
+) -> f64 {
+    if money_before <= 0 {
+        return -0.1;
+    }
+    let cost_ratio = (reroll_cost as f64 / money_before as f64).min(1.0);
+    let money_after = money_before - reroll_cost;
+    let ib = floordiv(money_before, 5).min(5);
+    let ia = floordiv(money_after, 5).min(5);
+    let interest_loss_penalty = if ia < ib { 0.03 * (ib - ia) as f64 } else { 0.0 };
+    let exploration = ante <= 3 && joker_count <= 2;
+    let mut base_reward = if exploration {
+        let quality_factor = (0.5 - shop_quality) * 0.08;
+        0.01 + quality_factor
+    } else {
+        let quality_penalty = (shop_quality - 0.5) * 0.04;
+        -0.02 - cost_ratio * 0.03 + quality_penalty
+    };
+    let saturation = joker_count as f64 / joker_slot_limit.max(1) as f64;
+    if saturation >= 0.8 {
+        base_reward -= 0.02;
+    }
+    if reroll_count >= 3 {
+        base_reward -= 0.03 * (reroll_count - 2) as f64;
+    }
+    if reroll_count >= 5 {
+        base_reward -= 0.05;
+    }
+    let final_reward = base_reward * stage_weight_early(ante) - interest_loss_penalty;
+    clamp(final_reward, -0.15, 0.05)
+}
+
+pub fn sell_joker_reward(money_gained: i64, ante: i64, before: i64, slot_limit: i64, sold_id: i64) -> f64 {
+    if before <= 1 {
+        return -0.5;
+    }
+    if before <= 2 {
+        return -0.3;
+    }
+    if before <= 3 && ante <= 3 {
+        return -0.2;
+    }
+    let slot_bonus = if before >= slot_limit {
+        0.05
+    } else if before >= slot_limit - 1 {
+        0.0
+    } else {
+        -0.08
+    };
+    let money_value = (money_gained as f64 / 20.0).min(0.05);
+    let loss_penalty = if sold_id >= 0 {
+        rarity_value(estimate_joker_rarity_from_cost(money_gained * 2)).max(0.0) * 1.5
+    } else {
+        0.12
+    };
+    let stage_mult = if ante <= 2 {
+        1.5
+    } else if ante <= 4 {
+        1.2
+    } else {
+        1.0
+    };
+    clamp((slot_bonus + money_value - loss_penalty) * stage_mult, -0.5, 0.1)
+}
+
+pub fn joker_holding_bonus(joker_count: i64, ante: i64) -> f64 {
+    if joker_count == 0 {
+        return if ante <= 2 { -0.08 } else { -0.05 };
+    }
+    let base_bonus = joker_count as f64 * 0.015;
+    let stage_mult = if ante <= 2 {
+        1.5
+    } else if ante <= 4 {
+        1.2
+    } else {
+        1.0
+    };
+    (base_bonus * stage_mult).min(0.08)
+}
+
+pub fn joker_shortage_penalty(joker_count: i64, ante: i64) -> f64 {
+    let required = match ante {
+        1 => 1,
+        2 => 2,
+        3..=8 => 3,
+        _ => 2,
+    };
+    let shortage = 0.max(required - joker_count);
+    if shortage == 0 {
+        0.0
+    } else {
+        -0.03 * shortage as f64
+    }
+}
+
+fn joker_contribution_reward(i: &StepInfo) -> f64 {
+    if i.score_delta <= 0 {
+        return 0.0;
+    }
+    let c = 0.2 * i.joker_chip_contrib + 0.3 * i.joker_mult_contrib + 0.5 * i.joker_xmult_contrib;
+    c * 0.08
+}
+
+fn score_efficiency_reward(i: &StepInfo) -> f64 {
+    if i.score_delta <= 0 || i.blind_target <= 0 {
+        return 0.0;
+    }
+    if i.score_efficiency <= 1.0 {
+        return 0.0;
+    }
+    (i.score_efficiency - 1.0).min(1.0) * 0.06
+}
+
+pub fn boss_clear_difficulty_bonus(boss_id: i64, plays_left: i64) -> f64 {
+    if boss_id < 0 {
+        return 0.0;
+    }
+    let difficulty = BOSS_DIFFICULTY.get(boss_id as usize).copied().unwrap_or(1.0);
+    if difficulty <= 0.8 {
+        return 0.0;
+    }
+    let base_bonus = (difficulty - 0.8) * 0.2;
+    let efficiency_mult = 1.0 + plays_left as f64 * 0.05;
+    clamp(base_bonus * efficiency_mult, 0.0, 0.15)
+}
+
+pub fn consumable_use_reward(ante: i64, consumable_id: i64) -> f64 {
+    let base_value = if consumable_id < 0 {
+        0.12
+    } else if consumable_id < 22 {
+        0.10
+    } else if consumable_id < 22 + 12 {
+        0.12
+    } else {
+        0.18
+    };
+    clamp(base_value * stage_weight_late(ante), 0.0, 0.25)
+}
+
+pub fn voucher_buy_reward(cost: i64, money_before: i64, ante: i64) -> f64 {
+    let cost_ratio = if money_before > 0 { (cost as f64 / money_before as f64).min(1.0) } else { 1.0 };
+    let economic_penalty = smooth_economic_penalty(cost_ratio) * 1.2;
+    let stage_mult = match ante {
+        1 | 2 => 1.4,
+        3 | 4 => 1.2,
+        5 | 6 => 1.0,
+        7 | 8 => 0.7,
+        _ => 1.0,
+    };
+    clamp(0.15 * stage_mult - economic_penalty, -0.25, 0.3)
+}
+
+// ============================================================================
+// BuildTracker / RewardCalculator
+// ============================================================================
+#[derive(Clone, Debug, Default)]
+pub struct BuildTracker {
+    pub counts: [i64; 3],
+    pub total_hands: i64,
+}
+
+impl BuildTracker {
+    pub fn record_hand(&mut self, hand: i64) {
+        self.total_hands += 1;
+        for b in 0..3 {
+            if in_build(b, hand) {
+                self.counts[b] += 1;
+            }
+        }
+    }
+
+    fn weights(&self) -> [f64; 3] {
+        if self.total_hands == 0 {
+            return [1.0 / 3.0; 3];
+        }
+        let t = self.total_hands as f64;
+        [self.counts[0] as f64 / t, self.counts[1] as f64 / t, self.counts[2] as f64 / t]
+    }
+
+    pub fn dominant(&self) -> Option<usize> {
+        if self.total_hands < 5 {
+            return None;
+        }
+        let w = self.weights();
+        // Python max(..., key=weight) 在平手時回傳第一個
+        let mut best = 0;
+        for b in 1..3 {
+            if w[b] > w[best] {
+                best = b;
+            }
+        }
+        if w[best] >= 0.6 {
+            Some(best)
+        } else {
+            None
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct RewardCalculator {
+    prev: Option<StepInfo>,
+    pub build: BuildTracker,
+    prev_hand_type: i64,
+    consecutive_discards: i64,
+    prev_flush: f64,
+    prev_straight: f64,
+    prev_pairs: f64,
+}
+
+impl Default for RewardCalculator {
+    fn default() -> Self {
+        Self {
+            prev: None,
+            build: BuildTracker::default(),
+            prev_hand_type: -1,
+            consecutive_discards: 0,
+            prev_flush: 0.0,
+            prev_straight: 0.0,
+            prev_pairs: 0.0,
+        }
+    }
+}
+
+impl RewardCalculator {
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    fn clear_discard_tracking(&mut self) {
+        self.consecutive_discards = 0;
+        self.prev_hand_type = -1;
+        self.prev_flush = 0.0;
+        self.prev_straight = 0.0;
+        self.prev_pairs = 0.0;
+    }
+
+    pub fn calculate(&mut self, info: &StepInfo) -> f64 {
+        let prev = self.prev;
+        let mut reward = 0.0f64;
+        let at = info.last_action_type;
+
+        if info.game_end != GAME_END_NONE {
+            reward += game_end_reward(info.game_end, info.ante);
+        } else if info.blind_cleared {
+            if at == ACTION_PLAY && info.hand_type >= 0 {
+                self.build.record_hand(info.hand_type);
+            }
+            reward += blind_clear_reward(info.plays_left, info.blind_type, info.ante);
+            if info.blind_type == BLIND_BOSS {
+                reward += boss_clear_difficulty_bonus(info.boss_blind_id, info.plays_left);
+            }
+            if info.blind_type == BLIND_BIG {
+                if info.money >= 10 {
+                    reward += 0.08;
+                } else if info.money >= 6 {
+                    reward += 0.04;
+                }
+            }
+            self.clear_discard_tracking();
+        } else if at == ACTION_PLAY {
+            let mut play_total = 0.0f64;
+            if info.score_delta > 0 {
+                play_total += play_reward(info.score_delta, info.blind_target, info.hand_type, info.ante, info.plays_left);
+            }
+            if let Some(p) = prev {
+                let total_plays = 1.max(p.plays_left + 1);
+                play_total += blind_progress_signal(p.chips, info.chips, info.blind_target, info.plays_left, total_plays);
+            }
+            if info.hand_type >= 0 {
+                self.build.record_hand(info.hand_type);
+            }
+            play_total += joker_contribution_reward(info);
+            play_total += score_efficiency_reward(info);
+            if let Some(d) = self.build.dominant() {
+                if info.hand_type >= 0 && in_build(d, info.hand_type) {
+                    play_total += 0.03;
+                    if info.hand_type >= HAND_STRAIGHT_FLUSH {
+                        play_total += 0.02;
+                    }
+                }
+            }
+            reward += play_total.min(0.5);
+            self.clear_discard_tracking();
+        } else if at == ACTION_DISCARD {
+            reward += discard_reward(info.cards_discarded, info.discards_left);
+            self.consecutive_discards += 1;
+            if self.prev_hand_type < 0 {
+                if let Some(p) = prev {
+                    self.prev_hand_type = p.hand_type;
+                    self.prev_flush = p.flush_potential;
+                    self.prev_straight = p.straight_potential;
+                    self.prev_pairs = p.pairs_potential;
+                }
+            }
+            if self.consecutive_discards <= 2 {
+                let new_hand = if info.hand_type >= 0 { info.hand_type } else { self.prev_hand_type };
+                reward += hand_setup_reward(self.prev_hand_type, new_hand, info.cards_discarded > 0);
+                reward += potential_change_reward(
+                    self.prev_flush,
+                    self.prev_straight,
+                    self.prev_pairs,
+                    info.flush_potential,
+                    info.straight_potential,
+                    info.pairs_potential,
+                );
+            } else {
+                reward -= 0.02 * (self.consecutive_discards - 2) as f64;
+            }
+            self.prev_hand_type = info.hand_type;
+            self.prev_flush = info.flush_potential;
+            self.prev_straight = info.straight_potential;
+            self.prev_pairs = info.pairs_potential;
+        } else if at == ACTION_BUY_JOKER {
+            if let Some(p) = prev {
+                if info.joker_count > p.joker_count && info.money_delta < 0 {
+                    reward += joker_buy_reward(
+                        info.last_action_cost,
+                        p.money,
+                        info.ante,
+                        p.joker_count,
+                        info.joker_count,
+                        info.joker_slot_limit,
+                    );
+                } else if info.joker_count <= p.joker_count {
+                    reward -= 0.05;
+                }
+            }
+        } else if at == ACTION_SELL_JOKER {
+            if let Some(p) = prev {
+                reward += sell_joker_reward(info.money_delta, info.ante, p.joker_count, info.joker_slot_limit, info.joker_sold_id);
+            }
+        } else if at == ACTION_REROLL {
+            let money_before = prev.map(|p| p.money).unwrap_or(info.money);
+            reward += reroll_reward_v2(
+                info.last_action_cost,
+                money_before,
+                info.ante,
+                info.shop_quality_score,
+                info.joker_count,
+                info.joker_slot_limit,
+                info.reroll_count_this_shop,
+            );
+        } else if at == ACTION_SKIP_BLIND {
+            reward += skip_blind_reward_v2(
+                info.blind_type,
+                info.ante,
+                info.tag_id,
+                info.shop_quality_score,
+                info.joker_count,
+                info.money,
+            );
+        } else if at == ACTION_USE_CONSUMABLE {
+            reward += consumable_use_reward(info.ante, info.consumable_id);
+        } else if at == ACTION_BUY_VOUCHER {
+            if prev.is_some() && info.last_action_cost > 0 && info.money_delta < 0 {
+                reward += voucher_buy_reward(info.last_action_cost, prev.unwrap().money, info.ante);
+            } else if info.last_action_cost == 0 {
+                reward -= 0.05;
+            }
+        } else if at == ACTION_BUY_PACK {
+            if info.last_action_cost > 0 && info.money_delta < 0 {
+                reward += 0.05;
+            } else if info.last_action_cost == 0 {
+                reward -= 0.03;
+            }
+        } else if at == ACTION_CASH_OUT {
+            reward += money_reward(info.money, info.ante);
+            reward += joker_holding_bonus(info.joker_count, info.ante);
+            if info.joker_count >= 3 {
+                if self.build.dominant().is_some() {
+                    let w = self.build.weights();
+                    let max_w = w[0].max(w[1]).max(w[2]);
+                    let synergy = 0.02 * 3.min(info.joker_count - 2) as f64 * max_w;
+                    reward += clamp(synergy, 0.0, 0.08);
+                }
+            }
+        } else if at == ACTION_SELECT {
+            if self.consecutive_discards == 0 && info.hand_type >= 0 {
+                self.prev_hand_type = info.hand_type;
+                self.prev_flush = info.flush_potential;
+                self.prev_straight = info.straight_potential;
+                self.prev_pairs = info.pairs_potential;
+            }
+        } else if at == ACTION_NEXT_ROUND {
+            if let Some(p) = prev {
+                if info.ante > p.ante {
+                    reward += ante_progress_reward(p.ante, info.ante);
+                }
+                if p.stage == STAGE_SHOP {
+                    reward += 3.0 * joker_shortage_penalty(info.joker_count, p.ante);
+                }
+            }
+        }
+
+        if (at == ACTION_DISCARD || at == ACTION_PLAY)
+            && info.score_delta == 0
+            && info.money_delta == 0
+            && info.cards_played == 0
+            && info.cards_discarded == 0
+            && !info.blind_cleared
+            && info.game_end == GAME_END_NONE
+        {
+            reward -= 0.03;
+        } else if at == ACTION_SELECT
+            && prev.map(|p| p.last_action_type == ACTION_SELECT && p.hand_type == info.hand_type).unwrap_or(false)
+            && info.game_end == GAME_END_NONE
+        {
+            reward -= 0.03;
+        }
+
+        if info.stage == STAGE_BLIND && info.blind_type == BLIND_BOSS && (at == ACTION_PLAY || at == ACTION_DISCARD) {
+            reward += 0.0001;
+        }
+
+        self.prev = Some(*info);
+        reward
+    }
+}

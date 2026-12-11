@@ -3,4 +3,5 @@ pub mod proto {
 }
 
 pub mod game;
+pub mod reward;
 pub mod service;
