@@ -122,7 +122,9 @@ mod tests {
             for (t, aid) in legal_actions(&s, 1) {
                 let mut c = s.clone();
                 execute_step_logic(&mut c, t, aid, &[]);
-                prop_assert!(c.money >= -c.debt_limit(), "type {} left money {}", t, c.money);
+                // 花錢的動作不能讓錢低於負債上限；賣掉 Credit Card 時錢會增加但上限歸零，
+                // 遊戲允許這種狀態（之後只是不能再花錢），所以只檢查「錢有減少」的動作
+                prop_assert!(c.money >= -c.debt_limit() || c.money >= s.money, "type {} left money {}", t, c.money);
             }
         }
 
@@ -221,7 +223,9 @@ mod tests {
             for _ in 0..50 {
                 shop.refresh(&mut rng, SHOP_JOKER_COUNT);
                 for item in &shop.items {
-                    prop_assert!(has_implemented_effect(item.joker.id.to_index()), "{:?}", item.joker.id);
+                    let j = item.joker.id;
+                    prop_assert!(j.is_offerable(), "{:?}", j);
+                    prop_assert!(has_implemented_effect(j.to_index()) || j.is_implemented(), "{:?}", j);
                 }
             }
         }

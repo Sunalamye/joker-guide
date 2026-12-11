@@ -210,6 +210,18 @@ pub enum JokerId {
     Hallucination = 163,   // 開包時有機率生成 Tarot 卡
 }
 
+/// 效果寫在 service 層（step.rs / state.rs / scoring.rs）而非 joker_def 的官方 Joker。
+/// `has_implemented_effect` 只看 joker_def，所以這些過去永遠不會出現在商店（docs/FIDELITY_AUDIT.md）。
+/// Showman（Ring_Master）的效果就是「允許重複」，由商店的排除規則實作。
+pub const IMPLEMENTED_IN_SERVICE: &[JokerId] = &[
+    JokerId::EightBall, JokerId::Burglar, JokerId::Certificate, JokerId::ChaosTheClown, JokerId::CloudNine,
+    JokerId::CreditCard, JokerId::Delayed, JokerId::DietCola, JokerId::Drunkard, JokerId::Egg, JokerId::GiftCard,
+    JokerId::Hallucination, JokerId::Hiker, JokerId::InvisibleJoker, JokerId::Juggler, JokerId::Luchador,
+    JokerId::MarbleJoker, JokerId::MidasMask, JokerId::Mime, JokerId::ReservedParking, JokerId::RiffRaff,
+    JokerId::Rocket, JokerId::Satellite, JokerId::Seance, JokerId::SpaceJoker, JokerId::ToTheMoon,
+    JokerId::Troubadour, JokerId::TurtleBean, JokerId::Vagabond, JokerId::Ring_Master,
+];
+
 impl JokerId {
     /// 獲取 Joker 的基礎成本
     ///
@@ -222,7 +234,47 @@ impl JokerId {
     ///
     /// 從 JOKER_DEFINITIONS 靜態表查詢，集中管理所有 Joker 的稀有度數據。
     pub fn rarity(&self) -> u8 {
-        get_joker_def(*self as usize).rarity as u8
+        // 官方 Joker 用遊戲的稀有度（data/joker-rarity.json）；自創牌 / 保留位沿用舊定義
+        super::joker_rarity::official_rarity(*self).unwrap_or_else(|| get_joker_def(*self as usize).rarity as u8)
+    }
+
+    /// 是否為遊戲裡真的存在的 Joker（150 張；自創牌與保留位為 false）
+    pub fn is_official(&self) -> bool {
+        super::joker_rarity::official_rarity(*self).is_some()
+    }
+
+    /// 效果是否已實作：joker_def 的效果 / 觸發器，或寫在 service 層的規則（見 IMPLEMENTED_IN_SERVICE）
+    pub fn is_implemented(&self) -> bool {
+        has_implemented_effect(self.to_index()) || IMPLEMENTED_IN_SERVICE.contains(self)
+    }
+
+    /// 商店、Buffoon 卡包、Judgement、標籤等「隨機給 Joker」共用的唯一資格規則：
+    /// 官方 Joker、效果已實作、非 Legendary（Legendary 只來自 The Soul）
+    pub fn is_offerable(&self) -> bool {
+        self.is_official() && self.is_implemented() && (1..=3).contains(&self.rarity())
+    }
+
+    /// 依遊戲機率抽一張可出現的 Joker：先抽稀有度（Common 70% / Uncommon 25% / Rare 5%），
+    /// 再在該稀有度中均勻抽；`exclude` 內的 Joker 不會被抽到（遊戲在沒有 Showman 時不給重複的 Joker）。
+    /// 該稀有度抽不到時改抽其他稀有度；全部被排除時回傳 None。
+    pub fn roll_offerable<R: rand::Rng>(rng: &mut R, exclude: &[JokerId]) -> Option<Self> {
+        let roll: f64 = rng.gen();
+        let first = if roll < 0.70 { 1 } else if roll < 0.95 { 2 } else { 3 };
+        for rarity in [first, 1, 2, 3] {
+            let pool: Vec<JokerId> = Self::offerable_by_rarity(rarity)
+                .into_iter()
+                .filter(|j| !exclude.contains(j))
+                .collect();
+            if !pool.is_empty() {
+                return Some(pool[rng.gen_range(0..pool.len())]);
+            }
+        }
+        None
+    }
+
+    /// 可出現的 Joker 中，指定稀有度的那些
+    pub fn offerable_by_rarity(rarity: u8) -> Vec<JokerId> {
+        Self::all_shop_eligible().into_iter().filter(|j| j.rarity() == rarity).collect()
     }
 
     /// 用於 observation 的整數索引
@@ -324,10 +376,7 @@ impl JokerId {
     /// AND have no trigger definitions. These Jokers would occupy a slot
     /// without providing any scoring, trigger, or rule modifier benefit.
     pub fn all_shop_eligible() -> Vec<JokerId> {
-        Self::all_available()
-            .into_iter()
-            .filter(|j| has_implemented_effect(j.to_index()))
-            .collect()
+        Self::all_available().into_iter().filter(|j| j.is_offerable()).collect()
     }
 
     /// 按稀有度獲取 Joker 列表
@@ -355,65 +404,22 @@ impl JokerId {
         }
     }
 
-    /// 隨機生成 Common Joker
+    /// 隨機一張可出現的 Common Joker
     pub fn random_common<R: rand::Rng>(rng: &mut R) -> Self {
-        const COMMON_JOKERS: &[JokerId] = &[
-            JokerId::Joker,
-            JokerId::Misprint,
-            JokerId::GreedyJoker,
-            JokerId::LustyJoker,
-            JokerId::WrathfulJoker,
-            JokerId::GluttonousJoker,
-            JokerId::JollyJoker,
-            JokerId::ZanyJoker,
-            JokerId::MadJoker,
-            JokerId::CrazyJoker,
-            JokerId::DrollJoker,
-            JokerId::SlyJoker,
-            JokerId::WilyJoker,
-            JokerId::CleverJoker,
-            JokerId::DeviousJoker,
-            JokerId::CraftyJoker,
-            JokerId::HalfJoker,
-            JokerId::Banner,
-            JokerId::ScaryFace,
-            JokerId::EvenSteven,
-            JokerId::OddTodd,
-            JokerId::Scholar,
-            JokerId::Egg,
-            JokerId::Drunkard,
-            JokerId::GreenJoker,
-            JokerId::Fibonacci,
-        ];
-        COMMON_JOKERS[rng.gen_range(0..COMMON_JOKERS.len())]
+        let pool = Self::offerable_by_rarity(1);
+        pool[rng.gen_range(0..pool.len())]
     }
 
-    /// 隨機生成 Rare Joker
+    /// 隨機一張可出現的 Rare Joker（Wraith、Rare Tag）
     pub fn random_rare<R: rand::Rng>(rng: &mut R) -> Self {
-        const RARE_JOKERS: &[JokerId] = &[
-            JokerId::DNA,
-            JokerId::Selzer,
-            JokerId::Mime,
-            JokerId::Triboulet,
-            JokerId::DriversLicense,
-            JokerId::Hit_The_Road,
-            JokerId::Vampire,
-            JokerId::Lucky_Cat,
-            JokerId::Canio,
-            JokerId::Caino,
-            JokerId::Yorick,
-            JokerId::Madness,
-        ];
-        RARE_JOKERS[rng.gen_range(0..RARE_JOKERS.len())]
+        let pool = Self::offerable_by_rarity(3);
+        pool[rng.gen_range(0..pool.len())]
     }
 
-    /// 隨機生成 Legendary Joker
+    /// 隨機一張 Legendary Joker（The Soul）：遊戲的 5 張
     pub fn random_legendary<R: rand::Rng>(rng: &mut R) -> Self {
-        const LEGENDARY_JOKERS: &[JokerId] = &[
-            JokerId::Canio,
-            JokerId::Triboulet,
-            // 可以添加更多 Legendary Joker
-        ];
+        const LEGENDARY_JOKERS: &[JokerId] =
+            &[JokerId::Canio, JokerId::Triboulet, JokerId::Yorick, JokerId::Chicot, JokerId::Perkeo];
         LEGENDARY_JOKERS[rng.gen_range(0..LEGENDARY_JOKERS.len())]
     }
 }
@@ -1645,15 +1651,72 @@ mod tests {
 
     #[test]
     fn test_special_joker_rarity() {
-        // Verify these special jokers have correct rarity (based on actual rarity() fn)
-        assert_eq!(JokerId::MrBones.rarity(), 3); // Rare
-        assert_eq!(JokerId::Matador.rarity(), 1); // Common (default)
-        assert_eq!(JokerId::Luchador.rarity(), 1); // Common (default)
+        // 遊戲的稀有度（data/joker-rarity.json）
+        assert_eq!(JokerId::MrBones.rarity(), 2); // Uncommon
+        assert_eq!(JokerId::Matador.rarity(), 2); // Uncommon
+        assert_eq!(JokerId::Luchador.rarity(), 2); // Uncommon
         assert_eq!(JokerId::Chicot.rarity(), 4); // Legendary
-        assert_eq!(JokerId::Ceremonial.rarity(), 1); // Common (default)
-        assert_eq!(JokerId::InvisibleJoker.rarity(), 1); // Common (default)
-        assert_eq!(JokerId::Cavendish.rarity(), 3); // Rare
-        assert_eq!(JokerId::Gros_Michel.rarity(), 1); // Common
+        assert_eq!(JokerId::Ceremonial.rarity(), 2); // Uncommon
+        assert_eq!(JokerId::InvisibleJoker.rarity(), 3); // Rare
+    }
+
+    /// 官方 150 張的稀有度分佈與遊戲相同：61 / 64 / 20 / 5
+    #[test]
+    fn official_rarity_counts_match_the_game() {
+        let mut counts = [0usize; 5];
+        let mut official = 0;
+        for i in 0..JOKER_COUNT {
+            let j = JokerId::from_index(i).unwrap();
+            if j.is_official() {
+                official += 1;
+                counts[j.rarity() as usize] += 1;
+            }
+        }
+        assert_eq!(official, 150);
+        assert_eq!(&counts[1..], &[61, 64, 20, 5]);
+    }
+
+    /// 只有一條資格規則：官方、已實作、非 Legendary；自創牌、保留位、Legendary 永遠不會被隨機給出
+    #[test]
+    fn offerable_pool_is_official_implemented_non_legendary() {
+        let pool = JokerId::all_shop_eligible();
+        for j in &pool {
+            assert!(j.is_official() && j.is_implemented() && (1..=3).contains(&j.rarity()), "{:?}", j);
+        }
+        for invented in [
+            JokerId::Caino, JokerId::Courier, JokerId::Even_Steven, JokerId::Golden_Ticket, JokerId::Odd_Todd_2,
+            JokerId::Opal, JokerId::SquareJoker, JokerId::SteakJoker, JokerId::Trousers, JokerId::BluePrint,
+        ] {
+            assert!(!pool.contains(&invented), "{:?}", invented);
+        }
+        for legendary in [JokerId::Canio, JokerId::Triboulet, JokerId::Yorick, JokerId::Chicot, JokerId::Perkeo] {
+            assert!(!pool.contains(&legendary));
+        }
+        // 150 張官方 − 5 張 Legendary − 10 張效果尚未實作（見 docs/FIDELITY_AUDIT.md）
+        assert_eq!(pool.len(), 135);
+        let mut seen = std::collections::HashSet::new();
+        assert!(pool.iter().all(|j| seen.insert(*j)), "duplicate id in the pool");
+    }
+
+    /// 抽 Joker 的稀有度比例接近 70 / 25 / 5，且 exclude 內的不會被抽到
+    #[test]
+    fn roll_offerable_follows_game_odds_and_exclusions() {
+        use rand::SeedableRng;
+        let mut rng = rand::rngs::StdRng::seed_from_u64(7);
+        let mut counts = [0usize; 4];
+        let n = 100_000;
+        for _ in 0..n {
+            counts[JokerId::roll_offerable(&mut rng, &[]).unwrap().rarity() as usize] += 1;
+        }
+        let share = |r: usize| counts[r] as f64 / n as f64;
+        assert!((share(1) - 0.70).abs() < 0.01 && (share(2) - 0.25).abs() < 0.01 && (share(3) - 0.05).abs() < 0.005,
+            "{:?}", counts);
+        let exclude = JokerId::offerable_by_rarity(3);
+        for _ in 0..2000 {
+            let j = JokerId::roll_offerable(&mut rng, &exclude).unwrap();
+            assert!(!exclude.contains(&j));
+        }
+        assert_eq!(JokerId::roll_offerable(&mut rng, &JokerId::all_shop_eligible()), None);
     }
 
     #[test]

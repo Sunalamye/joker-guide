@@ -9,7 +9,7 @@
 //! I4  mask 合法的 (type,param) ⇒ 執行後狀態必有變化（合法動作不是 no-op）
 //! I5  mask 不合法的 type ⇒ 執行後狀態不變（引擎與 mask 一致）
 //! I6  未結束 ⇒ 至少一個合法 action_type（無死鎖）
-//! I7  money ≥ -debt_limit
+//! I7  花錢的動作之後 money ≥ -debt_limit（賣掉 Credit Card 後停在負數是遊戲允許的）
 //! I8  Blind ⇒ blind_type 有值、plays_left > 0、score < required
 //! I9  PreBlind / Shop ⇒ 手牌、棄牌堆皆空，selected_mask = 0
 //! I10 不涉及卡牌的動作（SELECT / CASH_OUT / NEXT_ROUND / REROLL / SKIP / BUY_JOKER / SELL / VOUCHER）不改變總牌數
@@ -59,7 +59,10 @@ pub fn fingerprint(s: &EnvState) -> String {
     let _ = write!(f, "{:?}|{:?}|", s.jokers, s.consumables.items);
     let _ = write!(f, "{:?}|{:?}|{:?}|", s.shop.items, s.shop_voucher, s.shop_packs.len());
     let _ = write!(f, "{}|{:?}|{:?}|", s.tags.len(), s.voucher_effects.owned, s.hand_levels);
-    let _ = write!(f, "{}|{}", s.blinds_skipped, s.rerolls_this_run);
+    let _ = write!(f, "{}|{}|", s.blinds_skipped, s.rerolls_this_run);
+    // 消耗品使用計數也是狀態（Fortune Teller、Constellation 等會讀）；少了它，The Emperor 剛好又生成一張
+    // The Emperor 時 I4 會把「已使用」誤判成「無效果」
+    let _ = write!(f, "{}|{}", s.tarots_used_this_run, s.planets_used_this_run);
     f
 }
 
@@ -143,6 +146,27 @@ fn best_select_mask(s: &EnvState) -> u32 {
     best.2
 }
 
+/// 實際計分最高的出牌組合（複製狀態模擬 SELECT + PLAY），回傳 (mask, 得分)
+#[cfg(test)]
+fn best_scoring_mask(s: &EnvState) -> (u32, i64) {
+    let n = s.hand.len().min(HAND_SIZE);
+    let mut best = (1u32, i64::MIN);
+    for mask in 1u32..(1u32 << n) {
+        if mask.count_ones() as usize > MAX_SELECTED {
+            continue;
+        }
+        let mut c = s.clone();
+        c.selected_mask = mask;
+        let before = c.score;
+        execute_step_logic(&mut c, ACTION_TYPE_PLAY, 0, &[]);
+        let gain = c.score - before;
+        if gain > best.1 {
+            best = (mask, gain);
+        }
+    }
+    best
+}
+
 #[derive(Default)]
 pub struct Report {
     pub violations: BTreeMap<&'static str, (usize, String)>,
@@ -181,9 +205,6 @@ fn check_state(s: &EnvState, done: bool, r: &mut Report, ctx: &str) {
     let mask = action_mask_from_state(s, done).data;
     if !done && !mask[..ACTION_TYPE_COUNT as usize].iter().any(|&v| v > 0.5) {
         r.hit("I6 no deadlock", || format!("{ctx} stage={:?} hand={} deck={}", s.stage, s.hand.len(), s.deck.len()));
-    }
-    if s.money < -s.debt_limit() {
-        r.hit("I7 money>=-debt", || format!("{ctx} money={} debt_limit={}", s.money, s.debt_limit()));
     }
     if s.stage == Stage::Blind {
         if s.blind_type.is_none() || s.plays_left <= 0 || s.score >= s.required_score() {
@@ -372,7 +393,13 @@ pub fn run_game_until(
                 .or_else(|| has(ACTION_TYPE_NEXT_ROUND))
                 .unwrap_or(legal[0])
         };
+        let money_before = s.money;
         let res = execute_step_logic(&mut s, t, aid, &[]);
+        // I7：花錢（錢減少）的動作不能讓錢低於負債上限。賣掉 Credit Card 時錢會增加但上限歸零，
+        // 遊戲允許之後停在負數（只是不能再花錢），所以不算違反
+        if s.money < money_before && s.money < -s.debt_limit() {
+            r.hit("I7 money>=-debt", || format!("{ctx} type={t} money {money_before}->{} debt_limit={}", s.money, s.debt_limit()));
+        }
         done = res.done;
         steps += 1;
         r.steps += 1;
@@ -405,6 +432,80 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    /// 參考基準：極簡貪婪策略（每次都打「牌型最高、張數最多」的組合，不棄牌；買得起就買第一個 Joker；
+    /// 其餘階段走主線）。用來判斷 RL 策略在 Ante 1 的表現是否合理。
+    /// `GREEDY_GAMES=2000 cargo test --release --lib greedy_baseline -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn greedy_baseline_report() {
+        let games: u64 = std::env::var("GREEDY_GAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(1000);
+        // GREEDY_MODE=score：用引擎實際計分挑組合（含 Joker），不夠過關時棄掉組合外的牌
+        let score_mode = std::env::var("GREEDY_MODE").map(|v| v == "score").unwrap_or(false);
+        let mut pending_discard = false;
+        let mut hist = BTreeMap::new();
+        let mut deaths = BTreeMap::new();
+        let mut wins = 0;
+        for g in 0..games {
+            let mut s = EnvState::new(g + 1);
+            let mut done = false;
+            let mut steps = 0;
+            while !done && steps < 3000 {
+                steps += 1;
+                let legal = legal_actions(&s, 0);
+                let has = |t: i32| legal.iter().find(|a| a.0 == t).copied();
+                let act = if s.stage == crate::game::Stage::Blind {
+                    if s.selected_mask == 0 {
+                        if score_mode {
+                            let (mask, gain) = best_scoring_mask(&s);
+                            let need = (s.required_score() - s.score).max(0);
+                            // 期望不夠過關且還有棄牌：保留最佳組合，棄掉其餘最多 5 張
+                            if gain * (s.plays_left as i64) < need && s.discards_left > 0 && has(ACTION_TYPE_DISCARD).is_some() {
+                                let n = s.hand.len().min(HAND_SIZE);
+                                let mut rest: Vec<usize> = (0..n).filter(|i| mask >> i & 1 == 0).collect();
+                                rest.sort_by_key(|&i| s.hand[i].rank);
+                                let dm = rest.iter().take(MAX_SELECTED).fold(0u32, |m, &i| m | 1 << i);
+                                pending_discard = dm != 0;
+                                (ACTION_TYPE_SELECT, if dm != 0 { dm } else { mask })
+                            } else {
+                                pending_discard = false;
+                                (ACTION_TYPE_SELECT, mask)
+                            }
+                        } else {
+                            (ACTION_TYPE_SELECT, best_select_mask(&s))
+                        }
+                    } else if pending_discard && has(ACTION_TYPE_DISCARD).is_some() {
+                        pending_discard = false;
+                        has(ACTION_TYPE_DISCARD).unwrap()
+                    } else {
+                        has(ACTION_TYPE_PLAY).unwrap_or(legal[0])
+                    }
+                } else if let Some(a) = has(ACTION_TYPE_BUY_JOKER) {
+                    a
+                } else if let Some(a) = has(ACTION_TYPE_SELECT_BLIND).or(has(ACTION_TYPE_CASH_OUT)).or(has(ACTION_TYPE_NEXT_ROUND)) {
+                    a
+                } else {
+                    legal[0]
+                };
+                let (ante, blind) = (s.ante.to_int(), s.blind_type.map(|b| b.to_int()).unwrap_or(-1));
+                let r = execute_step_logic(&mut s, act.0, act.1, &[]);
+                done = r.done;
+                if done {
+                    let won = matches!(s.stage, crate::game::Stage::End(crate::game::GameEnd::Win));
+                    *hist.entry(s.ante.to_int()).or_insert(0) += 1;
+                    if won {
+                        wins += 1;
+                    } else {
+                        *deaths.entry((ante, blind)).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+        let mean: f64 = hist.iter().map(|(a, c)| (*a as f64) * (*c as f64)).sum::<f64>() / games as f64;
+        println!("mode={}", if score_mode { "score+discard" } else { "hand-type" });
+        println!("greedy baseline: games={games} mean_ante={mean:.3} wins={wins} ante_hist={hist:?}");
+        println!("deaths by (ante, blind 0=small 1=big 2=boss): {deaths:?}");
+    }
+
     /// 大量隨機對局的反例統計（`cargo test --release -- --ignored invariant_hunt --nocapture`）
     #[test]
     #[ignore]
@@ -423,10 +524,13 @@ mod tests {
     fn debug_replay() {
         let seed: u64 = std::env::var("SEED").unwrap().parse().unwrap();
         let step: usize = std::env::var("STEP").unwrap().parse().unwrap();
-        let explore = [0.05, 0.3, 1.0][(seed % 3) as usize];
+        // EXPLORE / ENRICH 可覆寫（重現 proptest 反例時用它印出的值）
+        let explore: f64 = std::env::var("EXPLORE").ok().and_then(|v| v.parse().ok())
+            .unwrap_or([0.05, 0.3, 1.0][(seed % 3) as usize]);
+        let enrich = std::env::var("ENRICH").map(|v| v == "true").unwrap_or(seed % 2 == 0);
         let mut r = Report::default();
-        let s = run_game_until(seed, explore, seed % 2 == 0, false, &mut r, step);
-        let n = run_game_until(seed, explore, seed % 2 == 0, false, &mut Report::default(), step + 1);
+        let s = run_game_until(seed, explore, enrich, false, &mut r, step);
+        let n = run_game_until(seed, explore, enrich, false, &mut Report::default(), step + 1);
         println!("NEXT clamps={} stage={:?} hand={} jokers={:?} cons={:?} cap={}", n.capacity_clamps, n.stage, n.hand.len(), n.jokers.iter().map(|j| j.id).collect::<Vec<_>>(), n.consumables.items, n.consumables.capacity);
         println!("THIS clamps={} cons={:?} cap={} tags={:?}", s.capacity_clamps, s.consumables.items, s.consumables.capacity, s.tags.iter().map(|t| (t.id, t.used)).collect::<Vec<_>>());
         println!("stage={:?} bt={:?} boss={:?} deck={} hand={} disc={}", s.stage, s.blind_type, s.boss_blind, s.deck.len(), s.hand.len(), s.discarded.len());
@@ -434,8 +538,10 @@ mod tests {
         println!("hand={:?}", s.hand);
         let mut c = s.clone();
         let t: i32 = std::env::var("TYPE").map(|v| v.parse().unwrap()).unwrap_or(4);
-        execute_step_logic(&mut c, t, 0, &[]);
-        println!("after: stage={:?} deck={} hand={} disc={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len());
+        let id: u32 = std::env::var("ID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        println!("selected_mask={:b} money={} boss={:?} last_used={:?}", s.selected_mask, s.money, s.boss_blind, s.last_used_consumable);
+        execute_step_logic(&mut c, t, id, &[]);
+        println!("after: stage={:?} deck={} hand={} disc={} cons={:?} sel={:b} money={} changed={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len(), c.consumables.items, c.selected_mask, c.money, fingerprint(&c) != fingerprint(&s));
     }
 
     /// 記錄一局的 (動作, 指紋) 軌跡

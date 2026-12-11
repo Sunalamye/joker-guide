@@ -142,8 +142,9 @@ mod tests {
         state.stage = Stage::Shop;
         state.refresh_shop();
 
-        // ChaosTheClown: only 1 joker in shop
-        assert_eq!(state.shop.items.len(), 1);
+        // ChaosTheClown 的遊戲效果是每家商店 1 次免費 Reroll（不是只顯示 1 個 Joker）
+        assert_eq!(state.shop.items.len(), crate::game::SHOP_JOKER_COUNT);
+        assert_eq!(state.current_reroll_cost(), 0);
         assert_eq!(state.shop_packs.len(), 2);
     }
 
@@ -828,3 +829,20 @@ mod tests {
         assert!(s_cash.jokers.is_empty() || s_cash.jokers.len() == 1);
     }
 
+#[cfg(test)]
+mod showman_tests {
+    use crate::game::{JokerId, JokerSlot};
+    use crate::service::state::EnvState;
+
+    /// Showman 對所有生成 Joker 的路徑一致：商店、Judgement、Buffoon Tag 都用 joker_exclusions
+    #[test]
+    fn showman_lifts_duplicate_exclusion_everywhere() {
+        let mut state = EnvState::new(3);
+        state.jokers.push(JokerSlot::new(JokerId::Joker));
+        assert_eq!(state.joker_exclusions(&[JokerId::Banner]), vec![JokerId::Joker, JokerId::Banner]);
+        state.jokers.push(JokerSlot::new(JokerId::Ring_Master));
+        assert!(state.joker_exclusions(&[JokerId::Banner]).is_empty());
+        state.jokers[1].enabled = false; // 被停用的 Showman 不算
+        assert!(!state.joker_exclusions(&[]).is_empty());
+    }
+}

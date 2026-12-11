@@ -27,6 +27,7 @@ pub mod blinds;
 pub mod hand_types;
 pub mod scoring;
 pub mod joker;
+pub mod joker_rarity;
 pub mod joker_def;
 pub mod shop;
 pub mod tags;

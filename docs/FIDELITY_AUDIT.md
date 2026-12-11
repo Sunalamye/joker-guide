@@ -22,7 +22,8 @@ python scripts/fidelity_audit.py --shop   # plus the shop's joker pool (builds a
 | Area | Real game | Engine | Status |
 |------|-----------|--------|--------|
 | Jokers | 150 | 164 ids = all 150 + **9 invented cards** (6 of them reuse or resemble a real card's name) + 5 empty placeholders | ✗ |
-| Jokers the shop can offer | 150 | 110 official jokers + **6 invented ones** | ✗ |
+| Jokers the shop can offer | 145 (150 − 5 legendary) | **135 official, 0 invented** (10 not implemented yet) — fixed in step (a) | ◐ |
+| Joker rarities / shop odds | 61 / 64 / 20 / 5, odds 70 / 25 / 5 % | **matches** — fixed in step (a) (was 81 / 28 / 36 / 5, uniform odds) | ✓ |
 | Joker effects | — | not yet checked card by card | ? |
 | Vouchers | 32 (16 base → 16 upgrades) | 36 (18 chains; two chains wrong, four vouchers do not exist) | ✗ |
 | Boss blinds | 28 (23 + 5 showdown) | 27; The Tooth and The Water missing; **at least 7 effects wrong**, one invented boss | ✗ |
@@ -52,10 +53,12 @@ Every official joker has an engine id. On top of that:
   In the first version of this report these pairs were wrongly listed as aliases ("two ids for one card", "double odds"). They are different cards.
 - **Invented cards** with no real counterpart: `Courier`, `Opal` (both in the shop), `SteakJoker`.
 - **Placeholders** (marked "Reserved", no effect, never offered): `BluePrint`, `Perkeo_2`, `Stuntman_2`, `Rough_Gem_2`, `Cloud9`. Harmless apart from the observation slots they take.
-- **Shop pool** (`JokerId::all_shop_eligible`): 116 ids = 110 of the 150 official jokers + the 6 invented ones above.
-- **Never offered by the shop** (40): 8 Ball, Blackboard, Bootstraps, Burglar, Business Card, Card Sharp, Certificate, Chaos the Clown, Cloud 9, Credit Card, Delayed Gratification, Diet Cola, Drunkard, Egg, Fortune Teller, Gift Card, Golden Ticket, Hallucination, Hiker, Invisible Joker, Juggler, Luchador, Marble Joker, Midas Mask, Mime, Reserved Parking, Riff-Raff, Rocket, Runner, Satellite, Séance, Showman, Space Joker, Steel Joker, Supernova, Throwback, To the Moon, Troubadour, Turtle Bean, Vagabond.
-  The shop filter keeps only jokers whose effect is defined in `joker_def.rs` (`has_implemented_effect`). Some of these 40 do have rules elsewhere (for example Drunkard, Burglar, Troubadour and Rocket in `service/step.rs`), so for them the filter is too strict rather than the effect missing. Each needs checking.
-- **Packs use a different pool**: Buffoon packs draw from `JokerId::by_rarity`, which only drops five reserved ids. Packs can therefore contain jokers the shop never offers, including ones whose effect is not implemented.
+- **Shop and pack pools — fixed (step a).** Before: the shop drew uniformly from 116 ids (110 official + 6 invented, legendaries included), 40 official jokers never appeared, every joker had the same odds regardless of rarity, and Buffoon packs used a different, looser pool. Rarities themselves were wrong for most cards (81 common / 28 uncommon / 36 rare instead of 61 / 64 / 20).
+  Now there is **one rule** (`JokerId::is_offerable`: official, effect implemented, not legendary) used by the shop, Buffoon packs, Judgement, Buffoon/Riff-Raff/Top-up/Uncommon/Rare tags and Wraith, and one draw (`JokerId::roll_offerable`): rarity first with the game's 70 / 25 / 5 % odds, then uniform within the rarity, never a joker you already own or one already in the same shop, unless you hold Showman. Rarities come from `data/joker-rarity.json` (source: balatrowiki.org joker table; counts check out at 61 / 64 / 20 / 5) through the generated `rust-engine/src/game/joker_rarity.rs` (CI checks it is up to date). The Soul picks from the game's 5 legendaries (it used to pick from 2).
+  The 29 official jokers whose rules live in `service/` (8 Ball, Burglar, Certificate, Chaos the Clown, Cloud 9, Credit Card, Delayed Gratification, Diet Cola, Drunkard, Egg, Gift Card, Hallucination, Hiker, Invisible Joker, Juggler, Luchador, Marble Joker, Midas Mask, Mime, Reserved Parking, Riff-Raff, Rocket, Satellite, Séance, Space Joker, To the Moon, Troubadour, Turtle Bean, Vagabond) plus Showman are now offered (`IMPLEMENTED_IN_SERVICE`). Their effects were not re-checked one by one (that is step c).
+  Chaos the Clown also had an invented second effect (the shop showed only one joker while you held it); removed — its real effect, one free reroll per shop, was already implemented.
+- **Still never offered, effect not implemented** (10): Blackboard, Bootstraps, Business Card, Card Sharp, Fortune Teller, Golden Ticket, Runner, Steel Joker, Supernova, Throwback.
+- **Not touched by step (a)**: real shops also sell Tarot and Planet cards in the same slots (the engine's shop slots are jokers only), and joker prices are the engine's own.
 - **Effects of the official jokers**: not audited yet. Given the invented look-alikes above, wrong effects behind correct names are likely.
 
 ### Vouchers
@@ -104,7 +107,7 @@ So simulator win rates say little about the real game until these are fixed — 
 
 ## Suggested fixes, in order
 
-1. **Shop and pack pools** (no change to the observation size; largest effect on play): take the invented jokers out of the shop and packs, use one eligibility rule for both, then go through the 40 never-offered jokers: enable the ones implemented elsewhere, implement the rest.
+1. **Shop and pack pools** — done (see Jokers above). Remaining: implement the 10 jokers that still have no effect, and Tarot/Planet cards in shop slots.
 2. **Boss effects**: fix the seven wrong ones, swap `TheHeart` / `TheHead`, add The Tooth and The Water.
 3. **One versioned release** for everything that changes the number of ids, because the observation size changes and existing checkpoints stop working: correct the voucher chains, remove the invented vouchers, tag, deck, jokers and placeholders, and check every joker's effect against the game.
 4. **Live parity** with BalatroBot (below), starting with scoring.
