@@ -59,7 +59,10 @@ pub fn fingerprint(s: &EnvState) -> String {
     let _ = write!(f, "{:?}|{:?}|", s.jokers, s.consumables.items);
     let _ = write!(f, "{:?}|{:?}|{:?}|", s.shop.items, s.shop_voucher, s.shop_packs.len());
     let _ = write!(f, "{}|{:?}|{:?}|", s.tags.len(), s.voucher_effects.owned, s.hand_levels);
-    let _ = write!(f, "{}|{}", s.blinds_skipped, s.rerolls_this_run);
+    let _ = write!(f, "{}|{}|", s.blinds_skipped, s.rerolls_this_run);
+    // 消耗品使用計數也是狀態（Fortune Teller、Constellation 等會讀）；少了它，The Emperor 剛好又生成一張
+    // The Emperor 時 I4 會把「已使用」誤判成「無效果」
+    let _ = write!(f, "{}|{}", s.tarots_used_this_run, s.planets_used_this_run);
     f
 }
 
@@ -518,10 +521,13 @@ mod tests {
     fn debug_replay() {
         let seed: u64 = std::env::var("SEED").unwrap().parse().unwrap();
         let step: usize = std::env::var("STEP").unwrap().parse().unwrap();
-        let explore = [0.05, 0.3, 1.0][(seed % 3) as usize];
+        // EXPLORE / ENRICH 可覆寫（重現 proptest 反例時用它印出的值）
+        let explore: f64 = std::env::var("EXPLORE").ok().and_then(|v| v.parse().ok())
+            .unwrap_or([0.05, 0.3, 1.0][(seed % 3) as usize]);
+        let enrich = std::env::var("ENRICH").map(|v| v == "true").unwrap_or(seed % 2 == 0);
         let mut r = Report::default();
-        let s = run_game_until(seed, explore, seed % 2 == 0, false, &mut r, step);
-        let n = run_game_until(seed, explore, seed % 2 == 0, false, &mut Report::default(), step + 1);
+        let s = run_game_until(seed, explore, enrich, false, &mut r, step);
+        let n = run_game_until(seed, explore, enrich, false, &mut Report::default(), step + 1);
         println!("NEXT clamps={} stage={:?} hand={} jokers={:?} cons={:?} cap={}", n.capacity_clamps, n.stage, n.hand.len(), n.jokers.iter().map(|j| j.id).collect::<Vec<_>>(), n.consumables.items, n.consumables.capacity);
         println!("THIS clamps={} cons={:?} cap={} tags={:?}", s.capacity_clamps, s.consumables.items, s.consumables.capacity, s.tags.iter().map(|t| (t.id, t.used)).collect::<Vec<_>>());
         println!("stage={:?} bt={:?} boss={:?} deck={} hand={} disc={}", s.stage, s.blind_type, s.boss_blind, s.deck.len(), s.hand.len(), s.discarded.len());
@@ -529,8 +535,10 @@ mod tests {
         println!("hand={:?}", s.hand);
         let mut c = s.clone();
         let t: i32 = std::env::var("TYPE").map(|v| v.parse().unwrap()).unwrap_or(4);
-        execute_step_logic(&mut c, t, 0, &[]);
-        println!("after: stage={:?} deck={} hand={} disc={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len());
+        let id: u32 = std::env::var("ID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        println!("selected_mask={:b} money={} boss={:?} last_used={:?}", s.selected_mask, s.money, s.boss_blind, s.last_used_consumable);
+        execute_step_logic(&mut c, t, id, &[]);
+        println!("after: stage={:?} deck={} hand={} disc={} cons={:?} sel={:b} money={} changed={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len(), c.consumables.items, c.selected_mask, c.money, fingerprint(&c) != fingerprint(&s));
     }
 
     /// 記錄一局的 (動作, 指紋) 軌跡
