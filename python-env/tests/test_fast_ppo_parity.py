@@ -185,3 +185,17 @@ def test_collect_episodes_is_unbiased_per_env():
     res = collect_episodes(step_fn, None, None, n * quota, n)
     assert len(res) == n * quota
     assert sorted(e["env"] for e in res) == sorted(list(range(n)) * quota)
+
+
+def test_checkpoints_from_another_engine_release_are_refused(monkeypatch):
+    import pytest
+
+    from joker_env import fast_ppo
+
+    monkeypatch.setattr(fast_ppo, "engine_version", lambda: "0.3.0")
+    fast_ppo.check_engine_compatible({"engine_version": "0.3.2"}, "resume")
+    for old in ("0.2.0-audit.8", "unknown"):
+        with pytest.raises(SystemExit):
+            fast_ppo.check_engine_compatible({"engine_version": old}, "resume")
+    with pytest.raises(SystemExit):
+        fast_ppo.check_engine_compatible({}, "eval")

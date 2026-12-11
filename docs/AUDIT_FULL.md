@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.3.0 | release: the audit is complete (areas A–O). Invented ids removed (150 jokers, 32 vouchers, 24 tags, 15 decks; Standard = Red). Packs are a stage (pick / skip, pack hand, Jumbo / Mega), typed shop cards, boss reroll, selling consumables, Negative consumables, Ghost Deck Hex. **New observation** from one schema: full 4247 / compact 520; **action mask 46 → 76**, 23 action heads; EnvInfo gains shop_item_bought. Checkpoints from 0.2 cannot be resumed or evaluated. |
 | 0.2.0-audit.8 | audit area N (state machine): sell and use consumables before a blind and at cash-out, held cards at round end with retriggers (before interest), Hieroglyph / Petroglyph step the ante back; observation size unchanged |
 | 0.2.0-audit.7 | audit area K (tags): the 24 game tags with ante limits, tags fixed per ante, Double Tag, money tags, free packs and Boss Tag right after the skip, Uncommon / Rare in the shop, Voucher and Juggle Tags; observation size unchanged |
 | 0.2.0-audit.6 | audit area I (booster packs): game pack odds, first-shop Buffoon, pack contents (pools, The Soul / Black Hole, Omen Globe, Telescope, Standard cards), picked Planets used at once; observation size unchanged |
@@ -28,7 +29,7 @@ Order of authority:
 | 0.2.0-audit.3 | audit areas C, D, E, F: game-faithful poker hands, scoring pipeline (f64) and all 150 jokers; interest; observation size unchanged |
 | 0.2.0-audit.2 | audit area L (all 28 bosses); jokers can be sold during a blind; face-down cards and jokers hidden in the observation; **observation 1654 → 1655** (boss one-hot 27 → 28) |
 
-Until the audit is done, only small training runs are made, each labelled with the engine version.
+The audit is done with 0.3.0. Every checkpoint and evaluation summary carries the engine version; `fast_ppo` refuses to resume or evaluate a checkpoint from another engine release (major.minor).
 
 ## Progress
 
