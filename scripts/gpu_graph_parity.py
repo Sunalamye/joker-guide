@@ -66,6 +66,25 @@ from joker_env.fast_ppo import pack_actions_torch
 
 assert torch.equal(gp.packed, pack_actions_torch(act_g)), "graph-captured packing differs"
 
+# compiled inference graph: legal actions, and log-prob / value agree with the eager model
+for amp in (False, True):
+    ref.amp = amp
+    gpc = GraphedPolicy(ref, 1024, False, dev, compile_fn=True)
+    act_c, lp_c, v_c = gpc(o, mk)
+    with torch.no_grad():
+        d, v_e = ref(o, mk)
+        lp_e = d.log_prob_heads(act_c).sum(-1)
+    legal = torch.cat([mk, torch.zeros(1024, 1, dtype=torch.bool, device=dev)], 1)[:, ref.gather]
+    assert bool((legal.gather(-1, act_c.unsqueeze(-1)).squeeze(-1) | ~legal.any(-1)).all()), "compiled graph: illegal action"
+    assert torch.equal(gpc.packed, pack_actions_torch(act_c))
+    dl, dv = (lp_c - lp_e).abs().max().item(), (v_c - v_e).abs().max().item()
+    print(f"compiled inference amp={amp}: |logp| diff {dl:.2e} |value| diff {dv:.2e}")
+    assert dl < 1e-3 and dv < 1e-2, (dl, dv)
+    # 兩次 replay 的取樣必須不同（Gumbel 雜訊在 graph 內推進）
+    act_c2 = gpc(o, mk)[0].clone()
+    assert not torch.equal(act_c2, gpc(o, mk)[0]), "compiled graph reuses the same random numbers"
+ref.amp = False
+
 # whole-epoch graph vs per-minibatch graph: same permutations, 2 epochs × 2 minibatches
 def rel(x, y):
     return max(((p1 - p2).norm() / (p2.norm() + 1e-12)).item() for p1, p2 in zip(x.parameters(), y.parameters()))

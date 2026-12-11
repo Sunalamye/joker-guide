@@ -322,7 +322,14 @@ class ActorCritic(nn.Module):
 class GraphedPolicy:
     """rollout 推論（固定 batch = n_envs）錄成 CUDA Graph：一次 replay 完成 encoder→MLP→遮罩→Gumbel-max 取樣"""
 
-    def __init__(self, model: "ActorCritic", n: int, relevant: bool, dev: torch.device):
+    def __init__(self, model: "ActorCritic", n: int, relevant: bool, dev: torch.device, compile_fn: bool = False):
+        # compile_fn：用 Inductor 融合「encoder→MLP→遮罩 log-softmax」與「取樣後的 log-prob／動作打包」兩段確定性計算；
+        # Gumbel 雜訊（torch.rand_like）留在 eager，讓 CUDA Graph 每次 replay 都推進 philox 狀態
+        self._pre = self._pre_impl
+        self._post = self._post_impl
+        if compile_fn:
+            self._pre = torch.compile(self._pre_impl, dynamic=False, mode="max-autotune-no-cudagraphs")
+            self._post = torch.compile(self._post_impl, dynamic=False, mode="max-autotune-no-cudagraphs")
         self.obs = torch.zeros((n, model.obs_dim), device=dev)
         self.mask = torch.ones((n, ACTION_MASK_SIZE), dtype=torch.bool, device=dev)
         self.bits = torch.as_tensor(_BITS, device=dev)
@@ -337,12 +344,24 @@ class GraphedPolicy:
         with torch.cuda.graph(self.graph), torch.no_grad():
             self.act, self.logp, self.value, self.packed = self._body(model, relevant)
 
-    def _body(self, model, relevant):
-        dist, v = model(self.obs, self.mask)
-        act = dist.sample()
+    @staticmethod
+    def _pre_impl(model, obs, mask):
+        dist, v = model(obs, mask)
+        return dist.log_p, dist.active, v
+
+    @staticmethod
+    def _post_impl(model, log_p, active, u, relevant: bool, bits, col_table):
+        act = torch.argmax(log_p - torch.log(-torch.log(u)), -1)  # Gumbel-max（與 MaskedMultiCategorical.sample 相同）
         w = model.head_weights(act, relevant)
-        packed = pack_actions_torch(act, self.bits, self.col_table)  # 動作打包也在 graph 內完成
-        return act, (dist.log_prob_heads(act) * w).sum(-1), v, packed
+        logp = (log_p.gather(-1, act.unsqueeze(-1)).squeeze(-1) * active * w).sum(-1)
+        packed = pack_actions_torch(act, bits, col_table)  # 動作打包也在 graph 內完成
+        return act, logp, packed
+
+    def _body(self, model, relevant):
+        log_p, active, v = self._pre(model, self.obs, self.mask)
+        u = torch.rand_like(log_p).clamp_(1e-10, 1.0)
+        act, logp, packed = self._post(model, log_p, active, u, relevant, self.bits, self.col_table)
+        return act, logp, v, packed
 
     def __call__(self, obs: torch.Tensor, mask: torch.Tensor):
         self.obs.copy_(obs, non_blocking=True)
@@ -867,7 +886,45 @@ def train(a: argparse.Namespace) -> None:
                None, None, val_b.view(T * N))
     adv_store = torch.zeros((T * N,), device=dev)
     ret_store = torch.zeros((T * N,), device=dev)
-    gpolicy = GraphedPolicy(model, N // 2 if a.double_buffer else N, a.relevant_heads, dev) if use_graph else None
+    gpolicy = (GraphedPolicy(model, N // 2 if a.double_buffer else N, a.relevant_heads, dev, compile_fn=a.compile_policy)
+               if use_graph else None)
+    def gae(last_obs: torch.Tensor, last_done: torch.Tensor):
+        with torch.no_grad():
+            next_v = model.value(last_obs)
+            adv = torch.zeros_like(rew_b)
+            last = torch.zeros(N, device=dev)
+            for t in reversed(range(T)):
+                nonterm = 1.0 - (last_done if t == T - 1 else done_b[t + 1])
+                nv = next_v if t == T - 1 else val_b[t + 1]
+                delta = rew_b[t] + a.gamma * nv * nonterm - val_b[t]
+                last = delta + a.gamma * a.gae_lambda * nonterm * last
+                adv[t] = last
+            return adv, adv + val_b
+
+    class GraphedGAE:
+        """GAE（含 bootstrap 的 value forward）錄成一個 CUDA Graph：同樣的 kernel、同樣的順序，結果與 eager 逐位元相同"""
+
+        def __init__(self):
+            self.obs = torch.zeros((N, model.obs_dim), device=dev)
+            self.done = torch.zeros(N, device=dev)
+            side = torch.cuda.Stream()
+            side.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(side):
+                for _ in range(3):
+                    gae(self.obs, self.done)
+            torch.cuda.current_stream().wait_stream(side)
+            self.graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(self.graph):
+                self.out = gae(self.obs, self.done)
+
+        def __call__(self, last_obs: torch.Tensor, last_done: torch.Tensor):
+            self.obs.copy_(last_obs)
+            self.done.copy_(last_done)
+            self.graph.replay()
+            return self.out
+
+    ggae = GraphedGAE() if use_graph else None
+    ggae_checked = False
     gupdate = None
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
@@ -1039,17 +1096,14 @@ def train(a: argparse.Namespace) -> None:
         num_steps += T * N
         t1 = time.time()
         # -------------------------------------------------------- GAE
-        with torch.no_grad():
-            next_v = model.value(obs)
-            adv = torch.zeros_like(rew_b)
-            last = torch.zeros(N, device=dev)
-            for t in reversed(range(T)):
-                nonterm = 1.0 - (next_done if t == T - 1 else done_b[t + 1])
-                nv = next_v if t == T - 1 else val_b[t + 1]
-                delta = rew_b[t] + a.gamma * nv * nonterm - val_b[t]
-                last = delta + a.gamma * a.gae_lambda * nonterm * last
-                adv[t] = last
-            ret = adv + val_b
+        if ggae is not None:
+            adv, ret = ggae(obs, next_done)
+            if not ggae_checked:  # 第一輪自我檢查：graph 版 GAE 與 eager 逐位元相同
+                adv_e, ret_e = gae(obs, next_done)
+                assert torch.equal(adv, adv_e) and torch.equal(ret, ret_e), "graphed GAE != eager GAE"
+                ggae_checked = True
+        else:
+            adv, ret = gae(obs, next_done)
         if a.timing:
             torch.cuda.synchronize()
         t_gae = time.time()
@@ -1232,6 +1286,8 @@ def main() -> None:
     p.add_argument("--double-buffer", action="store_true",
                    help="CPU/GPU 雙緩衝：兩半環境交錯，GPU 推論與 Rust 步進重疊（需要 pyo3 後端）")
     p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")
+    p.add_argument("--compile-policy", action="store_true",
+                   help="用 Inductor 融合 rollout 推論的確定性部分（需 --cuda-graph；Gumbel 雜訊仍為 eager）")
     p.add_argument("--timing", action="store_true", help="在 GAE 後同步一次，log 中顯示 GAE 耗時（診斷用）")
     p.add_argument("--epoch-graph", action="store_true",
                    help="整個 epoch（含 optimizer step）錄成一個 CUDA Graph，每 epoch 只同步一次（需 --cuda-graph）")
