@@ -1,5 +1,7 @@
 """reward.py（規格）與 Rust 移植（joker_core.RewardCalculator）的差分測試：同一輸入序列 ⇒ 每步獎勵逐位元相同"""
 import numpy as np
+
+from joker_env.obs_schema import ACTION_TYPE_COUNT  # noqa: E402
 import pytest
 from hypothesis import given, settings, strategies as st
 
@@ -70,7 +72,7 @@ def test_step_fast_rewards_match_python_on_real_games(seed):
     _, mask_r = ref.reset(seeds)
     _, mask_f, _, _ = fast.reset(seeds)
     for _ in range(300):
-        at = np.array([rng.choice(np.flatnonzero(m[:13])) for m in mask_r], dtype=np.int64)
+        at = np.array([rng.choice(np.flatnonzero(m[:ACTION_TYPE_COUNT])) for m in mask_r], dtype=np.int64)
         aid = np.where(at == 0, rng.integers(1, 256, n), rng.integers(0, 2, n)).astype(np.int64)
         obs_r, mask_r, rew_r, term_r, trunc_r, _, _ = ref.step_raw(at, aid)
         obs_f, mask_f, rew_f, term_f, trunc_f, _, _ = fast.step_fast(at, aid)
@@ -160,7 +162,7 @@ def test_step_fast_rewards_match_python_on_real_games_under_config(name, monkeyp
     fast.reset(seeds)
     n_done = 0
     for _ in range(400):
-        at = np.array([rng.choice(np.flatnonzero(m[:13])) for m in mask_r], dtype=np.int64)
+        at = np.array([rng.choice(np.flatnonzero(m[:ACTION_TYPE_COUNT])) for m in mask_r], dtype=np.int64)
         aid = np.where(at == 0, rng.integers(1, 256, n), rng.integers(0, 2, n)).astype(np.int64)
         _, mask_r, rew_r, term_r, trunc_r, _, _ = ref.step_raw(at, aid)
         _, _, rew_f, term_f, _, _, _ = fast.step_fast(at, aid)

@@ -17,34 +17,15 @@ from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
 from joker_env import JokerGymDictEnv
 from joker_env.callbacks import JokerMetricsCallback, EntropyScheduleCallback, FpsOnlyCallback
-from joker_env.env import (
-    BOSS_BLIND_COUNT,
-    CARD_FEATURES,
-    CONSUMABLE_FEATURES,
-    CONSUMABLE_SLOT_COUNT,
-    DECK_FEATURES,
-    DECK_TYPE_FEATURES,
-    HAND_FEATURES,
-    HAND_SIZE,
-    HAND_TYPE_COUNT,
-    JOKER_ID_SIZE,
-    JOKER_SLOTS,
-    SCALAR_COUNT,
-    SELECTION_FEATURES,
-    SHOP_JOKER_COUNT,
-    STAKE_FEATURES,
-    TAG_FEATURES,
-    VOUCHER_FEATURES,
-)
+from joker_env.encoder import SchemaEncoder
+from joker_env.obs_layout import join_observation
 
 
 def load_joker_vocab_size() -> int:
-    for parent in Path(__file__).resolve().parents:
-        candidate = parent / "data" / "joker-ids.json"
-        if candidate.exists():
-            ids = json.loads(candidate.read_text(encoding="ascii"))
-            return max(JOKER_ID_SIZE, len(ids))
-    return JOKER_ID_SIZE
+    """舊介面（0.2 的 checkpoint 參數）：0.3 起 Joker 詞彙大小由觀測版面決定，這個值只為相容保留"""
+    from joker_env.obs_schema import SCHEMA
+
+    return next(w for n, k, w, v in SCHEMA if v == "joker")
 
 
 EXPERIMENTS_DIR = Path(__file__).resolve().parents[2] / "experiments"
@@ -53,111 +34,16 @@ CHECKPOINT_LOG = EXPERIMENTS_DIR / "checkpoints.jsonl"
 
 
 class JokerFeaturesExtractor(BaseFeaturesExtractor):
-    """
-    特徵提取器：使用逐槽位嵌入壓縮 164 維 Joker ID one-hot 編碼
+    """依觀測版面編碼（見 joker_env.encoder.SchemaEncoder）：Dict 觀測先接回完整觀測，
+    Joker / 消耗品 / Voucher 的 id 查共用 embedding（槽位順序保留），小詞彙展開成 one-hot，其餘照抄。"""
 
-    觀察空間處理：
-    - Joker ID (164 維 one-hot) → 1-based ID (0 為空槽位 padding) → 5 × 32 維逐槽位拼接（保留左至右順序）
-    - Shop Joker ID (164 維 one-hot) → 1-based ID → 2 × 32 維逐槽位拼接（保留商店槽位對應）
-    - Consumable ID (52 維 one-hot) → 1-based ID → 2 × 32 維逐槽位拼接
-    - 其他特徵直接傳遞
-    """
-
-    def __init__(self, observation_space: spaces.Dict, joker_vocab_size: int, embed_dim: int = 32):
-        self.joker_id_size = observation_space["jokers"].shape[-1] - 3
-        vocab_size = max(joker_vocab_size, self.joker_id_size)
-        features_dim = (
-            SCALAR_COUNT                         # 32: 遊戲狀態標量
-            + SELECTION_FEATURES                 # 8: 手牌選擇遮罩
-            + HAND_FEATURES                      # 168: 8 * 21 手牌特徵
-            + HAND_TYPE_COUNT                    # 13: 牌型 one-hot
-            + DECK_FEATURES                      # 52: 牌組計數
-            + JOKER_SLOTS * embed_dim            # 160: 5 個槽位獨立 Joker 嵌入（保留擺位順序）
-            + JOKER_SLOTS * 3                    # 15: Joker 狀態標誌 (enabled, eternal, negative)
-            + SHOP_JOKER_COUNT * embed_dim       # 64: 2 個商店槽位獨立嵌入（對齊 BUY_JOKER 0/1）
-            + SHOP_JOKER_COUNT                   # 2: Shop Joker 價格
-            + BOSS_BLIND_COUNT                   # 28: Boss Blind one-hot
-            + DECK_TYPE_FEATURES                 # 16: 牌組類型 one-hot
-            + STAKE_FEATURES                     # 8: 難度 one-hot
-            + VOUCHER_FEATURES                   # 36: Voucher 擁有標誌
-            + CONSUMABLE_SLOT_COUNT * embed_dim  # 64: 消耗品嵌入
-            + TAG_FEATURES                       # 25: Tag 計數
-        )
-        super().__init__(observation_space, features_dim=features_dim)
-
-        # 0 保留給空槽位 padding，合法 ID 0..vocab_size-1 映射至 1..vocab_size
-        self.joker_emb = torch.nn.Embedding(vocab_size + 1, embed_dim, padding_idx=0)
-        self.shop_emb = torch.nn.Embedding(vocab_size + 1, embed_dim, padding_idx=0)
-
-        consumable_vocab_size = CONSUMABLE_FEATURES  # 52
-        self.consumable_emb = torch.nn.Embedding(consumable_vocab_size + 1, embed_dim, padding_idx=0)
-
-    def _extract_joker_id_from_onehot(self, joker_onehot: torch.Tensor) -> torch.Tensor:
-        """從 one-hot 編碼提取 1-based Joker ID（空槽位為 0，ID 0..163 映射為 1..164）"""
-        has_joker = joker_onehot.sum(dim=-1) > 0.5
-        return (joker_onehot.argmax(dim=-1) + 1) * has_joker.long()
-
-    def _extract_consumable_id_from_onehot(self, consumables: torch.Tensor) -> torch.Tensor:
-        """從 one-hot 編碼提取 1-based 消耗品 ID（空槽位為 0，ID 0..51 映射為 1..52）"""
-        has_consumable = consumables.sum(dim=-1) > 0.5
-        return (consumables.argmax(dim=-1) + 1) * has_consumable.long()
+    def __init__(self, observation_space: spaces.Dict, joker_vocab_size: int | None = None, embed_dim: int = 32):
+        enc = SchemaEncoder(compact=False, embed_dims={"joker": embed_dim, "consumable": 16, "voucher": 8})
+        super().__init__(observation_space, features_dim=enc.out_dim)
+        self.encoder = enc
 
     def forward(self, observations: dict[str, torch.Tensor]) -> torch.Tensor:
-        # 基礎特徵（直接傳遞）
-        scalars = observations["scalars"]
-        selection = observations["selection_mask"]
-        hand = observations["hand"].flatten(start_dim=1)
-        hand_type = observations["hand_type"]
-        deck = observations["deck"]
-
-        # Boss Blind, Deck Type, Stake, Vouchers, Tags（直接傳遞）
-        boss_blind = observations["boss_blind"]
-        deck_type = observations["deck_type"]
-        stake = observations["stake"]
-        vouchers = observations["vouchers"]
-        tags = observations["tags"]
-
-        # 處理已擁有的 Jokers（逐槽位嵌入，不進行 mean-pooling 以保留擺位與槽位對應）
-        jokers = observations["jokers"]  # (batch, 5, 167)
-        joker_onehot = jokers[..., : self.joker_id_size]
-        joker_ids = self._extract_joker_id_from_onehot(joker_onehot)
-        joker_flags = jokers[..., self.joker_id_size : self.joker_id_size + 3]
-
-        joker_flat = self.joker_emb(joker_ids).flatten(start_dim=1)  # (batch, 5 * embed_dim)
-
-        # 處理商店中的 Jokers（逐槽位嵌入，讓 BUY_JOKER slot 0 / slot 1 可區分）
-        shop = observations["shop"]  # (batch, 2, 165)
-        shop_onehot = shop[..., : self.joker_id_size]
-        shop_ids = self._extract_joker_id_from_onehot(shop_onehot)
-        shop_prices = shop[..., self.joker_id_size] / 10.0
-
-        shop_flat = self.shop_emb(shop_ids).flatten(start_dim=1)  # (batch, 2 * embed_dim)
-
-        # 處理消耗品（逐槽位嵌入）
-        consumables = observations["consumables"]  # (batch, 2, 52)
-        consumable_ids = self._extract_consumable_id_from_onehot(consumables)
-        consumable_flat = self.consumable_emb(consumable_ids).flatten(start_dim=1)
-
-        return torch.cat(
-            [
-                scalars,
-                selection,
-                hand,
-                hand_type,
-                deck,
-                joker_flat,
-                joker_flags.flatten(start_dim=1),
-                shop_flat,
-                shop_prices,
-                boss_blind,
-                deck_type,
-                stake,
-                vouchers,
-                consumable_flat,
-                tags,
-            ],
-            dim=1,
-        )
+        return self.encoder(join_observation(observations))
 
 
 def _save_checkpoint(

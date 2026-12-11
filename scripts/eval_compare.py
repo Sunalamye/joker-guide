@@ -24,7 +24,7 @@ def wilson(k: int, n: int, z: float = 1.96):
     return (float(max(0.0, c - h)), float(min(1.0, c + h)))
 
 
-def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False, deck: str = "standard",
+def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False, deck: str = "red",
         stake: str = "white"):
     env = RustBatchEnv(n_envs, seed=seed, compact=compact, deck=deck, stake=stake)
     obs, mask = env.reset()
@@ -66,7 +66,7 @@ def main():
     ck = torch.load(a.fast, map_location=dev, weights_only=False) if a.fast else None
     # 兩個策略必須在同一個牌組 / 難度上比較：先決定一次，sb3 與 fast 共用
     ck_args = ck["args"] if ck else {}
-    deck = a.deck or ck_args.get("deck") or "standard"
+    deck = a.deck or ck_args.get("deck") or "red"
     stake = a.stake or ck_args.get("stake") or "white"
     torch.manual_seed(a.seed)  # 策略取樣也固定 seed，重跑同一個 checkpoint 得到相同數字
     out = {}

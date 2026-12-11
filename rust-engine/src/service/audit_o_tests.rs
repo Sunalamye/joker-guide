@@ -245,3 +245,35 @@ fn o_layout_sizes_and_compact_round_trip() {
     compress_observation(&full, &mut compact);
     assert_eq!(decompress_observation(&compact), full);
 }
+
+#[test]
+fn o_merchant_vouchers_raise_tarot_and_planet_weights() {
+    let mut s = shop(13);
+    s.voucher_effects.grant(VoucherId::Tarot_Merchant);
+    s.voucher_effects.grant(VoucherId::Planet_Merchant);
+    let (mut jokers, mut cards) = (0, 0);
+    for _ in 0..600 {
+        s.refresh_shop();
+        for it in &s.shop.items {
+            if it.is_joker() { jokers += 1 } else { cards += 1 }
+        }
+    }
+    // Joker 20、Tarot 9.6、Planet 9.6
+    let frac = jokers as f64 / (jokers + cards) as f64;
+    assert!((frac - 20.0 / 39.2).abs() < 0.03, "{frac}");
+}
+
+#[test]
+fn o_observation_shows_debuffed_and_forced_cards() {
+    let mut s = shop(14);
+    s.stage = Stage::Blind;
+    s.deck.append(&mut s.hand);
+    s.draw_to_hand(8);
+    s.hand[0].debuffed = true;
+    s.hand[1].forced = true;
+    let obs = observation_from_state(&s).data;
+    let (c0, _) = full_offset("hand0.card").unwrap();
+    let (c1, _) = full_offset("hand1.card").unwrap();
+    assert_eq!((obs[c0 + 4], obs[c0 + 5]), (1.0, 0.0));
+    assert_eq!((obs[c1 + 4], obs[c1 + 5]), (0.0, 1.0));
+}
