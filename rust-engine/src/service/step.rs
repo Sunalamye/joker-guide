@@ -788,7 +788,7 @@ fn editionless_jokers(state: &EnvState) -> Vec<usize> {
         .jokers
         .iter()
         .enumerate()
-        .filter(|(_, j)| j.enabled && j.edition == Edition::Base)
+        .filter(|(_, j)| j.enabled && j.edition == Edition::Base && !j.is_negative)
         .map(|(i, _)| i)
         .collect()
 }

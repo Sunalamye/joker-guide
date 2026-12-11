@@ -22,7 +22,8 @@ pub fn consumable_usable(c: &Consumable, state: &EnvState, in_hand: bool) -> boo
         .collect();
     let n = selected.len();
     let joker_room = state.jokers.len() < state.effective_joker_slot_limit();
-    let editionless = state.jokers.iter().any(|j| j.enabled && j.edition == Edition::Base);
+    // Negative 也是版本（引擎另存在 is_negative）
+    let editionless = state.jokers.iter().any(|j| j.enabled && j.edition == Edition::Base && !j.is_negative);
     let pick = |max: usize| in_hand && n >= 1 && n <= max;
     let whole_hand = in_hand && state.hand.len() > 1;
     match c {

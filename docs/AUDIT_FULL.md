@@ -29,7 +29,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 ## Progress
 
 <!-- audit-summary:begin -->
-**299 items listed.** OK: 110, WRONG: 156, MISSING: 25, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **175 fixed**, **10 still open**.
+**300 items listed.** OK: 110, WRONG: 157, MISSING: 25, INVENTED: 4, UNVERIFIED: 4. Of the WRONG / MISSING / INVENTED items, **176 fixed**, **10 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -39,7 +39,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | D | 1 | 6 | 0 | 2 | 0 |
 | E | 2 | 8 | 2 | 0 | 0 |
 | F | 61 | 83 | 3 | 0 | 3 |
-| G | 11 | 15 | 2 | 0 | 0 |
+| G | 11 | 16 | 2 | 0 | 0 |
 | L | 7 | 21 | 8 | 1 | 0 |
 <!-- audit-summary:end -->
 
@@ -393,6 +393,7 @@ Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: whe
 | G | The Wheel of Fortune | any joker; 1 in 4 regardless of Oops! All 6s; editions equally likely | a joker without an edition; 1 in 4 (Oops! All 6s doubles it); Foil 50% / Holographic 35% / Polychrome 15% | game 1.0.1o | WRONG | g_hex_and_wheel_pick_editionless_jokers | #20 |
 | G | Judgement | random joker, owned excluded | same | game 1.0.1o | OK | roll_offerable_follows_game_odds_and_exclusions |  |
 | G | Planets | level up their hand | same; Constellation and Satellite react | game 1.0.1o | OK | f_round_end_and_shop_events |  |
+| G | Planet X / Ceres / Eris | levelled the wrong slot (Royal Flush / Five of a Kind / Flush House); Blue Seal gave the wrong secret planet | level Five of a Kind / Flush House / Flush Five | game 1.0.1o | WRONG | g_secret_planets_level_their_own_hands | #20 |
 | G | Black Hole | +1 level to every hand slot, the unused Royal Flush slot included | +1 level to the 12 poker hands | game 1.0.1o | WRONG | g_black_hole_wraith_soul | #20 |
 | G | Familiar / Grim / Incantation | destroyed the selected card; plain new cards went into the deck | destroys a random card in hand; 3 face cards / 2 Aces / 4 number cards, each with a random enhancement (not Stone), go into the hand; Hologram reacts | game 1.0.1o | WRONG | g_familiar_grim_incantation_destroy_a_random_card_and_add_to_the_hand | #20 |
 | G | Immolate | destroyed the selected cards | destroys 5 random cards in hand, +$20 | game 1.0.1o | WRONG | g_immolate_cryptid_sigil_ouija | #20 |
@@ -400,7 +401,7 @@ Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: whe
 | G | Sigil / Ouija | whole hand to one suit / one rank (Ouija −1 hand size) | same | game 1.0.1o | OK | g_immolate_cryptid_sigil_ouija |  |
 | G | Aura | any selected card; editions equally likely | one selected card without an edition; Foil 50% / Holographic 35% / Polychrome 15% | game 1.0.1o | WRONG | g_guaranteed_editions_are_half_foil | #20 |
 | G | Talisman / Déjà Vu / Trance / Medium | seal on the selected card | same | game 1.0.1o | OK | g_selection_limits_follow_the_game |  |
-| G | Ectoplasm | a non-Negative joker; −1 hand size each time | a joker without an edition; hand size −1, then −2, −3… | game 1.0.1o | WRONG | g_ectoplasm_takes_one_more_hand_size_each_time | #20 |
+| G | Ectoplasm | a non-Negative joker; −1 hand size each time | a joker without an edition (Negative counts as one); hand size −1, then −2, −3… | game 1.0.1o | WRONG | g_ectoplasm_takes_one_more_hand_size_each_time | #20 |
 | G | Hex | any joker becomes Polychrome | a joker without an edition; other non-Eternal jokers destroyed | game 1.0.1o | WRONG | g_hex_and_wheel_pick_editionless_jokers | #20 |
 | G | Ankh | usable with full joker slots | needs a free joker slot and a joker limit above 1 | game 1.0.1o | WRONG | g_joker_targets_and_room | #20 |
 | G | Wraith / The Soul | random Rare / Legendary, owned ones included | pool without owned jokers (Showman allows repeats); Wraith sets money to $0 | game 1.0.1o | WRONG | g_black_hole_wraith_soul | #20 |

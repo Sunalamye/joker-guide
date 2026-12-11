@@ -251,8 +251,9 @@ fn g_created_consumables_follow_the_pool() {
     let mut s = blind(&[], &[]);
     let pool = s.consumable_pool(ConsumableKind::Planet, &[]);
     assert_eq!(pool.len(), 9);
-    s.hand_type_counts[PlanetId::PlanetX.hand_type_index()] = 1;
+    s.hand_type_counts[crate::game::HandId::FiveKind.to_index()] = 1;
     assert_eq!(s.consumable_pool(ConsumableKind::Planet, &[]).len(), 10);
+    assert!(s.consumable_pool(ConsumableKind::Planet, &[]).contains(&Consumable::Planet(PlanetId::PlanetX)));
     // Spectral 池不含 Black Hole / The Soul
     let sp = s.consumable_pool(ConsumableKind::Spectral, &[]);
     assert_eq!(sp.len(), 16);
@@ -317,4 +318,32 @@ fn g_strength_death_hermit_temperance() {
     let m = s.money;
     use_slot(&mut s, 0, 0);
     assert_eq!(s.money, m + total.min(50));
+}
+
+#[test]
+fn g_secret_planets_level_their_own_hands() {
+    use crate::game::HandId;
+    for (p, h) in [(PlanetId::PlanetX, HandId::FiveKind), (PlanetId::Ceres, HandId::FlushHouse), (PlanetId::Eris, HandId::FlushFive)] {
+        let mut s = blind(&[Consumable::Planet(p)], &[]);
+        assert!(use_slot(&mut s, 0, 0));
+        assert_eq!(s.hand_levels.get(h.to_index()), 2, "{p:?}");
+        assert_eq!(s.hand_levels.get(9), 1);
+        assert_eq!(PlanetId::from_hand_type_index(h.to_index()), Some(p));
+    }
+}
+
+#[test]
+fn g_negative_jokers_have_an_edition() {
+    let mut s = blind(&[Consumable::Spectral(SpectralId::Ectoplasm)], &[JokerId::Joker]);
+    s.jokers[0].is_negative = true;
+    for c in [
+        Consumable::Spectral(SpectralId::Ectoplasm),
+        Consumable::Spectral(SpectralId::Hex),
+        Consumable::Tarot(TarotId::TheWheelOfFortune),
+    ] {
+        assert!(!usable(&s, c, 0, false), "{c:?}");
+    }
+    let hs = s.effective_hand_size();
+    assert!(!use_slot(&mut s, 0, 0));
+    assert_eq!(s.effective_hand_size(), hs);
 }
