@@ -15,7 +15,7 @@ use joker_env::reward::{RewardCalculator as RustReward, StepInfo};
 use pyo3::types::PyDict;
 use joker_env::proto::EnvInfo;
 use joker_env::service::info::{reset_env_info, step_env_info};
-use joker_env::service::observation::{compress_observation, COMPACT_OBS_SIZE};
+use joker_env::service::observation::{write_compact_observation, COMPACT_OBS_SIZE};
 use joker_env::service::{action_mask_from_state, execute_step_logic, observation_from_state, EnvState};
 
 const OBS: usize = OBS_SIZE as usize;
@@ -103,11 +103,10 @@ struct Track {
 }
 
 fn write_obs(state: &EnvState, done: bool, obs: &mut [f32], mask: &mut [bool]) {
-    let full = observation_from_state(state).data;
     if obs.len() == COMPACT_OBS_SIZE {
-        compress_observation(&full, obs);
+        write_compact_observation(state, obs); // 直接寫緊湊觀測，不建 1654 維中間向量
     } else {
-        obs.copy_from_slice(&full);
+        obs.copy_from_slice(&observation_from_state(state).data);
     }
     for (m, v) in mask.iter_mut().zip(action_mask_from_state(state, done).data) {
         *m = v > 0.5;
@@ -145,11 +144,10 @@ fn step_one(st: &mut EnvState, tr: &mut Track, a_type: i32, a_id: u32, seed: u64
     tr.ep_len += 1;
     let mut finished = None;
     if result.done {
-        let full = observation_from_state(st).data;
         if t.len() == COMPACT_OBS_SIZE {
-            compress_observation(&full, t);
+            write_compact_observation(st, t);
         } else {
-            t.copy_from_slice(&full);
+            t.copy_from_slice(&observation_from_state(st).data);
         }
         finished = Some([tr.ep_ret, tr.ep_len as f64, si.ante as f64, (si.game_end == 1) as i64 as f64]);
         *st = EnvState::new(seed);

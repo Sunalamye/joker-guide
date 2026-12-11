@@ -294,11 +294,11 @@ mod compact_obs_tests {
     use proptest::prelude::*;
 
     use crate::service::invariant_tests::{run_game_until, Report};
-    use crate::service::observation::{compress_observation, decompress_observation, COMPACT_OBS_SIZE};
+    use crate::service::observation::{compress_observation, decompress_observation, write_compact_observation, COMPACT_OBS_SIZE};
     use crate::service::observation_from_state;
 
     proptest! {
-        #![proptest_config(ProptestConfig { cases: 512, .. ProptestConfig::default() })]
+        #![proptest_config(ProptestConfig { cases: 2048, .. ProptestConfig::default() })]
 
         /// B4：緊湊觀測無損 —— decode(compress(obs)) == obs，逐位元相同
         #[test]
@@ -308,6 +308,18 @@ mod compact_obs_tests {
             let mut c = vec![0f32; COMPACT_OBS_SIZE];
             compress_observation(&full, &mut c);
             prop_assert_eq!(decompress_observation(&c), full);
+        }
+
+        /// 直接寫出的緊湊觀測 == 壓縮完整觀測（逐位元；NaN 以位元比較）
+        #[test]
+        fn compact_direct_matches_compress(seed in 1u64..u64::MAX, explore in 0.0f64..1.0, enrich: bool, stop in 0usize..400) {
+            let s = run_game_until(seed, explore, enrich, false, &mut Report::default(), stop);
+            let mut a = vec![0f32; COMPACT_OBS_SIZE];
+            compress_observation(&observation_from_state(&s).data, &mut a);
+            let mut b = vec![1f32; COMPACT_OBS_SIZE];
+            write_compact_observation(&s, &mut b);
+            let (a, b): (Vec<u32>, Vec<u32>) = (a.iter().map(|x| x.to_bits()).collect(), b.iter().map(|x| x.to_bits()).collect());
+            prop_assert_eq!(a, b);
         }
     }
 }
