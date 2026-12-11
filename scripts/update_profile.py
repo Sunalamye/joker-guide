@@ -98,6 +98,14 @@ def main():
         print(f"  {k:20s} {v / 1000:8.2f} ms  {100 * v / tot:5.1f}%")
     print(prof.key_averages().table(sort_by="self_cuda_time_total", row_limit=15))
 
+    try:
+        m3, opt3, bufs3, a3 = make()
+        gu3 = GraphedUpdate(m3, opt3, bufs3, a3, dev, compile_loss=True)
+        gu3.ent_coef.fill_(0.03)
+        print(f"compiled FULL loss block + graph, sync : {bench(lambda: gu3.step(perm[:BS])):.2f} ms")
+        print(f"compiled FULL loss block + graph, nosync: {bench(lambda: (gu3.idx.copy_(perm[:BS]), gu3.graph.replay(), opt3.step())):.2f} ms")
+    except Exception as e:  # noqa: BLE001
+        print("compiled full loss failed:", type(e).__name__, str(e)[:400])
     # torch.compile 融合後再錄 graph
     try:
         m2, opt2, bufs2, a2 = make()

@@ -20,12 +20,12 @@ with torch.no_grad():
     act = d.sample()
     logp = d.log_prob_heads(act).sum(-1)
 adv, ret, val = torch.randn(B, device=dev), torch.randn(B, device=dev), v.clone()
-for amp in (False, True):
+for amp, compiled in ((False, False), (True, False), (True, True)):
     m_e, m_g = copy.deepcopy(ref), copy.deepcopy(ref)
     m_e.amp = m_g.amp = amp
     o_e = torch.optim.Adam(m_e.parameters(), lr=3e-4, eps=1e-5, fused=True)
     o_g = torch.optim.Adam(m_g.parameters(), lr=3e-4, eps=1e-5, fused=True)
-    gu = GraphedUpdate(m_g, o_g, (obs, mask, act, logp, adv, ret, val), a, dev)
+    gu = GraphedUpdate(m_g, o_g, (obs, mask, act, logp, adv, ret, val), a, dev, compile_loss=compiled)
     gu.ent_coef.fill_(0.06)
     mb = torch.randperm(B, device=dev)[:BS]
     for _ in range(3):
@@ -49,7 +49,7 @@ for amp in (False, True):
         status, out = gu.step(mb)
         assert status == "ok", status
     diff = max((p1 - p2).abs().max().item() for p1, p2 in zip(m_e.parameters(), m_g.parameters()))
-    print(f"update amp={amp}: max |param_eager - param_graph| after 3 steps = {diff:.3e}")
+    print(f"update amp={amp} compiled={compiled}: max |param_eager - param_graph| after 3 steps = {diff:.3e}")
     assert diff < (1e-5 if not amp else 1e-3), diff
 # inference graph vs eager (deterministic mode)
 gp = GraphedPolicy(ref, 1024, False, dev)

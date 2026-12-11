@@ -359,8 +359,11 @@ class GraphedUpdate:
     FP16 時使用固定 loss scale，遇到 inf/nan 就跳過該步並把 scale 減半（取代 GradScaler 的同步點）。
     """
 
-    def __init__(self, model, opt, bufs, a, dev):
+    def __init__(self, model, opt, bufs, a, dev, compile_loss: bool = False):
         self.model, self.opt, self.a = model, opt, a
+        # Inductor 融合 loss 區塊（encoder→MLP→遮罩分佈→PPO loss）；profiler：elementwise 佔 GPU 時間 43.6%
+        self._loss = (torch.compile(self._loss_impl, dynamic=False, mode="max-autotune-no-cudagraphs")
+                      if compile_loss else self._loss_impl)
         self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs
         self.idx = torch.zeros(a.batch_size, dtype=torch.long, device=dev)
         self.ent_coef = torch.zeros((), device=dev)
@@ -382,8 +385,8 @@ class GraphedUpdate:
         with torch.cuda.graph(self.graph):
             self.out = self._body()
 
-    def _body(self) -> torch.Tensor:
-        a, m, mb = self.a, self.model, self.idx
+    def _loss_impl(self, mb: torch.Tensor, ent_coef: torch.Tensor):
+        a, m = self.a, self.model
         dist, v = m(self.f_obs[mb], self.f_mask[mb])
         act = self.f_act[mb]
         w = m.head_weights(act, a.relevant_heads)
@@ -399,14 +402,18 @@ class GraphedUpdate:
         if a.clip_range_vf > 0:
             v = old_v + (v - old_v).clamp(-a.clip_range_vf, a.clip_range_vf)
         vf = ((self.f_ret[mb] - v) ** 2).mean()
-        loss = pg + a.vf_coef * vf - self.ent_coef * ent
+        loss = pg + a.vf_coef * vf - ent_coef * ent
+        kl = ((ratio.detach() - 1) - log_ratio.detach()).mean()
+        clipfrac = ((ratio.detach() - 1).abs() > a.clip_range).float().mean()
+        return loss, torch.stack([kl, pg.detach(), vf.detach(), ent.detach(), clipfrac])
+
+    def _body(self) -> torch.Tensor:
+        loss, st = self._loss(self.idx, self.ent_coef)
         (loss / self.inv_scale).backward()
         grads = [p.grad for p in self.params]
         torch._foreach_mul_(grads, self.inv_scale)
-        total_norm = nn.utils.clip_grad_norm_(self.params, a.max_grad_norm)
-        kl = ((ratio.detach() - 1) - log_ratio.detach()).mean()
-        clipfrac = ((ratio.detach() - 1).abs() > a.clip_range).float().mean()
-        return torch.stack([kl, pg.detach(), vf.detach(), ent.detach(), clipfrac, torch.isfinite(total_norm).float()])
+        total_norm = nn.utils.clip_grad_norm_(self.params, self.a.max_grad_norm)
+        return torch.cat([st, torch.isfinite(total_norm).float().unsqueeze(0)])
 
     def step(self, mb: torch.Tensor) -> Tuple[str, List[float]]:
         self.idx.copy_(mb)
@@ -779,7 +786,7 @@ def train(a: argparse.Namespace) -> None:
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
         gupdate = GraphedUpdate(model, opt, (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store,
-                                             f_views[6]), a, dev)
+                                             f_views[6]), a, dev, compile_loss=a.compile_update)
 
     if a.double_buffer:
         halves_state = []
@@ -1104,6 +1111,8 @@ def main() -> None:
     p.add_argument("--double-buffer", action="store_true",
                    help="CPU/GPU 雙緩衝：兩半環境交錯，GPU 推論與 Rust 步進重疊（需要 pyo3 後端）")
     p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")
+    p.add_argument("--compile-update", action="store_true",
+                   help="以 Inductor 融合更新的 loss 區塊（encoder→MLP→分佈→PPO loss），再錄進 CUDA Graph")
     p.add_argument("--amp", action="store_true", help="FP16 Tensor Core（僅 MLP matmul；logits/mask/loss 為 FP32）")
     p.add_argument("--kl-check-every", type=int, default=1,
                    help="每幾個 minibatch 做一次 target_kl 檢查（1 = 與 SB3 相同，每個都檢查，需一次 GPU 同步）")
