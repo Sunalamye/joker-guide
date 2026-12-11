@@ -325,6 +325,8 @@ class GraphedPolicy:
     def __init__(self, model: "ActorCritic", n: int, relevant: bool, dev: torch.device):
         self.obs = torch.zeros((n, model.obs_dim), device=dev)
         self.mask = torch.ones((n, ACTION_MASK_SIZE), dtype=torch.bool, device=dev)
+        self.bits = torch.as_tensor(_BITS, device=dev)
+        self.col_table = torch.as_tensor(_PARAM_COL, device=dev)
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(side), torch.no_grad():
@@ -333,13 +335,14 @@ class GraphedPolicy:
         torch.cuda.current_stream().wait_stream(side)
         self.graph = torch.cuda.CUDAGraph()
         with torch.cuda.graph(self.graph), torch.no_grad():
-            self.act, self.logp, self.value = self._body(model, relevant)
+            self.act, self.logp, self.value, self.packed = self._body(model, relevant)
 
     def _body(self, model, relevant):
         dist, v = model(self.obs, self.mask)
         act = dist.sample()
         w = model.head_weights(act, relevant)
-        return act, (dist.log_prob_heads(act) * w).sum(-1), v
+        packed = pack_actions_torch(act, self.bits, self.col_table)  # 動作打包也在 graph 內完成
+        return act, (dist.log_prob_heads(act) * w).sum(-1), v, packed
 
     def __call__(self, obs: torch.Tensor, mask: torch.Tensor):
         self.obs.copy_(obs, non_blocking=True)
@@ -450,12 +453,17 @@ for _t, _c in _PARAM_FOR_TYPE.items():
     _PARAM_COL[_t] = _c
 
 
-def pack_actions_torch(act: torch.Tensor) -> torch.Tensor:
-    """GPU 版 actions_to_type_id：(B, 17) → (B, 2) = (action_type, action_id)，只需把 2 欄搬回 CPU"""
+def pack_actions_torch(act: torch.Tensor, bits: Optional[torch.Tensor] = None,
+                       col_table: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """GPU 版 actions_to_type_id：(B, 17) → (B, 2) = (action_type, action_id)，只需把 2 欄搬回 CPU。
+    bits / col_table 可預先放在 GPU（CUDA Graph 內不能做 host→device 拷貝）"""
     at = act[:, 0]
-    bits = torch.as_tensor(_BITS, device=act.device)
+    if bits is None:
+        bits = torch.as_tensor(_BITS, device=act.device)
+    if col_table is None:
+        col_table = torch.as_tensor(_PARAM_COL, device=act.device)
     cards = (act[:, 1 : 1 + HAND_SIZE] * bits).sum(1)
-    col = torch.as_tensor(_PARAM_COL, device=act.device)[at]
+    col = col_table[at]
     param = act.gather(1, col.unsqueeze(1)).squeeze(1) * (col > 0)
     aid = torch.where(at == ACTION_TYPE_SELECT, cards, param)
     return torch.stack([at, aid], 1)
@@ -805,12 +813,12 @@ def train(a: argparse.Namespace) -> None:
     def policy_half(o: torch.Tensor, m: torch.Tensor):
         if use_graph:
             act_, lp_, v_ = gpolicy(o, m)
-            return act_.clone(), lp_.clone(), v_.clone()
+            return act_.clone(), lp_.clone(), v_.clone(), gpolicy.packed.clone()
         with torch.no_grad():
             dist_, v_ = policy_step(o, m)
             act_ = dist_.sample()
             w_ = model.head_weights(act_, a.relevant_heads)
-            return act_, (dist_.log_prob_heads(act_) * w_).sum(-1), v_
+            return act_, (dist_.log_prob_heads(act_) * w_).sum(-1), v_, pack_actions_torch(act_)
 
     def rollout_double(t_steps: int) -> float:
         """軟體管線：GPU 推論一半環境的同時，Rust（釋放 GIL）步進另一半；演算法與單緩衝完全相同"""
@@ -825,12 +833,11 @@ def train(a: argparse.Namespace) -> None:
             obs_b[t, sl[k]] = o
             mask_b[t, sl[k]] = m
             done_b[t, sl[k]] = next_done[sl[k]]
-            act_, lp_, v_ = policy_half(o, m)
+            act_, lp_, v_, packed_ = policy_half(o, m)
             act_b[t, sl[k]] = act_
             logp_b[t, sl[k]] = lp_
             val_b[t, sl[k]] = v_
-            packed = pack_actions_torch(act_).cpu().numpy()  # (H, 2)：唯一必要的 D2H
-            return packed
+            return packed_.cpu().numpy()  # (H, 2)：唯一必要的 D2H
 
         def handle(k: int, res, rew_full, dones_full):
             o_, m_, r_, term_, trunc_, finished_, term_obs_ = res

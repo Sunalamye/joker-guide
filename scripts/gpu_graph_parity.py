@@ -62,4 +62,7 @@ print("inference: |logp| diff", (lp_g - lp_e).abs().max().item(), "|value| diff"
 legal = torch.cat([mk, torch.zeros(1024, 1, dtype=torch.bool, device=dev)], 1)[:, ref.gather]
 picked = legal.gather(-1, act_g.unsqueeze(-1)).squeeze(-1) | ~legal.any(-1)
 assert bool(picked.all()), "graph sampled an illegal action"
+from joker_env.fast_ppo import pack_actions_torch
+
+assert torch.equal(gp.packed, pack_actions_torch(act_g)), "graph-captured packing differs"
 print("GRAPH_PARITY_OK")
