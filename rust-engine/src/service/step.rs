@@ -74,7 +74,7 @@ pub fn calculate_hand_potential(hand: &[Card]) -> (f32, f32, f32) {
     (flush_potential, straight_potential, pairs_potential)
 }
 
-/// 計算當前手牌／已選牌在規則下的牌型 ID（供 SELECT 與 DISCARD 回報給 Python hand_setup_reward）
+/// 計算當前手牌／已選牌在規則下的牌型 ID（有選牌時為選中牌型，否則為整手最佳）
 pub fn evaluate_active_hand_type(state: &EnvState) -> i32 {
     if state.hand.is_empty() {
         return -1;
@@ -84,6 +84,17 @@ pub fn evaluate_active_hand_type(state: &EnvState) -> i32 {
     if !selected.is_empty() {
         return score_hand_with_rules(&selected, &rules).id.to_index() as i32;
     }
+    evaluate_best_hand_type(state)
+}
+
+/// 整手最佳牌型（忽略選牌）。SELECT 與 DISCARD 回報給 Python 的 hand_type 都用這個量，
+/// 讓 reward 的「棄牌前 vs 棄牌後」比較的是同一種東西（P10：原本 SELECT 回報選中牌型，
+/// DISCARD 回報整手最佳，棄 1 張爛牌就被當成牌型改善）
+pub fn evaluate_best_hand_type(state: &EnvState) -> i32 {
+    if state.hand.is_empty() {
+        return -1;
+    }
+    let rules = JokerRules::from_jokers(&state.jokers);
     if state.hand.len() <= 5 {
         return score_hand_with_rules(&state.hand, &rules).id.to_index() as i32;
     }
@@ -543,7 +554,7 @@ fn execute_blind_stage_logic(
             };
             // HSM-17: 已有選牌時 SELECT 不合法（與 action mask 一致），引擎端同樣拒絕
             if state.selected_mask != 0 {
-                result.hand_type_id = evaluate_active_hand_type(state);
+                result.hand_type_id = evaluate_best_hand_type(state);
                 return;
             }
             let mut mask = action_id & valid_hand_bits;
@@ -555,7 +566,7 @@ fn execute_blind_stage_logic(
             if mask != 0 {
                 state.selected_mask = mask;
             }
-            result.hand_type_id = evaluate_active_hand_type(state);
+            result.hand_type_id = evaluate_best_hand_type(state);
         }
 
         ACTION_TYPE_PLAY => {

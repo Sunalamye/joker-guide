@@ -23,4 +23,6 @@ pub use step::{
 #[cfg(test)]
 mod integration_tests;
 #[cfg(test)]
-mod invariant_tests;
+pub(crate) mod invariant_tests;
+#[cfg(test)]
+mod regression_props;

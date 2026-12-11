@@ -166,6 +166,29 @@ pub struct EnvState {
     pub capacity_clamps: u32,
 }
 
+/// 精簡 Debug（proptest 反例輸出用）：只印出決定行為的關鍵欄位
+impl std::fmt::Debug for EnvState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EnvState")
+            .field("stage", &self.stage)
+            .field("ante", &self.ante.to_int())
+            .field("blind_type", &self.blind_type)
+            .field("boss_blind", &self.boss_blind)
+            .field("upcoming_boss", &self.upcoming_boss)
+            .field("money", &self.money)
+            .field("plays_left", &self.plays_left)
+            .field("discards_left", &self.discards_left)
+            .field("score", &self.score)
+            .field("hand", &self.hand)
+            .field("selected_mask", &self.selected_mask)
+            .field("deck_len", &self.deck.len())
+            .field("jokers", &self.jokers.iter().map(|j| j.id).collect::<Vec<_>>())
+            .field("consumables", &self.consumables.items)
+            .field("episode_step", &self.episode_step)
+            .finish()
+    }
+}
+
 fn rng_from_seed(seed: u64) -> StdRng {
     if seed == 0 {
         StdRng::from_entropy()
