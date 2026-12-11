@@ -104,9 +104,8 @@ fn b_blind_cash_rewards_and_red_stake_rule() {
 #[test]
 fn b_boss_min_antes_and_ante1_pool() {
     let ante1: Vec<BossBlind> = BossBlind::regular_bosses().iter().copied().filter(|b| b.min_ante() <= 1).collect();
-    // 遊戲 Ante 1 有 8 個 Boss（Hook, Club, Psychic, Goad, Window, Manacle, Pillar, Head）；
-    // 引擎多了自創的 TheHead（版本化發布時移除），所以這裡是 9
-    assert_eq!(ante1.len(), 9);
+    // 遊戲 Ante 1 有 8 個 Boss（Hook, Club, Psychic, Goad, Window, Manacle, Pillar, Head）
+    assert_eq!(ante1.len(), 8);
     assert_eq!(BossBlind::TheEye.min_ante(), 3);
     assert_eq!(BossBlind::ThePlant.min_ante(), 4);
     assert_eq!(BossBlind::TheSerpent.min_ante(), 5);

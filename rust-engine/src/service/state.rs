@@ -141,8 +141,18 @@ pub struct EnvState {
     // Obelisk: 牌型計數（用於確定最常打的牌型）
     pub hand_type_counts: [i32; 13],
 
-    // ThePillar: 追蹤已打過的牌 (rank, suit)
-    pub pillar_played_cards: std::collections::HashSet<(u8, u8)>,
+    // ---- Boss Blind 狀態（遊戲 1.0.1o 的 Blind 物件）----
+    /// 被 Chicot / Luchador / Verdant Leaf 賣 Joker 停用：Boss 仍在（獎勵、觀測照舊），但效果全部失效
+    pub boss_disabled: bool,
+    /// 這一手 Boss 能力有觸發（Matador 用）
+    pub boss_triggered: bool,
+    /// The Fish / Crimson Heart：下一次抽牌時觸發
+    pub boss_prepped: bool,
+    /// The Water 拿走的棄牌數、The Needle 拿走的出牌數（停用時還回去）
+    pub boss_discards_sub: i32,
+    pub boss_hands_sub: i32,
+    /// The Ox 的目標：上一次打過 Boss 時最常打的牌型（遊戲開局是 High Card）
+    pub ox_hand: usize,
 
     // Spectral 永久效果
     pub hand_size_modifier: i32, // Ouija/Ectoplasm: 永久手牌大小修改
@@ -269,7 +279,12 @@ impl EnvState {
             discards_used_this_blind: 0,
             hands_played_this_blind: 0,
             hand_type_counts: [0; 13],
-            pillar_played_cards: std::collections::HashSet::new(),
+            boss_disabled: false,
+            boss_triggered: false,
+            boss_prepped: false,
+            boss_discards_sub: 0,
+            boss_hands_sub: 0,
+            ox_hand: 0,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -332,7 +347,12 @@ impl EnvState {
             discards_used_this_blind: 0,
             hands_played_this_blind: 0,
             hand_type_counts: [0; 13],
-            pillar_played_cards: std::collections::HashSet::new(),
+            boss_disabled: false,
+            boss_triggered: false,
+            boss_prepped: false,
+            boss_discards_sub: 0,
+            boss_hands_sub: 0,
+            ox_hand: 0,
             hand_size_modifier: 0,
             last_used_consumable: None,
             planet_used_hand_types: 0,
@@ -474,22 +494,19 @@ impl EnvState {
     /// 出牌後將選中的手牌移入棄牌堆，並從剩餘牌庫補牌（同關內絕不重洗整副牌）
     pub fn consume_played_and_draw(&mut self, mask: u32) {
         let mut remaining_hand = Vec::with_capacity(self.hand.len());
-        for (idx, card) in self.hand.drain(..).enumerate() {
+        for (idx, mut card) in self.hand.drain(..).enumerate() {
             if ((mask >> idx) & 1) == 1 {
+                card.face_down = false; // 打出的牌會翻開
+                card.forced = false;
                 self.discarded.push(card);
             } else {
                 remaining_hand.push(card);
             }
         }
-        let target_size = self.effective_hand_size();
-        let draw_count = target_size.saturating_sub(remaining_hand.len());
-        for _ in 0..draw_count {
-            if let Some(card) = self.deck.pop() {
-                remaining_hand.push(card);
-            }
-        }
         self.hand = remaining_hand;
         self.selected_mask = 0;
+        let n = self.draw_count_after_action(self.hand.len());
+        self.draw_to_hand(n);
     }
 
     pub fn skip_blind(&mut self) -> Option<Tag> {
@@ -548,7 +565,9 @@ impl EnvState {
         let ante = self.ante.to_int() + if self.endless_mode { self.endless_ante } else { 0 };
         let base = crate::game::blinds::ante_base_chips(ante, self.stake.ante_scaling());
         let blind_mult = if self.blind_type == Some(BlindType::Boss) {
-            self.boss_blind.map(|b| b.score_multiplier()).unwrap_or(2.0)
+            self.boss_blind
+                .map(|b| if self.boss_disabled { b.disabled_score_multiplier() } else { b.score_multiplier() })
+                .unwrap_or(2.0)
         } else {
             self.blind_type.map(|b| b.score_multiplier()).unwrap_or(1.0)
         } as f64;
@@ -586,6 +605,10 @@ impl EnvState {
     pub fn deal(&mut self) {
         self.deck.append(&mut self.hand);
         self.deck.append(&mut self.discarded);
+        for c in &mut self.deck {
+            c.face_down = false;
+            c.forced = false;
+        }
         self.deck.shuffle(&mut self.rng);
         let hand_size = self.effective_hand_size();
         self.hand = self.deck.drain(0..hand_size.min(self.deck.len())).collect();
@@ -809,41 +832,242 @@ impl EnvState {
     }
 
     /// TheHook: 隨機棄 2 張手牌
-    pub fn apply_hook_discard(&mut self) {
-        let discard_count = 2.min(self.hand.len());
-        for _ in 0..discard_count {
+    pub fn apply_hook_discard(&mut self) -> Vec<Card> {
+        // 遊戲：按下出牌時，從留在手上的牌隨機棄 2 張（不補牌；出牌結算後照常補）
+        let mut out = Vec::new();
+        for _ in 0..2 {
             if self.hand.is_empty() {
                 break;
             }
             let idx = self.rng.gen_range(0..self.hand.len());
-            let card = self.hand.remove(idx);
+            let mut card = self.hand.remove(idx);
+            card.face_down = false;
+            card.forced = false;
             self.discarded.push(card);
+            out.push(card);
         }
-        let hand_size = self.effective_hand_size();
-        let draw_count = hand_size.saturating_sub(self.hand.len());
-        for _ in 0..draw_count {
-            if let Some(card) = self.deck.pop() {
-                self.hand.push(card);
-            }
+        out
+    }
+
+    // ================================================================
+    // Boss Blind（稽核 L；行為依遊戲 1.0.1o，以自己的話描述）
+    // ================================================================
+
+    /// 目前生效的 Boss（在 Boss Blind 裡且沒被停用）
+    pub fn active_boss(&self) -> Option<BossBlind> {
+        if self.boss_disabled || self.blind_type != Some(BlindType::Boss) {
+            None
+        } else {
+            self.boss_blind
         }
     }
 
-    /// TheSerpent: 抽 3 張，棄 3 張
-    pub fn apply_serpent_effect(&mut self) {
-        for _ in 0..3 {
-            if let Some(card) = self.deck.pop() {
-                self.hand.push(card);
+    /// 遊戲的「一般機率」：每張 Oops! All 6s 加倍
+    pub fn probability_normal(&self) -> f64 {
+        let n = self.jokers.iter().filter(|j| j.is_active() && j.id == JokerId::OopsAll6s).count();
+        (1u64 << n.min(20)) as f64
+    }
+
+    fn has_active_joker(&self, id: JokerId) -> bool {
+        self.jokers.iter().any(|j| j.is_active() && j.id == id)
+    }
+
+    /// 這張牌現在是否被 Boss debuff。
+    /// 花色 Boss 看「算不算這個花色」：Wild 算所有花色；Smeared 讓紅心/方塊、黑桃/梅花互通；Stone 沒有花色
+    pub fn boss_debuffs_card(&self, card: &Card) -> bool {
+        let Some(boss) = self.active_boss() else { return false };
+        if boss == BossBlind::Verdant {
+            return true;
+        }
+        if let Some(suit) = boss.debuffed_suit() {
+            if card.enhancement != Enhancement::Stone {
+                if card.enhancement == Enhancement::Wild || card.suit == suit {
+                    return true;
+                }
+                if self.has_active_joker(JokerId::Smeared) && (card.suit == 1 || card.suit == 2) == (suit == 1 || suit == 2) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if boss == BossBlind::ThePlant {
+            return card.is_face();
+        }
+        if boss == BossBlind::ThePillar {
+            return card.played_this_ante;
+        }
+        false
+    }
+
+    /// 重新計算所有牌的 debuff（遊戲在設定 Blind、停用 Blind、加入新牌時都會重算）
+    pub fn refresh_card_debuffs(&mut self) {
+        let flags: Vec<bool> = self.hand.iter().map(|c| self.boss_debuffs_card(c)).collect();
+        for (c, d) in self.hand.iter_mut().zip(flags) {
+            c.debuffed = d;
+        }
+        let flags: Vec<bool> = self.deck.iter().map(|c| self.boss_debuffs_card(c)).collect();
+        for (c, d) in self.deck.iter_mut().zip(flags) {
+            c.debuffed = d;
+        }
+        let flags: Vec<bool> = self.discarded.iter().map(|c| self.boss_debuffs_card(c)).collect();
+        for (c, d) in self.discarded.iter_mut().zip(flags) {
+            c.debuffed = d;
+        }
+    }
+
+    /// 抽到手上的牌是否維持面朝下（遊戲的 stay_flipped）
+    fn stays_face_down(&mut self, card: &Card) -> bool {
+        match self.active_boss() {
+            Some(BossBlind::TheWheel) => self.rng.gen::<f64>() < self.probability_normal() / 7.0,
+            Some(BossBlind::TheHouse) => self.hands_played_this_blind == 0 && self.discards_used_this_blind == 0,
+            Some(BossBlind::TheMark) => card.is_face(),
+            Some(BossBlind::TheFish) => self.boss_prepped,
+            _ => false,
+        }
+    }
+
+    /// 出牌或棄牌後要補幾張。The Serpent：出過牌或棄過牌後固定 3 張（不看手牌上限）
+    pub fn draw_count_after_action(&self, hand_len: usize) -> usize {
+        if self.active_boss() == Some(BossBlind::TheSerpent)
+            && (self.hands_played_this_blind > 0 || self.discards_used_this_blind > 0)
+        {
+            // 手牌不可超過觀測的 HAND_SIZE 格（不變式 I17）
+            return 3usize.min(HAND_SIZE.saturating_sub(hand_len));
+        }
+        self.effective_hand_size().saturating_sub(hand_len)
+    }
+
+    /// 從牌庫抽 n 張到手上，套用 Boss 的翻面規則，最後做「抽完牌」的 Boss 效果
+    pub fn draw_to_hand(&mut self, n: usize) {
+        for _ in 0..n {
+            let Some(mut card) = self.deck.pop() else { break };
+            card.face_down = self.stays_face_down(&card);
+            card.forced = false;
+            card.debuffed = self.boss_debuffs_card(&card);
+            self.hand.push(card);
+        }
+        self.after_draw();
+    }
+
+    /// 遊戲的 drawn_to_hand：Cerulean Bell 強制選一張；Crimson Heart 換一張被 debuff 的 Joker
+    pub fn after_draw(&mut self) {
+        match self.active_boss() {
+            Some(BossBlind::Cerulean) => {
+                if !self.hand.is_empty() && !self.hand.iter().any(|c| c.forced) {
+                    let i = self.rng.gen_range(0..self.hand.len());
+                    self.hand[i].forced = true;
+                }
+            }
+            Some(BossBlind::Crimson) if self.boss_prepped && !self.jokers.is_empty() => {
+                let few = self.jokers.len() < 2;
+                let candidates: Vec<usize> = self
+                    .jokers
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, j)| few || !(j.debuffed || j.boss_debuffed))
+                    .map(|(i, _)| i)
+                    .collect();
+                for j in &mut self.jokers {
+                    j.boss_debuffed = false;
+                }
+                if !candidates.is_empty() {
+                    let i = candidates[self.rng.gen_range(0..candidates.len())];
+                    self.jokers[i].boss_debuffed = true;
+                }
+            }
+            _ => {}
+        }
+        self.boss_prepped = false;
+    }
+
+    /// Cerulean Bell：選牌一定包含被強制的那張（最多 5 張時捨去索引最大的其他牌）
+    pub fn apply_forced_selection(&self, mask: u32) -> u32 {
+        let Some(fi) = self.hand.iter().position(|c| c.forced) else { return mask };
+        let forced_bit = 1u32 << fi;
+        let mut m = mask | forced_bit;
+        while m.count_ones() > 5 {
+            let top = 31 - (m & !forced_bit).leading_zeros();
+            m &= !(1u32 << top);
+        }
+        m
+    }
+
+    /// 停用 Boss（遊戲的 Blind:disable）：還回 The Water 的棄牌與 The Needle 的出牌、翻回所有牌與 Joker、
+    /// 解除 debuff、Manacle 多抽 1 張；Wall / Violet Vessel 的分數由 required_score 依 boss_disabled 降低
+    pub fn disable_boss(&mut self) {
+        if self.boss_disabled || self.blind_type != Some(BlindType::Boss) || self.boss_blind.is_none() {
+            return;
+        }
+        let boss = self.boss_blind.unwrap();
+        self.boss_disabled = true;
+        for j in &mut self.jokers {
+            j.face_down = false;
+            j.boss_debuffed = false;
+        }
+        match boss {
+            BossBlind::TheWater => {
+                self.discards_left += self.boss_discards_sub;
+                self.boss_discards_sub = 0;
+            }
+            BossBlind::TheNeedle => {
+                self.plays_left += self.boss_hands_sub;
+                self.boss_hands_sub = 0;
+            }
+            BossBlind::TheWheel | BossBlind::TheHouse | BossBlind::TheMark | BossBlind::TheFish => {
+                for c in &mut self.hand {
+                    c.face_down = false;
+                }
+            }
+            BossBlind::Cerulean => {
+                for c in &mut self.hand {
+                    c.forced = false;
+                }
+            }
+            _ => {}
+        }
+        self.refresh_card_debuffs();
+        if boss == BossBlind::TheManacle && self.stage == Stage::Blind {
+            let n = (1usize).min(HAND_SIZE.saturating_sub(self.hand.len()));
+            self.draw_to_hand(n);
+        }
+    }
+
+    /// Blind 結束（打過或輸掉）時清掉 Boss 留下的狀態；打過 Boss 時還要清 The Pillar 的記錄並更新 The Ox 的目標
+    pub fn end_blind_boss_state(&mut self, boss_defeated: bool) {
+        for j in &mut self.jokers {
+            j.face_down = false;
+            j.boss_debuffed = false;
+        }
+        // 牌的 debuff 留到下一個 Blind 設定時才重算：回合結束時手上被 debuff 的 Gold 牌 / Blue Seal 不給效果
+        for c in self.hand.iter_mut().chain(self.deck.iter_mut()).chain(self.discarded.iter_mut()) {
+            c.face_down = false;
+            c.forced = false;
+            if boss_defeated {
+                c.played_this_ante = false;
             }
         }
-        let discard_count = 3.min(self.hand.len());
-        for _ in 0..discard_count {
-            if self.hand.is_empty() {
-                break;
+        if boss_defeated {
+            // 遊戲：打過 Boss 時記下最常打的牌型（Royal Flush 在遊戲裡就是 Straight Flush）。
+            // 同次數時遊戲取決於 Lua 表的走訪順序（未定義）；引擎取較高的牌型
+            let mut counts = self.hand_type_counts;
+            counts[8] += counts[9];
+            counts[9] = 0;
+            let order = [12usize, 11, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+            let mut best = 0usize;
+            let mut best_n = -1;
+            for &h in &order {
+                if counts[h] > best_n {
+                    best_n = counts[h];
+                    best = h;
+                }
             }
-            let idx = self.rng.gen_range(0..self.hand.len());
-            let card = self.hand.remove(idx);
-            self.discarded.push(card);
+            self.ox_hand = best;
         }
+        self.boss_disabled = false;
+        self.boss_triggered = false;
+        self.boss_prepped = false;
+        self.boss_discards_sub = 0;
+        self.boss_hands_sub = 0;
     }
 
     /// HSM-9: 為當前 Ante 抽選 Boss（Ante 開始時呼叫；只影響觀測，不啟用效果）
@@ -913,25 +1137,28 @@ impl EnvState {
         let mut new_hand = Vec::new();
         for (idx, card) in self.hand.iter().enumerate() {
             if ((mask >> idx) & 1) == 1 {
-                if card.seal == Seal::Purple {
+                if card.seal == Seal::Purple && !card.debuffed {
                     purple_count += 1;
                 }
-                self.discarded.push(*card);
+                let mut c = *card;
+                c.face_down = false;
+                c.forced = false;
+                self.discarded.push(c);
             } else {
-                new_hand.push(*card);
-            }
-        }
-
-        let hand_size = self.effective_hand_size();
-        let draw_count = hand_size.saturating_sub(new_hand.len());
-        for _ in 0..draw_count {
-            if let Some(card) = self.deck.pop() {
-                new_hand.push(card);
+                let mut c = *card;
+                c.forced = false; // 遊戲：棄牌時清除 Cerulean Bell 的強制選取，抽完牌再選一張
+                new_hand.push(c);
             }
         }
 
         self.hand = new_hand;
         purple_count
+    }
+
+    /// 棄牌之後補牌（呼叫前要先把 discards_used_this_blind 加 1，The Serpent 才會生效）
+    pub fn draw_after_discard(&mut self) {
+        let n = self.draw_count_after_action(self.hand.len());
+        self.draw_to_hand(n);
     }
 
     /// 計算 Steel 牌的 mult 加成
@@ -950,7 +1177,7 @@ impl EnvState {
     pub fn gold_card_money(&self) -> i64 {
         self.hand
             .iter()
-            .filter(|c| c.enhancement == Enhancement::Gold)
+            .filter(|c| c.enhancement == Enhancement::Gold && !c.debuffed)
             .count() as i64
             * 3
     }
@@ -999,7 +1226,7 @@ impl EnvState {
         }
 
         // Boss Blind 效果
-        if self.boss_blind == Some(BossBlind::TheManacle) {
+        if self.active_boss() == Some(BossBlind::TheManacle) {
             modifier = modifier.saturating_sub(1);
         }
 

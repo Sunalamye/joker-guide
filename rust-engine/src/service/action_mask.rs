@@ -113,27 +113,24 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     data[7] = if can_reroll { 1.0 } else { 0.0 }; // REROLL
 
     let has_sellable_joker = state.jokers.iter().any(|j| j.enabled && !j.is_eternal);
-    data[8] = if in_shop && has_sellable_joker {
+    // 遊戲在 Blind 中也能賣 Joker（Luchador / Verdant Leaf 靠這個停用 Boss）
+    data[8] = if (in_shop || in_blind) && has_sellable_joker {
         1.0
     } else {
         0.0
     }; // SELL_JOKER
     data[9] = if can_skip { 1.0 } else { 0.0 }; // SKIP_BLIND
 
-    // Amber Boss Blind: Blind 階段無法使用消耗品
-    let amber_blocks = in_blind && state.boss_blind == Some(BossBlind::Amber);
     let mut consumable_slot_mask = [false; CONSUMABLE_SLOT_COUNT];
     for i in 0..CONSUMABLE_SLOT_COUNT {
         if let Some(c) = state.consumables.items.get(i) {
-            if !amber_blocks {
-                consumable_slot_mask[i] = if in_blind {
-                    consumable_usable_in_blind(c, state)
-                } else if in_shop {
-                    consumable_usable_in_shop(c, state)
-                } else {
-                    false
-                };
-            }
+            consumable_slot_mask[i] = if in_blind {
+                consumable_usable_in_blind(c, state)
+            } else if in_shop {
+                consumable_usable_in_shop(c, state)
+            } else {
+                false
+            };
         }
     }
     let any_usable_consumable = consumable_slot_mask.iter().any(|&u| u);
@@ -182,7 +179,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
 
     // Sell joker slots (5)
     for i in 0..JOKER_SLOTS {
-        let can_sell = in_shop
+        let can_sell = (in_shop || in_blind)
             && i < state.jokers.len()
             && state.jokers[i].enabled
             && !state.jokers[i].is_eternal;
@@ -271,11 +268,13 @@ mod tests {
     }
 
     #[test]
-    fn test_action_mask_blind_with_consumables_and_amber_block() {
+    fn test_action_mask_blind_with_consumables_under_amber() {
         let mut state = EnvState::new(1);
         state.stage = Stage::Blind;
         state.deal();
+        state.blind_type = Some(crate::game::BlindType::Boss);
         state.boss_blind = Some(BossBlind::Amber);
+        state.consumables.items.clear();
         state.consumables.add(Consumable::Tarot(TarotId::TheFool));
 
         let data = mask_data(&state, false);
@@ -283,7 +282,12 @@ mod tests {
         // PLAY 和 DISCARD 需要 selected_mask > 0
         assert_eq!(data[1], 0.0); // PLAY（無已選牌）
         assert_eq!(data[2], 0.0); // DISCARD（無已選牌）
-        assert_eq!(data[10], 0.0); // USE_CONSUMABLE blocked by Amber
+        assert_eq!(data[10], 0.0); // The Fool 沒有上一張可複製的消耗品
+        // 遊戲的 Amber Acorn 只翻面 Joker，不擋消耗品（舊版自創的限制已移除）
+        let mut s2 = state.clone();
+        s2.consumables.items.clear();
+        s2.consumables.add(Consumable::Planet(crate::game::PlanetId::Mercury));
+        assert_eq!(mask_data(&s2, false)[10], 1.0);
 
         // 選中牌後 PLAY/DISCARD 應該開啟，SELECT 鎖定（HSM-17）
         state.selected_mask = 0b00001; // 選了第一張牌

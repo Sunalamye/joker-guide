@@ -54,7 +54,7 @@ def _zero_batch(batch_size: int = 2) -> dict[str, torch.Tensor]:
 
 def test_obs_dimensions_164_jokers():
     assert JOKER_ID_SIZE == 164
-    assert TOTAL_OBS_SIZE == 1654
+    assert TOTAL_OBS_SIZE == 1655
     assert load_joker_vocab_size() >= 164
 
 
@@ -69,8 +69,8 @@ def test_extractor_distinguishes_index0_empty_and_high_id_163():
     obs["jokers"][2, 0, 163] = 1.0
 
     out = ext(obs)
-    assert ext.features_dim == 690
-    assert out.shape == (3, 690)
+    assert ext.features_dim == 691
+    assert out.shape == (3, 691)
     assert not torch.allclose(out[0], out[1]), "Index 0 Joker must not collide with empty slot"
     assert not torch.allclose(out[0], out[2]), "High-ID Joker (163) must not be truncated to empty"
     assert not torch.allclose(out[1], out[2])

@@ -97,7 +97,7 @@ pub fn classify_hand(hand: &[Card], rules: &JokerRules) -> HandId {
 /// 牌型判定只需要的單張特徵（預先算好，讓 best_hand_type 的 56 種組合不必重複解析 Card）
 #[derive(Clone, Copy)]
 pub(crate) struct CardFeat {
-    active: bool, // counts_for_hand && !face_down
+    active: bool, // counts_for_hand（面朝下的牌照常算；debuff 的牌也照常組成牌型）
     rank: u8,     // 0..=12
     wild: bool,   // Wild 強化，或 OopsAll6s 下的 6
     suit: u8,     // 有效花色（Smeared 合併後）
@@ -108,7 +108,7 @@ impl CardFeat {
 
     #[inline]
     fn new(card: &Card, rules: &JokerRules) -> Self {
-        if !card.counts_for_hand() || card.face_down {
+        if !card.counts_for_hand() {
             return Self::INACTIVE;
         }
         let wild = card.enhancement == Enhancement::Wild || (rules.oops_all_6s && card.rank == 6);
@@ -227,11 +227,11 @@ pub fn reference_classify(hand: &[Card], rules: &JokerRules) -> HandId {
         return HandId::HighCard;
     }
 
-    // 過濾 Stone 牌（不參與牌型判定）和面朝下的牌
+    // 過濾 Stone 牌（不參與牌型判定）。面朝下只是看不到，照常參與
     let scoring_cards: Vec<&Card> = hand
         .iter()
         .take(MAX_SELECTED)
-        .filter(|c| c.counts_for_hand() && !c.face_down)
+        .filter(|c| c.counts_for_hand())
         .collect();
 
     if scoring_cards.is_empty() {
@@ -964,6 +964,7 @@ fn best_hand_without_flush_or_straight(feats: &[CardFeat], rules: &JokerRules) -
     })
 }
 
+/// 整手「看得到的牌」能組出的最佳牌型（觀測用，所以面朝下的牌不算，避免洩漏看不到的資訊）
 pub fn best_hand_type(hand: &[Card], rules: &JokerRules) -> HandId {
     let n = hand.len().min(super::constants::HAND_SIZE);
     if n == 0 {
@@ -972,7 +973,7 @@ pub fn best_hand_type(hand: &[Card], rules: &JokerRules) -> HandId {
     let k = n.min(MAX_SELECTED) as u32;
     let mut feats = [CardFeat::INACTIVE; 32];
     for (f, c) in feats.iter_mut().zip(&hand[..n]) {
-        *f = CardFeat::new(c, rules);
+        *f = if c.face_down { CardFeat::INACTIVE } else { CardFeat::new(c, rules) };
     }
     if let Some(id) = best_hand_without_flush_or_straight(&feats[..n], rules) {
         return id;
@@ -1018,21 +1019,17 @@ mod classify_props {
                 2 => Enhancement::Glass,
                 _ => Enhancement::None,
             };
-            Card { rank, suit, enhancement, seal: Seal::None, edition: Edition::Base, face_down: fd && e == 3, bonus_chips: 0 }
+            { let mut c = Card::new(rank, suit); c.enhancement = enhancement; c.face_down = fd && e == 3; c }
         })
     }
 
     /// 刻意製造重複點數 / 花色，讓 Five of a Kind、Flush House 等高階牌型常常出現
     fn dense_card() -> impl Strategy<Value = Card> {
         (prop_oneof![Just(1u8), Just(10), Just(11), Just(12), Just(13), 2u8..=9], 0u8..2, 0u8..12)
-            .prop_map(|(rank, suit, e)| Card {
-                rank,
-                suit,
-                enhancement: if e == 0 { Enhancement::Wild } else { Enhancement::None },
-                seal: Seal::None,
-                edition: Edition::Base,
-                face_down: false,
-                bonus_chips: 0,
+            .prop_map(|(rank, suit, e)| {
+                let mut c = Card::new(rank, suit);
+                c.enhancement = if e == 0 { Enhancement::Wild } else { Enhancement::None };
+                c
             })
     }
 
@@ -1051,6 +1048,10 @@ mod classify_props {
         let mut best = 0;
         for mask in 1u32..(1u32 << n) {
             if mask.count_ones() as usize > MAX_SELECTED {
+                continue;
+            }
+            // best_hand_type 只看看得到的牌
+            if (0..n).any(|i| mask >> i & 1 == 1 && hand[i].face_down) {
                 continue;
             }
             let sub: Vec<Card> = (0..n).filter(|i| mask >> i & 1 == 1).map(|i| hand[i]).collect();

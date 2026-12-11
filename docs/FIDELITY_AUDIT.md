@@ -26,7 +26,7 @@ python scripts/fidelity_audit.py --shop   # plus the shop's joker pool (builds a
 | Joker rarities / shop odds | 61 / 64 / 20 / 5, odds 70 / 25 / 5 % | **matches** — fixed in step (a) (was 81 / 28 / 36 / 5, uniform odds) | ✓ |
 | Joker effects | — | not yet checked card by card | ? |
 | Vouchers | 32 (16 base → 16 upgrades) | 36 (18 chains; two chains wrong, four vouchers do not exist) | ✗ |
-| Boss blinds | 28 (23 + 5 showdown) | 27; The Tooth and The Water missing; **at least 7 effects wrong**, one invented boss | ✗ |
+| Boss blinds | 28 (23 + 5 showdown) | 28, effects match (fixed in PR #14; before: 27, two missing, many effects wrong, one invented) | ✓ |
 | Tags | 24 | 25 (`CelestialTag` does not exist) | ✗ |
 | Decks | 15 | 16 (`Standard` does not exist; it is the Red Deck without its +1 discard) | ✗ (fixed for training: use `--deck red`) |
 | Stakes | 8 | 8 | ✓ |
@@ -84,6 +84,8 @@ The engine's upgrade chains differ from the game's:
 `Nadir`, `BlankPlus`, `ObservatoryPlus` and `Antimatter_Plus` do not exist in the game.
 
 ### Boss blinds
+
+> **Fixed in engine 0.2.0-audit.2 (PR #14).** All 28 bosses now follow the game; see section L of `docs/AUDIT_FULL.md`. The table below records what the engine did before.
 
 Missing: **The Tooth** (lose $1 per card played) and **The Water** (start with 0 discards).
 

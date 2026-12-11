@@ -26,6 +26,8 @@ mod integration_tests;
 #[cfg(test)]
 mod audit_ab_tests;
 #[cfg(test)]
+mod audit_l_tests;
+#[cfg(test)]
 pub(crate) mod invariant_tests;
 #[cfg(test)]
 mod regression_props;

@@ -235,9 +235,9 @@ mod tests {
     #[test]
     fn b4_suit_bosses_disable_exactly_their_suit() {
         let table = [
-            (BossBlind::TheSpade, 0u8),
-            (BossBlind::TheDiamond, 1),
-            (BossBlind::TheHeart, 2),
+            (BossBlind::TheGoad, 0u8),
+            (BossBlind::TheWindow, 1),
+            (BossBlind::TheHead, 2),
             (BossBlind::TheClub, 3),
         ];
         for (boss, suit) in table {

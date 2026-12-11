@@ -76,7 +76,7 @@ rust-engine/
 │   ├── game/           # 核心遊戲邏輯 (13 模組)
 │   │   ├── constants.rs    # OBS_SIZE=1556, ACTION_MASK_SIZE=46
 │   │   ├── cards.rs        # Card, Enhancement, Seal, Edition
-│   │   ├── blinds.rs       # Stage, BlindType, BossBlind (27 types)
+│   │   ├── blinds.rs       # Stage, BlindType, BossBlind (28 types, game 1.0.1o)
 │   │   ├── hand_types.rs   # HandId, HandScore
 │   │   ├── scoring.rs      # JokerRules, score_hand_with_rules
 │   │   ├── joker.rs        # JokerId (164 jokers), JokerSlot
@@ -303,7 +303,7 @@ reward = calculator.calculate(info_dict)
 | `deck` | 52 | Counts | 牌組剩餘卡牌 |
 | `jokers` | 765 (5×153) | One-hot | 5 槽位：150 ID one-hot + enabled/eternal/negative |
 | `shop` | 302 (2×151) | One-hot + cost | 商店 Joker |
-| `boss_blind` | 27 | One-hot | 當前 Boss Blind |
+| `boss_blind` | 28 | One-hot | 當前 Boss Blind |
 | `deck_type` | 16 | One-hot | 起始牌組變體 |
 | `stake` | 8 | One-hot | 難度等級 |
 | `vouchers` | 36 | Binary | 已擁有 Voucher |

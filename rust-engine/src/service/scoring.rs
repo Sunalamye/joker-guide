@@ -112,9 +112,17 @@ pub fn calculate_play_score_ext(
 
     let bonus = compute_joker_bonus_v2(jokers, &ctx, &rng_values);
 
-    // 基礎值 + 等級加成 + Joker 加成
-    let mut total_chips = hand_score.base_chips + level_chips + bonus.chip_bonus;
-    let mut total_mult = hand_score.base_mult + level_mult + bonus.add_mult;
+    // 牌型基礎值（含等級）。The Flint 只減半這一段（遊戲的 modify_hand，在牌與 Joker 之前）：
+    // mult = max(⌊mult/2 + 0.5⌋, 1)，chips = max(⌊chips/2 + 0.5⌋, 0)
+    let mut base_chips = hand_score.base_chips + level_chips;
+    let mut base_mult = hand_score.base_mult + level_mult;
+    if boss_blind == Some(BossBlind::TheFlint) {
+        base_mult = ((base_mult as f64) * 0.5 + 0.5).floor().max(1.0) as i64;
+        base_chips = ((base_chips as f64) * 0.5 + 0.5).floor().max(0.0) as i64;
+    }
+    // 基礎值 + Joker 加成
+    let mut total_chips = base_chips + bonus.chip_bonus;
+    let mut total_mult = base_mult + bonus.add_mult;
     let mut x_mult = bonus.mul_mult;
     // Joker 計分時給的錢（Rough Gem、To Do List、Business Card、Golden Ticket…）。舊版從未加進 money_gained
     let mut money_gained: i64 = bonus.money_bonus;
@@ -125,31 +133,9 @@ pub fn calculate_play_score_ext(
 
     // 計算每張牌的貢獻（考慮增強、封印、版本效果）
     for (idx, card) in selected.iter().enumerate() {
-        // 面朝下的牌不計分
-        if card.face_down {
-            continue;
-        }
-
-        // 檢查花色是否被 Boss 禁用
-        let suit_disabled = boss_blind
-            .map(|b| b.disables_suit(card.suit))
-            .unwrap_or(false);
-
-        // Wild 牌不受花色禁用影響
-        let effectively_disabled = suit_disabled && card.enhancement != Enhancement::Wild;
-
-        // 檢查 Face Card 是否被禁用
-        let is_face = card.is_face();
-        let face_disabled = boss_blind
-            .map(|b| b.disables_face_cards() && is_face)
-            .unwrap_or(false);
-
-        // TheHead: 紅心牌只在第一手有效
-        let head_disabled = boss_blind
-            .map(|b| matches!(b, BossBlind::TheHead) && card.suit == 2 && !is_first_hand)
-            .unwrap_or(false);
-
-        if effectively_disabled || face_disabled || head_disabled {
+        // 被 Boss debuff 的牌（state 在設定 Blind / 抽牌時標記）：仍算進牌型，但不計分、封印與強化都不觸發。
+        // 面朝下只是看不到，照常計分
+        if card.debuffed {
             continue;
         }
 
@@ -204,7 +190,7 @@ pub fn calculate_play_score_ext(
     // 手中持有的 Steel 卡：每張給予 X1.5 Mult（Red Seal 與 Mime 各額外觸發一次）
     let has_mime = ctx.has_mime;
     for held in held_hand {
-        if !held.face_down && held.enhancement == Enhancement::Steel {
+        if !held.debuffed && held.enhancement == Enhancement::Steel {
             let triggers = 1 + usize::from(held.seal == Seal::Red) + usize::from(has_mime);
             for _ in 0..triggers {
                 x_mult *= 1.5;
@@ -212,18 +198,13 @@ pub fn calculate_play_score_ext(
         }
     }
 
-    // TheFlint: 基礎 chips 和 mult 減半
-    if boss_blind == Some(BossBlind::TheFlint) {
-        total_chips = (total_chips + 1) / 2;
-        total_mult = (total_mult + 1) / 2;
-    }
 
     // Observatory: 如果擁有並且打出的牌型曾用過對應 Planet，每張計分牌 X Mult
     // 這裡簡化為整體 X Mult（而非每張牌）
     let observatory_bonus =
         if observatory_x_mult > 1.0 && (planet_used_hand_types & (1 << hand_type_idx)) != 0 {
             // 計分牌數量 (未被禁用的牌)
-            let scoring_cards = selected.iter().filter(|c| !c.face_down).count();
+            let scoring_cards = selected.iter().filter(|c| !c.debuffed).count();
             observatory_x_mult.powi(scoring_cards as i32)
         } else {
             1.0
@@ -457,9 +438,9 @@ mod tests {
             &mut rng,
         );
 
-        // Base chips 65 -> (65+1)/2 = 33
-        // Base mult 4 -> (4+1)/2 = 2
-        assert_eq!(result.score, 66);
+        // 遊戲：The Flint 只減半牌型基礎值（30 Chips → 15，4 Mult → 2），牌的 Chips 照加
+        // (15 + 5+6+7+8+9) × 2 = 100
+        assert_eq!(result.score, 100);
     }
 
     #[test]

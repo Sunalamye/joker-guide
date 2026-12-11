@@ -76,7 +76,7 @@ class JokerFeaturesExtractor(BaseFeaturesExtractor):
             + JOKER_SLOTS * 3                    # 15: Joker 狀態標誌 (enabled, eternal, negative)
             + SHOP_JOKER_COUNT * embed_dim       # 64: 2 個商店槽位獨立嵌入（對齊 BUY_JOKER 0/1）
             + SHOP_JOKER_COUNT                   # 2: Shop Joker 價格
-            + BOSS_BLIND_COUNT                   # 27: Boss Blind one-hot
+            + BOSS_BLIND_COUNT                   # 28: Boss Blind one-hot
             + DECK_TYPE_FEATURES                 # 16: 牌組類型 one-hot
             + STAKE_FEATURES                     # 8: 難度 one-hot
             + VOUCHER_FEATURES                   # 36: Voucher 擁有標誌

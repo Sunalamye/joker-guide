@@ -580,13 +580,18 @@ pub struct JokerSlot {
     // 尚未遷移到 JokerState 的欄位
     pub flash_card_mult: i32, // Flash: 累積 Mult (+2 per reroll)
     pub red_card_mult: i32,   // RedCard: 累積 Mult (+3 per skip blind)
+
+    /// Amber Acorn 翻面（看不到是哪張；打過或停用 Boss 時翻回）
+    pub face_down: bool,
+    /// Crimson Heart 這一手 debuff 的 Joker（與 Perishable 到期的 `debuffed` 分開）
+    pub boss_debuffed: bool,
 }
 
 impl JokerSlot {
     /// 效果會觸發：沒被摧毀、也沒被停用
     #[inline]
     pub fn is_active(&self) -> bool {
-        self.enabled && !self.debuffed
+        self.enabled && !self.debuffed && !self.boss_debuffed
     }
 }
 
@@ -596,6 +601,8 @@ impl JokerSlot {
             id,
             enabled: true,
             debuffed: false,
+            face_down: false,
+            boss_debuffed: false,
             sell_value: id.base_cost() / 2,
             counter: 0,
             is_eternal: false,

@@ -49,7 +49,12 @@ pub fn observation_from_state(state: &EnvState) -> Tensor {
     // Hand features (8 * 21 = 168)
     // ============================================================================
     for idx in 0..HAND_SIZE {
-        if let Some(card) = state.hand.get(idx) {
+        if let Some(card) = state.hand.get(idx).filter(|c| c.face_down) {
+            // 面朝下：遊戲裡看不到點數、花色、強化（只知道有一張面朝下的牌）
+            let _ = card;
+            data.extend(std::iter::repeat(0.0).take(CARD_FEATURES - 1));
+            data.push(1.0);
+        } else if let Some(card) = state.hand.get(idx) {
             // Rank one-hot (13)
             for r in 0..13 {
                 data.push(if r == (card.rank - 1) as usize {
@@ -76,7 +81,8 @@ pub fn observation_from_state(state: &EnvState) -> Tensor {
     // Hand type one-hot (13)
     // ============================================================================
     let selected_hand = build_selected_hand(&state.hand, state.selected_mask);
-    let hand_id = if selected_hand.is_empty() {
+    // 選到面朝下的牌時遊戲顯示 "????"：觀測給 High Card，不洩漏
+    let hand_id = if selected_hand.is_empty() || selected_hand.iter().any(|c| c.face_down) {
         HandId::HighCard
     } else {
         score_hand(&selected_hand).id
@@ -105,7 +111,14 @@ pub fn observation_from_state(state: &EnvState) -> Tensor {
     // ID one-hot (164) + enabled (1) + eternal (1) + negative (1)
     // ============================================================================
     for slot in 0..JOKER_SLOTS {
-        if let Some(joker) = state.jokers.get(slot) {
+        if let Some(joker) = state.jokers.get(slot).filter(|j| j.face_down) {
+            // Amber Acorn 翻面：看不到是哪張，只知道槽位有 Joker
+            let _ = joker;
+            data.extend(std::iter::repeat(0.0).take(JOKER_ID_SIZE));
+            data.push(1.0);
+            data.push(0.0);
+            data.push(0.0);
+        } else if let Some(joker) = state.jokers.get(slot) {
             // Joker ID one-hot (164)
             let joker_idx = joker.id.to_index();
             for i in 0..JOKER_ID_SIZE {
@@ -529,7 +542,10 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     }
     o += HAND_SIZE;
     for idx in 0..HAND_SIZE {
-        if let Some(card) = state.hand.get(idx) {
+        if state.hand.get(idx).map(|c| c.face_down).unwrap_or(false) {
+            out[o..o + COMPACT_CARD].fill(0.0);
+            out[o + 5] = 1.0;
+        } else if let Some(card) = state.hand.get(idx) {
             out[o] = if (1..=13).contains(&card.rank) { card.rank as f32 } else { 0.0 };
             out[o + 1] = id_or_zero(card.suit as usize, 4);
             out[o + 2] = card.enhancement.to_int() as f32 / 8.0;
@@ -542,7 +558,11 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
         o += COMPACT_CARD;
     }
     let selected_hand = build_selected_hand(&state.hand, state.selected_mask);
-    let hand_id = if selected_hand.is_empty() { HandId::HighCard } else { score_hand(&selected_hand).id };
+    let hand_id = if selected_hand.is_empty() || selected_hand.iter().any(|c| c.face_down) {
+        HandId::HighCard
+    } else {
+        score_hand(&selected_hand).id
+    };
     out[o] = id_or_zero(hand_id.to_index(), HAND_TYPE_COUNT);
     o += 1;
     let deck = &mut out[o..o + DECK_FEATURES];
@@ -555,7 +575,10 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     }
     o += DECK_FEATURES;
     for slot in 0..JOKER_SLOTS {
-        if let Some(j) = state.jokers.get(slot) {
+        if state.jokers.get(slot).map(|j| j.face_down).unwrap_or(false) {
+            out[o..o + 4].fill(0.0);
+            out[o + 1] = 1.0;
+        } else if let Some(j) = state.jokers.get(slot) {
             out[o] = id_or_zero(j.id.to_index(), JOKER_ID_SIZE);
             out[o + 1] = if j.is_active() { 1.0 } else { 0.0 };
             out[o + 2] = if j.is_eternal { 1.0 } else { 0.0 };

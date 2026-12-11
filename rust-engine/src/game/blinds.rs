@@ -1,6 +1,5 @@
 //! Blind 和 Boss Blind 定義
 
-use super::constants::PLAYS_PER_BLIND;
 
 /// 遊戲階段
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,48 +71,40 @@ impl BlindType {
 /// Boss Blind 類型 - 每個有獨特的 debuff 效果
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BossBlind {
-    // 分數修改類
-    TheHook,  // 每手開始時隨機棄 2 張
-    TheWall,  // 需要 4x 分數 (而非 2x)
-    TheWheel, // 1/7 的牌面朝下
-    TheArm,   // 降低出過的牌型等級
-    TheFlint, // 基礎 chips 和 mult 減半
-
-    // 花色禁用類
-    TheClub,    // 梅花牌不計分
-    TheDiamond, // 方塊牌不計分 (又名 The Window)
-    TheHeart,   // 紅心牌不計分
-    TheSpade,   // 黑桃牌不計分 (又名 The Goad - 只有 Spade 計分的反面)
-
-    // 強制行為類
-    ThePsychic, // 必須出 5 張牌
-    TheMouth,   // 只能出一種牌型
-    TheEye,     // 不能重複出同一種牌型
-    ThePlant,   // Face Card 不計分
-    TheSerpent, // 每次出牌後抽 3 棄 3
-
-    // 經濟懲罰類
-    TheOx,    // 出 #(當前ante) 牌型時失去 $1
-    TheHouse, // 第一手是面朝下的
-    TheMark,  // 所有 Face Card 面朝下
-    TheFish,  // 開始時面朝下的牌打亂順序
-
-    // 特殊類
-    TheManacle, // 手牌上限 -1
-    ThePillar,  // 已打過的牌不再計分
-    TheNeedle,  // 只有 1 次出牌機會
-    TheHead,    // 紅心牌只能在第一手出
-
-    // Ante 8 專屬
-    VioletVessel, // 需要 6x 分數
-    Crimson,      // 每輪 hand 數 -1
-    Cerulean,     // 強制在開始時使用消耗品
-    Amber,        // 無法使用消耗品
-    Verdant,      // 所有牌在回合開始時面朝下
+    // 一般 Boss（遊戲 1.0.1o 的 23 個；效果在 service 層依名稱實作）
+    TheHook,     // 每次出牌時，從手牌隨機棄 2 張
+    TheWall,     // 4 倍分數
+    TheWheel,    // 抽到的牌 1/7 面朝下
+    TheArm,      // 出牌時該牌型降 1 級（等級 > 1 時）
+    TheFlint,    // 牌型的基礎 Chips 與 Mult 減半
+    TheClub,     // 梅花被 debuff
+    TheWindow,   // 方塊被 debuff
+    TheHead,     // 紅心被 debuff
+    TheGoad,     // 黑桃被 debuff
+    ThePsychic,  // 必須出 5 張
+    TheMouth,    // 這回合只能出一種牌型
+    TheEye,      // 這回合不能重複牌型
+    ThePlant,    // 人頭牌被 debuff
+    TheSerpent,  // 出牌或棄牌後固定抽 3 張
+    TheOx,       // 出「最常出的牌型」時金錢歸 0
+    TheHouse,    // 第一手牌面朝下
+    TheMark,     // 人頭牌抽到時面朝下
+    TheFish,     // 出牌後抽到的牌面朝下
+    TheManacle,  // 手牌上限 -1
+    ThePillar,   // 本 Ante 打過的牌被 debuff
+    TheNeedle,   // 只有 1 手
+    TheWater,    // 開局 0 次棄牌
+    // Showdown（Ante 8 的倍數）
+    VioletVessel, // 6 倍分數
+    Crimson,      // Crimson Heart：每手隨機 debuff 一張 Joker
+    Cerulean,     // Cerulean Bell：每次抽牌強制選中一張
+    Amber,        // Amber Acorn：Joker 翻面並洗亂順序
+    Verdant,      // Verdant Leaf：所有牌被 debuff，賣出 Joker 後解除
+    TheTooth,     // 每打出一張牌 -$1（放最後，保留舊 ID）
 }
 
 impl BossBlind {
-    /// Boss Blind 的分數倍數 (大部分是 2x)
+    /// Boss Blind 的分數倍數；被停用（Chicot / Luchador / Verdant 賣 Joker）時 Wall 與 Violet Vessel 降為 2 倍
     pub fn score_multiplier(&self) -> f32 {
         match self {
             BossBlind::TheWall => 4.0,
@@ -123,7 +114,15 @@ impl BossBlind {
         }
     }
 
-    /// 轉換為整數 ID (用於 observation)
+    pub fn disabled_score_multiplier(&self) -> f32 {
+        match self {
+            BossBlind::TheWall => 2.0,       // 遊戲：停用時 chips / 2
+            BossBlind::VioletVessel => 2.0,  // 遊戲：停用時 chips / 3
+            _ => self.score_multiplier(),
+        }
+    }
+
+    /// 轉換為整數 ID (用於 observation)。0–20 與舊版相同；21 原為自創的 TheHead，改為 The Water；27 = The Tooth
     pub fn to_int(&self) -> i32 {
         match self {
             BossBlind::TheHook => 0,
@@ -132,9 +131,9 @@ impl BossBlind {
             BossBlind::TheArm => 3,
             BossBlind::TheFlint => 4,
             BossBlind::TheClub => 5,
-            BossBlind::TheDiamond => 6,
-            BossBlind::TheHeart => 7,
-            BossBlind::TheSpade => 8,
+            BossBlind::TheWindow => 6,
+            BossBlind::TheHead => 7,
+            BossBlind::TheGoad => 8,
             BossBlind::ThePsychic => 9,
             BossBlind::TheMouth => 10,
             BossBlind::TheEye => 11,
@@ -147,16 +146,17 @@ impl BossBlind {
             BossBlind::TheManacle => 18,
             BossBlind::ThePillar => 19,
             BossBlind::TheNeedle => 20,
-            BossBlind::TheHead => 21,
+            BossBlind::TheWater => 21,
             BossBlind::VioletVessel => 22,
             BossBlind::Crimson => 23,
             BossBlind::Cerulean => 24,
             BossBlind::Amber => 25,
             BossBlind::Verdant => 26,
+            BossBlind::TheTooth => 27,
         }
     }
 
-    /// 常規 Boss 列表 (Ante 1-7 使用)
+    /// 一般 Boss 列表（23 個）
     pub fn regular_bosses() -> &'static [BossBlind] {
         &[
             BossBlind::TheHook,
@@ -165,9 +165,9 @@ impl BossBlind {
             BossBlind::TheArm,
             BossBlind::TheFlint,
             BossBlind::TheClub,
-            BossBlind::TheDiamond,
-            BossBlind::TheHeart,
-            BossBlind::TheSpade,
+            BossBlind::TheWindow,
+            BossBlind::TheHead,
+            BossBlind::TheGoad,
             BossBlind::ThePsychic,
             BossBlind::TheMouth,
             BossBlind::TheEye,
@@ -180,25 +180,23 @@ impl BossBlind {
             BossBlind::TheManacle,
             BossBlind::ThePillar,
             BossBlind::TheNeedle,
-            BossBlind::TheHead,
+            BossBlind::TheWater,
+            BossBlind::TheTooth,
         ]
     }
 
-    /// Ante 8 專屬 Boss 列表
-    /// 遊戲中這個 Boss 最早出現的 Ante（balatrowiki Boss Blinds 表；"Any" = 1）
+    /// 遊戲中這個 Boss 最早出現的 Ante
     pub fn min_ante(&self) -> i32 {
         match self {
-            BossBlind::TheHook | BossBlind::TheClub | BossBlind::ThePsychic | BossBlind::TheSpade
-            | BossBlind::TheDiamond | BossBlind::TheManacle | BossBlind::ThePillar | BossBlind::TheHeart => 1,
-            BossBlind::TheEye => 3,
+            BossBlind::TheHook | BossBlind::TheClub | BossBlind::ThePsychic | BossBlind::TheGoad
+            | BossBlind::TheWindow | BossBlind::TheManacle | BossBlind::ThePillar | BossBlind::TheHead => 1,
+            BossBlind::TheEye | BossBlind::TheTooth => 3,
             BossBlind::ThePlant => 4,
             BossBlind::TheSerpent => 5,
             BossBlind::TheOx => 6,
-            // TheHead 是引擎自創的 Boss（遊戲的 The Head = 引擎 TheHeart）；暫給 1，版本化發布時移除
-            BossBlind::TheHead => 1,
             BossBlind::VioletVessel | BossBlind::Crimson | BossBlind::Cerulean | BossBlind::Amber
             | BossBlind::Verdant => 8,
-            _ => 2, // House, Wall, Wheel, Arm, Fish, Mouth, Needle, Flint, Mark
+            _ => 2, // House, Wall, Wheel, Arm, Fish, Mouth, Needle, Flint, Mark, Water
         }
     }
 
@@ -216,18 +214,20 @@ impl BossBlind {
         ]
     }
 
-    /// Check if this Boss Blind disables the given suit.
-    ///
-    /// Suit mapping (consistent with cards.rs and joker_def.rs):
-    ///   0 = Spade, 1 = Diamond, 2 = Heart, 3 = Club
-    pub fn disables_suit(&self, suit: u8) -> bool {
-        match (self, suit) {
-            (BossBlind::TheSpade, 0) => true,   // Spades = 0
-            (BossBlind::TheDiamond, 1) => true, // Diamonds = 1
-            (BossBlind::TheHeart, 2) => true,   // Hearts = 2
-            (BossBlind::TheClub, 3) => true,    // Clubs = 3
-            _ => false,
+    /// 這個 Boss debuff 的花色（0 = Spade, 1 = Diamond, 2 = Heart, 3 = Club）
+    pub fn debuffed_suit(&self) -> Option<u8> {
+        match self {
+            BossBlind::TheGoad => Some(0),
+            BossBlind::TheWindow => Some(1),
+            BossBlind::TheHead => Some(2),
+            BossBlind::TheClub => Some(3),
+            _ => None,
         }
+    }
+
+    /// 只看原始花色（Wild / Smeared 由 service 層處理）
+    pub fn disables_suit(&self, suit: u8) -> bool {
+        self.debuffed_suit() == Some(suit)
     }
 
     /// 檢查是否禁用 Face Card
@@ -244,13 +244,12 @@ impl BossBlind {
     pub fn max_plays(&self) -> Option<i32> {
         match self {
             BossBlind::TheNeedle => Some(1),
-            BossBlind::Crimson => Some(PLAYS_PER_BLIND - 1),
             _ => None,
         }
     }
 }
 
-pub const BOSS_BLIND_COUNT: usize = 27;
+pub const BOSS_BLIND_COUNT: usize = 28;
 
 /// Ante 定義
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -374,22 +373,22 @@ mod tests {
         assert!(!BossBlind::TheNeedle.requires_five_cards());
 
         // Suit mapping: 0=Spade, 1=Diamond, 2=Heart, 3=Club
-        assert_eq!(BossBlind::TheSpade.disables_suit(0), true);   // Spade=0
-        assert_eq!(BossBlind::TheDiamond.disables_suit(1), true); // Diamond=1
-        assert_eq!(BossBlind::TheHeart.disables_suit(2), true);   // Heart=2
+        assert_eq!(BossBlind::TheGoad.disables_suit(0), true);   // Spade=0
+        assert_eq!(BossBlind::TheWindow.disables_suit(1), true); // Diamond=1
+        assert_eq!(BossBlind::TheHead.disables_suit(2), true);   // Heart=2
         assert_eq!(BossBlind::TheClub.disables_suit(3), true);    // Club=3
-        assert_eq!(BossBlind::TheSpade.disables_suit(2), false);
+        assert_eq!(BossBlind::TheGoad.disables_suit(2), false);
         assert_eq!(BossBlind::TheClub.disables_suit(0), false);   // Club != Spade
     }
 
     #[test]
     fn test_boss_blind_lists_and_limits() {
-        assert_eq!(BossBlind::regular_bosses().len(), 22);
+        assert_eq!(BossBlind::regular_bosses().len(), 23);
         assert_eq!(BossBlind::showdown_bosses().len(), 5);
-        assert_eq!(BOSS_BLIND_COUNT, 27);
+        assert_eq!(BOSS_BLIND_COUNT, 28);
 
         assert_eq!(BossBlind::TheNeedle.max_plays(), Some(1));
-        assert_eq!(BossBlind::Crimson.max_plays(), Some(PLAYS_PER_BLIND - 1));
+        assert_eq!(BossBlind::Crimson.max_plays(), None);
         assert_eq!(BossBlind::TheHook.max_plays(), None);
     }
 

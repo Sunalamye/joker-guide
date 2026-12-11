@@ -64,7 +64,7 @@ SHOP_SINGLE_FEATURES = JOKER_ID_SIZE + 1  # 165
 SHOP_FEATURES = SHOP_JOKER_COUNT * SHOP_SINGLE_FEATURES  # 330
 
 # 新增觀察空間
-BOSS_BLIND_COUNT = 27
+BOSS_BLIND_COUNT = 28
 DECK_TYPE_FEATURES = 16
 STAKE_FEATURES = 8
 VOUCHER_FEATURES = 36
@@ -954,7 +954,7 @@ def _split_observation(flat: np.ndarray) -> Dict[str, np.ndarray]:
     shop = shop_flat.reshape((SHOP_JOKER_COUNT, SHOP_SINGLE_FEATURES))
     offset += SHOP_FEATURES
 
-    # Boss Blind one-hot (27)
+    # Boss Blind one-hot (28)
     boss_blind = flat[offset : offset + BOSS_BLIND_COUNT]
     offset += BOSS_BLIND_COUNT
 
