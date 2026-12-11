@@ -118,11 +118,10 @@ _HEAD_OWNER[8 + HAND_SIZE] = ACTION_TYPE_BUY_PACK
 class MaskedMultiCategorical:
     """17 個 MultiDiscrete 頭一次完成的遮罩分佈（全被遮的頭 → 對真實選項均勻，與 SB3 相同）"""
 
-    def __init__(self, logits46: torch.Tensor, mask46: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
-        b = logits46.shape[0]
-        pad_logit = torch.zeros((b, 1), device=logits46.device, dtype=logits46.dtype)
+    def __init__(self, lg: torch.Tensor, mask46: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
+        """lg: (B, H, 13) 已 padding 的 logits（見 ActorCritic._trunk；或用 from_logits46 從 46 維轉換）"""
+        b = lg.shape[0]
         pad_mask = torch.zeros((b, 1), device=mask46.device, dtype=torch.bool)
-        lg = torch.cat([logits46, pad_logit], 1)[:, gather]  # (B, 22, 13)
         mk = torch.cat([mask46, pad_mask], 1)[:, gather]
         none_legal = ~mk.any(-1, keepdim=True)
         # 全被遮的頭：取樣時對真實選項均勻；log-prob 與 entropy 記為 0（與 SB3 在 float32 下的實際行為一致，
@@ -132,6 +131,11 @@ class MaskedMultiCategorical:
         lg = torch.where(none_legal, torch.zeros_like(lg), lg)
         self.logits = torch.where(mk, lg, torch.full_like(lg, -1e8))
         self.log_p = torch.log_softmax(self.logits, -1)
+
+    @classmethod
+    def from_logits46(cls, logits46: torch.Tensor, mask46: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
+        pad = torch.zeros((logits46.shape[0], 1), device=logits46.device, dtype=logits46.dtype)
+        return cls(torch.cat([logits46, pad], 1)[:, gather], mask46, gather, real)
 
     def sample(self) -> torch.Tensor:
         u = torch.rand_like(self.log_p).clamp_(1e-10, 1.0)
@@ -225,12 +229,21 @@ class ActorCritic(nn.Module):
 
     amp: bool = False  # FP16 Tensor Core（只用於 MLP matmul；logits / mask / softmax / loss 維持 FP32）
 
+    def _padded_head(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        """把 46 維 action head 的「權重」gather 成 (H*13) 列：數學上等同先算 46 維 logits 再 gather，
+        但 backward 變成對 (221×256) 權重的 index，而非對 (B×221) 活化值（profiler：IndexBackward 佔 10%）"""
+        w = torch.cat([self.action_head.weight, self.action_head.weight.new_zeros(1, self.action_head.in_features)], 0)
+        b = torch.cat([self.action_head.bias, self.action_head.bias.new_zeros(1)], 0)
+        idx = self.gather.reshape(-1)
+        return w[idx], b[idx]
+
     def _trunk(self, obs: torch.Tensor):
         f = self.encoder(obs)
+        w, b = self._padded_head()
         with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and obs.is_cuda):
-            logits = self.action_head(self.pi_net(f))
+            logits = nn.functional.linear(self.pi_net(f), w, b)
             value = self.value_head(self.vf_net(f))
-        return logits.float(), value.float().squeeze(-1)
+        return logits.float().view(obs.shape[0], N_HEADS, MAX_HEAD), value.float().squeeze(-1)
 
     def forward(self, obs: torch.Tensor, mask: torch.Tensor):
         logits, value = self._trunk(obs)
@@ -246,6 +259,109 @@ class ActorCritic(nn.Module):
         at = actions[:, :1]
         owner = self.head_owner.unsqueeze(0)
         return ((owner == -2) | (owner == at)).float()
+
+
+# ============================================================================
+# CUDA Graph：推論與 PPO 更新
+# ============================================================================
+class GraphedPolicy:
+    """rollout 推論（固定 batch = n_envs）錄成 CUDA Graph：一次 replay 完成 encoder→MLP→遮罩→Gumbel-max 取樣"""
+
+    def __init__(self, model: "ActorCritic", n: int, relevant: bool, dev: torch.device):
+        self.obs = torch.zeros((n, TOTAL_OBS_SIZE), device=dev)
+        self.mask = torch.ones((n, ACTION_MASK_SIZE), dtype=torch.bool, device=dev)
+        side = torch.cuda.Stream()
+        side.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(side), torch.no_grad():
+            for _ in range(3):
+                self._body(model, relevant)
+        torch.cuda.current_stream().wait_stream(side)
+        self.graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(self.graph), torch.no_grad():
+            self.act, self.logp, self.value = self._body(model, relevant)
+
+    def _body(self, model, relevant):
+        dist, v = model(self.obs, self.mask)
+        act = dist.sample()
+        w = model.head_weights(act, relevant)
+        return act, (dist.log_prob_heads(act) * w).sum(-1), v
+
+    def __call__(self, obs: torch.Tensor, mask: torch.Tensor):
+        self.obs.copy_(obs, non_blocking=True)
+        self.mask.copy_(mask, non_blocking=True)
+        self.graph.replay()
+        return self.act, self.logp, self.value
+
+
+class GraphedUpdate:
+    """PPO minibatch 更新：forward + loss + backward + grad clip 錄成一個 CUDA Graph，
+    每個 minibatch 只同步一次（同時讀回 KL 與「梯度是否有限」），再呼叫一個 fused Adam kernel。
+
+    語義與 eager 版本相同：approx_kl > 1.5·target_kl ⇒ 不做這次 optimizer step 並停止本輪更新（SB3）。
+    FP16 時使用固定 loss scale，遇到 inf/nan 就跳過該步並把 scale 減半（取代 GradScaler 的同步點）。
+    """
+
+    def __init__(self, model, opt, bufs, a, dev):
+        self.model, self.opt, self.a = model, opt, a
+        self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs
+        self.idx = torch.zeros(a.batch_size, dtype=torch.long, device=dev)
+        self.ent_coef = torch.zeros((), device=dev)
+        self.inv_scale = torch.ones((), device=dev)
+        self.scale_value = 2.0 ** 12 if model.amp else 1.0
+        self.inv_scale.fill_(1.0 / self.scale_value)
+        self.params = [p for p in model.parameters() if p.requires_grad]
+        side = torch.cuda.Stream()
+        side.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(side):
+            for _ in range(3):
+                for p in self.params:
+                    p.grad = None
+                self._body()
+        torch.cuda.current_stream().wait_stream(side)
+        for p in self.params:
+            p.grad = None
+        self.graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(self.graph):
+            self.out = self._body()
+
+    def _body(self) -> torch.Tensor:
+        a, m, mb = self.a, self.model, self.idx
+        dist, v = m(self.f_obs[mb], self.f_mask[mb])
+        act = self.f_act[mb]
+        w = m.head_weights(act, a.relevant_heads)
+        new_logp = (dist.log_prob_heads(act) * w).sum(-1)
+        ent = (dist.entropy_heads() * w).sum(-1).mean()
+        log_ratio = new_logp - self.f_logp[mb]
+        ratio = log_ratio.exp()
+        madv = self.f_adv[mb]
+        if a.normalize_advantage:
+            madv = (madv - madv.mean()) / (madv.std() + 1e-8)
+        pg = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip_range, 1 + a.clip_range)).mean()
+        old_v = self.f_val[mb]
+        if a.clip_range_vf > 0:
+            v = old_v + (v - old_v).clamp(-a.clip_range_vf, a.clip_range_vf)
+        vf = ((self.f_ret[mb] - v) ** 2).mean()
+        loss = pg + a.vf_coef * vf - self.ent_coef * ent
+        (loss / self.inv_scale).backward()
+        grads = [p.grad for p in self.params]
+        torch._foreach_mul_(grads, self.inv_scale)
+        total_norm = nn.utils.clip_grad_norm_(self.params, a.max_grad_norm)
+        kl = ((ratio.detach() - 1) - log_ratio.detach()).mean()
+        clipfrac = ((ratio.detach() - 1).abs() > a.clip_range).float().mean()
+        return torch.stack([kl, pg.detach(), vf.detach(), ent.detach(), clipfrac, torch.isfinite(total_norm).float()])
+
+    def step(self, mb: torch.Tensor) -> Tuple[str, List[float]]:
+        self.idx.copy_(mb)
+        self.graph.replay()
+        out = self.out.tolist()  # 每個 minibatch 唯一的同步點
+        if self.a.target_kl > 0 and out[0] > 1.5 * self.a.target_kl:
+            return "early", out
+        if out[5] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生）
+            self.scale_value = max(1.0, self.scale_value / 2)
+            self.inv_scale.fill_(1.0 / self.scale_value)
+            return "skip", out
+        self.opt.step()
+        return "ok", out
 
 
 # ============================================================================
@@ -514,6 +630,7 @@ def train(a: argparse.Namespace) -> None:
         print(f"resumed from {ckpt_path} at {num_steps:,} steps")
     start_steps = num_steps
     policy_step = torch.compile(model) if a.compile else model
+    use_graph = a.cuda_graph and dev.type == "cuda"
 
     writer = None
     if a.tensorboard:
@@ -529,6 +646,17 @@ def train(a: argparse.Namespace) -> None:
     val_b = torch.zeros((T, N), device=dev)
     rew_b = torch.zeros((T, N), device=dev)
     done_b = torch.zeros((T, N), device=dev)
+
+    f_views = (obs_b.view(T * N, -1), mask_b.view(T * N, -1), act_b.view(T * N, -1), logp_b.view(T * N),
+               None, None, val_b.view(T * N))
+    adv_store = torch.zeros((T * N,), device=dev)
+    ret_store = torch.zeros((T * N,), device=dev)
+    gpolicy = GraphedPolicy(model, N, a.relevant_heads, dev) if use_graph else None
+    gupdate = None
+    if use_graph:
+        assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
+        gupdate = GraphedUpdate(model, opt, (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store,
+                                             f_views[6]), a, dev)
 
     obs_np, mask_np = env.reset()
     obs = torch.as_tensor(obs_np, device=dev)
@@ -563,11 +691,15 @@ def train(a: argparse.Namespace) -> None:
             obs_b[t] = obs
             mask_b[t] = mask
             done_b[t] = next_done
-            with torch.no_grad():
-                dist, v = policy_step(obs, mask)
-                act = dist.sample()
-                w = model.head_weights(act, a.relevant_heads)
-                logp_b[t] = (dist.log_prob_heads(act) * w).sum(-1)
+            if use_graph:
+                act, lp, v = gpolicy(obs, mask)
+                logp_b[t] = lp
+            else:
+                with torch.no_grad():
+                    dist, v = policy_step(obs, mask)
+                    act = dist.sample()
+                    w = model.head_weights(act, a.relevant_heads)
+                    logp_b[t] = (dist.log_prob_heads(act) * w).sum(-1)
             val_b[t] = v
             act_b[t] = act
             te = time.time()
@@ -603,46 +735,74 @@ def train(a: argparse.Namespace) -> None:
         B = T * N
         f_obs, f_mask, f_act = obs_b.view(B, -1), mask_b.view(B, -1), act_b.view(B, -1)
         f_logp, f_adv, f_ret, f_val = logp_b.view(B), adv.view(B), ret.view(B), val_b.view(B)
-        acc = torch.zeros(5, device=dev)  # pg, vf, ent, kl, clipfrac（留在 GPU，epoch 結束才同步）
-        n_mb = 0
-        early = False
-        for _epoch in range(a.n_epochs):
-            perm = torch.randperm(B, device=dev)
-            for s in range(0, B, a.batch_size):
-                mb = perm[s : s + a.batch_size]
-                dist, v = model(f_obs[mb], f_mask[mb])
-                w = model.head_weights(f_act[mb], a.relevant_heads)
-                new_logp = (dist.log_prob_heads(f_act[mb]) * w).sum(-1)
-                ent = (dist.entropy_heads() * w).sum(-1).mean()
-                log_ratio = new_logp - f_logp[mb]
-                ratio = log_ratio.exp()
-                madv = f_adv[mb]
-                if a.normalize_advantage and len(mb) > 1:
-                    madv = (madv - madv.mean()) / (madv.std() + 1e-8)
-                pg = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip_range, 1 + a.clip_range)).mean()
-                if a.clip_range_vf > 0:
-                    v = f_val[mb] + (v - f_val[mb]).clamp(-a.clip_range_vf, a.clip_range_vf)
-                vf = ((f_ret[mb] - v) ** 2).mean()
-                loss = pg + a.vf_coef * vf - ent_coef * ent
-                kl_t = ((ratio.detach() - 1) - log_ratio.detach()).mean()
-                # SB3 語義：approx_kl > 1.5·target_kl 時，在 backward 之前停止
-                if a.target_kl > 0 and (a.kl_check_every <= 1 or n_mb % a.kl_check_every == 0):
-                    if kl_t.item() > 1.5 * a.target_kl:
+        def eager_update():
+            nonlocal_early = [False]
+            acc = torch.zeros(5, device=dev)  # pg, vf, ent, kl, clipfrac（留在 GPU，epoch 結束才同步）
+            n_mb = 0
+            for _epoch in range(a.n_epochs):
+                perm = torch.randperm(B, device=dev)
+                for s in range(0, B, a.batch_size):
+                    mb = perm[s : s + a.batch_size]
+                    dist, v = model(f_obs[mb], f_mask[mb])
+                    w = model.head_weights(f_act[mb], a.relevant_heads)
+                    new_logp = (dist.log_prob_heads(f_act[mb]) * w).sum(-1)
+                    ent = (dist.entropy_heads() * w).sum(-1).mean()
+                    log_ratio = new_logp - f_logp[mb]
+                    ratio = log_ratio.exp()
+                    madv = f_adv[mb]
+                    if a.normalize_advantage and len(mb) > 1:
+                        madv = (madv - madv.mean()) / (madv.std() + 1e-8)
+                    pg = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip_range, 1 + a.clip_range)).mean()
+                    if a.clip_range_vf > 0:
+                        v = f_val[mb] + (v - f_val[mb]).clamp(-a.clip_range_vf, a.clip_range_vf)
+                    vf = ((f_ret[mb] - v) ** 2).mean()
+                    loss = pg + a.vf_coef * vf - ent_coef * ent
+                    kl_t = ((ratio.detach() - 1) - log_ratio.detach()).mean()
+                    # SB3 語義：approx_kl > 1.5·target_kl 時，在 backward 之前停止
+                    if a.target_kl > 0 and (a.kl_check_every <= 1 or n_mb % a.kl_check_every == 0):
+                        if kl_t.item() > 1.5 * a.target_kl:
+                            nonlocal_early[0] = True
+                            break
+                    opt.zero_grad(set_to_none=True)
+                    scaler.scale(loss).backward()
+                    scaler.unscale_(opt)
+                    nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
+                    scaler.step(opt)
+                    scaler.update()
+                    acc += torch.stack([pg.detach(), vf.detach(), ent.detach(), kl_t,
+                                        ((ratio.detach() - 1).abs() > a.clip_range).float().mean()])
+                    n_mb += 1
+                if nonlocal_early[0]:
+                    break
+            accv = (acc / max(1, n_mb)).tolist()
+            stats = {"pg": accv[0], "vf": accv[1], "ent": accv[2], "kl": accv[3], "clipfrac": accv[4], "n": 1}
+            stats["early"] = nonlocal_early[0]
+            return stats
+
+        if gupdate is not None:
+            adv_store.copy_(f_adv)
+            ret_store.copy_(f_ret)
+            gupdate.ent_coef.fill_(ent_coef)
+            sums = np.zeros(5)
+            n_mb = 0
+            early = False
+            for _epoch in range(a.n_epochs):
+                perm = torch.randperm(B, device=dev)
+                for s_ in range(0, B, a.batch_size):
+                    status, out = gupdate.step(perm[s_ : s_ + a.batch_size])
+                    if status == "early":
                         early = True
                         break
-                opt.zero_grad(set_to_none=True)
-                scaler.scale(loss).backward()
-                scaler.unscale_(opt)
-                nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
-                scaler.step(opt)
-                scaler.update()
-                acc += torch.stack([pg.detach(), vf.detach(), ent.detach(), kl_t,
-                                    ((ratio.detach() - 1).abs() > a.clip_range).float().mean()])
-                n_mb += 1
-            if early:
-                break
-        accv = (acc / max(1, n_mb)).tolist()
-        stats = {"pg": accv[0], "vf": accv[1], "ent": accv[2], "kl": accv[3], "clipfrac": accv[4], "n": 1}
+                    if status == "ok":
+                        sums += np.array([out[1], out[2], out[3], out[0], out[4]])
+                        n_mb += 1
+                if early:
+                    break
+            accv = (sums / max(1, n_mb)).tolist()
+            stats = {"pg": accv[0], "vf": accv[1], "ent": accv[2], "kl": accv[3], "clipfrac": accv[4], "n": 1}
+        else:
+            stats = eager_update()
+            early = stats.pop("early")
         t2 = time.time()
         n = max(1, stats["n"])
         fps = int((num_steps - start_steps) / (time.time() - t_start))
@@ -731,6 +891,7 @@ def main() -> None:
     p.add_argument("--relevant-heads", action="store_true",
                    help="只把被 action_type 使用的動作頭計入 log-prob/entropy（降低無關頭的梯度雜訊；預設關閉以對齊 SB3）")
     p.add_argument("--compile", action="store_true", help="torch.compile 推論路徑")
+    p.add_argument("--cuda-graph", action="store_true", help="推論與 PPO 更新錄成 CUDA Graph（需要 CUDA）")
     p.add_argument("--amp", action="store_true", help="FP16 Tensor Core（僅 MLP matmul；logits/mask/loss 為 FP32）")
     p.add_argument("--kl-check-every", type=int, default=1,
                    help="每幾個 minibatch 做一次 target_kl 檢查（1 = 與 SB3 相同，每個都檢查，需一次 GPU 同步）")

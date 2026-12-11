@@ -22,7 +22,7 @@ def test_masked_multicategorical_matches_sb3(seed):
     ref = MaskableMultiCategoricalDistribution(list(ACTION_PARAM_SIZES)).proba_distribution(logits)
     ref.apply_masking(mask.numpy())
     model = ActorCritic([8])
-    ours = MaskedMultiCategorical(logits, mask, model.gather, model.real)
+    ours = MaskedMultiCategorical.from_logits46(logits, mask, model.gather, model.real)
     acts = ours.sample()
     assert acts.shape == (B, len(ACTION_PARAM_SIZES))
     assert torch.allclose(ours.log_prob_heads(acts).sum(-1), ref.log_prob(acts), atol=1e-4)
@@ -85,3 +85,15 @@ def test_reward_normalizer_matches_vecnormalize():
         ref = np.clip(r / np.sqrt(rms.var + 1e-8), -10, 10)
         ret[d] = 0
         assert np.allclose(ours, ref, atol=1e-5)
+
+
+def test_weight_gather_head_equals_activation_gather():
+    torch.manual_seed(0)
+    model = ActorCritic([64])
+    obs = (torch.rand(8, TOTAL_OBS_SIZE) > 0.97).float()
+    padded, _ = model._trunk(obs)
+    f = model.encoder(obs)
+    logits46 = model.action_head(model.pi_net(f))
+    pad = torch.zeros(8, 1)
+    ref = torch.cat([logits46, pad], 1)[:, model.gather]
+    assert torch.allclose(padded, ref, atol=1e-6)
