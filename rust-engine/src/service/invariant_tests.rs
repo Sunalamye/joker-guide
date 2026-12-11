@@ -143,6 +143,27 @@ fn best_select_mask(s: &EnvState) -> u32 {
     best.2
 }
 
+/// 實際計分最高的出牌組合（複製狀態模擬 SELECT + PLAY），回傳 (mask, 得分)
+#[cfg(test)]
+fn best_scoring_mask(s: &EnvState) -> (u32, i64) {
+    let n = s.hand.len().min(HAND_SIZE);
+    let mut best = (1u32, i64::MIN);
+    for mask in 1u32..(1u32 << n) {
+        if mask.count_ones() as usize > MAX_SELECTED {
+            continue;
+        }
+        let mut c = s.clone();
+        c.selected_mask = mask;
+        let before = c.score;
+        execute_step_logic(&mut c, ACTION_TYPE_PLAY, 0, &[]);
+        let gain = c.score - before;
+        if gain > best.1 {
+            best = (mask, gain);
+        }
+    }
+    best
+}
+
 #[derive(Default)]
 pub struct Report {
     pub violations: BTreeMap<&'static str, (usize, String)>,
@@ -412,6 +433,9 @@ mod tests {
     #[ignore]
     fn greedy_baseline_report() {
         let games: u64 = std::env::var("GREEDY_GAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(1000);
+        // GREEDY_MODE=score：用引擎實際計分挑組合（含 Joker），不夠過關時棄掉組合外的牌
+        let score_mode = std::env::var("GREEDY_MODE").map(|v| v == "score").unwrap_or(false);
+        let mut pending_discard = false;
         let mut hist = BTreeMap::new();
         let mut deaths = BTreeMap::new();
         let mut wins = 0;
@@ -425,7 +449,27 @@ mod tests {
                 let has = |t: i32| legal.iter().find(|a| a.0 == t).copied();
                 let act = if s.stage == crate::game::Stage::Blind {
                     if s.selected_mask == 0 {
-                        (ACTION_TYPE_SELECT, best_select_mask(&s))
+                        if score_mode {
+                            let (mask, gain) = best_scoring_mask(&s);
+                            let need = (s.required_score() - s.score).max(0);
+                            // 期望不夠過關且還有棄牌：保留最佳組合，棄掉其餘最多 5 張
+                            if gain * (s.plays_left as i64) < need && s.discards_left > 0 && has(ACTION_TYPE_DISCARD).is_some() {
+                                let n = s.hand.len().min(HAND_SIZE);
+                                let mut rest: Vec<usize> = (0..n).filter(|i| mask >> i & 1 == 0).collect();
+                                rest.sort_by_key(|&i| s.hand[i].rank);
+                                let dm = rest.iter().take(MAX_SELECTED).fold(0u32, |m, &i| m | 1 << i);
+                                pending_discard = dm != 0;
+                                (ACTION_TYPE_SELECT, if dm != 0 { dm } else { mask })
+                            } else {
+                                pending_discard = false;
+                                (ACTION_TYPE_SELECT, mask)
+                            }
+                        } else {
+                            (ACTION_TYPE_SELECT, best_select_mask(&s))
+                        }
+                    } else if pending_discard && has(ACTION_TYPE_DISCARD).is_some() {
+                        pending_discard = false;
+                        has(ACTION_TYPE_DISCARD).unwrap()
                     } else {
                         has(ACTION_TYPE_PLAY).unwrap_or(legal[0])
                     }
@@ -451,6 +495,7 @@ mod tests {
             }
         }
         let mean: f64 = hist.iter().map(|(a, c)| (*a as f64) * (*c as f64)).sum::<f64>() / games as f64;
+        println!("mode={}", if score_mode { "score+discard" } else { "hand-type" });
         println!("greedy baseline: games={games} mean_ante={mean:.3} wins={wins} ante_hist={hist:?}");
         println!("deaths by (ante, blind 0=small 1=big 2=boss): {deaths:?}");
     }
