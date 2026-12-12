@@ -155,6 +155,10 @@ No significant difference. Very large rollouts (131k samples per iteration) lear
 
 All rows: fast_ppo, Red Deck, White Stake, JG-Eval v1. Per-run numbers are in [results/index.csv](../results/index.csv); full records are in `results/*.json`.
 
+![Mean ante and win rate by training steps across engine releases](figures/progress_mean_ante_win_rate.png)
+
+Overview: engine 0.3.1 → 0.4.0 (hand features) → 0.5.0 (boss rules), and the 1B-step run on 0.4.0. Drawn by `scripts/plot_curves.py` from the results files listed under the figure.
+
 ### Pre-audit engine, 100M steps, seed 1
 
 [results/2026-12-11_preaudit_100M.json](../results/2026-12-11_preaudit_100M.json). Checkpoints were lost (the Colab VM was deleted first); only the headline metrics were recorded.
