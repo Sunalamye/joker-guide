@@ -179,8 +179,8 @@ class MaskedMultiCategorical:
 class Encoder(SchemaEncoder):
     """完整觀測的編碼器（依觀測版面；見 joker_env.encoder）"""
 
-    def __init__(self):
-        super().__init__(compact=False)
+    def __init__(self, align: int = 0):
+        super().__init__(compact=False, align=align)
 
 
 COMPACT_OBS_SIZE = COMPACT_SIZE  # 與 Rust observation::COMPACT_OBS_SIZE 相同
@@ -189,31 +189,38 @@ COMPACT_OBS_SIZE = COMPACT_SIZE  # 與 Rust observation::COMPACT_OBS_SIZE 相同
 class CompactEncoder(SchemaEncoder):
     """緊湊觀測（id 欄位只佔一格）的編碼器：輸出與 Encoder(完整觀測) 完全相同，權重可以互相載入"""
 
-    def __init__(self):
-        super().__init__(compact=True)
+    def __init__(self, align: int = 0):
+        super().__init__(compact=True, align=align)
 
 
-def _mlp(inp: int, arch: List[int]) -> Tuple[nn.Sequential, int]:
+def _mlp(inp: int, arch: List[int], pad: int = 0) -> Tuple[nn.Sequential, int]:
+    """pad > 0：第一層的輸入多 pad 欄恆為 0 的特徵（對齊用）。先照原寬度建立與初始化（亂數消耗與不對齊時完全相同），
+    再補 pad 個 0 欄：補的欄乘到的輸入恆為 0，梯度恆為 0，Adam 也不會動它們，所以網路的函數與學習都不變。"""
     layers: List[nn.Module] = []
-    for h in arch:
+    for i, h in enumerate(arch):
         lin = nn.Linear(inp, h)
         nn.init.orthogonal_(lin.weight, math.sqrt(2))
         nn.init.zeros_(lin.bias)
+        if i == 0 and pad:
+            lin.weight = nn.Parameter(torch.cat([lin.weight.data, lin.weight.data.new_zeros(h, pad)], 1))
+            lin.in_features = inp + pad
         layers += [lin, nn.Tanh()]
         inp = h
     return nn.Sequential(*layers), inp
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False):
+    def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False, align: int = 0):
         super().__init__()
         self.compact = compact
         self.shared_trunk = shared_trunk
+        self.align = align
         self.obs_dim = COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE
-        self.encoder = CompactEncoder() if compact else Encoder()
-        self.pi_net, d = _mlp(self.encoder.out_dim, net_arch)
+        self.encoder = CompactEncoder(align) if compact else Encoder(align)
+        real, pad = self.encoder.out_dim - self.encoder.pad, self.encoder.pad
+        self.pi_net, d = _mlp(real, net_arch, pad)
         # shared_trunk：policy 與 value 共用同一個 MLP（實驗選項，預設關；SB3 預設是兩個獨立的 MLP）
-        self.vf_net, d2 = (self.pi_net, d) if shared_trunk else _mlp(self.encoder.out_dim, net_arch)
+        self.vf_net, d2 = (self.pi_net, d) if shared_trunk else _mlp(real, net_arch, pad)
         self.action_head = nn.Linear(d, ACTION_MASK_SIZE)
         self.value_head = nn.Linear(d2, 1)
         nn.init.orthogonal_(self.action_head.weight, 0.01)
@@ -223,6 +230,23 @@ class ActorCritic(nn.Module):
         self.register_buffer("gather", torch.as_tensor(_gather))
         self.register_buffer("real", torch.as_tensor(_real))
         self.register_buffer("head_owner", torch.as_tensor(_HEAD_OWNER))
+        # 對齊時輸出頭補成 8 的倍數列（23×17 = 391 → 392），多的那列權重恆為 0、算完就切掉
+        self.head_pad = ((-(N_HEADS * MAX_HEAD)) % 8) if align else 0
+        self.register_load_state_dict_pre_hook(self._match_first_layer)
+
+    @staticmethod
+    def _match_first_layer(module, state_dict, prefix, *args, **kwargs):
+        """對齊與不對齊的 checkpoint 可以互相載入：第一層權重補 0 欄或切掉（切掉的欄必須全是 0）"""
+        for net in ("pi_net", "vf_net"):
+            key = f"{prefix}{net}.0.weight"
+            if key not in state_dict:
+                continue
+            w, want = state_dict[key], getattr(module, net)[0].in_features
+            if w.shape[1] < want:
+                state_dict[key] = torch.cat([w, w.new_zeros(w.shape[0], want - w.shape[1])], 1)
+            elif w.shape[1] > want:
+                assert not w[:, want:].any(), f"{key}: 要切掉的欄不是 0，不能載入到不對齊的網路"
+                state_dict[key] = w[:, :want].contiguous()
 
     amp: bool = False  # FP16 Tensor Core（只用於 MLP matmul；logits / mask / softmax / loss 維持 FP32）
 
@@ -232,11 +256,16 @@ class ActorCritic(nn.Module):
         w = torch.cat([self.action_head.weight, self.action_head.weight.new_zeros(1, self.action_head.in_features)], 0)
         b = torch.cat([self.action_head.bias, self.action_head.bias.new_zeros(1)], 0)
         idx = self.gather.reshape(-1)
-        return w[idx], b[idx]
+        w, b = w[idx], b[idx]
+        if self.head_pad:
+            w = torch.cat([w, w.new_zeros(self.head_pad, w.shape[1])], 0)
+            b = torch.cat([b, b.new_zeros(self.head_pad)], 0)
+        return w, b
 
     @classmethod
     def from_checkpoint_args(cls, args: Dict[str, Any], compact: bool) -> "ActorCritic":
-        return cls(args["net_arch"], compact=compact, shared_trunk=bool(args.get("shared_trunk", False)))
+        return cls(args["net_arch"], compact=compact, shared_trunk=bool(args.get("shared_trunk", False)),
+                   align=int(args.get("align_dims", 0) or 0))
 
     def _autocast(self, on_cuda: bool):
         return torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and on_cuda)
@@ -245,7 +274,9 @@ class ActorCritic(nn.Module):
         w, b = self._padded_head()
         with self._autocast(on_cuda):
             logits = nn.functional.linear(h, w, b)
-        return logits.float().view(h.shape[0], N_HEADS, MAX_HEAD)
+        if self.head_pad:
+            logits = logits[:, : N_HEADS * MAX_HEAD]
+        return logits.float().reshape(h.shape[0], N_HEADS, MAX_HEAD)
 
     def _value_from(self, h: torch.Tensor, on_cuda: bool) -> torch.Tensor:
         with self._autocast(on_cuda):
@@ -263,15 +294,22 @@ class ActorCritic(nn.Module):
         return self._value_from(self._hidden(self.vf_net, f, on_cuda), on_cuda)
 
     def _trunk(self, obs: torch.Tensor):
+        return self._trunk_features(self.encoder(obs), obs.is_cuda)
+
+    def _trunk_features(self, f: torch.Tensor, on_cuda: bool):
         # 試過把 pi / vf 第一層拼成一個 GEMM：T4 上端到端沒有差別（2026-12-12，各 2 次 12M 步），所以維持兩個
-        f = self.encoder(obs)
         if self.shared_trunk:  # 共用的 MLP 只跑一次
-            h = self._hidden(self.pi_net, f, obs.is_cuda)
-            return self._logits_from(h, obs.is_cuda), self._value_from(h, obs.is_cuda)
-        return self._logits(f, obs.is_cuda), self._value(f, obs.is_cuda)
+            h = self._hidden(self.pi_net, f, on_cuda)
+            return self._logits_from(h, on_cuda), self._value_from(h, on_cuda)
+        return self._logits(f, on_cuda), self._value(f, on_cuda)
 
     def forward(self, obs: torch.Tensor, mask: torch.Tensor):
         logits, value = self._trunk(obs)
+        return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
+
+    def forward_cached(self, static: torch.Tensor, ids: torch.Tensor, mask: torch.Tensor):
+        """與 forward 相同，但特徵來自 encoder.split() 事先算好的 static / ids（--cache-static）"""
+        logits, value = self._trunk_features(self.encoder.assemble(static, ids), static.is_cuda)
         return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
 
     def policy(self, obs: torch.Tensor, mask: torch.Tensor) -> MaskedMultiCategorical:
@@ -359,7 +397,9 @@ class GraphedUpdate:
         # Inductor 融合 loss 區塊（encoder→MLP→遮罩分佈→PPO loss）；profiler：elementwise 佔 GPU 時間 43.6%
         self._loss = (torch.compile(self._loss_impl, dynamic=False, mode="max-autotune-no-cudagraphs")
                       if compile_loss else self._loss_impl)
-        self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs
+        self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs[:7]
+        # --cache-static：(static, ids) 由呼叫端每輪更新前用 encoder.split() 填好
+        self.f_static, self.f_ids = bufs[7:9] if len(bufs) > 7 else (None, None)
         self.idx = torch.zeros(a.batch_size, dtype=torch.long, device=dev)
         self.ent_coef = torch.zeros((), device=dev)
         self.inv_scale = torch.ones((), device=dev)
@@ -400,7 +440,10 @@ class GraphedUpdate:
 
     def _loss_impl(self, mb: torch.Tensor, ent_coef: torch.Tensor):
         a, m = self.a, self.model
-        dist, v = m(self.f_obs[mb], self.f_mask[mb])
+        if self.f_static is not None:
+            dist, v = m.forward_cached(self.f_static[mb], self.f_ids[mb], self.f_mask[mb])
+        else:
+            dist, v = m(self.f_obs[mb], self.f_mask[mb])
         act = self.f_act[mb]
         w = m.head_weights(act, a.relevant_heads)
         new_logp = (dist.log_prob_heads(act) * w).sum(-1)
@@ -849,7 +892,7 @@ def train(a: argparse.Namespace) -> None:
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
                        reward_config=reward_text, deck=a.deck, stake=a.stake)
-    model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk).to(dev)
+    model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk, align=a.align_dims).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
                            capturable=bool(a.epoch_graph and dev.type == "cuda"))
@@ -931,6 +974,13 @@ def train(a: argparse.Namespace) -> None:
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
         bufs_ = (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store, f_views[6])
+        if a.cache_static:
+            # 靜態特徵在 AMP 時存 FP16：第一層本來就在 FP16 autocast 下算，結果逐位元相同
+            static_store = torch.zeros((T * N, model.encoder.static_dim), device=dev,
+                                       dtype=torch.float16 if model.amp else torch.float32)
+            n_ids = sum(n for kind, _, n in model.encoder._order if kind == "emb")
+            ids_store = torch.zeros((T * N, n_ids), dtype=torch.long, device=dev)
+            bufs_ = bufs_ + (static_store, ids_store)
         if a.epoch_graph:
             gupdate = GraphedEpoch(model, opt, bufs_, a, dev, n_minibatches=(T * N) // a.batch_size,
                                    compile_loss=a.compile_update)
@@ -980,6 +1030,11 @@ def train(a: argparse.Namespace) -> None:
             return act_, (dist_.log_prob_heads(act_) * w_).sum(-1), v_, pack_actions_torch(act_)
 
     prof = {"infer": 0.0, "handle": 0.0}
+    pin_rew = pin_done = done_next_b = None
+    if a.pinned_rollout and dev.type == "cuda":
+        pin_rew = torch.zeros((T, N), dtype=torch.float32, pin_memory=True)
+        pin_done = torch.zeros((T, N), dtype=torch.float32, pin_memory=True)
+        done_next_b = torch.zeros((T, N), device=dev)
 
     def rollout_double(t_steps: int) -> float:
         """軟體管線：GPU 推論一半環境的同時，Rust（釋放 GIL）步進另一半；演算法與單緩衝完全相同"""
@@ -1047,8 +1102,17 @@ def train(a: argparse.Namespace) -> None:
                 with torch.no_grad():
                     tv = model.value(torch.as_tensor(np.stack([term_obs_all[i_] for i_ in idx]), device=dev)).cpu().numpy()
                 rn[idx] += a.gamma * tv
-            rew_b[t] = torch.as_tensor(rn, device=dev)
-            next_done = torch.as_tensor(dones_full.astype(np.float32), device=dev)
+            if pin_rew is not None:
+                # --pinned-rollout：每一步寫自己那一列的 pinned buffer 再非同步上傳，CPU 不必等 GPU 排隊的工作做完。
+                # 每列在整個 rollout 只寫一次，下一次 rollout 之前更新階段已經同步過，所以不會覆寫到還沒傳完的資料
+                pin_rew[t].numpy()[:] = rn
+                pin_done[t].numpy()[:] = dones_full
+                rew_b[t].copy_(pin_rew[t], non_blocking=True)
+                done_next_b[t].copy_(pin_done[t], non_blocking=True)
+                next_done = done_next_b[t]
+            else:
+                rew_b[t] = torch.as_tensor(rn, device=dev)
+                next_done = torch.as_tensor(dones_full.astype(np.float32), device=dev)
         obs = torch.cat([h[0] for h in halves_state])
         mask = torch.cat([h[1] for h in halves_state])
         return waited
@@ -1162,6 +1226,11 @@ def train(a: argparse.Namespace) -> None:
         if gupdate is not None:
             adv_store.copy_(f_adv)
             ret_store.copy_(f_ret)
+            if a.cache_static:
+                with torch.no_grad():
+                    st_, ids_ = model.encoder.split(f_obs, static_store.dtype)
+                    static_store.copy_(st_)
+                    ids_store.copy_(ids_)
             gupdate.ent_coef.fill_(ent_coef)
             sums = np.zeros(5)
             n_mb = 0
@@ -1310,6 +1379,12 @@ def main() -> None:
     p.add_argument("--dynamic-loss-scale", action=argparse.BooleanOptionalAction, default=False,
                    help="FP16 動態 loss scale（GradScaler 語義：init 2^16、連續 2000 步有限就 ×2）")
     p.add_argument("--timing", action="store_true", help="在 GAE 後同步一次，log 中顯示 GAE 耗時（診斷用）")
+    p.add_argument("--align-dims", type=int, default=0,
+                   help="編碼器輸出補零到這個數的倍數（例如 64），輸出頭補到 8 的倍數；網路函數不變（Tensor Core 形狀）")
+    p.add_argument("--pinned-rollout", action="store_true",
+                   help="rollout 的 reward / done 經由預先配置的 pinned buffer 非同步上傳（只影響 --double-buffer）")
+    p.add_argument("--cache-static", action="store_true",
+                   help="每輪更新前一次算好 dense + one-hot 特徵，minibatch 只查 embedding（需要 --cuda-graph）")
     p.add_argument("--epoch-graph", action="store_true",
                    help="整個 epoch（含 optimizer step）錄成一個 CUDA Graph，每 epoch 只同步一次（需 --cuda-graph）")
     p.add_argument("--compile-update", action="store_true",

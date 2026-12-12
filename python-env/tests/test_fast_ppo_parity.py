@@ -266,3 +266,43 @@ def test_shared_trunk_has_one_mlp():
     n = lambda m: sum(p.numel() for p in m.parameters())  # noqa: E731
     mlp = sum(p.numel() for p in sep.vf_net.parameters())
     assert n(sep) - n(sh) == mlp
+
+
+def test_static_cache_split_assemble_is_exact():
+    """--cache-static：assemble(split(x)) 與 encoder(x) 逐位元相同；static 存 FP16 也相同（dense 在 FP16 可表示時）"""
+    from joker_env.encoder import SchemaEncoder
+    from joker_env.obs_schema import COMPACT_SIZE
+
+    torch.manual_seed(0)
+    enc = SchemaEncoder(compact=True)
+    x = torch.randint(0, 3, (32, COMPACT_SIZE)).float()
+    st, ids = enc.split(x)
+    assert st.shape[1] == enc.static_dim
+    assert torch.equal(enc.assemble(st, ids), enc(x))
+    st16, _ = enc.split(x, torch.float16)
+    assert st16.dtype == torch.float16 and torch.equal(enc.assemble(st16, ids), enc(x))
+
+
+def test_align_dims_keeps_the_function_and_loads_both_ways():
+    """--align-dims：同一個 seed 的初始權重與不對齊時相同（補的欄是 0），輸出相同；兩種 checkpoint 可以互相載入"""
+    from joker_env.fast_ppo import ActorCritic
+
+    torch.manual_seed(3)
+    m0 = ActorCritic([64, 32], compact=True)
+    torch.manual_seed(3)
+    m1 = ActorCritic([64, 32], compact=True, align=64)
+    assert m1.encoder.out_dim % 64 == 0 and m1.pi_net[0].in_features == m1.encoder.out_dim
+    real = m0.pi_net[0].in_features
+    assert torch.equal(m1.pi_net[0].weight[:, :real], m0.pi_net[0].weight)
+    assert not m1.pi_net[0].weight[:, real:].any()
+    x = torch.randint(0, 3, (16, m0.obs_dim)).float()
+    mask = torch.ones(16, 76, dtype=torch.bool)
+    (d0, v0), (d1, v1) = m0(x, mask), m1(x, mask)
+    assert torch.allclose(v0, v1, atol=1e-5)
+    a = d0.mode()
+    assert torch.allclose(d0.log_prob_heads(a), d1.log_prob_heads(a), atol=1e-5)
+    ActorCritic([64, 32], compact=True).load_state_dict(m1.state_dict())
+    ActorCritic([64, 32], compact=True, align=64).load_state_dict(m0.state_dict())
+    # 快取路徑與一般路徑相同
+    dc, vc = m1.forward_cached(*m1.encoder.split(x), mask)
+    assert torch.equal(vc, v1)
