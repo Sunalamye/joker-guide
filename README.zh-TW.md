@@ -120,6 +120,7 @@ cd python-env && pip install -e . && cd ..
 - **與真實遊戲的一致性**（[docs/AUDIT_FULL.md](docs/AUDIT_FULL.md)）：引擎 0.3.0 已對照 Balatro 1.0.1o 的遊戲程式逐項稽核（牌組、難度、Blind、全部 28 個 Boss、牌、牌型、計分、全部 150 張 Joker、消耗品、商店、Voucher、卡包、Tag、機率、狀態機、觀測），共 393 項、沒有未修的；計分用遊戲自己的程式（`scripts/oracle`）產生的 golden 結果對拍。舊引擎版本的結果不可比較。
 - **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS（1,500）視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
 - **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
+- **異變測試**（[docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md)）：0.3 的改動做過異變測試（cargo-mutants、mutmut）。每個沒被抓到的異變，不是補了測試抓到，就是被重構掉，或者記錄為等價異變。所有狀態機另有階段轉移表與隱藏狀態生命週期檢查（`state_machine_audit.rs`）。
 - **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵在每份隨附的獎勵設定下逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
 - 計分引擎零配置（位元遮罩牌型判定）；Rust 單步 22.2 µs → 1.59 µs（最佳牌型判定 2.9 µs → 0.33 µs）。
 

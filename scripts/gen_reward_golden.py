@@ -66,6 +66,16 @@ def render() -> str:
             steps.append({"info": info, "reward": calc.calculate(dict(info))})
             prev = info
         cases.append(steps)
+    # 手寫的情境：買商店格的每個分支（Joker 數增加 / 不變，錢減少 / 不變，買到消耗品）
+    base = random_info(np.random.default_rng(7), None)
+    base.update(stage=3, joker_count=2, money=20, money_delta=0, last_action_type=-1, game_end=0, blind_cleared=False)
+    for jc, md, bought, cost in [(3, -5, 1, 5), (3, 0, 1, 5), (2, 0, 0, 0), (2, -3, 2, 3), (2, -1, 3, 1), (1, 0, -1, 0)]:
+        calc = RewardCalculator()
+        first = dict(base)
+        second = dict(base, joker_count=jc, money=20 + md, money_delta=md, last_action_type=5,
+                      shop_item_bought=bought, last_action_cost=cost)
+        cases.append([{"info": first, "reward": calc.calculate(dict(first))},
+                      {"info": second, "reward": calc.calculate(dict(second))}])
     return json.dumps(cases, separators=(",", ":")) + "\n"
 
 
