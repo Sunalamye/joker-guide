@@ -34,16 +34,16 @@ The audit is done with 0.3.0. Every checkpoint and evaluation summary carries th
 ## Progress
 
 <!-- audit-summary:begin -->
-**393 items listed.** OK: 136, WRONG: 199, MISSING: 47, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **254 fixed**, **0 still open**.
+**393 items listed.** OK: 136, WRONG: 202, MISSING: 47, INVENTED: 8, UNVERIFIED: 0. Of the WRONG / MISSING / INVENTED items, **257 fixed**, **0 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
 | A | 19 | 9 | 5 | 1 | 0 |
-| B | 5 | 7 | 4 | 0 | 1 |
+| B | 5 | 8 | 4 | 0 | 0 |
 | C | 4 | 7 | 1 | 0 | 0 |
 | D | 1 | 6 | 0 | 2 | 0 |
 | E | 2 | 8 | 2 | 0 | 0 |
-| F | 61 | 84 | 3 | 0 | 2 |
+| F | 61 | 86 | 3 | 0 | 0 |
 | G | 11 | 16 | 2 | 0 | 0 |
 | H | 2 | 6 | 4 | 1 | 0 |
 | I | 1 | 6 | 5 | 0 | 0 |
@@ -120,7 +120,7 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | B | Showdown bosses | ante 8 | antes that are a multiple of 8 | game 1.0.1o | WRONG | b_boss_selection_respects_min_ante_showdown_and_no_repeats | #6 |
 | B | Win condition | beat the ante-8 boss | same | wiki Blinds and Antes | OK | b_win_after_ante_8 | |
 | B | Hieroglyph / Petroglyph | lower the ante needed to win | send you back one ante (−1 hand / −1 discard each round) | game 1.0.1o | WRONG | n_hieroglyph_steps_the_ante_back | #27 |
-| B | Skipping: which tag | | | wiki Tags | UNVERIFIED | | |
+| B | Skipping: which tag | rolled at the moment of skipping, from 25 tags (one invented), no ante limits | one of the game's 24 tags (some only from ante 2), fixed for the Small and Big blind of each ante; details in area K | game 1.0.1o | WRONG | k_blind_tags_are_fixed_for_the_ante | #25 |
 
 Open issues for B: none (#9 fixed by #27). #10 (f64 scores, endless ceiling) is fixed by #16.
 
@@ -255,8 +255,8 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Mystic Summit | same effect (scoring order was wrong for every joker, see E) | +15 mult with 0 discards left | game 1.0.1o | OK | e_scoring_matches_the_game |  |
 | F | Marble Joker | same effect (scoring order was wrong for every joker, see E) | adds a Stone card to the deck on blind start | game 1.0.1o | OK | f_round_end_and_shop_events |  |
 | F | Loyalty Card | different (see real behaviour) | ×4 every 6th hand since it was bought | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
-| F | 8 Ball | now matches the game (golden test); the old engine's random rolls could not be compared | 1 in 4 per scoring 8: Tarot | game 1.0.1o | UNVERIFIED | e_scoring_matches_the_game | |
-| F | Misprint | now matches the game (golden test); the old engine's random rolls could not be compared | +0..23 mult | game 1.0.1o | UNVERIFIED | e_scoring_matches_the_game | |
+| F | 8 Ball | one 1-in-4 roll per 8 Ball whenever any selected card is an 8 (scoring or not); any Tarot, pool rules ignored | 1 in 4 per scoring 8: Tarot (needs room; normal Tarot pool) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
+| F | Misprint | +0..23 mult, but taken from a random byte modulo 24, so 0..15 came up slightly more often | +0..23 mult, each value equally likely | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Dusk | different (see real behaviour) | retrigger scoring cards on the final hand | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Raised Fist | different (see real behaviour) | +2× the lowest held rank (last one on ties, not Stone) | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Chaos the Clown | same effect (scoring order was wrong for every joker, see E) | 1 free reroll per shop | game 1.0.1o | OK | f_passive_jokers |  |
