@@ -18,10 +18,29 @@ import numpy as np
 import torch
 
 from joker_env.fast_ppo import ActorCritic, actions_to_type_id
+from joker_env.obs_schema import ACTION_TYPE_NAMES
 
-ACTION_NAMES = ["SELECT", "PLAY", "DISCARD", "SELECT_BLIND", "CASH_OUT", "BUY_JOKER", "NEXT_ROUND", "REROLL",
-                "SELL_JOKER", "SKIP_BLIND", "USE_CONSUMABLE", "BUY_VOUCHER", "BUY_PACK"]
+ACTION_NAMES = ACTION_TYPE_NAMES  # 17 個動作類型（引擎 0.3）
 BLINDS = {0: "small", 1: "big", 2: "boss", -1: "none"}
+
+
+_BLIND_ORDER = {"small": 0, "big": 1, "boss": 2, "none": 3}
+
+
+def _pos(key):
+    ante, blind = key
+    return ante, _BLIND_ORDER.get(blind, 4)
+
+
+def hazard(where, wins: int) -> dict:
+    """每一關的條件陣亡率 h = P(死在這一關 | 活到這一關)：mean ante 會被長尾拉扯，這個直接指出卡在哪一關。
+    活到某一關的局數 = 死在這一關或之後的局數 + 贏的局數。"""
+    keys = sorted(where, key=_pos)
+    out, alive = {}, sum(where.values()) + wins
+    for k in keys:
+        out[f"ante {k[0]} {k[1]}"] = {"reached": alive, "died": where[k], "hazard": round(where[k] / alive, 4)}
+        alive -= where[k]
+    return out
 
 
 def main():
@@ -81,7 +100,8 @@ def main():
     where = collections.Counter((e["ante"], e["blind"]) for e in ends)
     out = {
         "checkpoint": a.fast, "deck": deck, "stake": stake, "games": n, "wins": wins,
-        "losses_by_ante_blind": {f"ante {k[0]} {k[1]}": v for k, v in sorted(where.items())},
+        "losses_by_ante_blind": {f"ante {k[0]} {k[1]}": v for k, v in sorted(where.items(), key=lambda kv: _pos(kv[0]))},
+        "hazard_by_ante_blind": hazard(where, wins),
         "ante1_losses": {},
     }
     a1 = [e for e in ends if e["ante"] == 1]

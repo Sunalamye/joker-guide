@@ -11,9 +11,9 @@ import torch
 
 import joker_core as jc
 from joker_env.fast_ppo import ActorCritic, actions_to_type_id
+from joker_env.obs_schema import ACTION_TYPE_NAMES
 
-ACTION_NAMES = ["SELECT", "PLAY", "DISCARD", "SELECT_BLIND", "CASH_OUT", "BUY_JOKER", "NEXT_ROUND", "REROLL",
-                "SELL_JOKER", "SKIP_BLIND", "USE_CONSUMABLE", "BUY_VOUCHER", "BUY_PACK"]
+ACTION_NAMES = ACTION_TYPE_NAMES  # 17 個動作類型（引擎 0.3）
 BLIND = {0: "small", 1: "big", 2: "boss"}
 
 
@@ -58,9 +58,9 @@ def main():
             if per_env[k] >= quota:
                 continue
             t = int(ii[k, F["last_action_type"]])
-            all_actions[ACTION_NAMES[t] if 0 <= t < 13 else t] += 1
+            all_actions[ACTION_NAMES[t] if 0 <= t < len(ACTION_NAMES) else t] += 1
             if ii[k, F["ante"]] == 1:
-                ante1_actions[ACTION_NAMES[t] if 0 <= t < 13 else t] += 1
+                ante1_actions[ACTION_NAMES[t] if 0 <= t < len(ACTION_NAMES) else t] += 1
             if done[k]:
                 per_env[k] += 1
                 ante = int(ii[k, F["ante"]])
