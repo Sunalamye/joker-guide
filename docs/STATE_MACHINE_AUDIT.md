@@ -59,6 +59,13 @@
 | HSM-23 | 遮罩的動作類型位元與它的參數段可能不一致（例如商店外 `BUY` 類型位元 vs 參數格）；以前沒有檢查 | MultiDiscrete 取到「類型合法但沒有合法參數」的動作 | `mask_consistency_violations()`：類型位元 = 參數段裡有沒有任何一格，選牌段只標得到真的手牌；Reroll 的參數頭改用類型的條件 |
 | HSM-24 | 卡包裡用掉的消耗品靠「閂鎖 last_consumable_id」判斷有沒有用成 | 隱藏狀態被當成回傳值，ID 0（The Fool）會被誤判 | `use_consumable_inner` 回傳 bool；卡包裡的 Black Hole 也走同一條使用流程 |
 
+## 0.4（2026-12，引擎 0.4.0）
+
+0.4 只改觀測：每張手牌多 3 個輔助特徵（`handN.aux`）。這些特徵每一步都由當下的手牌與 Joker 重新算出，不存任何狀態，所以沒有新的隱藏狀態、也沒有新的轉移。
+- 轉移表（`expected_edges()`）不用改，`phase_machine_and_hidden_state_lifecycles` 照舊通過。
+- `invariant_hunt_report`（3,000 局、93,421 步）沒有違規。
+- 隱藏資訊：面朝下的牌三個值都是 0，也不算進別張牌的同點數 / 同花色張數與最佳牌型（`hand_aux_hides_face_down_and_ignores_stone_cards`、性質測試 `scoring_mask_plays_the_best_hand`）。
+
 ## 本次修復
 
 | ID | 問題 | 影響 | 修法 |
