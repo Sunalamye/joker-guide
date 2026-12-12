@@ -190,13 +190,13 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | results file | checkpoints and logs |
 |---|---|
 | `2026-12-11_preaudit_100M.json` | lost |
-| `2026-12-12_v031_red_white_s0.json` | saved (sha256 in the file); held by the owner, not yet public |
-| `2026-12-12_ablation_50M.json` | saved (sha256 in the file); held by the owner, not yet public |
-| `2026-12-12_ablation_100M.json` | saved (sha256 in the file); held by the owner, not yet public |
+| `2026-12-12_v031_red_white_s0.json` | public: `v031_red_white_s0/`, `logs/v031_red_white_s0_logs.tgz` |
+| `2026-12-12_ablation_50M.json` | public: `ablation_50M/`, `logs/ablation_50M_logs.tgz` |
+| `2026-12-12_ablation_100M.json` | public: `ablation_100M/`, `logs/ablation_100M_logs.tgz` |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 
-For others to use these runs as data points, the checkpoints should be published, for example on the Hugging Face Hub or as a GitHub release archived on Zenodo (which gives a DOI).
+The checkpoints and log archives are public on the Hugging Face Hub at [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints) (paths above are relative to that repo). Its `SHA256SUMS` lists the hash of every file there (the results files list the hashes of the archives the files came from). A DOI would still need an archive such as Zenodo.
 
 ## 7. Adding a record
 
