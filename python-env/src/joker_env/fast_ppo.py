@@ -197,8 +197,8 @@ class MaskedMultiCategorical:
 class Encoder(SchemaEncoder):
     """完整觀測的編碼器（依觀測版面；見 joker_env.encoder）"""
 
-    def __init__(self, align: int = 0):
-        super().__init__(compact=False, align=align)
+    def __init__(self, align: int = 0, **kw):
+        super().__init__(compact=False, align=align, **kw)
 
 
 COMPACT_OBS_SIZE = COMPACT_SIZE  # 與 Rust observation::COMPACT_OBS_SIZE 相同
@@ -207,8 +207,8 @@ COMPACT_OBS_SIZE = COMPACT_SIZE  # 與 Rust observation::COMPACT_OBS_SIZE 相同
 class CompactEncoder(SchemaEncoder):
     """緊湊觀測（id 欄位只佔一格）的編碼器：輸出與 Encoder(完整觀測) 完全相同，權重可以互相載入"""
 
-    def __init__(self, align: int = 0):
-        super().__init__(compact=True, align=align)
+    def __init__(self, align: int = 0, **kw):
+        super().__init__(compact=True, align=align, **kw)
 
 
 def _mlp(inp: int, arch: List[int], pad: int = 0, act: str = "tanh") -> Tuple[nn.Sequential, int]:
@@ -229,14 +229,17 @@ def _mlp(inp: int, arch: List[int], pad: int = 0, act: str = "tanh") -> Tuple[nn
 
 class ActorCritic(nn.Module):
     def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False, align: int = 0,
-                 activation: str = "tanh", value_mode: str = "mse"):
+                 activation: str = "tanh", value_mode: str = "mse", embed_small: bool = False, deep_sets: bool = False):
         super().__init__()
         self.value_mode = value_mode
         self.compact = compact
         self.shared_trunk = shared_trunk
         self.align = align
         self.obs_dim = COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE
-        self.encoder = CompactEncoder(align) if compact else Encoder(align)
+        from joker_env.encoder import EMBED_DIMS_SMALL
+
+        enc_kw = dict(embed_dims=EMBED_DIMS_SMALL if embed_small else None, deep_sets=deep_sets)
+        self.encoder = CompactEncoder(align, **enc_kw) if compact else Encoder(align, **enc_kw)
         real, pad = self.encoder.out_dim - self.encoder.pad, self.encoder.pad
         self.pi_net, d = _mlp(real, net_arch, pad, activation)
         # shared_trunk：policy 與 value 共用同一個 MLP（實驗選項，預設關；SB3 預設是兩個獨立的 MLP）
@@ -293,7 +296,8 @@ class ActorCritic(nn.Module):
     def from_checkpoint_args(cls, args: Dict[str, Any], compact: bool) -> "ActorCritic":
         return cls(args["net_arch"], compact=compact, shared_trunk=bool(args.get("shared_trunk", False)),
                    align=int(args.get("align_dims", 0) or 0), activation=args.get("activation", "tanh") or "tanh",
-                   value_mode=args.get("value_mode", "mse") or "mse")
+                   value_mode=args.get("value_mode", "mse") or "mse", embed_small=bool(args.get("embed_small", False)),
+                   deep_sets=bool(args.get("deep_sets", False)))
 
     def _autocast(self, on_cuda: bool):
         return torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and on_cuda)
@@ -997,7 +1001,8 @@ def train(a: argparse.Namespace) -> None:
         if a.start_mode != "fresh":
             raise SystemExit("--start-mode 目前需要 --double-buffer --zero-copy")
     model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk, align=a.align_dims,
-                        activation=a.activation, value_mode=a.value_mode).to(dev)
+                        activation=a.activation, value_mode=a.value_mode, embed_small=a.embed_small,
+                        deep_sets=a.deep_sets).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
                            capturable=bool(a.epoch_graph and dev.type == "cuda"))
@@ -1568,6 +1573,8 @@ def main() -> None:
     p.add_argument("--activation", choices=["tanh", "relu", "silu"], default="tanh")
     p.add_argument("--value-mode", choices=["mse", "huber", "symlog", "hlgauss", "popart"], default="mse")
     p.add_argument("--reward-norm", choices=["welford", "quantile"], default="welford")
+    p.add_argument("--embed-small", action="store_true", help="embedding 縮小：joker 16、消耗品 8、voucher 4")
+    p.add_argument("--deep-sets", action="store_true", help="商店 / 卡包 / Joker / 手牌 / 消耗品每格共用一個小網路並加總")
     p.add_argument("--ess-stop", type=float, default=0.0, help="minibatch 的 Kish ESS 比例低於此值就停止本輪更新")
     p.add_argument("--stratify", action="store_true", help="minibatch 依遊戲階段分層抽樣")
     p.add_argument("--diverse-minibatch", action="store_true", help="minibatch 在特徵空間分散（DPP 的便宜替代）")
