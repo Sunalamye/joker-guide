@@ -55,6 +55,19 @@ mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.
 
    這類異變記錄在這裡，不另外處理。
 
+## 結果（0.3.1）
+
+0.3.1 的差異（免費的 Joker / 卡包算買到）：
+
+| 範圍 | 異變數 | 第一輪沒抓到 | 處理之後還沒抓到 |
+|---|---|---|---|
+| Rust `reward.rs`、`step.rs`、`shop.rs` | 37 | 4 | 0 |
+| Python `reward.py`（手動 9 個異變） | 9 | 4 | 2（等價：買商店格的分支不會收到 `shop_item_bought` = 4；沒買到時錢不會變少） |
+
+- 2 個存活是因為舊引擎（沒有 `shop_item_bought`）的判斷裡重複檢查了「Joker 數增加」。拿掉重複的檢查後，這 2 個異變就不存在了。
+- 另外 2 個是舊引擎路徑的邊界（`>` 和 `>=`、`<` 和 `<=`）。補了 3 個手寫的 golden 情境：錢沒變但有花費、花費是 0 但錢變少、舊引擎免費拿到 Joker。補完後都抓得到。
+- Python 另外 2 個存活的異變 pytest 抓不到，但會改變 golden，所以 CI 的 `gen_reward_golden.py --check` 會失敗。
+
 ## 狀態機
 
 異變測試也讓我們回頭檢查所有狀態機。結果見 [STATE_MACHINE_AUDIT.md](STATE_MACHINE_AUDIT.md) 的 0.3 一節，包括轉移表測試、隱藏狀態生命週期和遮罩自身一致性。

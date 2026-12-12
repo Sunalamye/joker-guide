@@ -236,12 +236,9 @@ class ActorCritic(nn.Module):
         f = self.encoder(obs)
         w, b = self._padded_head()
         with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and obs.is_cuda):
-            # pi / vf 的第一層吃同一個 f：拼成一個 (2·h, in) 的 GEMM（參數不變，數學上相同），少讀一次 f、少一次 kernel
-            p0, v0 = self.pi_net[0], self.vf_net[0]
-            h = nn.functional.linear(f, torch.cat([p0.weight, v0.weight]), torch.cat([p0.bias, v0.bias]))
-            hp, hv = h.split([p0.out_features, v0.out_features], 1)
-            logits = nn.functional.linear(self.pi_net[1:](hp), w, b)
-            value = self.value_head(self.vf_net[1:](hv))
+            # 試過把 pi / vf 第一層拼成一個 GEMM：T4 上端到端沒有差別（2026-12-12，各 2 次 12M 步），所以維持兩個
+            logits = nn.functional.linear(self.pi_net(f), w, b)
+            value = self.value_head(self.vf_net(f))
         return logits.float().view(obs.shape[0], N_HEADS, MAX_HEAD), value.float().squeeze(-1)
 
     def forward(self, obs: torch.Tensor, mask: torch.Tensor):

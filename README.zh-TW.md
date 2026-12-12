@@ -25,8 +25,8 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 ## 目前狀態
 
-- 訓練速度：**Colab T4 上端到端每秒 18.9 萬環境步**，是同一台機器上 SB3 + gRPC 基準的 107.8 倍（細節見下方）。
-- 學習效果（JG-Eval v1，Red Deck / White 難度，單一 seed，1 億步）：依設定不同，勝率 0.6–1.9%、平均 ante 1.5–1.85；大多數牌局仍輸在第 1 個 Ante，模型還不會挑出好的牌型組合。降低熵係數的效果比任何獎勵設定都大。這些數字是引擎 0.2 以前（稽核之前）量的，與引擎 0.3（新的規則、觀測與動作）不可比較。
+- 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
+- 學習效果（JG-Eval v1，Red Deck / White 難度，單一 seed，1 億步，引擎 0.3.1，預設設定）：勝率 0.1%（95% 信賴區間 0.02–0.56%）、平均 ante 1.74；32% 的牌局到得了 Ante 2、21% 到得了 Ante 3（[results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)）。大多數牌局仍輸在第 1 個 Ante。引擎 0.2（稽核之前）的 run 是勝率 0.6–1.9%、平均 ante 1.5–1.85；兩者不可比較（0.3 的規則、觀測與動作都不同）。
 - 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。
 
 ## 快速開始
@@ -86,6 +86,24 @@ cd python-env && pip install -e . && cd ..
 
 ## 訓練速度
 
+### 引擎 0.3.1 與 0.2 比較（同一台機器，2026-12-12）
+
+Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的高速路徑指令，每次跑 1,200 萬步（1 億步那次的平均是 12.7 萬）。
+
+| 項目 | 引擎 0.2（`30ec4a5`） | 引擎 0.3.1 |
+|---|---|---|
+| fast_ppo 端到端（環境步/秒） | 181,299 | 128,000–132,000 |
+| SB3 MaskablePPO，gRPC，64 環境 × 256 步 | 1,195 | 731 |
+| fast_ppo 相對 SB3 | 152 倍 | 178 倍 |
+| 只跑 Rust 環境（`scripts/env_throughput.py`，1024 環境、8 執行緒） | 117 萬 | 78 萬 |
+| 每輪 16k 樣本：rollout / PPO 更新 | 36 / 54 ms | 42 / 82 ms |
+| 網路輸入（encoder 輸出寬度） | 690 | 1,701 |
+| 單核單步（`examples/step_profile`）：規則 / 完整觀測 | 0.83 / 1.03 µs | 2.17 / 8.24 µs |
+
+0.3 變慢的原因：PPO 更新受 GPU 限制，時間跟著網路第一層變長，而第一層的輸入寬了 2.5 倍（商店、卡包裡的牌、消耗品現在都在觀測裡）；規則每步做的事變多（照遊戲順序的 f64 計分、每張 Joker 的效果、卡包是一個階段）；緊湊觀測從 232 個值變成 520 個。Rust 環境和 GPU 推論是重疊的，所以它不是瓶頸。試過並保留的：只在牌局結束時才配置最後的觀測（環境 +11%）。試過但沒保留的（端到端各跑 2 次都沒有差別）：把 policy 與 value MLP 的第一層合成一個 GEMM、`--epoch-graph`。要再快，得把網路縮小或共用，這會改變學習，必須先用多個 seed 驗證。
+
+### 引擎 0.2（歷史紀錄）
+
 端到端 SPS（含 PPO 更新），Colab T4 專用機，4 核 8 緒 Xeon 2.0 GHz。所有設定的更新比例都與 SB3 基準相同：網路 `512-512-256`（Tanh）、`n_epochs=3`、`batch_size=2048`。
 
 | 設定 | SPS | 相對 SB3 |
@@ -100,7 +118,7 @@ cd python-env && pip install -e . && cd ..
 | + GAE 錄成 CUDA Graph、loss scale 還原併入梯度裁剪 | 169,332 | 96.4× |
 | + Inductor 融合 rollout 推論（`--compile-policy`）+ Rust 直接寫出緊湊觀測（環境 122 萬步/秒） | **189,326** | **107.8×** |
 
-剩餘時間分佈（每輪 16k 樣本，約 86 ms）：PPO 更新 53 ms（GPU 運算瓶頸：24 個 minibatch × 約 2.05 ms kernel；GEMM 約 45%、fused Adam 約 10% 已達記憶體頻寬上限），rollout 32 ms（16 步 × 2 個半批次 GPU 推論，與 Rust 環境重疊）。rollout 與更新若要重疊，PPO 就會變成 off-policy，因此不做。
+引擎 0.2 的時間分佈（每輪 16k 樣本，約 86 ms）：PPO 更新 53 ms（GPU 運算瓶頸：24 個 minibatch × 約 2.05 ms kernel；GEMM 約 45%、fused Adam 約 10% 已達記憶體頻寬上限），rollout 32 ms（16 步 × 2 個半批次 GPU 推論，與 Rust 環境重疊）。rollout 與更新若要重疊，PPO 就會變成 off-policy，因此不做。
 
 高速路徑做了什麼：Rust 引擎與 Rust 獎勵在同一個行程內執行（rayon、釋放 GIL）→ zero-copy pinned buffer 與無損的緊湊觀測（當時 232 維，引擎 0.3 為 520 維） → `fast_ppo.py`：所有動作頭（當時 17 個，引擎 0.3 為 23 個）融合成一個遮罩分佈、rollout 推論 / GAE / 更新都錄成 CUDA Graph、FP16 矩陣乘法、Inductor 融合 loss 與推論、CPU/GPU 雙緩衝 rollout。
 
@@ -117,12 +135,12 @@ cd python-env && pip install -e . && cd ..
 
 ## 正確性與驗證
 
-- **與真實遊戲的一致性**（[docs/AUDIT_FULL.md](docs/AUDIT_FULL.md)）：引擎 0.3.0 已對照 Balatro 1.0.1o 的遊戲程式逐項稽核（牌組、難度、Blind、全部 28 個 Boss、牌、牌型、計分、全部 150 張 Joker、消耗品、商店、Voucher、卡包、Tag、機率、狀態機、觀測），共 393 項、沒有未修的；計分用遊戲自己的程式（`scripts/oracle`）產生的 golden 結果對拍。舊引擎版本的結果不可比較。
-- **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS（1,500）視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
+- **與真實遊戲的一致性**（[docs/AUDIT_FULL.md](docs/AUDIT_FULL.md)）：引擎 0.3.0 已對照 Balatro 1.0.1o 的遊戲程式逐項稽核（牌組、難度、Blind、全部 28 個 Boss、牌、牌型、計分、全部 150 張 Joker、消耗品、商店、Voucher、卡包、Tag、機率、狀態機、觀測），共 393 項、沒有未修的（0.3.1 另修了一個檢查 README 時發現的獎勵錯誤：免費的商店 Joker 與卡包被當成買失敗）；計分用遊戲自己的程式（`scripts/oracle`）產生的 golden 結果對拍。舊引擎版本的結果不可比較。
+- **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS（1,500）視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。HSM-18..24（引擎 0.3）—— 消耗品容量一變就同步、回合結束時手牌離手、消耗品格改成單一型別、卡包步驟共用一般的步尾、卡包裡可以重選、遮罩的類型位元與參數頭一致、用掉消耗品改看回傳值。
 - **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
 - **異變測試**（[docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md)）：0.3 的改動做過異變測試（cargo-mutants、mutmut）。每個沒被抓到的異變，不是補了測試抓到，就是被重構掉，或者記錄為等價異變。所有狀態機另有階段轉移表與隱藏狀態生命週期檢查（`state_machine_audit.rs`）。
-- **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵在每份隨附的獎勵設定下逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
-- 計分引擎零配置（位元遮罩牌型判定）；Rust 單步 22.2 µs → 1.59 µs（最佳牌型判定 2.9 µs → 0.33 µs）。
+- **驗證**：22 個引擎不變式（I1–I22，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵在每份隨附的獎勵設定下逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
+- 計分引擎零配置（位元遮罩牌型判定）。歷史紀錄：引擎 0.2 的 Rust 單步從 22.2 µs 降到 1.59 µs（最佳牌型判定 2.9 µs → 0.33 µs）。引擎 0.3.1 在 Colab T4 High-RAM 上單核每步：規則 2.17 µs、完整觀測 8.24 µs，最佳牌型判定 0.58 µs（`examples/step_profile`、`examples/hand_bench`）。
 
 ## 環境
 
@@ -182,12 +200,12 @@ Balatro 1.0.1o 的 150 張 Joker、28 個 Boss Blind、15 種牌組、8 種難�
 | 帶錢過 Big Blind | +0.04 / +0.08 | 進入 Boss 前有 $6+ / $10+ |
 | 出牌 | ≈ −0.05 … +0.50 | 對 Blind 的進度、牌型獎勵、效率、Joker 貢獻（≤ 0.08）、分數效率（≤ 0.06）、build 匹配；總和上限 0.5 |
 | 棄牌 | −0.05 / −0.02，另有 shaping | 空棄牌 −0.05；連續前兩次棄牌另有手牌改善與潛力變化 shaping；連續第三次起每多一次 −0.02 |
-| 買 Joker | ≈ −0.04 … +0.80 | 依遊戲階段加權，前幾張 Joker 較高；購買失敗 −0.05 |
+| 買 Joker | ≈ −0.04 … +0.80 | 依遊戲階段加權，前幾張 Joker 較高；購買失敗 −0.05（以 `shop_item_bought` 判斷，免費的 Joker 也算買到）；買到消耗品或撲克牌兩者都不給 |
 | 賣 Joker | −0.50 … −0.02 | Joker 少時重罰 |
 | 跳過 Blind | −0.25 … +0.30 | Tag 價值對比機會成本（商店品質、Joker 數、金錢） |
 | Reroll | −0.15 … +0.05 | 依商店品質；同一次商店中第二次之後的 Reroll 懲罰遞增 |
 | 使用消耗品 | +0.09 … +0.22 | |
-| 買 Voucher / 卡包 | Voucher +0.02 … +0.19、卡包 +0.05 | 購買失敗 −0.05 / −0.03 |
+| 買 Voucher / 卡包 | Voucher +0.02 … +0.19、卡包 +0.05（免費的卡包也算） | 購買失敗 −0.05 / −0.03 |
 | 結算（Cash out） | 金錢 0 … +0.175、Joker 持有 −0.08 … +0.08、協同 0 … +0.08 | |
 | Joker 不足就離開商店 | −0.27 … 0 | 每次商店只結算一次 |
 | 無效 PLAY/DISCARD、重複 SELECT | −0.03 | 防 reward hacking |
@@ -225,7 +243,7 @@ Balatro 1.0.1o 的 150 張 Joker、28 個 Boss Blind、15 種牌組、8 種難�
 | `--cuda-graph`、`--amp`、`--compile-update`、`--compile-policy`、`--double-buffer`、`--compact-obs`、`--zero-copy` | 關 | 上方速度表用到的加速選項（緊湊觀測與 zero-copy 需要 `pyo3`） |
 | `--epoch-graph`、`--dynamic-loss-scale` | 關 | 選用：整個 epoch（含 optimizer step）錄成一個 CUDA Graph（需 `--cuda-graph`）；FP16 的 GradScaler 式動態 loss scale |
 | `--timing` | 關 | 每輪耗時細項 |
-| `--deck` / `--stake` | standard / white | 起始牌組與難度名稱（`red`、`blue` 等 / `white` 到 `gold`）；會存進 checkpoint；需要 `pyo3` |
+| `--deck` / `--stake` | red / white | 起始牌組與難度名稱（`red`、`blue` 等 / `white` 到 `gold`）；會存進 checkpoint；需要 `pyo3` |
 | `--reward-config` | 無 | 獎勵設定 JSON |
 | `--eval CKPT` | — | 評估模式（`--episodes`，預設 300） |
 
@@ -282,7 +300,8 @@ joker-guide/
 │   │   └── service/             # 狀態、step、觀測（完整 + 緊湊）、action mask、info、
 │   │                            #   不變式 / 回歸 / 整合測試
 │   ├── py/                      # joker_core：PyO3 擴充模組（同行程批次引擎）
-│   └── examples/                # step_profile、hand_bench、rng_cost 微基準
+│   ├── golden/                  # golden 結果：牌型、計分（由遊戲程式產生）、獎勵
+│   └── examples/                # step_profile、hand_bench、rng_cost 微基準；joker_table_dump、shop_pool_audit
 ├── python-env/
 │   ├── src/joker_env/
 │   │   ├── fast_ppo.py          # 高速 PPO 訓練器（PyO3 / gRPC 後端、CUDA Graph、FP16）
@@ -302,8 +321,9 @@ joker-guide/
 ├── proto/joker_guide.proto      # gRPC 協定
 ├── scripts/                     # 安裝、proto 生成、eval_compare、evaluate、基準測試、對拍檢查、效能分析
 ├── notebooks/                   # Colab notebook（+ 生成腳本）
-├── docs/                        # EVALUATION（評估規範）、FIDELITY_AUDIT（引擎與真實遊戲的差異）、
-│                                #   AUDIT_FULL（對照遊戲 1.0.1o 的規則稽核）、STATE_MACHINE_AUDIT、history/
+├── docs/                        # EVALUATION（評估規範）、AUDIT_FULL（對照遊戲 1.0.1o 的規則稽核）、STATE_MACHINE_AUDIT、
+│                                #   MUTATION_TESTING、FIDELITY_AUDIT（第一輪只比對名稱）、history/
+├── results/                     # 每個訓練完成的 run 一份小的 JSON 摘要
 ├── data/                        # 遊戲參考資料（JSON）
 └── train.sh                     # gRPC + SB3 訓練啟動腳本
 ```
@@ -311,14 +331,15 @@ joker-guide/
 ## 測試
 
 ```bash
-# Rust 測試（240 個：單元測試、不變式 I1-I20、性質測試 B1-B12、緊湊觀測、牌型判定 oracle）
+# Rust 測試（382 個：單元測試、稽核 A-O 區、不變式 I1-I22、性質測試 B1-B12、狀態機轉移表、
+# 觀測規格、獎勵 golden、緊湊觀測、牌型判定 oracle）
 cd rust-engine && cargo test --release --lib
-# 6,000 局不變式搜尋（若有反例會印出）
+# 3,000 局不變式搜尋（若有反例會印出）
 HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocapture
 # Kani 證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
 cargo kani --lib
 
-# Python 測試（186 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試、Gymnasium 環境、牌組/難度選項）
+# Python 測試（202 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試、Gymnasium 環境、牌組/難度選項）
 # 需要已安裝 joker_core；其中 4 個 gRPC<->PyO3 對拍測試另需伺服器執行檔（cargo build --release）
 cd python-env && PYTHONPATH=src pytest tests/
 ```
