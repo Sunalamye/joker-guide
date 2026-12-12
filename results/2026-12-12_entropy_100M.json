@@ -1,0 +1,692 @@
+{
+ "experiment": "entropy_100M",
+ "date": "2026-12-12",
+ "engine_version": "0.3.1",
+ "git_commit": "952fa10424b250dcc52410288c08cd140b226c44 (main)",
+ "hardware": "Colab T4 High-RAM (4 cores / 8 threads)",
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 1024 --n-steps 16 --n-epochs 3 --batch-size 2048 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --timesteps 100000000 --save-interval 25000000",
+ "configs": {
+  "entlow": "--ent-coef 0.01 --ent-final 0.001",
+  "base (for comparison, results/2026-12-12_ablation_100M.json)": "default --ent-coef 0.06 --ent-final 0.025"
+ },
+ "command": "python -m joker_env.fast_ppo <common> --ent-coef 0.01 --ent-final 0.001 --seed {0,1,2} --out /content/ent/entlow_s<seed>",
+ "eval": "JG-Eval v1 (1,000 games) at 25/50/75/100M; train_seconds = steps / cumulative SPS at that point (compile time excluded)",
+ "sps": {
+  "entlow": 144388
+ },
+ "aggregate": {
+  "entlow@25M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.294,
+   "min": 1.245,
+   "max": 1.355,
+   "train_minutes": 3.2
+  },
+  "entlow@50M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.432,
+   "min": 1.411,
+   "max": 1.472,
+   "train_minutes": 6.2
+  },
+  "entlow@75M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.524,
+   "min": 1.441,
+   "max": 1.62,
+   "train_minutes": 9.0
+  },
+  "entlow@100M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.58,
+   "min": 1.498,
+   "max": 1.657,
+   "train_minutes": 11.5
+  }
+ },
+ "base_for_comparison": {
+  "base@25M": 1.065,
+  "base@50M": 1.126,
+  "base@75M": 1.312,
+  "base@100M": 1.728,
+  "source": "results/2026-12-12_ablation_100M.json"
+ },
+ "points": [
+  {
+   "cfg": "entlow",
+   "seed": 0,
+   "steps": 25001984,
+   "train_seconds": 188.5,
+   "win_rate": 0.0,
+   "mean_ante": 1.245,
+   "ante>=2": 0.117,
+   "ante>=3": 0.073,
+   "mean_return": -0.373430329890984
+  },
+  {
+   "cfg": "entlow",
+   "seed": 0,
+   "steps": 50003968,
+   "train_seconds": 370.3,
+   "win_rate": 0.0,
+   "mean_ante": 1.414,
+   "ante>=2": 0.18,
+   "ante>=3": 0.119,
+   "mean_return": 0.5707176929569178
+  },
+  {
+   "cfg": "entlow",
+   "seed": 0,
+   "steps": 75005952,
+   "train_seconds": 536.9,
+   "win_rate": 0.001,
+   "mean_ante": 1.512,
+   "ante>=2": 0.208,
+   "ante>=3": 0.144,
+   "mean_return": 1.2132916912526617
+  },
+  {
+   "cfg": "entlow",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 690.9,
+   "win_rate": 0.0,
+   "mean_ante": 1.586,
+   "ante>=2": 0.219,
+   "ante>=3": 0.165,
+   "mean_return": 1.6590036901726375
+  },
+  {
+   "cfg": "entlow",
+   "seed": 1,
+   "steps": 25001984,
+   "train_seconds": 191.6,
+   "win_rate": 0.0,
+   "mean_ante": 1.281,
+   "ante>=2": 0.127,
+   "ante>=3": 0.084,
+   "mean_return": -0.18764565390240023
+  },
+  {
+   "cfg": "entlow",
+   "seed": 1,
+   "steps": 50003968,
+   "train_seconds": 373.2,
+   "win_rate": 0.0,
+   "mean_ante": 1.411,
+   "ante>=2": 0.176,
+   "ante>=3": 0.123,
+   "mean_return": 0.5625097873734849
+  },
+  {
+   "cfg": "entlow",
+   "seed": 1,
+   "steps": 75005952,
+   "train_seconds": 540.3,
+   "win_rate": 0.0,
+   "mean_ante": 1.441,
+   "ante>=2": 0.183,
+   "ante>=3": 0.126,
+   "mean_return": 0.7450405497663669
+  },
+  {
+   "cfg": "entlow",
+   "seed": 1,
+   "steps": 100007936,
+   "train_seconds": 698.3,
+   "win_rate": 0.0,
+   "mean_ante": 1.498,
+   "ante>=2": 0.184,
+   "ante>=3": 0.139,
+   "mean_return": 1.1471940022215568
+  },
+  {
+   "cfg": "entlow",
+   "seed": 2,
+   "steps": 25001984,
+   "train_seconds": 190.3,
+   "win_rate": 0.0,
+   "mean_ante": 1.355,
+   "ante>=2": 0.156,
+   "ante>=3": 0.102,
+   "mean_return": 0.19747081372967615
+  },
+  {
+   "cfg": "entlow",
+   "seed": 2,
+   "steps": 50003968,
+   "train_seconds": 371.5,
+   "win_rate": 0.0,
+   "mean_ante": 1.472,
+   "ante>=2": 0.198,
+   "ante>=3": 0.132,
+   "mean_return": 0.9227483734506823
+  },
+  {
+   "cfg": "entlow",
+   "seed": 2,
+   "steps": 75005952,
+   "train_seconds": 536.1,
+   "win_rate": 0.0,
+   "mean_ante": 1.62,
+   "ante>=2": 0.249,
+   "ante>=3": 0.179,
+   "mean_return": 1.81273231454402
+  },
+  {
+   "cfg": "entlow",
+   "seed": 2,
+   "steps": 100007936,
+   "train_seconds": 688.7,
+   "win_rate": 0.0,
+   "mean_ante": 1.657,
+   "ante>=2": 0.254,
+   "ante>=3": 0.176,
+   "mean_return": 2.097068775289188
+  }
+ ],
+ "runs": [
+  {
+   "cfg": "entlow",
+   "seed": 0,
+   "final_sps": 144741,
+   "update_ms": 57.2,
+   "rollout_ms": 43.8,
+   "final_entropy": 0.5,
+   "kl_early_stop_share": 0.624,
+   "kl_early_stop_share_second_half": 0.952
+  },
+  {
+   "cfg": "entlow",
+   "seed": 1,
+   "final_sps": 143209,
+   "update_ms": 68.6,
+   "rollout_ms": 39.3,
+   "final_entropy": 0.45,
+   "kl_early_stop_share": 0.605,
+   "kl_early_stop_share_second_half": 0.93
+  },
+  {
+   "cfg": "entlow",
+   "seed": 2,
+   "final_sps": 145215,
+   "update_ms": 46.1,
+   "rollout_ms": 42.2,
+   "final_entropy": 0.48,
+   "kl_early_stop_share": 0.628,
+   "kl_early_stop_share_second_half": 0.966
+  }
+ ],
+ "hazard_100M": {
+  "seed0": {
+   "wins": 0,
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 573,
+     "hazard": 0.573
+    },
+    "ante 1 big": {
+     "reached": 427,
+     "died": 146,
+     "hazard": 0.3419
+    },
+    "ante 1 boss": {
+     "reached": 281,
+     "died": 62,
+     "hazard": 0.2206
+    },
+    "ante 2 small": {
+     "reached": 219,
+     "died": 9,
+     "hazard": 0.0411
+    },
+    "ante 2 big": {
+     "reached": 210,
+     "died": 19,
+     "hazard": 0.0905
+    },
+    "ante 2 boss": {
+     "reached": 191,
+     "died": 26,
+     "hazard": 0.1361
+    },
+    "ante 3 small": {
+     "reached": 165,
+     "died": 7,
+     "hazard": 0.0424
+    },
+    "ante 3 big": {
+     "reached": 158,
+     "died": 10,
+     "hazard": 0.0633
+    },
+    "ante 3 boss": {
+     "reached": 148,
+     "died": 30,
+     "hazard": 0.2027
+    },
+    "ante 4 small": {
+     "reached": 118,
+     "died": 7,
+     "hazard": 0.0593
+    },
+    "ante 4 big": {
+     "reached": 111,
+     "died": 21,
+     "hazard": 0.1892
+    },
+    "ante 4 boss": {
+     "reached": 90,
+     "died": 32,
+     "hazard": 0.3556
+    },
+    "ante 5 small": {
+     "reached": 58,
+     "died": 8,
+     "hazard": 0.1379
+    },
+    "ante 5 big": {
+     "reached": 50,
+     "died": 14,
+     "hazard": 0.28
+    },
+    "ante 5 boss": {
+     "reached": 36,
+     "died": 15,
+     "hazard": 0.4167
+    },
+    "ante 6 small": {
+     "reached": 21,
+     "died": 4,
+     "hazard": 0.1905
+    },
+    "ante 6 big": {
+     "reached": 17,
+     "died": 7,
+     "hazard": 0.4118
+    },
+    "ante 6 boss": {
+     "reached": 10,
+     "died": 6,
+     "hazard": 0.6
+    },
+    "ante 7 small": {
+     "reached": 4,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 7 big": {
+     "reached": 4,
+     "died": 1,
+     "hazard": 0.25
+    },
+    "ante 7 boss": {
+     "reached": 3,
+     "died": 2,
+     "hazard": 0.6667
+    },
+    "ante 8 small": {
+     "reached": 1,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 big": {
+     "reached": 1,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 boss": {
+     "reached": 1,
+     "died": 1,
+     "hazard": 1.0
+    }
+   },
+   "ante1_losses": {
+    "count": 781,
+    "score_fraction_of_target": 0.7047944231042821,
+    "plays_left": 0.0,
+    "discards_left": 0.4827144686299616,
+    "jokers": 0.33034571062740076,
+    "money": 3.3918053777208708,
+    "steps": 21.87067861715749,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+     "SELECT": 9.4,
+     "PLAY": 5.2,
+     "DISCARD": 4.3,
+     "SELECT_BLIND": 1.3,
+     "CASH_OUT": 0.3,
+     "NEXT_ROUND": 0.3,
+     "BUY_PACK": 0.3,
+     "PICK_PACK_CARD": 0.3,
+     "BUY_JOKER": 0.2,
+     "USE_CONSUMABLE": 0.1,
+     "SELL_CONSUMABLE": 0.1,
+     "REROLL": 0.0,
+     "SKIP_PACK": 0.0,
+     "SELL_JOKER": 0.0
+    }
+   }
+  },
+  "seed1": {
+   "wins": 0,
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 661,
+     "hazard": 0.661
+    },
+    "ante 1 big": {
+     "reached": 339,
+     "died": 101,
+     "hazard": 0.2979
+    },
+    "ante 1 boss": {
+     "reached": 238,
+     "died": 54,
+     "hazard": 0.2269
+    },
+    "ante 2 small": {
+     "reached": 184,
+     "died": 13,
+     "hazard": 0.0707
+    },
+    "ante 2 big": {
+     "reached": 171,
+     "died": 12,
+     "hazard": 0.0702
+    },
+    "ante 2 boss": {
+     "reached": 159,
+     "died": 20,
+     "hazard": 0.1258
+    },
+    "ante 3 small": {
+     "reached": 139,
+     "died": 4,
+     "hazard": 0.0288
+    },
+    "ante 3 big": {
+     "reached": 135,
+     "died": 13,
+     "hazard": 0.0963
+    },
+    "ante 3 boss": {
+     "reached": 122,
+     "died": 24,
+     "hazard": 0.1967
+    },
+    "ante 4 small": {
+     "reached": 98,
+     "died": 11,
+     "hazard": 0.1122
+    },
+    "ante 4 big": {
+     "reached": 87,
+     "died": 14,
+     "hazard": 0.1609
+    },
+    "ante 4 boss": {
+     "reached": 73,
+     "died": 22,
+     "hazard": 0.3014
+    },
+    "ante 5 small": {
+     "reached": 51,
+     "died": 11,
+     "hazard": 0.2157
+    },
+    "ante 5 big": {
+     "reached": 40,
+     "died": 11,
+     "hazard": 0.275
+    },
+    "ante 5 boss": {
+     "reached": 29,
+     "died": 11,
+     "hazard": 0.3793
+    },
+    "ante 6 small": {
+     "reached": 18,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 6 big": {
+     "reached": 18,
+     "died": 2,
+     "hazard": 0.1111
+    },
+    "ante 6 boss": {
+     "reached": 16,
+     "died": 9,
+     "hazard": 0.5625
+    },
+    "ante 7 small": {
+     "reached": 7,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 7 big": {
+     "reached": 7,
+     "died": 4,
+     "hazard": 0.5714
+    },
+    "ante 7 boss": {
+     "reached": 3,
+     "died": 2,
+     "hazard": 0.6667
+    },
+    "ante 8 small": {
+     "reached": 1,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 big": {
+     "reached": 1,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 boss": {
+     "reached": 1,
+     "died": 1,
+     "hazard": 1.0
+    }
+   },
+   "ante1_losses": {
+    "count": 816,
+    "score_fraction_of_target": 0.6952355664488016,
+    "plays_left": 0.0,
+    "discards_left": 0.3174019607843137,
+    "jokers": 0.22916666666666666,
+    "money": 3.485294117647059,
+    "steps": 20.84436274509804,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+     "SELECT": 9.2,
+     "PLAY": 4.8,
+     "DISCARD": 4.3,
+     "SELECT_BLIND": 1.3,
+     "CASH_OUT": 0.3,
+     "NEXT_ROUND": 0.3,
+     "BUY_PACK": 0.3,
+     "PICK_PACK_CARD": 0.2,
+     "BUY_JOKER": 0.1,
+     "USE_CONSUMABLE": 0.1,
+     "SELL_CONSUMABLE": 0.0,
+     "SKIP_PACK": 0.0,
+     "REROLL": 0.0
+    }
+   }
+  },
+  "seed2": {
+   "wins": 0,
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 554,
+     "hazard": 0.554
+    },
+    "ante 1 big": {
+     "reached": 446,
+     "died": 143,
+     "hazard": 0.3206
+    },
+    "ante 1 boss": {
+     "reached": 303,
+     "died": 49,
+     "hazard": 0.1617
+    },
+    "ante 2 small": {
+     "reached": 254,
+     "died": 25,
+     "hazard": 0.0984
+    },
+    "ante 2 big": {
+     "reached": 229,
+     "died": 19,
+     "hazard": 0.083
+    },
+    "ante 2 boss": {
+     "reached": 210,
+     "died": 34,
+     "hazard": 0.1619
+    },
+    "ante 3 small": {
+     "reached": 176,
+     "died": 5,
+     "hazard": 0.0284
+    },
+    "ante 3 big": {
+     "reached": 171,
+     "died": 10,
+     "hazard": 0.0585
+    },
+    "ante 3 boss": {
+     "reached": 161,
+     "died": 31,
+     "hazard": 0.1925
+    },
+    "ante 4 small": {
+     "reached": 130,
+     "died": 12,
+     "hazard": 0.0923
+    },
+    "ante 4 big": {
+     "reached": 118,
+     "died": 20,
+     "hazard": 0.1695
+    },
+    "ante 4 boss": {
+     "reached": 98,
+     "died": 29,
+     "hazard": 0.2959
+    },
+    "ante 5 small": {
+     "reached": 69,
+     "died": 11,
+     "hazard": 0.1594
+    },
+    "ante 5 big": {
+     "reached": 58,
+     "died": 24,
+     "hazard": 0.4138
+    },
+    "ante 5 boss": {
+     "reached": 34,
+     "died": 11,
+     "hazard": 0.3235
+    },
+    "ante 6 small": {
+     "reached": 23,
+     "died": 2,
+     "hazard": 0.087
+    },
+    "ante 6 big": {
+     "reached": 21,
+     "died": 6,
+     "hazard": 0.2857
+    },
+    "ante 6 boss": {
+     "reached": 15,
+     "died": 11,
+     "hazard": 0.7333
+    },
+    "ante 7 small": {
+     "reached": 4,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 7 big": {
+     "reached": 4,
+     "died": 1,
+     "hazard": 0.25
+    },
+    "ante 7 boss": {
+     "reached": 3,
+     "died": 2,
+     "hazard": 0.6667
+    },
+    "ante 8 small": {
+     "reached": 1,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 big": {
+     "reached": 1,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 boss": {
+     "reached": 1,
+     "died": 1,
+     "hazard": 1.0
+    }
+   },
+   "ante1_losses": {
+    "count": 746,
+    "score_fraction_of_target": 0.7044831694965744,
+    "plays_left": 0.0,
+    "discards_left": 0.3552278820375335,
+    "jokers": 0.3485254691689008,
+    "money": 3.3806970509383376,
+    "steps": 21.908847184986595,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+     "SELECT": 9.5,
+     "PLAY": 5.1,
+     "DISCARD": 4.4,
+     "SELECT_BLIND": 1.3,
+     "CASH_OUT": 0.3,
+     "NEXT_ROUND": 0.3,
+     "BUY_PACK": 0.3,
+     "PICK_PACK_CARD": 0.3,
+     "BUY_JOKER": 0.2,
+     "USE_CONSUMABLE": 0.1,
+     "SELL_CONSUMABLE": 0.1,
+     "REROLL": 0.0,
+     "SKIP_PACK": 0.0,
+     "SELL_JOKER": 0.0
+    }
+   }
+  }
+ },
+ "artifacts": "entropy_ckpts.tar (sha256 0ab16f4e0b46ea4b35b92bf5b2cc1de6bc586bcbc984d2a96039191f59f602d4), entropy_logs.tgz (sha256 3ecca1d320197629a2374b2b5aeb68288ed6c926cc0980564039b0fe3b4c3742); copied off the VM and checked, then the runtime was deleted. Public: https://huggingface.co/Soane/joker-guide-checkpoints entropy_100M/, logs/entropy_100M_logs.tgz (per-file sha256 in its SHA256SUMS)",
+ "reading": "Lower entropy learns faster early (mean ante 1.29 vs 1.065 at 25M, 1.43 vs 1.126 at 50M) but ends lower at 100M (1.580 vs 1.728). Entropy falls to about 0.5 (base about 1.9) and the KL early stop cuts about 95% of updates in the second half (base about 8%), so later updates do little. At 100M it loses more games at the first small blind (55-66% vs 34% for base seed 0) but the games that pass ante 1 go further (mean final ante 3.6-3.7 vs 3.2 for base seed 0)."
+}
