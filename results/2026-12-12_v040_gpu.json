@@ -1,0 +1,238 @@
+{
+ "experiment": "v040_gpu",
+ "date": "2026-12-12",
+ "engine_version": "0.4.0",
+ "git_commit": "564f3169ed901cb3b2a8f03411c9286f0fcb9edc (main)",
+ "hardware": {
+  "T4": {
+   "engine": "0.4.0",
+   "gpu": "Tesla T4, 15360 MiB, 70.00 W, 580.82.07",
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+   "nproc": 8,
+   "threads_per_core": "2",
+   "ram_gb": 51.0,
+   "torch": "2.14.1+cu130",
+   "cuda": "13.0"
+  },
+  "L4": {
+   "engine": "0.4.0",
+   "gpu": "NVIDIA L4, 23034 MiB, 72.00 W, 580.82.07",
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "nproc": 12,
+   "threads_per_core": "2",
+   "ram_gb": 53.0,
+   "torch": "2.14.1+cu130",
+   "cuda": "13.0"
+  },
+  "not_available": "A100, H100 and G4 were listed as eligible; creating them failed with FAILED_PRECONDITION (no capacity) several times between 18:25 and 19:00 (UTC+8)."
+ },
+ "env_only": {
+  "T4": [
+   "N=1024 threads=default: 1.786 ms/step (median 1.776) = 573,194 env-steps/s, 1.74 µs/env-step",
+   "N=2048 threads=default: 3.275 ms/step (median 3.260) = 625,337 env-steps/s, 1.60 µs/env-step"
+  ],
+  "L4": [
+   "N=1024 threads=default: 1.253 ms/step (median 1.259) = 816,916 env-steps/s, 1.22 µs/env-step",
+   "N=2048 threads=default: 2.278 ms/step (median 2.272) = 899,126 env-steps/s, 1.11 µs/env-step"
+  ],
+  "note": "engine 0.3.1 measured 0.78M (T4) and 1.06M (L4) env-steps/s at 1024 envs; the 0.4 hand features cost about 23-27% of the Rust env throughput, which is hidden end to end on T4"
+ },
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-steps 16 --n-epochs 3 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --timesteps 100000000 --save-interval 50000000",
+ "configs": {
+  "*_std": "--n-envs 1024 --batch-size 2048 (the configuration of every earlier run)",
+  "*_big": "--n-envs 2048 --batch-size 4096 (32,768 samples and 24 minibatch updates per iteration, so half the gradient steps per env step)"
+ },
+ "eval": "JG-Eval v1 (1,000 games) at 100M; train_seconds = steps / final cumulative SPS (compile excluded); wall_s_incl_compile is the measured wall time of the training command",
+ "runs": [
+  {
+   "cfg": "t4_std",
+   "seed": 0,
+   "final_sps": 126702,
+   "rollout_ms": 48.3,
+   "env_ms": 12.2,
+   "update_ms": 81.3,
+   "final_entropy": 2.14,
+   "kl_early_stop_share": 0.071,
+   "wall_s_incl_compile": 927,
+   "gpu_median": {
+    "util_pct": 73.0,
+    "sm_mhz": 1275.0,
+    "power_w": 65.7,
+    "temp_max_c": 82.0
+   }
+  },
+  {
+   "cfg": "t4_big",
+   "seed": 0,
+   "final_sps": 146755,
+   "rollout_ms": 85.7,
+   "env_ms": 41.9,
+   "update_ms": 143.9,
+   "final_entropy": 2.17,
+   "kl_early_stop_share": 0.004,
+   "wall_s_incl_compile": 821,
+   "gpu_median": {
+    "util_pct": 76.0,
+    "sm_mhz": 1035.0,
+    "power_w": 63.2,
+    "temp_max_c": 84.0
+   }
+  },
+  {
+   "cfg": "l4_std",
+   "seed": 0,
+   "final_sps": 209360,
+   "rollout_ms": 35.6,
+   "env_ms": 8.8,
+   "update_ms": 34.4,
+   "final_entropy": 2.14,
+   "kl_early_stop_share": 0.085,
+   "wall_s_incl_compile": 672,
+   "gpu_median": {
+    "util_pct": 62.0,
+    "sm_mhz": 1935.0,
+    "power_w": 63.0,
+    "temp_max_c": 78.0
+   }
+  },
+  {
+   "cfg": "l4_big",
+   "seed": 0,
+   "final_sps": 268433,
+   "rollout_ms": 56.1,
+   "env_ms": 23.5,
+   "update_ms": 65.2,
+   "final_entropy": 2.23,
+   "kl_early_stop_share": 0.005,
+   "wall_s_incl_compile": 532,
+   "gpu_median": {
+    "util_pct": 62.0,
+    "sm_mhz": 1830.0,
+    "power_w": 63.2,
+    "temp_max_c": 78.0
+   }
+  },
+  {
+   "cfg": "l4_big",
+   "seed": 1,
+   "final_sps": 269152,
+   "rollout_ms": 56.3,
+   "env_ms": 24.1,
+   "update_ms": 64.3,
+   "final_entropy": 2.26,
+   "kl_early_stop_share": 0.005,
+   "wall_s_incl_compile": null,
+   "gpu_median": null
+  },
+  {
+   "cfg": "l4_big",
+   "seed": 2,
+   "final_sps": 268864,
+   "rollout_ms": 58.5,
+   "env_ms": 26.0,
+   "update_ms": 64.6,
+   "final_entropy": 2.22,
+   "kl_early_stop_share": 0.01,
+   "wall_s_incl_compile": null,
+   "gpu_median": null
+  }
+ ],
+ "points": [
+  {
+   "cfg": "t4_std",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 789.3,
+   "win_rate": 0.007,
+   "win_rate_ci95": [
+    0.0033948250792319975,
+    0.01437849692694906
+   ],
+   "mean_ante": 3.938,
+   "ante>=2": 0.874,
+   "ante>=3": 0.75,
+   "mean_return": 15.563515702862336
+  },
+  {
+   "cfg": "t4_big",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 681.5,
+   "win_rate": 0.019,
+   "win_rate_ci95": [
+    0.012196787737404147,
+    0.029484688702703543
+   ],
+   "mean_ante": 4.29,
+   "ante>=2": 0.883,
+   "ante>=3": 0.784,
+   "mean_return": 17.61527667835204
+  },
+  {
+   "cfg": "l4_std",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 477.7,
+   "win_rate": 0.006,
+   "win_rate_ci95": [
+    0.0027526315709082315,
+    0.013028344232445605
+   ],
+   "mean_ante": 4.04,
+   "ante>=2": 0.851,
+   "ante>=3": 0.76,
+   "mean_return": 15.920596814927288
+  },
+  {
+   "cfg": "l4_big",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 372.6,
+   "win_rate": 0.016,
+   "win_rate_ci95": [
+    0.009872155867426248,
+    0.02583228196419978
+   ],
+   "mean_ante": 4.373,
+   "ante>=2": 0.891,
+   "ante>=3": 0.793,
+   "mean_return": 18.454098490772747
+  },
+  {
+   "cfg": "l4_big",
+   "seed": 1,
+   "steps": 100007936,
+   "train_seconds": 371.6,
+   "win_rate": 0.014,
+   "win_rate_ci95": [
+    0.008357497449441328,
+    0.023362247976530262
+   ],
+   "mean_ante": 4.067,
+   "ante>=2": 0.854,
+   "ante>=3": 0.753,
+   "mean_return": 16.457837024261583
+  },
+  {
+   "cfg": "l4_big",
+   "seed": 2,
+   "steps": 100007936,
+   "train_seconds": 372.0,
+   "win_rate": 0.021,
+   "win_rate_ci95": [
+    0.013775634089646441,
+    0.03189053475611568
+   ],
+   "mean_ante": 4.362,
+   "ante>=2": 0.874,
+   "ante>=3": 0.786,
+   "mean_return": 18.56154923562574
+  }
+ ],
+ "comparison": {
+  "v040_std_3_seeds_T4": "3.976 (3.958-3.989), results/2026-12-12_v040_hand_100M.json",
+  "l4_big_3_seeds_mean_ante": 4.267
+ },
+ "artifacts": "T4: gpu_ckpts.tar (sha256 6cb66b4b788bb82f9ee3278437b0322c05b1d9078db53a3a9f653141e219e49b), gpu_logs.tgz (fe93c96509cbf50bb48a8de66106323d798726f775096539219280a8bd18a31b). L4 seed 0: gpu_ckpts.tar (821d1ba615300d95385b3a6ef3c8049ddc3d6681b750c109898acd3e5735f210), gpu_logs.tgz (72edd37eb0b3b7779267f80acff7f3f427822aa564c9262747bb70c6f6ed6bcc). L4 big seeds 1-2: gpu_ckpts2.tar (af371bce0acc6454a3dec0cf5e717dafdbda8837c8011c476ef0670fa437731a), gpu_logs2.tgz (03689cc75fb176ad6baba3e3636e3ac10ba63f2eb76f51352ecaa3ba2db42375). All copied off the VMs and checked before deletion. Public: https://huggingface.co/Soane/joker-guide-checkpoints gpu_v040/{t4,l4}/, logs/gpu_v040_*.tgz (per-file sha256 in its SHA256SUMS)",
+ "reading": "Same learning on T4 and L4 with the standard configuration (3.94 and 4.04 at 100M), L4 1.65x faster. The 2048-env configuration is faster (T4 +16%, L4 +28%) and learns more: L4 3 seeds 4.373 / 4.067 / 4.362 (mean 4.267) against 3.958-3.989 for the standard configuration, with wins 14-21 per 1,000. It keeps a higher entropy (2.22-2.26 vs 2.14) and stops early on KL less often."
+}

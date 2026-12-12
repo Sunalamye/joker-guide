@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List
 
 import torch
 import torch.nn as nn
@@ -54,19 +54,6 @@ class SchemaEncoder(nn.Module):
                 out += n * dims[v]
             else:
                 out += n * vocab_width[v]
-        # 輸出依序：dense、各詞彙（one-hot 或 embedding）；記下哪些段落是靜態的，assemble() 照這個順序拼回
-        order: List[Tuple[str, str, int]] = [("static", "", len(dense_idx))]
-        for v, w in zip(self.vocabs, self.widths):
-            n = len(vocab_fields[v])
-            order.append(("emb", v, n) if v in dims else ("static", v, n * w))
-        merged: List[Tuple[str, str, int]] = []
-        for kind, v, n in order:  # 相鄰的靜態段落合併成一段（split() 也是連續拼的）
-            if kind == "static" and merged and merged[-1][0] == "static":
-                merged[-1] = ("static", "", merged[-1][2] + n)
-            else:
-                merged.append((kind, v, n))
-        self._order = merged
-        self.static_dim = sum(n for kind, _, n in merged if kind == "static")
         # 對齊（--align-dims）：輸出補零到 align 的倍數，讓第一層 GEMM 的 K 符合 Tensor Core 的形狀要求
         self.pad = (-out) % align if align else 0
         self.out_dim = out + self.pad
@@ -91,35 +78,3 @@ class SchemaEncoder(nn.Module):
             parts.append(x.new_zeros(x.shape[0], self.pad))
         return torch.cat(parts, 1)
 
-    # ------------------------------------------------------------------
-    # 靜態特徵快取（--cache-static）：PPO 更新的 3 個 epoch × 每個 minibatch 都會對同一批觀測重算
-    # dense 與 one-hot（沒有參數、不需要梯度）。split() 每輪只算一次，存成 static（dense + one-hot，
-    # 照輸出順序排好）與 embedding 要查的 id；assemble() 只查 embedding 再依原本順序拼回。
-    # forward(x) == assemble(*split(x))，逐位元相同（static 存 FP16 時，只要第一層在 FP16 autocast 下算也相同）。
-    # ------------------------------------------------------------------
-    def split(self, x: torch.Tensor, dtype: torch.dtype = torch.float32) -> Tuple[torch.Tensor, torch.Tensor]:
-        static = [x[:, self.dense_idx]]
-        ids_all = []
-        for v, w in zip(self.vocabs, self.widths):
-            ids = self.ids(x, v, w)
-            if v in self.emb:
-                ids_all.append(ids)
-            else:
-                static.append(nn.functional.one_hot(ids, w + 1)[..., 1:].to(x.dtype).flatten(1))
-        ids_cat = torch.cat(ids_all, 1) if ids_all else x.new_zeros(x.shape[0], 0, dtype=torch.long)
-        return torch.cat(static, 1).to(dtype), ids_cat
-
-    def assemble(self, static: torch.Tensor, ids: torch.Tensor) -> torch.Tensor:
-        static = static.float()
-        parts = []
-        s = i = 0
-        for kind, v, n in self._order:
-            if kind == "static":
-                parts.append(static[:, s : s + n])
-                s += n
-            else:
-                parts.append(self.emb[v](ids[:, i : i + n]).flatten(1))
-                i += n
-        if self.pad:
-            parts.append(static.new_zeros(static.shape[0], self.pad))
-        return torch.cat(parts, 1)

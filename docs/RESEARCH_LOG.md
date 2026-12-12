@@ -29,7 +29,9 @@ How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repo
 | 2026-12-12 16:30 | 0.3.1 | checkpoints and logs published on the Hugging Face Hub | #39 |
 | 2026-12-12 16:16–16:58 | 0.3.1 | entropy retune: 0.01 → 0.001, 3 seeds × 100M, evaluated every 25M | #40 |
 | 2026-12-12 17:10–17:58 | 0.4.0 | per-card hand helper features in the observation; 3 seeds × 100M, evaluated every 25M | #41 |
-| 2026-12-12 17:53–18:07 | 0.3.1 | training speed on Colab L4 and A100 (H100 and G4 not available) | this PR |
+| 2026-12-12 17:53–18:07 | 0.3.1 | training speed on Colab L4 and A100 (H100 and G4 not available) | #42 |
+| 2026-12-12 18:28–19:07 | 0.4.0 | engine 0.4 on T4 and L4, standard and 2048-env configurations trained to 100M and evaluated; 2048 envs, 3 seeds on L4 | #43 |
+| 2026-12-12 19:02–19:24 | 0.4.0 | lossless speed options on T4 (alignment, static-feature cache, pinned uploads) | #43 |
 
 ## 2. Simulator fidelity
 
@@ -105,6 +107,35 @@ Colab T4 High-RAM (4C/8T Xeon 2.0 GHz), end-to-end env-steps per second includin
 | A100 40 GB | 12 vCPU, 2.2 GHz | 1.13M | 256k (2.0×) | 31.5 / 31.9 ms | 359k (2.8×) | ~6.5 min |
 
 The faster GPUs are busy only 57–59% of the time with the standard configuration. On the A100 the rollout (16 environment steps with policy inference, overlapped with the Rust env) takes as long as the PPO update, so more GPU alone stops helping; a bigger batch of environments fills it. H100 and G4 were listed but could not be assigned (no capacity at the time). Both runs together cost about 3.7 Colab compute units.
+
+### Engine 0.4.0 on T4 and L4, trained to 100M and evaluated
+
+[results/2026-12-12_v040_gpu.json](../results/2026-12-12_v040_gpu.json). Main at `564f316`, seed 0 unless noted, each run trained to 100M steps and evaluated with JG-Eval v1. *Standard* is 1024 envs, batch 2048 (every run in section 4); *2048 envs* is 2048 envs, batch 4096 (32,768 samples and 24 updates per iteration, so half the gradient steps per env step). A100, H100 and G4 could not be assigned this time.
+
+| GPU | configuration | SPS | minutes to 100M (incl. compile) | GPU busy / SM clock | mean ante | wins / 1,000 |
+|---|---|---|---|---|---|---|
+| T4 | standard | 126,702 | 15.5 | 73% / 1,275 MHz | 3.938 | 7 |
+| T4 | 2048 envs | 146,755 (+16%) | 13.7 | 76% / 1,035 MHz | 4.290 | 19 |
+| L4 | standard | 209,360 (1.65×) | 11.2 | 62% / 1,935 MHz | 4.040 | 6 |
+| L4 | 2048 envs, 3 seeds | 268,433–269,152 (2.12×) | 8.9 | 62% / 1,830 MHz | **4.267** (4.067–4.373) | 14–21 |
+
+- The same configuration learns the same on both cards (3.94 and 4.04, within the seed spread of 3.96–3.99 from section 4); only the time differs.
+- The 2048-env configuration is faster **and** learns more on engine 0.4. Its entropy stays higher (2.22–2.26 at 100M against 2.14) and it stops early on KL less often. This reverses the 0.3.1 result at 50M (finding 5), which changed only the batch size.
+- The Rust env alone is slower in 0.4 (T4 573k, L4 817k env-steps/s at 1024 envs, against 780k and 1.06M for 0.3.1) because of the hand features, but end to end this is hidden: on T4 the GPU is the limit, and under load it is power-capped at 1,035–1,275 MHz.
+
+### Lossless speed options on T4 (engine 0.4.0)
+
+[results/2026-12-12_phase_a_speed.json](../results/2026-12-12_phase_a_speed.json). Standard configuration, 12M steps per run. Correctness was checked directly on the GPU with 4,096 engine observations: the cached features give bitwise identical outputs and gradients; alignment changes values by at most one FP16 ulp.
+
+| option | what it does | SPS (runs) |
+|---|---|---|
+| none | | 122,522 / 124,047 / 124,472 (mean 123,680) |
+| `--align-dims 64` | encoder output 1737 → 1792 with zero features, action head 391 → 392 rows (Tensor Core shapes) | 125,891 |
+| `--pinned-rollout` | reward / done uploaded through pinned rows without blocking | 124,883 |
+| both | | 125,112 / 126,132 (+1.5%) |
+| static-feature cache | dense + one-hot computed once per iteration instead of per minibatch | 121,182 (slower; removed) |
+
+The predicted +10–20% did not appear. Inductor already fuses the one-hot work, and the T4 is power-limited. Alignment and pinned uploads are kept as opt-in flags (+1.5%, about the run-to-run spread).
 
 ### Does the speed cost learning?
 
@@ -232,10 +263,10 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 2. **Most games were lost in ante 1, by not scoring enough, because the observation did not say which cards form the best hand.** On 0.3.1, 34% die at the first small blind. Engine 0.4 adds that information per card (same-rank count, same-suit count, in the best hand) and nothing else: mean ante at 100M goes from 1.73 to 3.98, wins from about 1 to 9–10 per 1,000, and deaths at the first small blind from 34% to under 2% (3 seeds each). This is by far the largest gain in this log. The bottleneck is now the boss blinds from ante 4 on.
 3. **Lower entropy helped more than reward shaping** on the pre-audit engine (one seed each, so a lead, not a result).
 4. **Faster is not better.** Shared trunk + relevant heads is 30% faster, but at 100M steps it reaches mean ante 1.29 against 1.73 for the base, and it ties the base by wall clock only around 10 minutes. At 50M the shared trunk alone looked like free speed (+28.7% SPS, same learning); that reading was wrong. The two options have not been tested separately at 100M.
-5. **A larger batch (4096) does not help:** +14% SPS, slightly lower mean ante.
+5. **Batch size alone (4096) did not help on 0.3.1 at 50M** (+14% SPS, slightly lower mean ante). **Doubling the envs with it does help on 0.4:** 2048 envs with batch 4096 is 16–28% faster and reaches mean ante 4.27 at 100M (3 seeds on L4) against 3.96–3.99, so it is the configuration to use for longer runs.
 6. **Short comparisons mislead.** On engine 0.3.1 the learning curves separate only after 50M steps: every config was within noise at 50M (relheads had one lucky seed). Compare at 100M steps or more, at least 3 seeds, by time to reach a target.
 7. **Tried and not kept** (slower or no change end to end): values computed after the rollout instead of during it (about 5% slower on T4); one GEMM for the first layers of policy and value; `--epoch-graph`.
-8. **One T4 is at its limit.** Six optimizations that do not change the math gave no end-to-end gain; under full load the GPU runs at about 1,125 MHz (thermal and power limited). More speed now needs a smaller input (for example Deep Sets over the shop and pack slots) or a faster GPU.
+8. **One T4 is at its limit.** Lossless options (alignment to Tensor Core shapes, pinned uploads, a static-feature cache) added at most 1.5% on engine 0.4. Six optimizations that do not change the math gave no end-to-end gain; under full load the GPU runs at about 1,125 MHz (thermal and power limited). More speed now needs a smaller input (for example Deep Sets over the shop and pack slots) or a faster GPU.
 9. **On 0.3.1, low entropy (0.01 → 0.001) learns fastest early and then stalls.** It leads the base up to 75M (1.52 vs 1.31) and trails at 100M (1.58 vs 1.73, 3 seeds each). The entropy collapses and the KL early stop cuts almost every later update. So finding 3 does not carry over to the audited engine as is; a schedule that ends higher than 0.001, or a larger `target_kl` late in training, are the next things to test. The default stays 0.06 → 0.025.
 
 ## 6. Artifacts
@@ -249,6 +280,8 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | `2026-12-12_entropy_100M.json` | public: `entropy_100M/`, `logs/entropy_100M_logs.tgz` |
 | `2026-12-12_v040_hand_100M.json` | public: `v040_hand_100M/`, `logs/v040_hand_100M_logs.tgz` |
 | `2026-12-12_gpu_speed.json` | none: speed only, the runtimes were deleted after reading the trainer's final log lines |
+| `2026-12-12_v040_gpu.json` | public: `gpu_v040/t4/`, `gpu_v040/l4/`, `logs/gpu_v040_*.tgz` |
+| `2026-12-12_phase_a_speed.json` | public: `logs/phase_a_t4_logs.tgz` (12M-step speed runs, checkpoints not kept) |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 

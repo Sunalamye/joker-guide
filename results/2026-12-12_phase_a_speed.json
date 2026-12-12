@@ -1,0 +1,89 @@
+{
+ "measurement": "phase_a_lossless_speed",
+ "date": "2026-12-12",
+ "engine_version": "0.4.0",
+ "git_commit": "9ef6ba06618094c4ef9e42dfabe8a573d9bd7cc2 (branch perf/phase-a)",
+ "hardware": "Colab T4 High-RAM",
+ "command": "fast_ppo standard configuration (1024 envs x 16 steps, batch 2048, all speed flags) --seed 0 --timesteps 12000000, plus the option under test; SPS is the cumulative FPS at the end",
+ "options": {
+  "align": "--align-dims 64: encoder output 1737 -> 1792 (zero features), action head 391 -> 392 rows",
+  "cache": "--cache-static: dense + one-hot computed once per iteration, stored FP16 (removed afterwards)",
+  "pinned": "--pinned-rollout: reward / done through pinned rows with non-blocking copies"
+ },
+ "sps": {
+  "base": [
+   122522,
+   124047,
+   124472
+  ],
+  "align": [
+   125891
+  ],
+  "cache": [
+   121182
+  ],
+  "pinned": [
+   124883
+  ],
+  "align+pinned": [
+   125112,
+   126132
+  ],
+  "align+cache+pinned": [
+   123981
+  ]
+ },
+ "rollout_update_ms": {
+  "base": [
+   [
+    47.4,
+    80.3
+   ],
+   [
+    46.5,
+    81.9
+   ],
+   [
+    45.6,
+    80.1
+   ]
+  ],
+  "align": [
+   [
+    55.1,
+    81.1
+   ]
+  ],
+  "cache": [
+   [
+    54.8,
+    85.6
+   ]
+  ],
+  "pinned": [
+   [
+    46.2,
+    81.9
+   ]
+  ],
+  "align+pinned": [
+   [
+    53.3,
+    79.9
+   ],
+   [
+    52.1,
+    80.1
+   ]
+  ],
+  "align+cache+pinned": [
+   [
+    45.7,
+    81.9
+   ]
+  ]
+ },
+ "parity": "On T4 with 4,096 real engine observations: cached features give bitwise identical values, log-probs and gradients; aligned vs unaligned differ by at most 4.9e-4 in value (one FP16 ulp at 0.77) and 2.6e-6 in log-prob. The short training logs are not comparable run to run (asynchronous rollout and atomic adds), so parity was checked directly.",
+ "reading": "Base 122.5-124.5k (mean 123.7k). align+pinned 125.1-126.1k (+1.5%); align alone 125.9k, pinned alone 124.9k, cache 121.2k (slower: the split runs eagerly each iteration and the minibatch now gathers 961 FP16 columns, while Inductor had already fused the one-hot work). The analysis that predicted +10-20% did not hold on this machine; T4 is power-limited (SM about 1,035-1,275 MHz under load).",
+ "artifacts": "phase_a_logs.tgz (sha256 4956de40933df40b08fa033a33b9d6065651a29b4cdfe66f1ec7b6cdc4990e0f), public as logs/phase_a_t4_logs.tgz on https://huggingface.co/Soane/joker-guide-checkpoints"
+}

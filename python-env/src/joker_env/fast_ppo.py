@@ -307,11 +307,6 @@ class ActorCritic(nn.Module):
         logits, value = self._trunk(obs)
         return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
 
-    def forward_cached(self, static: torch.Tensor, ids: torch.Tensor, mask: torch.Tensor):
-        """與 forward 相同，但特徵來自 encoder.split() 事先算好的 static / ids（--cache-static）"""
-        logits, value = self._trunk_features(self.encoder.assemble(static, ids), static.is_cuda)
-        return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
-
     def policy(self, obs: torch.Tensor, mask: torch.Tensor) -> MaskedMultiCategorical:
         """只算動作分佈（不跑 value 的 MLP；評估與診斷用）"""
         return MaskedMultiCategorical(self._logits(self.encoder(obs), obs.is_cuda), mask, self.gather, self.real)
@@ -397,9 +392,7 @@ class GraphedUpdate:
         # Inductor 融合 loss 區塊（encoder→MLP→遮罩分佈→PPO loss）；profiler：elementwise 佔 GPU 時間 43.6%
         self._loss = (torch.compile(self._loss_impl, dynamic=False, mode="max-autotune-no-cudagraphs")
                       if compile_loss else self._loss_impl)
-        self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs[:7]
-        # --cache-static：(static, ids) 由呼叫端每輪更新前用 encoder.split() 填好
-        self.f_static, self.f_ids = bufs[7:9] if len(bufs) > 7 else (None, None)
+        self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs
         self.idx = torch.zeros(a.batch_size, dtype=torch.long, device=dev)
         self.ent_coef = torch.zeros((), device=dev)
         self.inv_scale = torch.ones((), device=dev)
@@ -440,10 +433,7 @@ class GraphedUpdate:
 
     def _loss_impl(self, mb: torch.Tensor, ent_coef: torch.Tensor):
         a, m = self.a, self.model
-        if self.f_static is not None:
-            dist, v = m.forward_cached(self.f_static[mb], self.f_ids[mb], self.f_mask[mb])
-        else:
-            dist, v = m(self.f_obs[mb], self.f_mask[mb])
+        dist, v = m(self.f_obs[mb], self.f_mask[mb])
         act = self.f_act[mb]
         w = m.head_weights(act, a.relevant_heads)
         new_logp = (dist.log_prob_heads(act) * w).sum(-1)
@@ -974,13 +964,6 @@ def train(a: argparse.Namespace) -> None:
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
         bufs_ = (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store, f_views[6])
-        if a.cache_static:
-            # 靜態特徵在 AMP 時存 FP16：第一層本來就在 FP16 autocast 下算，結果逐位元相同
-            static_store = torch.zeros((T * N, model.encoder.static_dim), device=dev,
-                                       dtype=torch.float16 if model.amp else torch.float32)
-            n_ids = sum(n for kind, _, n in model.encoder._order if kind == "emb")
-            ids_store = torch.zeros((T * N, n_ids), dtype=torch.long, device=dev)
-            bufs_ = bufs_ + (static_store, ids_store)
         if a.epoch_graph:
             gupdate = GraphedEpoch(model, opt, bufs_, a, dev, n_minibatches=(T * N) // a.batch_size,
                                    compile_loss=a.compile_update)
@@ -1226,11 +1209,6 @@ def train(a: argparse.Namespace) -> None:
         if gupdate is not None:
             adv_store.copy_(f_adv)
             ret_store.copy_(f_ret)
-            if a.cache_static:
-                with torch.no_grad():
-                    st_, ids_ = model.encoder.split(f_obs, static_store.dtype)
-                    static_store.copy_(st_)
-                    ids_store.copy_(ids_)
             gupdate.ent_coef.fill_(ent_coef)
             sums = np.zeros(5)
             n_mb = 0
@@ -1383,8 +1361,8 @@ def main() -> None:
                    help="編碼器輸出補零到這個數的倍數（例如 64），輸出頭補到 8 的倍數；網路函數不變（Tensor Core 形狀）")
     p.add_argument("--pinned-rollout", action="store_true",
                    help="rollout 的 reward / done 經由預先配置的 pinned buffer 非同步上傳（只影響 --double-buffer）")
-    p.add_argument("--cache-static", action="store_true",
-                   help="每輪更新前一次算好 dense + one-hot 特徵，minibatch 只查 embedding（需要 --cuda-graph）")
+    # 試過 --cache-static（每輪一次算好 dense + one-hot、minibatch 只查 embedding，輸出逐位元相同）：
+    # T4 上 12M 步 121.2k SPS，對照 122.5–124.5k，沒有更快，已移除（docs/RESEARCH_LOG.md 第 3 節）
     p.add_argument("--epoch-graph", action="store_true",
                    help="整個 epoch（含 optimizer step）錄成一個 CUDA Graph，每 epoch 只同步一次（需 --cuda-graph）")
     p.add_argument("--compile-update", action="store_true",
