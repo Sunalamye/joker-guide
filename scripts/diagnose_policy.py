@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 import joker_core as jc
-from joker_env.fast_ppo import ActorCritic, actions_to_type_id
+from joker_env.fast_ppo import ActorCritic, actions_to_type_id, check_engine_compatible
 from joker_env.obs_schema import ACTION_TYPE_NAMES
 
 ACTION_NAMES = ACTION_TYPE_NAMES  # 17 個動作類型（引擎 0.3）
@@ -30,6 +30,7 @@ def main():
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(a.seed)
     ck = torch.load(a.ckpt, map_location=dev, weights_only=False)
+    check_engine_compatible(ck, f"diagnose {a.ckpt}")  # 別的引擎版本的觀測寬度不同，不能拿來診斷
     compact = bool(ck["args"].get("compact_obs", False))
     m = ActorCritic.from_checkpoint_args(ck["args"], compact).to(dev)
     m.load_state_dict(ck["model"])
