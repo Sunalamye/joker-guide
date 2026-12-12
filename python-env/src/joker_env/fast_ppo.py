@@ -205,13 +205,15 @@ def _mlp(inp: int, arch: List[int]) -> Tuple[nn.Sequential, int]:
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, net_arch: List[int], compact: bool = False):
+    def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False):
         super().__init__()
         self.compact = compact
+        self.shared_trunk = shared_trunk
         self.obs_dim = COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE
         self.encoder = CompactEncoder() if compact else Encoder()
         self.pi_net, d = _mlp(self.encoder.out_dim, net_arch)
-        self.vf_net, d2 = _mlp(self.encoder.out_dim, net_arch)
+        # shared_trunk：policy 與 value 共用同一個 MLP（實驗選項，預設關；SB3 預設是兩個獨立的 MLP）
+        self.vf_net, d2 = (self.pi_net, d) if shared_trunk else _mlp(self.encoder.out_dim, net_arch)
         self.action_head = nn.Linear(d, ACTION_MASK_SIZE)
         self.value_head = nn.Linear(d2, 1)
         nn.init.orthogonal_(self.action_head.weight, 0.01)
@@ -232,21 +234,52 @@ class ActorCritic(nn.Module):
         idx = self.gather.reshape(-1)
         return w[idx], b[idx]
 
-    def _trunk(self, obs: torch.Tensor):
-        f = self.encoder(obs)
+    @classmethod
+    def from_checkpoint_args(cls, args: Dict[str, Any], compact: bool) -> "ActorCritic":
+        return cls(args["net_arch"], compact=compact, shared_trunk=bool(args.get("shared_trunk", False)))
+
+    def _autocast(self, on_cuda: bool):
+        return torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and on_cuda)
+
+    def _logits_from(self, h: torch.Tensor, on_cuda: bool) -> torch.Tensor:
         w, b = self._padded_head()
-        with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and obs.is_cuda):
-            # 試過把 pi / vf 第一層拼成一個 GEMM：T4 上端到端沒有差別（2026-12-12，各 2 次 12M 步），所以維持兩個
-            logits = nn.functional.linear(self.pi_net(f), w, b)
-            value = self.value_head(self.vf_net(f))
-        return logits.float().view(obs.shape[0], N_HEADS, MAX_HEAD), value.float().squeeze(-1)
+        with self._autocast(on_cuda):
+            logits = nn.functional.linear(h, w, b)
+        return logits.float().view(h.shape[0], N_HEADS, MAX_HEAD)
+
+    def _value_from(self, h: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        with self._autocast(on_cuda):
+            value = self.value_head(h)
+        return value.float().squeeze(-1)
+
+    def _hidden(self, net: nn.Module, f: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        with self._autocast(on_cuda):
+            return net(f)
+
+    def _logits(self, f: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        return self._logits_from(self._hidden(self.pi_net, f, on_cuda), on_cuda)
+
+    def _value(self, f: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        return self._value_from(self._hidden(self.vf_net, f, on_cuda), on_cuda)
+
+    def _trunk(self, obs: torch.Tensor):
+        # 試過把 pi / vf 第一層拼成一個 GEMM：T4 上端到端沒有差別（2026-12-12，各 2 次 12M 步），所以維持兩個
+        f = self.encoder(obs)
+        if self.shared_trunk:  # 共用的 MLP 只跑一次
+            h = self._hidden(self.pi_net, f, obs.is_cuda)
+            return self._logits_from(h, obs.is_cuda), self._value_from(h, obs.is_cuda)
+        return self._logits(f, obs.is_cuda), self._value(f, obs.is_cuda)
 
     def forward(self, obs: torch.Tensor, mask: torch.Tensor):
         logits, value = self._trunk(obs)
         return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
 
+    def policy(self, obs: torch.Tensor, mask: torch.Tensor) -> MaskedMultiCategorical:
+        """只算動作分佈（rollout 取樣用；value 等 rollout 結束後一次大批算，見 fill_values）"""
+        return MaskedMultiCategorical(self._logits(self.encoder(obs), obs.is_cuda), mask, self.gather, self.real)
+
     def value(self, obs: torch.Tensor) -> torch.Tensor:
-        return self._trunk(obs)[1]
+        return self._value(self.encoder(obs), obs.is_cuda)
 
     def head_weights(self, actions: torch.Tensor, relevant_only: bool) -> torch.Tensor:
         """(B, 頭數) 權重：預設全 1（與 SB3 相同）；relevant_only 時只計入被 action_type 使用的頭"""
@@ -283,12 +316,12 @@ class GraphedPolicy:
         torch.cuda.current_stream().wait_stream(side)
         self.graph = torch.cuda.CUDAGraph()
         with torch.cuda.graph(self.graph), torch.no_grad():
-            self.act, self.logp, self.value, self.packed = self._body(model, relevant)
+            self.act, self.logp, self.packed = self._body(model, relevant)
 
     @staticmethod
     def _pre_impl(model, obs, mask):
-        dist, v = model(obs, mask)
-        return dist.log_p, dist.active, v
+        dist = model.policy(obs, mask)  # rollout 不算 value（取樣用不到；rollout 後一次算完，見 fill_values）
+        return dist.log_p, dist.active
 
     @staticmethod
     def _post_impl(model, log_p, active, u, relevant: bool, bits, col_table):
@@ -299,16 +332,16 @@ class GraphedPolicy:
         return act, logp, packed
 
     def _body(self, model, relevant):
-        log_p, active, v = self._pre(model, self.obs, self.mask)
+        log_p, active = self._pre(model, self.obs, self.mask)
         u = torch.rand_like(log_p).clamp_(1e-10, 1.0)
         act, logp, packed = self._post(model, log_p, active, u, relevant, self.bits, self.col_table)
-        return act, logp, v, packed
+        return act, logp, packed
 
     def __call__(self, obs: torch.Tensor, mask: torch.Tensor):
         self.obs.copy_(obs, non_blocking=True)
         self.mask.copy_(mask, non_blocking=True)
         self.graph.replay()
-        return self.act, self.logp, self.value
+        return self.act, self.logp
 
 
 class GraphedUpdate:
@@ -814,7 +847,7 @@ def train(a: argparse.Namespace) -> None:
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
                        reward_config=reward_text, deck=a.deck, stake=a.stake)
-    model = ActorCritic(a.net_arch, compact=a.compact_obs).to(dev)
+    model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
                            capturable=bool(a.epoch_graph and dev.type == "cuda"))
@@ -831,7 +864,7 @@ def train(a: argparse.Namespace) -> None:
         num_steps = ck["num_timesteps"]
         print(f"resumed from {ckpt_path} at {num_steps:,} steps")
     start_steps = num_steps
-    policy_step = torch.compile(model) if a.compile else model
+    policy_step = torch.compile(model.policy) if a.compile else model.policy
     use_graph = a.cuda_graph and dev.type == "cuda"
 
     writer = None
@@ -855,8 +888,17 @@ def train(a: argparse.Namespace) -> None:
     ret_store = torch.zeros((T * N,), device=dev)
     gpolicy = (GraphedPolicy(model, N // 2 if a.double_buffer else N, a.relevant_heads, dev, compile_fn=a.compile_policy)
                if use_graph else None)
+    VAL_CHUNK = 16384  # rollout 後一次算 value：每塊最多這麼多列（限制 encoder 展開的記憶體）
+
+    def fill_values():
+        """rollout 期間不算 value（取樣用不到），在 GAE 前對整塊 obs_b 用大 batch 算完；數學上與逐步計算相同"""
+        flat, out = obs_b.view(T * N, -1), val_b.view(T * N)
+        for s in range(0, T * N, VAL_CHUNK):
+            out[s : s + VAL_CHUNK] = model.value(flat[s : s + VAL_CHUNK])
+
     def gae(last_obs: torch.Tensor, last_done: torch.Tensor):
         with torch.no_grad():
+            fill_values()
             next_v = model.value(last_obs)
             adv = torch.zeros_like(rew_b)
             last = torch.zeros(N, device=dev)
@@ -892,6 +934,7 @@ def train(a: argparse.Namespace) -> None:
 
     ggae = GraphedGAE() if use_graph else None
     ggae_checked = False
+    values_checked = False
     gupdate = None
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
@@ -936,13 +979,13 @@ def train(a: argparse.Namespace) -> None:
     def policy_half(o: torch.Tensor, m: torch.Tensor):
         if use_graph:
             # 不複製：呼叫端在下一次 replay 之前就把這些靜態輸出寫進 rollout buffer、並把 packed 搬回 CPU（同一個 stream）
-            act_, lp_, v_ = gpolicy(o, m)
-            return act_, lp_, v_, gpolicy.packed
+            act_, lp_ = gpolicy(o, m)
+            return act_, lp_, gpolicy.packed
         with torch.no_grad():
-            dist_, v_ = policy_step(o, m)
+            dist_ = policy_step(o, m)
             act_ = dist_.sample()
             w_ = model.head_weights(act_, a.relevant_heads)
-            return act_, (dist_.log_prob_heads(act_) * w_).sum(-1), v_, pack_actions_torch(act_)
+            return act_, (dist_.log_prob_heads(act_) * w_).sum(-1), pack_actions_torch(act_)
 
     prof = {"infer": 0.0, "handle": 0.0}
 
@@ -966,10 +1009,9 @@ def train(a: argparse.Namespace) -> None:
             obs_b[t, sl[k]] = o
             mask_b[t, sl[k]] = m
             done_b[t, sl[k]] = next_done[sl[k]]
-            act_, lp_, v_, packed_ = policy_half(o, m)
+            act_, lp_, packed_ = policy_half(o, m)
             act_b[t, sl[k]] = act_
             logp_b[t, sl[k]] = lp_
-            val_b[t, sl[k]] = v_
             return packed_.cpu().numpy()  # (H, 2)：唯一必要的 D2H
 
         def handle(k: int, res, rew_full, dones_full):
@@ -1037,15 +1079,14 @@ def train(a: argparse.Namespace) -> None:
                 mask_b[t] = mask
                 done_b[t] = next_done
                 if use_graph:
-                    act, lp, v = gpolicy(obs, mask)
+                    act, lp = gpolicy(obs, mask)
                     logp_b[t] = lp
                 else:
                     with torch.no_grad():
-                        dist, v = policy_step(obs, mask)
+                        dist = policy_step(obs, mask)
                         act = dist.sample()
                         w = model.head_weights(act, a.relevant_heads)
                         logp_b[t] = (dist.log_prob_heads(act) * w).sum(-1)
-                val_b[t] = v
                 act_b[t] = act
                 te = time.time()
                 o, m, r, term, trunc, finished, term_obs = env.step(act.cpu().numpy())
@@ -1073,6 +1114,11 @@ def train(a: argparse.Namespace) -> None:
                 ggae_checked = True
         else:
             adv, ret = gae(obs, next_done)
+        if not values_checked:  # 第一輪自我檢查：rollout 後補上的 value 與直接算的一致
+            with torch.no_grad():
+                v_chk = model.value(obs_b[T - 1])
+            assert torch.allclose(val_b[T - 1], v_chk, atol=1e-3, rtol=1e-3), "rollout values were not filled"
+            values_checked = True
         if a.timing:
             torch.cuda.synchronize()
         t_gae = time.time()
@@ -1195,7 +1241,7 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     ck = torch.load(a.eval, map_location=dev, weights_only=False)
     check_engine_compatible(ck, f"eval {a.eval}")
     compact = bool(ck["args"].get("compact_obs", False))
-    model = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
+    model = ActorCritic.from_checkpoint_args(ck["args"], compact).to(dev)
     model.load_state_dict(ck["model"])
     model.eval()
     deck = a.deck or ck["args"].get("deck") or "red"  # 預設：用訓練時的牌組與難度
@@ -1258,6 +1304,8 @@ def main() -> None:
     p.add_argument("--target-kl", type=float, default=0.02)
     p.add_argument("--normalize-advantage", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--net-arch", type=int, nargs="+", default=[512, 512, 256])
+    p.add_argument("--shared-trunk", action="store_true",
+                   help="policy 與 value 共用同一個 MLP（實驗選項；預設是兩個獨立的 MLP，與 SB3 相同）")
     p.add_argument("--relevant-heads", action="store_true",
                    help="只把被 action_type 使用的動作頭計入 log-prob/entropy（降低無關頭的梯度雜訊；預設關閉以對齊 SB3）")
     p.add_argument("--compile", action="store_true", help="torch.compile 推論路徑")

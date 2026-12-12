@@ -39,7 +39,7 @@ def main():
     ck = torch.load(a.fast, map_location=dev, weights_only=False)
     args = ck["args"]
     compact = bool(args.get("compact_obs", False))
-    m = ActorCritic(args["net_arch"], compact=compact).to(dev)
+    m = ActorCritic.from_checkpoint_args(args, compact).to(dev)
     m.load_state_dict(ck["model"])
     m.eval()
     deck, stake = args.get("deck") or "red", args.get("stake") or "white"

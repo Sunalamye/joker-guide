@@ -85,7 +85,7 @@ def main():
         torch.manual_seed(a.seed)
     if a.fast:
         compact = bool(ck["args"].get("compact_obs", False))
-        m = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
+        m = ActorCritic.from_checkpoint_args(ck["args"], compact).to(dev)
         m.load_state_dict(ck["model"])
         m.eval()
 

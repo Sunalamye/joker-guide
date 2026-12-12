@@ -31,7 +31,7 @@ def main():
     torch.manual_seed(a.seed)
     ck = torch.load(a.ckpt, map_location=dev, weights_only=False)
     compact = bool(ck["args"].get("compact_obs", False))
-    m = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
+    m = ActorCritic.from_checkpoint_args(ck["args"], compact).to(dev)
     m.load_state_dict(ck["model"])
     m.eval()
     F = {k: i for i, k in enumerate(jc.INT_FIELDS)}
