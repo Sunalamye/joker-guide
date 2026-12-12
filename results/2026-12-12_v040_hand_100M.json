@@ -1,0 +1,773 @@
+{
+ "experiment": "v040_hand_100M",
+ "date": "2026-12-12",
+ "engine_version": "0.4.0",
+ "git_commit": "660cf355447bf0dd6fc3fa8445bad08adaa1ec1f (branch feat/hand-features)",
+ "hardware": "Colab T4 High-RAM (4 cores / 8 threads)",
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 1024 --n-steps 16 --n-epochs 3 --batch-size 2048 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --timesteps 100000000 --save-interval 25000000",
+ "configs": {
+  "hand": "engine 0.4.0 (observation + handN.aux), default flags (ent 0.06 -> 0.025)",
+  "base (for comparison, results/2026-12-12_ablation_100M.json)": "engine 0.3.1, same flags"
+ },
+ "command": "python -m joker_env.fast_ppo <common> --seed {0,1,2} --out /content/v04/hand_s<seed>",
+ "eval": "JG-Eval v1 (1,000 games) at 25/50/75/100M; train_seconds = steps / cumulative SPS at that point (compile time excluded)",
+ "sps": {
+  "hand": 126885
+ },
+ "aggregate": {
+  "hand@25M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 2.606,
+   "min": 2.599,
+   "max": 2.616,
+   "ante_ge2": 0.682,
+   "wins_per_1000": [
+    0,
+    0,
+    0
+   ],
+   "train_minutes": 3.3
+  },
+  "hand@50M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 3.159,
+   "min": 3.078,
+   "max": 3.21,
+   "ante_ge2": 0.779,
+   "wins_per_1000": [
+    1,
+    1,
+    1
+   ],
+   "train_minutes": 6.6
+  },
+  "hand@75M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 3.689,
+   "min": 3.652,
+   "max": 3.754,
+   "ante_ge2": 0.848,
+   "wins_per_1000": [
+    5,
+    4,
+    0
+   ],
+   "train_minutes": 9.9
+  },
+  "hand@100M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 3.976,
+   "min": 3.958,
+   "max": 3.989,
+   "ante_ge2": 0.87,
+   "wins_per_1000": [
+    9,
+    9,
+    10
+   ],
+   "train_minutes": 13.1
+  }
+ },
+ "base_for_comparison": {
+  "base@25M": 1.065,
+  "base@50M": 1.126,
+  "base@75M": 1.312,
+  "base@100M": 1.728,
+  "base@100M_ante_ge2": "0.323 (seed 0)",
+  "base_sps": 129806,
+  "source": "results/2026-12-12_ablation_100M.json, results/2026-12-12_v031_hazard_by_blind.json"
+ },
+ "points": [
+  {
+   "cfg": "hand",
+   "seed": 0,
+   "steps": 25001984,
+   "train_seconds": 196.4,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 2.603,
+   "ante>=2": 0.688,
+   "ante>=3": 0.458,
+   "mean_return": 5.799937942237624
+  },
+  {
+   "cfg": "hand",
+   "seed": 0,
+   "steps": 50003968,
+   "train_seconds": 394.2,
+   "win_rate": 0.001,
+   "win_rate_ci95": [
+    0.0001765418290572713,
+    0.0056427029601604705
+   ],
+   "mean_ante": 3.078,
+   "ante>=2": 0.771,
+   "ante>=3": 0.558,
+   "mean_return": 9.298097194640606
+  },
+  {
+   "cfg": "hand",
+   "seed": 0,
+   "steps": 75005952,
+   "train_seconds": 591.2,
+   "win_rate": 0.005,
+   "win_rate_ci95": [
+    0.0021375039957652504,
+    0.011651125604761368
+   ],
+   "mean_ante": 3.652,
+   "ante>=2": 0.836,
+   "ante>=3": 0.686,
+   "mean_return": 13.087385770806348
+  },
+  {
+   "cfg": "hand",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 786.6,
+   "win_rate": 0.009,
+   "win_rate_ci95": [
+    0.004742006589011481,
+    0.017016007822824013
+   ],
+   "mean_ante": 3.981,
+   "ante>=2": 0.864,
+   "ante>=3": 0.74,
+   "mean_return": 15.95500482689342
+  },
+  {
+   "cfg": "hand",
+   "seed": 1,
+   "steps": 25001984,
+   "train_seconds": 197.4,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 2.599,
+   "ante>=2": 0.664,
+   "ante>=3": 0.46,
+   "mean_return": 6.091239041754892
+  },
+  {
+   "cfg": "hand",
+   "seed": 1,
+   "steps": 50003968,
+   "train_seconds": 395.6,
+   "win_rate": 0.001,
+   "win_rate_ci95": [
+    0.0001765418290572713,
+    0.0056427029601604705
+   ],
+   "mean_ante": 3.188,
+   "ante>=2": 0.781,
+   "ante>=3": 0.602,
+   "mean_return": 9.538504572821118
+  },
+  {
+   "cfg": "hand",
+   "seed": 1,
+   "steps": 75005952,
+   "train_seconds": 594.3,
+   "win_rate": 0.004,
+   "win_rate_ci95": [
+    0.0015565629678934295,
+    0.010239720429805971
+   ],
+   "mean_ante": 3.754,
+   "ante>=2": 0.863,
+   "ante>=3": 0.737,
+   "mean_return": 13.762384406690147
+  },
+  {
+   "cfg": "hand",
+   "seed": 1,
+   "steps": 100007936,
+   "train_seconds": 790.3,
+   "win_rate": 0.009,
+   "win_rate_ci95": [
+    0.004742006589011481,
+    0.017016007822824013
+   ],
+   "mean_ante": 3.989,
+   "ante>=2": 0.871,
+   "ante>=3": 0.765,
+   "mean_return": 15.681179012316512
+  },
+  {
+   "cfg": "hand",
+   "seed": 2,
+   "steps": 25001984,
+   "train_seconds": 197.2,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 2.616,
+   "ante>=2": 0.694,
+   "ante>=3": 0.442,
+   "mean_return": 6.204759199516553
+  },
+  {
+   "cfg": "hand",
+   "seed": 2,
+   "steps": 50003968,
+   "train_seconds": 395.4,
+   "win_rate": 0.001,
+   "win_rate_ci95": [
+    0.0001765418290572713,
+    0.0056427029601604705
+   ],
+   "mean_ante": 3.21,
+   "ante>=2": 0.784,
+   "ante>=3": 0.62,
+   "mean_return": 10.019038145691013
+  },
+  {
+   "cfg": "hand",
+   "seed": 2,
+   "steps": 75005952,
+   "train_seconds": 592.1,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 3.662,
+   "ante>=2": 0.845,
+   "ante>=3": 0.697,
+   "mean_return": 12.851567709689872
+  },
+  {
+   "cfg": "hand",
+   "seed": 2,
+   "steps": 100007936,
+   "train_seconds": 787.6,
+   "win_rate": 0.01,
+   "win_rate_ci95": [
+    0.005440695309270557,
+    0.01830966530539216
+   ],
+   "mean_ante": 3.958,
+   "ante>=2": 0.876,
+   "ante>=3": 0.759,
+   "mean_return": 15.545687796115072
+  }
+ ],
+ "runs": [
+  {
+   "cfg": "hand",
+   "seed": 0,
+   "final_sps": 127135,
+   "update_ms": 85.5,
+   "rollout_ms": 43.9,
+   "final_entropy": 2.08,
+   "kl_early_stop_share": 0.084,
+   "kl_early_stop_share_second_half": 0.158
+  },
+  {
+   "cfg": "hand",
+   "seed": 1,
+   "final_sps": 126541,
+   "update_ms": 74.3,
+   "rollout_ms": 44.3,
+   "final_entropy": 2.15,
+   "kl_early_stop_share": 0.079,
+   "kl_early_stop_share_second_half": 0.147
+  },
+  {
+   "cfg": "hand",
+   "seed": 2,
+   "final_sps": 126980,
+   "update_ms": 83.2,
+   "rollout_ms": 43.7,
+   "final_entropy": 2.19,
+   "kl_early_stop_share": 0.083,
+   "kl_early_stop_share_second_half": 0.158
+  }
+ ],
+ "hazard_100M": {
+  "seed0": {
+   "wins": 9,
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 18,
+     "hazard": 0.018
+    },
+    "ante 1 big": {
+     "reached": 982,
+     "died": 50,
+     "hazard": 0.0509
+    },
+    "ante 1 boss": {
+     "reached": 932,
+     "died": 68,
+     "hazard": 0.073
+    },
+    "ante 2 small": {
+     "reached": 864,
+     "died": 14,
+     "hazard": 0.0162
+    },
+    "ante 2 big": {
+     "reached": 850,
+     "died": 32,
+     "hazard": 0.0376
+    },
+    "ante 2 boss": {
+     "reached": 818,
+     "died": 78,
+     "hazard": 0.0954
+    },
+    "ante 3 small": {
+     "reached": 740,
+     "died": 6,
+     "hazard": 0.0081
+    },
+    "ante 3 big": {
+     "reached": 734,
+     "died": 22,
+     "hazard": 0.03
+    },
+    "ante 3 boss": {
+     "reached": 712,
+     "died": 75,
+     "hazard": 0.1053
+    },
+    "ante 4 small": {
+     "reached": 637,
+     "died": 20,
+     "hazard": 0.0314
+    },
+    "ante 4 big": {
+     "reached": 617,
+     "died": 45,
+     "hazard": 0.0729
+    },
+    "ante 4 boss": {
+     "reached": 572,
+     "died": 138,
+     "hazard": 0.2413
+    },
+    "ante 5 small": {
+     "reached": 434,
+     "died": 33,
+     "hazard": 0.076
+    },
+    "ante 5 big": {
+     "reached": 401,
+     "died": 72,
+     "hazard": 0.1796
+    },
+    "ante 5 boss": {
+     "reached": 329,
+     "died": 136,
+     "hazard": 0.4134
+    },
+    "ante 6 small": {
+     "reached": 193,
+     "died": 13,
+     "hazard": 0.0674
+    },
+    "ante 6 big": {
+     "reached": 180,
+     "died": 40,
+     "hazard": 0.2222
+    },
+    "ante 6 boss": {
+     "reached": 140,
+     "died": 58,
+     "hazard": 0.4143
+    },
+    "ante 7 small": {
+     "reached": 82,
+     "died": 4,
+     "hazard": 0.0488
+    },
+    "ante 7 big": {
+     "reached": 78,
+     "died": 19,
+     "hazard": 0.2436
+    },
+    "ante 7 boss": {
+     "reached": 59,
+     "died": 28,
+     "hazard": 0.4746
+    },
+    "ante 8 small": {
+     "reached": 31,
+     "died": 1,
+     "hazard": 0.0323
+    },
+    "ante 8 big": {
+     "reached": 30,
+     "died": 2,
+     "hazard": 0.0667
+    },
+    "ante 8 boss": {
+     "reached": 28,
+     "died": 19,
+     "hazard": 0.6786
+    }
+   },
+   "ante1_losses": {
+    "count": 136,
+    "score_fraction_of_target": 0.7619771241830066,
+    "plays_left": 0.0,
+    "discards_left": 0.39705882352941174,
+    "jokers": 0.8235294117647058,
+    "money": 4.323529411764706,
+    "steps": 30.573529411764707,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+     "SELECT": 12.0,
+     "PLAY": 6.8,
+     "DISCARD": 5.2,
+     "SELECT_BLIND": 2.0,
+     "CASH_OUT": 1.0,
+     "NEXT_ROUND": 1.0,
+     "BUY_PACK": 0.6,
+     "BUY_JOKER": 0.6,
+     "PICK_PACK_CARD": 0.5,
+     "SKIP_BLIND": 0.4,
+     "SKIP_PACK": 0.1,
+     "SELL_CONSUMABLE": 0.1,
+     "SELL_JOKER": 0.1,
+     "USE_CONSUMABLE": 0.1,
+     "REROLL": 0.0,
+     "BUY_VOUCHER": 0.0
+    }
+   }
+  },
+  "seed1": {
+   "wins": 9,
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 19,
+     "hazard": 0.019
+    },
+    "ante 1 big": {
+     "reached": 981,
+     "died": 47,
+     "hazard": 0.0479
+    },
+    "ante 1 boss": {
+     "reached": 934,
+     "died": 63,
+     "hazard": 0.0675
+    },
+    "ante 2 small": {
+     "reached": 871,
+     "died": 15,
+     "hazard": 0.0172
+    },
+    "ante 2 big": {
+     "reached": 856,
+     "died": 24,
+     "hazard": 0.028
+    },
+    "ante 2 boss": {
+     "reached": 832,
+     "died": 67,
+     "hazard": 0.0805
+    },
+    "ante 3 small": {
+     "reached": 765,
+     "died": 10,
+     "hazard": 0.0131
+    },
+    "ante 3 big": {
+     "reached": 755,
+     "died": 27,
+     "hazard": 0.0358
+    },
+    "ante 3 boss": {
+     "reached": 728,
+     "died": 94,
+     "hazard": 0.1291
+    },
+    "ante 4 small": {
+     "reached": 634,
+     "died": 30,
+     "hazard": 0.0473
+    },
+    "ante 4 big": {
+     "reached": 604,
+     "died": 35,
+     "hazard": 0.0579
+    },
+    "ante 4 boss": {
+     "reached": 569,
+     "died": 126,
+     "hazard": 0.2214
+    },
+    "ante 5 small": {
+     "reached": 443,
+     "died": 30,
+     "hazard": 0.0677
+    },
+    "ante 5 big": {
+     "reached": 413,
+     "died": 84,
+     "hazard": 0.2034
+    },
+    "ante 5 boss": {
+     "reached": 329,
+     "died": 160,
+     "hazard": 0.4863
+    },
+    "ante 6 small": {
+     "reached": 169,
+     "died": 11,
+     "hazard": 0.0651
+    },
+    "ante 6 big": {
+     "reached": 158,
+     "died": 38,
+     "hazard": 0.2405
+    },
+    "ante 6 boss": {
+     "reached": 120,
+     "died": 42,
+     "hazard": 0.35
+    },
+    "ante 7 small": {
+     "reached": 78,
+     "died": 5,
+     "hazard": 0.0641
+    },
+    "ante 7 big": {
+     "reached": 73,
+     "died": 17,
+     "hazard": 0.2329
+    },
+    "ante 7 boss": {
+     "reached": 56,
+     "died": 27,
+     "hazard": 0.4821
+    },
+    "ante 8 small": {
+     "reached": 29,
+     "died": 1,
+     "hazard": 0.0345
+    },
+    "ante 8 big": {
+     "reached": 28,
+     "died": 1,
+     "hazard": 0.0357
+    },
+    "ante 8 boss": {
+     "reached": 27,
+     "died": 18,
+     "hazard": 0.6667
+    }
+   },
+   "ante1_losses": {
+    "count": 129,
+    "score_fraction_of_target": 0.7718561584840654,
+    "plays_left": 0.0,
+    "discards_left": 0.6356589147286822,
+    "jokers": 0.8372093023255814,
+    "money": 4.728682170542636,
+    "steps": 29.93798449612403,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+     "SELECT": 11.6,
+     "PLAY": 6.7,
+     "DISCARD": 4.9,
+     "SELECT_BLIND": 2.1,
+     "CASH_OUT": 1.1,
+     "NEXT_ROUND": 1.1,
+     "BUY_PACK": 0.6,
+     "BUY_JOKER": 0.6,
+     "PICK_PACK_CARD": 0.5,
+     "SKIP_BLIND": 0.3,
+     "USE_CONSUMABLE": 0.1,
+     "REROLL": 0.1,
+     "SKIP_PACK": 0.1,
+     "SELL_CONSUMABLE": 0.1,
+     "SELL_JOKER": 0.1,
+     "BUY_VOUCHER": 0.0
+    }
+   }
+  },
+  "seed2": {
+   "wins": 10,
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 15,
+     "hazard": 0.015
+    },
+    "ante 1 big": {
+     "reached": 985,
+     "died": 44,
+     "hazard": 0.0447
+    },
+    "ante 1 boss": {
+     "reached": 941,
+     "died": 65,
+     "hazard": 0.0691
+    },
+    "ante 2 small": {
+     "reached": 876,
+     "died": 21,
+     "hazard": 0.024
+    },
+    "ante 2 big": {
+     "reached": 855,
+     "died": 21,
+     "hazard": 0.0246
+    },
+    "ante 2 boss": {
+     "reached": 834,
+     "died": 75,
+     "hazard": 0.0899
+    },
+    "ante 3 small": {
+     "reached": 759,
+     "died": 6,
+     "hazard": 0.0079
+    },
+    "ante 3 big": {
+     "reached": 753,
+     "died": 19,
+     "hazard": 0.0252
+    },
+    "ante 3 boss": {
+     "reached": 734,
+     "died": 79,
+     "hazard": 0.1076
+    },
+    "ante 4 small": {
+     "reached": 655,
+     "died": 26,
+     "hazard": 0.0397
+    },
+    "ante 4 big": {
+     "reached": 629,
+     "died": 44,
+     "hazard": 0.07
+    },
+    "ante 4 boss": {
+     "reached": 585,
+     "died": 164,
+     "hazard": 0.2803
+    },
+    "ante 5 small": {
+     "reached": 421,
+     "died": 39,
+     "hazard": 0.0926
+    },
+    "ante 5 big": {
+     "reached": 382,
+     "died": 80,
+     "hazard": 0.2094
+    },
+    "ante 5 boss": {
+     "reached": 302,
+     "died": 144,
+     "hazard": 0.4768
+    },
+    "ante 6 small": {
+     "reached": 158,
+     "died": 12,
+     "hazard": 0.0759
+    },
+    "ante 6 big": {
+     "reached": 146,
+     "died": 32,
+     "hazard": 0.2192
+    },
+    "ante 6 boss": {
+     "reached": 114,
+     "died": 49,
+     "hazard": 0.4298
+    },
+    "ante 7 small": {
+     "reached": 65,
+     "died": 2,
+     "hazard": 0.0308
+    },
+    "ante 7 big": {
+     "reached": 63,
+     "died": 12,
+     "hazard": 0.1905
+    },
+    "ante 7 boss": {
+     "reached": 51,
+     "died": 27,
+     "hazard": 0.5294
+    },
+    "ante 8 small": {
+     "reached": 24,
+     "died": 2,
+     "hazard": 0.0833
+    },
+    "ante 8 big": {
+     "reached": 22,
+     "died": 2,
+     "hazard": 0.0909
+    },
+    "ante 8 boss": {
+     "reached": 20,
+     "died": 10,
+     "hazard": 0.5
+    }
+   },
+   "ante1_losses": {
+    "count": 124,
+    "score_fraction_of_target": 0.75747311827957,
+    "plays_left": 0.0,
+    "discards_left": 0.29838709677419356,
+    "jokers": 0.9758064516129032,
+    "money": 4.580645161290323,
+    "steps": 32.82258064516129,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+     "SELECT": 12.8,
+     "PLAY": 7.2,
+     "DISCARD": 5.6,
+     "SELECT_BLIND": 2.2,
+     "CASH_OUT": 1.2,
+     "NEXT_ROUND": 1.2,
+     "BUY_PACK": 0.8,
+     "PICK_PACK_CARD": 0.7,
+     "BUY_JOKER": 0.5,
+     "SKIP_BLIND": 0.2,
+     "SELL_JOKER": 0.1,
+     "SKIP_PACK": 0.1,
+     "USE_CONSUMABLE": 0.1,
+     "REROLL": 0.1,
+     "SELL_CONSUMABLE": 0.1,
+     "BUY_VOUCHER": 0.0
+    }
+   }
+  }
+ },
+ "artifacts": "v04_ckpts.tar (sha256 87eafff9111f556226292087c5c59965f9171975ccb4d78813d1cc878ccfe4c8), v04_logs.tgz (sha256 5e4fc7748f6fa9848d7e37dc2bd8b093b069d2dc9c63031bd9ee8fae067c8003); copied off the VM and checked, then the runtime was deleted. Public: https://huggingface.co/Soane/joker-guide-checkpoints v040_hand_100M/, logs/v040_hand_100M_logs.tgz (per-file sha256 in its SHA256SUMS)",
+ "reading": "Three per-card helper features (same-rank count, same-suit count, in the best hand) raise mean ante at 100M from 1.728 to 3.976 (3 seeds each, range 3.958-3.989) and wins from about 1 to 9-10 per 1,000 games, at about 2% lower SPS (126,885 vs 129,806). Deaths at the first small blind fall from 34% to 1.5-1.9%. The losses now sit at the boss blinds from ante 4 on (22-28% at ante 4, 41-49% at ante 5, 50-68% at ante 8)."
+}
