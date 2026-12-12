@@ -68,6 +68,20 @@ mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.
 - 另外 2 個是舊引擎路徑的邊界（`>` 和 `>=`、`<` 和 `<=`）。補了 3 個手寫的 golden 情境：錢沒變但有花費、花費是 0 但錢變少、舊引擎免費拿到 Joker。補完後都抓得到。
 - Python 另外 2 個存活的異變 pytest 抓不到，但會改變 golden，所以 CI 的 `gen_reward_golden.py --check` 會失敗。
 
+## 結果（0.4.0）
+
+0.4 的差異是觀測的手牌輔助特徵（`scoring::best_hand_scoring_mask` 與它的輔助函式、`observation::hand_aux`）。只跑 `game::scoring` 與 `service::observation` 的測試（1–3 秒），所以一輪只要半小時左右。
+
+| 輪 | 異變數 | 抓到 | 逾時（算抓到） | 沒抓到 |
+|---|---|---|---|---|
+| 第一輪 | 118 | 111 | 1 | 5（另 1 個編不過） |
+| 重構後 | 78 | 73 | 3 | 2（等價） |
+
+- 第一輪有 2 個存活是「刪掉列舉路徑裡只看點數的 match 分支」：刪掉後改由遊戲的 `evaluate` 算出同樣的計分牌，表示那兩段是多餘的捷徑。重構時拿掉，列舉路徑一律用 `evaluate`（只有整手可能湊出同花 / 順子時才走到）。寫這兩段時也曾被性質測試 `rank_fast_path_matches_enumeration` 抓到一個真錯（把空格當成 A 計數）。
+- Gosper 的「下一個子集」原本在兩個地方各寫一次，合併成 `next_k_subset`。
+- 剩下 2 個等價異變：`next_k_subset` 與組遮罩時的 `|` 換成 `^`。兩邊的位元不重疊，所以結果相同，已在程式註解說明。
+- 3 個逾時是 `next_k_subset` 被換成常數或 `+` 換成 `*`，列舉不會結束。
+
 ## 狀態機
 
 異變測試也讓我們回頭檢查所有狀態機。結果見 [STATE_MACHINE_AUDIT.md](STATE_MACHINE_AUDIT.md) 的 0.3 一節，包括轉移表測試、隱藏狀態生命週期和遮罩自身一致性。

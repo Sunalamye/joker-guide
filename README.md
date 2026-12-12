@@ -26,7 +26,8 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 ## Current status
 
 - Training speed (engine 0.3.1): **about 130k env-steps/s end to end on a Colab T4**, about 178× the SB3 + gRPC baseline on the same machine (731 env-steps/s). Engine 0.2 reached 189k; 0.3 is slower because its observation and network input are 2.5× wider and its rules do more work per step (details below).
-- Learning (JG-Eval v1, Red Deck / White Stake, 100M steps, engine 0.3.1, default settings, 3 seeds): mean ante 1.63–1.81, win rate 0–0.1%; seed 0 reaches ante 2 in 32% of games and ante 3 in 21% ([results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)). 34% of games end at the very first Small Blind: card selection, not the shop, is the bottleneck. All speed and ablation experiments: [docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md). Most games are still lost in ante 1. Engine 0.2 runs (before the audit) reached 0.6–1.9% and mean ante 1.5–1.85; the two are not comparable (the 0.3 rules, observation and actions are different).
+- Learning, engine 0.4.0 (JG-Eval v1, Red Deck / White Stake, 100M steps, default settings, 3 seeds): **mean ante 3.96–3.99, win rate 0.9–1.0%, 87% of games reach ante 2** ([results/2026-12-12_v040_hand_100M.json](results/2026-12-12_v040_hand_100M.json)). The only change from 0.3.1 is three helper features per hand card (same-rank count, same-suit count, in the best hand); first-blind deaths fell from 34% to under 2%, and losses now come mostly from the boss blinds from ante 4 on. About 13 minutes of training on one T4.
+- Learning, engine 0.3.1 (same protocol): mean ante 1.63–1.81, win rate 0–0.1%; seed 0 reaches ante 2 in 32% of games and ante 3 in 21% ([results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)). 34% of games end at the very first Small Blind: card selection, not the shop, is the bottleneck. All speed and ablation experiments: [docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md). Engine 0.2 runs (before the audit) reached 0.6–1.9% and mean ante 1.5–1.85; the two are not comparable (the 0.3 rules, observation and actions are different).
 - The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI). Every run, its settings and its evaluation are recorded in [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) and [results/index.csv](results/index.csv); to cite, see [CITATION.cff](CITATION.cff). The trained checkpoints and training logs of these runs are on the Hugging Face Hub: [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints) (with `SHA256SUMS`).
 
 ## Quick start
@@ -144,15 +145,15 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Environment
 
-### Observation (engine 0.3: 4,247 dims; compact form: 520)
+### Observation (engine 0.4: 4,283 dims; compact form: 560, of which 556 are used)
 
-One table, `rust-engine/src/game/obs_schema.rs`, defines the layout (140 fields, each dense or an id). Python reads a generated copy (`python-env/src/joker_env/obs_schema.py`, checked in CI) and `joker_env.encoder.SchemaEncoder` encodes it: shared embeddings for joker, consumable and voucher ids, one-hot for small vocabularies.
+One table, `rust-engine/src/game/obs_schema.rs`, defines the layout (152 fields, each dense or an id). Python reads a generated copy (`python-env/src/joker_env/obs_schema.py`, checked in CI) and `joker_env.encoder.SchemaEncoder` encodes it: shared embeddings for joker, consumable and voucher ids, one-hot for small vocabularies.
 
 | Group | Shape | Description |
 |-------|-------|-------------|
 | Scalars | 34 | score progress, ante, stage, plays/discards, money, hand levels, reroll cost, pack picks left, boss reroll available, ... |
 | Selection | 12 | selected hand cards |
-| Hand | 12 × 23 | rank, suit, enhancement, seal, edition, face-down, debuffed, forced |
+| Hand | 12 × 26 | rank, suit, enhancement, seal, edition, face-down, debuffed, forced; plus 3 helper features added in engine 0.4: same-rank count / 4, same-suit count / 5 (flush rules), and whether the card scores in the best hand of the visible cards (0 for face-down and Stone cards) |
 | Hand type, deck | 12, 52 | best hand, remaining cards |
 | Jokers | 8 × 159 | id (150) + face-down, debuffed, Eternal, Perishable, Rental, Negative, Foil, Holo, Polychrome |
 | Shop | 4 × 233 | each slot is a joker, a consumable or a playing card, with flags and price |

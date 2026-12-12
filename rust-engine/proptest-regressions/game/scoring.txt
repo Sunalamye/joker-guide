@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 77e1e5741a328c2569a16c276b33da5055e3d0ae8fdffecab5b9d94fff2be776 # shrinks to hand = [Card { rank: 7, suit: 0, enhancement: Glass, seal: None, edition: Base, face_down: false, bonus_chips: 0, debuffed: false, played_this_ante: false, forced: false }, Card { rank: 1, suit: 0, enhancement: Wild, seal: None, edition: Base, face_down: false, bonus_chips: 0, debuffed: false, played_this_ante: false, forced: false }, Card { rank: 7, suit: 0, enhancement: Glass, seal: None, edition: Base, face_down: false, bonus_chips: 0, debuffed: false, played_this_ante: false, forced: false }], r = JokerRules { four_fingers: false, shortcut: false, splash: false, pareidolia: false, smeared: false, oops_all_6s: false }

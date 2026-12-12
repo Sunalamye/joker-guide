@@ -27,7 +27,8 @@ How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repo
 | 2026-12-12 14:40 | 0.3.1 | 50M-step network ablation, 4 configs × 3 seeds | #36 |
 | 2026-12-12 15:48 | 0.3.1 | 100M-step ablation (shared trunk + relevant heads vs base, 3 seeds, evaluated every 25M); per-blind hazard rates | #36 |
 | 2026-12-12 16:30 | 0.3.1 | checkpoints and logs published on the Hugging Face Hub | #39 |
-| 2026-12-12 16:16–16:58 | 0.3.1 | entropy retune: 0.01 → 0.001, 3 seeds × 100M, evaluated every 25M | this PR |
+| 2026-12-12 16:16–16:58 | 0.3.1 | entropy retune: 0.01 → 0.001, 3 seeds × 100M, evaluated every 25M | #40 |
+| 2026-12-12 17:10–17:58 | 0.4.0 | per-card hand helper features in the observation; 3 seeds × 100M, evaluated every 25M | #41 |
 
 ## 2. Simulator fidelity
 
@@ -164,6 +165,32 @@ By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base
 
 No run won a JG-Eval game at 100M (one game at 75M on seed 0). Why the curve flattens: the policy entropy falls to about 0.5 (base about 1.9 at 100M), and the KL early stop (`target_kl` 0.02) ends about 95% of the updates in the second half of training (base about 8%). Cutting the update short is also why SPS is higher. At 100M the low-entropy agents lose 55–66% of games at the first small blind (base seed 0: 34%), yet the games that pass ante 1 go further than the base's: their mean final ante is 3.6–3.7, against 3.2 for base seed 0.
 
+### Engine 0.4.0: hand helper features, 100M steps, 3 seeds
+
+[results/2026-12-12_v040_hand_100M.json](../results/2026-12-12_v040_hand_100M.json). Engine 0.4 adds three numbers to each hand card (`handN.aux`): how many visible cards share its rank, how many share its suit (by flush rules), and whether it scores in the best hand of the visible cards. Rules, rewards and trainer flags are unchanged; the base row is engine 0.3.1 from the table above.
+
+| engine | SPS | 25M | 50M | 75M | 100M | ante ≥ 2 at 100M | wins / 1,000 at 100M | minutes to 100M |
+|---|---|---|---|---|---|---|---|---|
+| 0.3.1 base | 129,806 | 1.065 | 1.126 | 1.312 | 1.728 (1.633–1.809) | 32.3% (seed 0) | 1 / 1 / 0 | 12.9 |
+| 0.4.0 hand features | 126,885 (−2.2%) | **2.606** | **3.159** | **3.689** | **3.976** (3.958–3.989) | **87.0%** | **9 / 9 / 10** | 13.1 |
+
+Seeds agree closely (100M range 0.03 ante). The 0.4 agent at 25M is already better than the 0.3.1 agent at 100M.
+
+Hazard at 100M (mean of the 3 seeds; games lost at this blind / games that reached it):
+
+| blind | small | big | boss |
+|---|---|---|---|
+| ante 1 | 1.7% (0.3.1: 34%) | 4.8% (33%) | 7.0% (23%) |
+| ante 2 | 1.9% | 3.0% | 8.9% |
+| ante 3 | 1.0% | 3.0% | 11.4% |
+| ante 4 | 3.9% | 6.7% | 24.8% |
+| ante 5 | 7.9% | 19.7% | 45.9% |
+| ante 6 | 6.9% | 22.7% | 39.8% |
+| ante 7 | 4.8% | 22.2% | 49.5% |
+| ante 8 | 5.0% | 6.4% | 61.5% |
+
+The losses moved from the first blind to the boss blinds and the big blinds from ante 5 on, where the score target outgrows what the agent builds with jokers.
+
 ### Where the 0.3.1 agent loses
 
 [results/2026-12-12_v031_hazard_by_blind.json](../results/2026-12-12_v031_hazard_by_blind.json): the 100M seed-0 checkpoint, 1,000 games. Hazard = games lost at this blind / games that reached it.
@@ -189,7 +216,7 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 ## 5. Findings so far
 
 1. **The audited game is much harder for the agent.** Same trainer and budget: the pre-audit engine reached up to 1.9% wins; 0.3.1 reached 0.1%. The trainer did not change. The engine did: its rules (section 2), and also its observation and actions, so this comparison cannot tell how much each part contributed.
-2. **Most games are lost in ante 1, by not scoring enough.** 34% die at the first small blind, before any shop decision. The observation gives each card's rank and suit but not which cards form the best hand, and card selection is 12 independent binary heads. This is the main bottleneck.
+2. **Most games were lost in ante 1, by not scoring enough, because the observation did not say which cards form the best hand.** On 0.3.1, 34% die at the first small blind. Engine 0.4 adds that information per card (same-rank count, same-suit count, in the best hand) and nothing else: mean ante at 100M goes from 1.73 to 3.98, wins from about 1 to 9–10 per 1,000, and deaths at the first small blind from 34% to under 2% (3 seeds each). This is by far the largest gain in this log. The bottleneck is now the boss blinds from ante 4 on.
 3. **Lower entropy helped more than reward shaping** on the pre-audit engine (one seed each, so a lead, not a result).
 4. **Faster is not better.** Shared trunk + relevant heads is 30% faster, but at 100M steps it reaches mean ante 1.29 against 1.73 for the base, and it ties the base by wall clock only around 10 minutes. At 50M the shared trunk alone looked like free speed (+28.7% SPS, same learning); that reading was wrong. The two options have not been tested separately at 100M.
 5. **A larger batch (4096) does not help:** +14% SPS, slightly lower mean ante.
@@ -207,6 +234,7 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | `2026-12-12_ablation_50M.json` | public: `ablation_50M/`, `logs/ablation_50M_logs.tgz` |
 | `2026-12-12_ablation_100M.json` | public: `ablation_100M/`, `logs/ablation_100M_logs.tgz` |
 | `2026-12-12_entropy_100M.json` | public: `entropy_100M/`, `logs/entropy_100M_logs.tgz` |
+| `2026-12-12_v040_hand_100M.json` | public: `v040_hand_100M/`, `logs/v040_hand_100M_logs.tgz` |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 
