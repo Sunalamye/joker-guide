@@ -316,3 +316,40 @@ def test_resume_across_alignment_keeps_adam_state_usable(src_align, dst_align):
     assert w.shape == dst.vf_net[0].weight.shape
     if dst_align:  # 補出來的欄：權重與 Adam 狀態都保持 0
         assert not dst.vf_net[0].weight[:, real:].any() and not w[:, real:].any()
+
+
+def test_align_hook_does_not_pad_other_observation_widths():
+    """對齊的載入 hook 只補「對齊用的 0 欄」：觀測寬度不同（別的引擎版本）的 checkpoint 必須照常報錯，不能被靜默補 0"""
+    from joker_env.fast_ppo import ActorCritic
+
+    m = ActorCritic([32, 16], compact=True)
+    sd = m.state_dict()
+    for net in ("pi_net", "vf_net"):
+        sd[f"{net}.0.weight"] = sd[f"{net}.0.weight"][:, :-24]  # 例如舊引擎少 24 維
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        ActorCritic([32, 16], compact=True).load_state_dict(sd)
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        ActorCritic([32, 16], compact=True, align=64).load_state_dict(sd)
+    # 比較寬、多出來的欄不是 0（例如新引擎多了觀測欄位）：也不能載入
+    sd = m.state_dict()
+    for net in ("pi_net", "vf_net"):
+        w = sd[f"{net}.0.weight"]
+        sd[f"{net}.0.weight"] = torch.cat([w, torch.ones(w.shape[0], 24)], 1)
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        ActorCritic([32, 16], compact=True).load_state_dict(sd)
+
+
+def test_align_hook_converts_between_alignment_widths():
+    """兩種對齊寬度（例如 8 與 64）之間可以互相載入，網路函數不變"""
+    from joker_env.fast_ppo import ActorCritic
+
+    torch.manual_seed(5)
+    m8 = ActorCritic([32, 16], compact=True, align=8)
+    m64 = ActorCritic([32, 16], compact=True, align=64)
+    m64.load_state_dict(m8.state_dict())
+    back = ActorCritic([32, 16], compact=True, align=8)
+    back.load_state_dict(m64.state_dict())
+    x = torch.randint(0, 3, (8, m8.obs_dim)).float()
+    mask = torch.ones(8, 76, dtype=torch.bool)
+    assert torch.allclose(m8(x, mask)[1], m64(x, mask)[1], atol=1e-5)
+    assert torch.equal(back.pi_net[0].weight, m8.pi_net[0].weight)
