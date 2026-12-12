@@ -10,39 +10,51 @@ SCHEMA = [
     ('hand0.rank', 'id', 13, 'rank'),
     ('hand0.suit', 'id', 4, 'suit'),
     ('hand0.card', 'dense', 6, ''),
+    ('hand0.aux', 'dense', 3, ''),
     ('hand1.rank', 'id', 13, 'rank'),
     ('hand1.suit', 'id', 4, 'suit'),
     ('hand1.card', 'dense', 6, ''),
+    ('hand1.aux', 'dense', 3, ''),
     ('hand2.rank', 'id', 13, 'rank'),
     ('hand2.suit', 'id', 4, 'suit'),
     ('hand2.card', 'dense', 6, ''),
+    ('hand2.aux', 'dense', 3, ''),
     ('hand3.rank', 'id', 13, 'rank'),
     ('hand3.suit', 'id', 4, 'suit'),
     ('hand3.card', 'dense', 6, ''),
+    ('hand3.aux', 'dense', 3, ''),
     ('hand4.rank', 'id', 13, 'rank'),
     ('hand4.suit', 'id', 4, 'suit'),
     ('hand4.card', 'dense', 6, ''),
+    ('hand4.aux', 'dense', 3, ''),
     ('hand5.rank', 'id', 13, 'rank'),
     ('hand5.suit', 'id', 4, 'suit'),
     ('hand5.card', 'dense', 6, ''),
+    ('hand5.aux', 'dense', 3, ''),
     ('hand6.rank', 'id', 13, 'rank'),
     ('hand6.suit', 'id', 4, 'suit'),
     ('hand6.card', 'dense', 6, ''),
+    ('hand6.aux', 'dense', 3, ''),
     ('hand7.rank', 'id', 13, 'rank'),
     ('hand7.suit', 'id', 4, 'suit'),
     ('hand7.card', 'dense', 6, ''),
+    ('hand7.aux', 'dense', 3, ''),
     ('hand8.rank', 'id', 13, 'rank'),
     ('hand8.suit', 'id', 4, 'suit'),
     ('hand8.card', 'dense', 6, ''),
+    ('hand8.aux', 'dense', 3, ''),
     ('hand9.rank', 'id', 13, 'rank'),
     ('hand9.suit', 'id', 4, 'suit'),
     ('hand9.card', 'dense', 6, ''),
+    ('hand9.aux', 'dense', 3, ''),
     ('hand10.rank', 'id', 13, 'rank'),
     ('hand10.suit', 'id', 4, 'suit'),
     ('hand10.card', 'dense', 6, ''),
+    ('hand10.aux', 'dense', 3, ''),
     ('hand11.rank', 'id', 13, 'rank'),
     ('hand11.suit', 'id', 4, 'suit'),
     ('hand11.card', 'dense', 6, ''),
+    ('hand11.aux', 'dense', 3, ''),
     ('hand_type', 'id', 12, 'hand_type'),
     ('deck', 'dense', 52, ''),
     ('joker0.id', 'id', 150, 'joker'),
@@ -147,9 +159,9 @@ SCHEMA = [
     ('pack4.flags', 'dense', 7, ''),
 ]
 
-FULL_SIZE = 4247
-COMPACT_RAW = 520
-COMPACT_SIZE = 520
+FULL_SIZE = 4283
+COMPACT_RAW = 556
+COMPACT_SIZE = 560
 
 SCALAR_COUNT = 34
 HAND_SIZE = 12
@@ -164,7 +176,7 @@ PACK_SLOTS = 5
 ACTION_TYPE_COUNT = 17
 
 # 這份版面所屬的引擎版本（gRPC 後端沒有 joker_core 時也能知道）
-ENGINE_VERSION = '0.3.1'
+ENGINE_VERSION = '0.4.0'
 
 ACTION_TYPE_SELECT = 0
 ACTION_TYPE_PLAY = 1

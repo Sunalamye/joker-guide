@@ -708,7 +708,7 @@ fn o_shop_jokers_need_a_slot_unless_negative() {
 #[test]
 fn o_compact_size_is_the_raw_size_rounded_to_8() {
     use crate::game::obs_schema::{COMPACT_RAW, COMPACT_SIZE};
-    assert_eq!((FULL_SIZE, COMPACT_RAW, COMPACT_SIZE), (4247, 520, 520));
+    assert_eq!((FULL_SIZE, COMPACT_RAW, COMPACT_SIZE), (4283, 556, 560));
     assert!(COMPACT_SIZE % 8 == 0 && COMPACT_SIZE >= COMPACT_RAW && COMPACT_SIZE < COMPACT_RAW + 8);
     let ids = SCHEMA.iter().filter(|f| f.kind == crate::game::obs_schema::Kind::Id).count();
     let dense: usize = SCHEMA.iter().filter(|f| f.kind == crate::game::obs_schema::Kind::Dense).map(|f| f.width).sum();

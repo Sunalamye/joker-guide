@@ -144,15 +144,15 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Environment
 
-### Observation (engine 0.3: 4,247 dims; compact form: 520)
+### Observation (engine 0.4: 4,283 dims; compact form: 560, of which 556 are used)
 
-One table, `rust-engine/src/game/obs_schema.rs`, defines the layout (140 fields, each dense or an id). Python reads a generated copy (`python-env/src/joker_env/obs_schema.py`, checked in CI) and `joker_env.encoder.SchemaEncoder` encodes it: shared embeddings for joker, consumable and voucher ids, one-hot for small vocabularies.
+One table, `rust-engine/src/game/obs_schema.rs`, defines the layout (152 fields, each dense or an id). Python reads a generated copy (`python-env/src/joker_env/obs_schema.py`, checked in CI) and `joker_env.encoder.SchemaEncoder` encodes it: shared embeddings for joker, consumable and voucher ids, one-hot for small vocabularies.
 
 | Group | Shape | Description |
 |-------|-------|-------------|
 | Scalars | 34 | score progress, ante, stage, plays/discards, money, hand levels, reroll cost, pack picks left, boss reroll available, ... |
 | Selection | 12 | selected hand cards |
-| Hand | 12 × 23 | rank, suit, enhancement, seal, edition, face-down, debuffed, forced |
+| Hand | 12 × 26 | rank, suit, enhancement, seal, edition, face-down, debuffed, forced; plus 3 helper features added in engine 0.4: same-rank count / 4, same-suit count / 5 (flush rules), and whether the card scores in the best hand of the visible cards (0 for face-down and Stone cards) |
 | Hand type, deck | 12, 52 | best hand, remaining cards |
 | Jokers | 8 × 159 | id (150) + face-down, debuffed, Eternal, Perishable, Rental, Negative, Foil, Holo, Polychrome |
 | Shop | 4 × 233 | each slot is a joker, a consumable or a playing card, with flags and price |

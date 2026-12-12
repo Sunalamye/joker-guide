@@ -30,8 +30,8 @@ from joker_env.train_sb3 import JokerFeaturesExtractor
 
 
 def test_sizes_match_the_engine_release():
-    assert TOTAL_OBS_SIZE == FULL_SIZE == 4247
-    assert COMPACT_SIZE == 520
+    assert TOTAL_OBS_SIZE == FULL_SIZE == 4283
+    assert COMPACT_SIZE == 560
     assert ACTION_MASK_SIZE == 76
     assert ACTION_PARAM_SIZES == [17, *([2] * 12), 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]
     assert (HAND_SIZE, JOKER_SLOTS) == (12, 8)
@@ -46,7 +46,7 @@ def test_split_and_join_round_trip():
     x = np.arange(FULL_SIZE, dtype=np.float32)
     d = split_observation(x)
     assert list(d) == list(GROUPS)
-    assert d["hand"].shape == (HAND_SIZE, 23) and d["joker"].shape == (JOKER_SLOTS, 159)
+    assert d["hand"].shape == (HAND_SIZE, 26) and d["joker"].shape == (JOKER_SLOTS, 159)
     np.testing.assert_array_equal(join_observation(d), x)
     space = dict_observation_space()
     assert all(space[g].shape == d[g].shape for g in GROUPS)

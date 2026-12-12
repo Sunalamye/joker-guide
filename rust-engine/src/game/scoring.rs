@@ -879,6 +879,14 @@ fn best_hand_without_flush_or_straight(feats: &[CardFeat], rules: &JokerRules) -
     })
 }
 
+/// Gosper's hack：下一個位元數相同的遮罩（數值遞增）。`|` 換成 `^` 是等價異變：兩邊的位元不重疊
+#[inline]
+fn next_k_subset(mask: u32) -> u32 {
+    let c = mask & mask.wrapping_neg();
+    let r = mask + c;
+    (((r ^ mask) >> 2) / c) | r
+}
+
 /// 整手「看得到的牌」能組出的最佳牌型（觀測用，所以面朝下的牌不算，避免洩漏看不到的資訊）
 pub fn best_hand_type(hand: &[Card], rules: &JokerRules) -> HandId {
     let n = hand.len().min(super::constants::HAND_SIZE);
@@ -913,12 +921,132 @@ pub fn best_hand_type(hand: &[Card], rules: &JokerRules) -> HandId {
                 break;
             }
         }
-        let c = mask & mask.wrapping_neg();
-        let r = mask + c;
-        mask = (((r ^ mask) >> 2) / c) | r;
+        mask = next_k_subset(mask);
     }
     best
 }
+
+/// 觀測輔助（0.4）：整手「看得到的牌」中最佳牌型的計分牌，bit i 對應 hand[i]。
+///
+/// 列舉大小恰為 min(看得到的牌數, 5) 的子集，取牌型最強者；牌型相同時取點數總和最大的子集
+/// （例如三個對子時選點數最高的兩對、同花時選點數最高的五張）。再用遊戲的 `poker::evaluate`
+/// 找出這五張中真正計分的牌（例如 Pair 只有那兩張）。面朝下與 Stone 的牌不算，不洩漏看不到的資訊。
+pub fn best_hand_scoring_mask(hand: &[Card], rules: &JokerRules) -> u16 {
+    let n = hand.len().min(super::constants::HAND_SIZE);
+    let mut feats = [CardFeat::INACTIVE; 32];
+    let mut value = [0u8; 32];
+    let mut idx = [0usize; 32]; // 看得到的牌 → 手牌位置
+    let mut m = 0;
+    for (i, c) in hand[..n].iter().enumerate() {
+        if c.face_down || !c.counts_for_hand() {
+            continue;
+        }
+        feats[m] = CardFeat::new(c, rules);
+        value[m] = super::poker::game_id(c).unwrap_or(0);
+        idx[m] = i;
+        m += 1;
+    }
+    if m == 0 {
+        return 0;
+    }
+    if let Some(id) = best_hand_without_flush_or_straight(&feats[..m], rules) {
+        return rank_hand_mask(id, &feats[..m], &value[..m], &idx[..m]);
+    }
+    enumerated_scoring_mask(hand, rules, &feats[..m], &value[..m], &idx[..m])
+}
+
+/// 整手湊不出同花 / 順子時（常見情況），最佳牌型只看點數：直接挑點數最高的組合，不必列舉子集。
+/// 與列舉版的「牌型相同取點數總和最大」一致（例如三個對子取最高的兩對）。
+fn rank_hand_mask(id: HandId, feats: &[CardFeat], value: &[u8], idx: &[usize]) -> u16 {
+    let mut cnt = [0u8; 13];
+    let mut val = [0u8; 13]; // 點數 → 遊戲點數（A = 14）
+    for (f, &v) in feats.iter().zip(value) {
+        cnt[f.rank as usize] += 1;
+        val[f.rank as usize] = v;
+    }
+    // 點數由高到低
+    let mut order: [usize; 13] = core::array::from_fn(|r| r);
+    order.sort_unstable_by(|&a, &b| val[b].cmp(&val[a]).then(b.cmp(&a)));
+    let pick = |need: u8, skip: Option<usize>| order.iter().copied().find(|&r| cnt[r] >= need && Some(r) != skip);
+    let mut want = [0u8; 13]; // 每個點數要幾張
+    match id {
+        HandId::HighCard => {
+            if let Some(r) = pick(1, None) {
+                want[r] = 1;
+            }
+        }
+        HandId::Pair | HandId::ThreeKind | HandId::FourKind | HandId::FiveKind => {
+            let need = match id {
+                HandId::Pair => 2,
+                HandId::ThreeKind => 3,
+                HandId::FourKind => 4,
+                _ => 5,
+            };
+            if let Some(r) = pick(need, None) {
+                want[r] = need;
+            }
+        }
+        HandId::TwoPair | HandId::FullHouse => {
+            let first = if id == HandId::FullHouse { 3 } else { 2 };
+            if let Some(a) = pick(first, None) {
+                want[a] = first;
+                if let Some(b) = pick(2, Some(a)) {
+                    want[b] = 2;
+                }
+            }
+        }
+        _ => {}
+    }
+    let mut mask = 0u16;
+    for (f, &i) in feats.iter().zip(idx) {
+        let r = f.rank as usize;
+        if want[r] > 0 {
+            want[r] -= 1;
+            mask |= 1 << i;
+        }
+    }
+    mask
+}
+
+/// 列舉版（同花 / 順子可能出現時用；性質測試也拿它對拍 `rank_hand_mask`）
+fn enumerated_scoring_mask(hand: &[Card], rules: &JokerRules, feats: &[CardFeat], value: &[u8], idx: &[usize]) -> u16 {
+    let m = feats.len();
+    let k = m.min(MAX_SELECTED) as u32;
+    let mut buf = [CardFeat::INACTIVE; MAX_SELECTED];
+    let (mut best_id, mut best_sum, mut best_mask) = (0usize, 0u32, 0u32);
+    let mut mask: u32 = (1u32 << k) - 1;
+    let limit = 1u32 << m;
+    while mask < limit {
+        let (mut len, mut sum, mut bits) = (0, 0u32, mask);
+        while bits != 0 {
+            let j = bits.trailing_zeros() as usize;
+            buf[len] = feats[j];
+            sum += value[j] as u32;
+            len += 1;
+            bits &= bits - 1;
+        }
+        let id = classify_feats(&buf[..len], rules).to_index();
+        if best_mask == 0 || id > best_id || (id == best_id && sum > best_sum) {
+            (best_id, best_sum, best_mask) = (id, sum, mask);
+        }
+        mask = next_k_subset(mask);
+    }
+    let mut chosen = [hand[0]; MAX_SELECTED];
+    let mut pos = [0usize; MAX_SELECTED];
+    let (mut len, mut bits) = (0, best_mask);
+    while bits != 0 {
+        let j = bits.trailing_zeros() as usize;
+        chosen[len] = hand[idx[j]];
+        pos[len] = idx[j];
+        len += 1;
+        bits &= bits - 1;
+    }
+    // 這條路徑只在整手可能湊出同花 / 順子時走到；FourFingers、Shortcut 會讓五張中有不計分的牌，照遊戲的 evaluate 判斷。
+    // 各計分牌位置不同，所以 `|` 換成 `^` 是等價異變
+    let pr = super::poker::PokerRules { four_fingers: rules.four_fingers, shortcut: rules.shortcut, smeared: rules.smeared };
+    super::poker::evaluate(&chosen[..len], &pr).scoring.iter().fold(0u16, |acc, &s| acc | (1 << pos[s]))
+}
+
 
 #[cfg(test)]
 mod classify_props {
@@ -993,6 +1121,45 @@ mod classify_props {
         #[test]
         fn best_hand_equals_brute_force(hand in prop::collection::vec(card(), 1..=8), r in rules()) {
             prop_assert_eq!(best_hand_type(&hand, &r).to_index(), brute_force_best(&hand, &r));
+        }
+
+        /// 0.4 觀測輔助：計分牌只來自看得到的牌，最多 5 張，而且打出它們正好得到整手的最佳牌型
+        #[test]
+        fn scoring_mask_plays_the_best_hand(hand in prop::collection::vec(card(), 1..=12), r in rules()) {
+            let mask = best_hand_scoring_mask(&hand, &r);
+            let visible = hand.iter().enumerate().filter(|(_, c)| !c.face_down && c.counts_for_hand()).fold(0u16, |a, (i, _)| a | 1 << i);
+            prop_assert_eq!(mask & !visible, 0);
+            prop_assert!(mask.count_ones() as usize <= MAX_SELECTED);
+            prop_assert_eq!(mask == 0, visible == 0);
+            let played: Vec<Card> = (0..hand.len()).filter(|i| mask >> i & 1 == 1).map(|i| hand[i]).collect();
+            if !played.is_empty() {
+                prop_assert_eq!(classify_hand(&played, &r), best_hand_type(&hand, &r));
+            }
+        }
+
+        /// 只看點數的快速路徑與列舉版選出同一組牌
+        #[test]
+        fn rank_fast_path_matches_enumeration(hand in prop::collection::vec(card(), 1..=12), r in rules()) {
+            let n = hand.len();
+            let (mut feats, mut value, mut idx) = (Vec::new(), Vec::new(), Vec::new());
+            for (i, c) in hand.iter().enumerate() {
+                if !c.face_down && c.counts_for_hand() {
+                    feats.push(CardFeat::new(c, &r));
+                    value.push(super::super::poker::game_id(c).unwrap_or(0));
+                    idx.push(i);
+                }
+            }
+            prop_assume!(!feats.is_empty() && n > 0);
+            if let Some(id) = best_hand_without_flush_or_straight(&feats, &r) {
+                prop_assert_eq!(rank_hand_mask(id, &feats, &value, &idx), enumerated_scoring_mask(&hand, &r, &feats, &value, &idx));
+            }
+        }
+
+        #[test]
+        fn scoring_mask_plays_the_best_hand_dense(hand in prop::collection::vec(dense_card(), 1..=12), r in rules()) {
+            let mask = best_hand_scoring_mask(&hand, &r);
+            let played: Vec<Card> = (0..hand.len()).filter(|i| mask >> i & 1 == 1).map(|i| hand[i]).collect();
+            prop_assert_eq!(classify_hand(&played, &r), best_hand_type(&hand, &r));
         }
 
         #[test]

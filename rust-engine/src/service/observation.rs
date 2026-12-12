@@ -1,4 +1,4 @@
-//! Observation 構建（0.3 版）
+//! Observation 構建（0.4 版：0.3 版加上每張手牌的輔助特徵 handN.aux）
 //!
 //! 版面在 `game::obs_schema::SCHEMA`（單一來源）。這裡只照表的順序寫出每個欄位：
 //! `write_compact_observation` 寫緊湊觀測（Id 欄位寫 id+1），`observation_from_state` 再把 Id 展開成 one-hot。
@@ -7,6 +7,9 @@
 use crate::proto::Tensor;
 
 use super::scoring::build_selected_hand;
+use crate::game::poker::is_suit_for_flush;
+use crate::game::scoring::best_hand_scoring_mask;
+use crate::game::JokerRules;
 use super::state::{EnvState, PackCard};
 use crate::game::obs_schema::{Kind, COMPACT_RAW, COMPACT_SIZE, FULL_SIZE, SCHEMA};
 use crate::game::shop::ShopCard;
@@ -168,6 +171,43 @@ fn write_item(w: &mut W, joker: Option<&JokerSlot>, cons: Option<Consumable>, ca
     w.card(card);
 }
 
+/// 手牌輔助特徵（0.4），每張牌 3 個數，只用看得到的牌（面朝下、Stone 與空格全是 0）：
+/// - 同點數的張數（含自己）/ 4
+/// - 同花色的張數（含自己，照同花判定：Wild 算每種花色、Smeared 紅黑合併；Wild 牌自己取最多的花色）/ 5
+/// - 是否為整手最佳牌型的計分牌（`scoring::best_hand_scoring_mask`）
+pub(crate) fn hand_aux(hand: &[Card], rules: &JokerRules) -> [[f32; 3]; HAND_SIZE] {
+    let mut out = [[0f32; 3]; HAND_SIZE];
+    let n = hand.len().min(HAND_SIZE);
+    if n == 0 {
+        return out;
+    }
+    let visible = |c: &Card| !c.face_down && c.counts_for_hand();
+    // 每張牌屬於哪些花色（同花判定的意義，4 個位元），以及每個點數 / 花色有幾張
+    let mut suits = [0u8; HAND_SIZE];
+    let (mut rank_cnt, mut suit_cnt) = ([0u8; 14], [0u8; 4]);
+    for (i, c) in hand[..n].iter().enumerate() {
+        if !visible(c) {
+            continue;
+        }
+        rank_cnt[c.rank as usize % 14] += 1;
+        for s in 0..4u8 {
+            if is_suit_for_flush(c, s, rules.smeared) {
+                suits[i] |= 1 << s;
+                suit_cnt[s as usize] += 1;
+            }
+        }
+    }
+    let best = best_hand_scoring_mask(&hand[..n], rules);
+    for (i, c) in hand[..n].iter().enumerate() {
+        if !visible(c) {
+            continue;
+        }
+        let same_suit = (0..4).filter(|&s| suits[i] >> s & 1 == 1).map(|s| suit_cnt[s]).max().unwrap_or(0);
+        out[i] = [rank_cnt[c.rank as usize % 14] as f32 / 4.0, same_suit as f32 / 5.0, b((best >> i) & 1 == 1)];
+    }
+    out
+}
+
 /// 直接從狀態寫出緊湊觀測（PyO3 熱路徑用）
 pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     debug_assert_eq!(out.len(), COMPACT_OBS_SIZE);
@@ -182,8 +222,10 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
         *v = b(((state.selected_mask >> i) & 1) == 1);
     }
     w.dense(&sel);
-    for i in 0..HAND_SIZE {
+    let aux = hand_aux(&state.hand, &JokerRules::from_jokers(&state.jokers));
+    for (i, a) in aux.iter().enumerate() {
         w.card(state.hand.get(i));
+        w.dense(a);
     }
 
     // 目前選的牌的牌型（選到面朝下的牌時遊戲顯示 "????"：給 High Card，不洩漏）
@@ -398,6 +440,81 @@ mod tests {
         write_compact_observation(&s, &mut d);
         assert_eq!(c, d);
         assert_eq!(decompress_observation(&c), full);
+    }
+
+    fn cards(spec: &[(u8, u8)]) -> Vec<Card> {
+        spec.iter().map(|&(r, s)| Card::new(r, s)).collect()
+    }
+
+    #[test]
+    fn hand_aux_marks_the_flush_over_a_pair() {
+        // 黑桃 A、5、9、K、3 是同花；A 另有一張紅心（對子），同花比對子大
+        let hand = cards(&[(1, 0), (1, 2), (5, 0), (9, 0), (13, 0), (2, 1), (7, 3), (3, 0)]);
+        let a = hand_aux(&hand, &JokerRules::default());
+        let best: Vec<usize> = (0..8).filter(|&i| a[i][2] == 1.0).collect();
+        assert_eq!(best, vec![0, 2, 3, 4, 7]);
+        assert_eq!(a[0], [0.5, 1.0, 1.0]); // 兩張 A、五張黑桃
+        assert_eq!(a[1], [0.5, 0.2, 0.0]); // 紅心只有自己
+        assert_eq!(a[8], [0.0; 3]); // 空格
+    }
+
+    #[test]
+    fn hand_aux_picks_the_highest_two_pairs_and_the_high_card() {
+        let hand = cards(&[(2, 0), (2, 1), (9, 2), (9, 3), (13, 0), (13, 1), (4, 2), (7, 3)]);
+        let a = hand_aux(&hand, &JokerRules::default());
+        let best: Vec<usize> = (0..8).filter(|&i| a[i][2] == 1.0).collect();
+        assert_eq!(best, vec![2, 3, 4, 5]);
+
+        let hand = cards(&[(2, 0), (5, 2), (9, 1), (11, 3), (13, 0), (4, 2), (7, 1)]);
+        let a = hand_aux(&hand, &JokerRules::default());
+        let best: Vec<usize> = (0..7).filter(|&i| a[i][2] == 1.0).collect();
+        assert_eq!(best, vec![4]); // 只有 K 計分
+    }
+
+    #[test]
+    fn hand_aux_hides_face_down_and_ignores_stone_cards() {
+        let mut hand = cards(&[(8, 0), (8, 1), (8, 2), (3, 0)]);
+        hand[2].face_down = true;
+        hand[3].enhancement = crate::game::Enhancement::Stone;
+        let a = hand_aux(&hand, &JokerRules::default());
+        assert_eq!(a[2], [0.0; 3]);
+        assert_eq!(a[3], [0.0; 3]);
+        // 面朝下的那張 8 不算進同點數，也不在最佳牌型裡
+        assert_eq!(a[0], [0.5, 0.2, 1.0]);
+        assert_eq!(a[1], [0.5, 0.2, 1.0]);
+    }
+
+    #[test]
+    fn hand_aux_counts_wild_and_smeared_suits() {
+        let mut hand = cards(&[(4, 0), (6, 3), (10, 1), (12, 2)]);
+        hand[1].enhancement = crate::game::Enhancement::Wild;
+        let plain = hand_aux(&hand, &JokerRules::default());
+        assert_eq!(plain[0][1], 0.4); // 黑桃 + Wild
+        assert_eq!(plain[1][1], 0.4); // Wild 取最多的花色
+        assert_eq!(plain[2][1], 0.4); // 方塊 + Wild
+        let smeared = hand_aux(&hand, &JokerRules { smeared: true, ..Default::default() });
+        assert_eq!(smeared[2][1], 0.6); // 方塊 + 紅心 + Wild
+        assert_eq!(smeared[1][1], 0.6);
+    }
+
+    #[test]
+    fn hand_aux_is_written_after_each_card() {
+        let mut s = EnvState::new(3);
+        s.hand = cards(&[(12, 0), (12, 1), (5, 2)]);
+        let mut c = vec![0f32; COMPACT_OBS_SIZE];
+        write_compact_observation(&s, &mut c);
+        let mut o = 0;
+        for f in SCHEMA {
+            if f.name == "hand0.aux" || f.name == "hand2.aux" || f.name == "hand3.aux" {
+                let want: &[f32] = match f.name {
+                    "hand0.aux" => &[0.5, 0.2, 1.0],
+                    "hand2.aux" => &[0.25, 0.2, 0.0],
+                    _ => &[0.0; 3],
+                };
+                assert_eq!(&c[o..o + 3], want, "{}", f.name);
+            }
+            o += if f.kind == Kind::Dense { f.width } else { 1 };
+        }
     }
 
     #[test]

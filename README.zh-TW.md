@@ -144,15 +144,15 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 
 ## 環境
 
-### 觀測向量（引擎 0.3：4,247 維；緊湊版 520 維）
+### 觀測向量（引擎 0.4：4,283 維；緊湊版 560 維，其中 556 維有用）
 
-版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（140 個欄位，每個是 dense 或 id）。Python 讀產生出來的 `python-env/src/joker_env/obs_schema.py`（CI 檢查），由 `joker_env.encoder.SchemaEncoder` 編碼：Joker、消耗品、Voucher 的 id 查共用 embedding，小詞彙展開成 one-hot。
+版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（152 個欄位，每個是 dense 或 id）。Python 讀產生出來的 `python-env/src/joker_env/obs_schema.py`（CI 檢查），由 `joker_env.encoder.SchemaEncoder` 編碼：Joker、消耗品、Voucher 的 id 查共用 embedding，小詞彙展開成 one-hot。
 
 | 組 | 形狀 | 說明 |
 |----|------|------|
 | 標量 | 34 | 分數進度、Ante、階段、出牌 / 棄牌、錢、牌型等級、Reroll 價、卡包還能選幾張、能否重抽 Boss… |
 | 選牌 | 12 | 已選的手牌 |
-| 手牌 | 12 × 23 | 點數、花色、強化、封印、版本、面朝下、debuff、forced |
+| 手牌 | 12 × 26 | 點數、花色、強化、封印、版本、面朝下、debuff、forced；引擎 0.4 另加 3 個輔助特徵：同點數張數 / 4、同花色張數 / 5（照同花判定）、是否為看得到的牌中最佳牌型的計分牌（面朝下與 Stone 是 0） |
 | 牌型、牌組 | 12、52 | 最佳牌型、剩餘的牌 |
 | Joker | 8 × 159 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Polychrome |
 | 商店 | 4 × 233 | 每格是 Joker、消耗品或撲克牌，含旗標與價格 |
