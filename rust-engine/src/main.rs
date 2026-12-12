@@ -12,12 +12,10 @@ use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 use tonic::{Request, Response, Status, Streaming};
 
-use joker_env::game::{
-    calculate_shop_quality, GameEnd, Stage, ACTION_MASK_SIZE, ACTION_TYPE_SELECT, OBS_SIZE,
-};
+use joker_env::game::{ACTION_MASK_SIZE, ACTION_TYPE_SELECT, OBS_SIZE};
 use joker_env::proto::joker_env_server::{JokerEnv, JokerEnvServer};
 use joker_env::proto::{
-    stream_request, stream_response, Action, EnvInfo, GetSpecRequest, GetSpecResponse, Observation,
+    stream_request, stream_response, Action, GetSpecRequest, GetSpecResponse, Observation,
     ResetRequest, ResetResponse, StepBatchRequest, StepBatchResponse, StepRequest, StepResponse,
     StreamRequest, StreamResponse, TensorSpec,
 };

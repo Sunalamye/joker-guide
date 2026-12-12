@@ -1,5 +1,7 @@
 # Fidelity audit: engine vs. the real game
 
+> **Superseded (engine 0.3.0).** The full item-by-item audit against the game's 1.0.1o code is [AUDIT_FULL.md](AUDIT_FULL.md): 393 items, none open. This file is kept as the record of the first, name-level pass; its "bottom line" describes the engine before that audit. What is still not done is a comparison with the *live* game (BalatroBot, listed at the end).
+
 Date: 2026-12-11. Engine at the commit that added this file.
 
 The engine re-implements Balatro's rules. A win in the simulator only means something if the simulator plays like the real game, so this file records where the two are known to differ. It is a **code-level** audit against the reference data in `data/*.json` (counts, names and effect texts taken from the game); it has **not** yet been checked against the live game (see the last section).

@@ -236,6 +236,7 @@ class ActorCritic(nn.Module):
         f = self.encoder(obs)
         w, b = self._padded_head()
         with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and obs.is_cuda):
+            # 試過把 pi / vf 第一層拼成一個 GEMM：T4 上端到端沒有差別（2026-12-12，各 2 次 12M 步），所以維持兩個
             logits = nn.functional.linear(self.pi_net(f), w, b)
             value = self.value_head(self.vf_net(f))
         return logits.float().view(obs.shape[0], N_HEADS, MAX_HEAD), value.float().squeeze(-1)
@@ -934,8 +935,9 @@ def train(a: argparse.Namespace) -> None:
 
     def policy_half(o: torch.Tensor, m: torch.Tensor):
         if use_graph:
+            # 不複製：呼叫端在下一次 replay 之前就把這些靜態輸出寫進 rollout buffer、並把 packed 搬回 CPU（同一個 stream）
             act_, lp_, v_ = gpolicy(o, m)
-            return act_.clone(), lp_.clone(), v_.clone(), gpolicy.packed.clone()
+            return act_, lp_, v_, gpolicy.packed
         with torch.no_grad():
             dist_, v_ = policy_step(o, m)
             act_ = dist_.sample()

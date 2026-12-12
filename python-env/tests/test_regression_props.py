@@ -266,3 +266,16 @@ def test_buying_a_non_joker_shop_card_is_not_a_failed_purchase(Calc, kind):
     calc2.calculate(info(stage=3, joker_count=2))
     failed = calc2.calculate(info(stage=3, joker_count=2, last_action_type=5, shop_item_bought=0))
     assert ok > failed
+
+
+@calc_param
+def test_free_purchases_are_not_failed_purchases(Calc):
+    """0.3.1：Coupon Tag / Uncommon / Rare Tag 讓商店的 Joker 或卡包免費；以 shop_item_bought 判斷，不再當成買失敗"""
+    def step(**kw):
+        calc = Calc()
+        calc.calculate(info(stage=3, joker_count=2, money=5))
+        return calc.calculate(info(stage=3, money=5, money_delta=0, last_action_cost=0, **kw))
+    assert step(last_action_type=12, joker_count=2, shop_item_bought=4) > 0
+    assert step(last_action_type=12, joker_count=2, shop_item_bought=0) < 0
+    assert step(last_action_type=5, joker_count=3, shop_item_bought=1) > 0
+    assert step(last_action_type=5, joker_count=2, shop_item_bought=0) < 0

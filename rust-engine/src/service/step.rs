@@ -1479,6 +1479,7 @@ fn execute_shop_action(
                     state.money -= cost;
 
                     state.shop_packs.remove(index);
+                    state.last_bought = crate::game::shop::BoughtKind::Pack;
                     open_pack(state, pack.pack_type, pack.pack_size);
 
                 }

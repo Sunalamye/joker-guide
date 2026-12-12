@@ -22,6 +22,8 @@ pub enum BoughtKind {
     Joker = 1,
     Consumable = 2,
     PlayingCard = 3,
+    /// 卡包（買了就打開；Coupon Tag 時免費）
+    Pack = 4,
 }
 
 /// 商店物品：`other` 為 None 時是 Joker（`joker`），否則是消耗品或撲克牌（`joker` 不用）

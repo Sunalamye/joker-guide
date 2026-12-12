@@ -25,8 +25,8 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 
 ## Current status
 
-- Training speed: **189k env-steps/s end to end on a Colab T4**, 107.8× the SB3 + gRPC baseline measured on the same machine (details below).
-- Learning (JG-Eval v1, Red Deck / White Stake, one seed, 100M steps): win rate 0.6–1.9% and mean ante 1.5–1.85 depending on the setting; most games are still lost in ante 1, where the agent does not yet pick strong card combinations. Lowering the entropy coefficient helped more than any reward config tried. These numbers are from engine 0.2 and earlier, before the audit; they are not comparable with engine 0.3 (new rules, observation and actions).
+- Training speed (engine 0.3.1): **about 130k env-steps/s end to end on a Colab T4**, about 178× the SB3 + gRPC baseline on the same machine (731 env-steps/s). Engine 0.2 reached 189k; 0.3 is slower because its observation and network input are 2.5× wider and its rules do more work per step (details below).
+- Learning (JG-Eval v1, Red Deck / White Stake, one seed, 100M steps, engine 0.3.1, default settings): win rate 0.1% (95% CI 0.02–0.56%), mean ante 1.74; 32% of games reach ante 2 and 21% reach ante 3 ([results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)). Most games are still lost in ante 1. Engine 0.2 runs (before the audit) reached 0.6–1.9% and mean ante 1.5–1.85; the two are not comparable (the 0.3 rules, observation and actions are different).
 - The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI).
 
 ## Quick start
@@ -86,6 +86,24 @@ cd python-env && pip install -e . && cd ..
 
 ## Training speed
 
+### Engine 0.3.1 vs 0.2 (same machine, 2026-12-12)
+
+Colab T4 High-RAM (4C/8T Xeon 2.0 GHz), the fast-path command from Quick start, 12M-step runs (the 100M run averaged 127k).
+
+| Measurement | engine 0.2 (`30ec4a5`) | engine 0.3.1 |
+|---|---|---|
+| fast_ppo end to end (env-steps/s) | 181,299 | 128,000–132,000 |
+| SB3 MaskablePPO, gRPC, 64 envs × 256 steps | 1,195 | 731 |
+| fast_ppo vs SB3 | 152× | 178× |
+| Rust env alone (`scripts/env_throughput.py`, 1024 envs, 8 threads) | 1.17M | 0.78M |
+| one 16k-sample iteration: rollout / PPO update | 36 / 54 ms | 42 / 82 ms |
+| network input (encoder output width) | 690 | 1,701 |
+| one step on one core (`examples/step_profile`): rules / full observation | 0.83 / 1.03 µs | 2.17 / 8.24 µs |
+
+Why 0.3 is slower: the PPO update (GPU-bound) grows with the network's first layer, whose input is 2.5× wider (the shop, pack cards and consumables are now in the observation); the rules do more per step (the game's scoring order in f64, every joker effect, packs as a stage); and the compact observation is 520 values instead of 232. The Rust env is overlapped with GPU inference, so it is not the limit. Checked and kept: the terminal observation is allocated only when a game ends (env +11%); not kept, because end to end they changed nothing (2 runs each): one GEMM for the first layers of the policy and value MLPs, and `--epoch-graph`. Larger gains need a smaller or shared network, which changes learning and has to be validated with several seeds first.
+
+### Engine 0.2 (history)
+
 End-to-end SPS including the PPO update, dedicated Colab T4, 4C/8T Xeon 2.0 GHz. All runs use the same update ratio as the SB3 baseline: net `512-512-256` (Tanh), `n_epochs=3`, `batch_size=2048`.
 
 | Configuration | SPS | vs SB3 |
@@ -100,7 +118,7 @@ End-to-end SPS including the PPO update, dedicated Colab T4, 4C/8T Xeon 2.0 GHz.
 | + CUDA-graphed GAE, unscale folded into grad clipping | 169,332 | 96.4× |
 | + Inductor-fused rollout inference (`--compile-policy`) + compact observation written directly in Rust (env 1.22M env-steps/s) | **189,326** | **107.8×** |
 
-Where the remaining time goes (per 16k-sample iteration, ~86 ms): PPO update 53 ms (GPU-bound: 24 minibatches × ~2.05 ms of kernels; GEMMs ~45%, fused Adam ~10% at memory bandwidth), rollout 32 ms (16 steps × 2 half-batch inferences on the GPU, overlapped with the Rust env). Rollout and update cannot overlap without making PPO off-policy.
+Where the time went in engine 0.2 (per 16k-sample iteration, ~86 ms): PPO update 53 ms (GPU-bound: 24 minibatches × ~2.05 ms of kernels; GEMMs ~45%, fused Adam ~10% at memory bandwidth), rollout 32 ms (16 steps × 2 half-batch inferences on the GPU, overlapped with the Rust env). Rollout and update cannot overlap without making PPO off-policy.
 
 What the fast path does: Rust engine and Rust reward in-process (rayon, GIL released) → zero-copy pinned buffers and a lossless compact observation (232 dims then, 520 in engine 0.3) → `fast_ppo.py` with one fused masked distribution over the action heads (17 then, 23 in engine 0.3), CUDA Graphs for rollout inference, GAE and the update, FP16 matmuls, Inductor-fused loss and inference, and CPU/GPU double-buffered rollout.
 
@@ -117,12 +135,12 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Correctness and verification
 
-- **Fidelity to the real game** ([docs/AUDIT_FULL.md](docs/AUDIT_FULL.md)): engine 0.3.0 was audited item by item against the Balatro 1.0.1o game code (decks, stakes, blinds, all 28 bosses, cards, poker hands, scoring, all 150 jokers, consumables, shop, vouchers, packs, tags, probabilities, state machine, observation). 393 items, none left open; scoring is checked against golden results produced by the game's own code (`scripts/oracle`). Results from earlier engine versions are not comparable.
-- **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS (1,500) treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume.
+- **Fidelity to the real game** ([docs/AUDIT_FULL.md](docs/AUDIT_FULL.md)): engine 0.3.0 was audited item by item against the Balatro 1.0.1o game code (decks, stakes, blinds, all 28 bosses, cards, poker hands, scoring, all 150 jokers, consumables, shop, vouchers, packs, tags, probabilities, state machine, observation). 393 items, none left open (0.3.1 fixes one reward bug found while checking this README: free shop jokers and packs counted as failed purchases); scoring is checked against golden results produced by the game's own code (`scripts/oracle`). Results from earlier engine versions are not comparable.
+- **State-machine audit** (`docs/STATE_MACHINE_AUDIT.md`): HSM-9..17 — boss revealed at ante start, observable-capacity caps, deadlock detection, SELECT lock (no infinite SELECT loops), MAX_STEPS (1,500) treated as truncation, shop shaping charged once, VecNormalize/entropy-schedule saved on resume. HSM-18..24 (engine 0.3) — consumable capacity synced when it changes, cards leave the hand at round end, consumable slots as one type, pack steps share the normal step tail, pack selections can be changed, mask type bits agree with their parameter heads, consumable use reported by return value.
 - **Game-rule fixes**: Five of a Kind / Flush House / Flush Five were unreachable; The Serpent overfilled the hand; an illegal USE_CONSUMABLE cleared the selection; SELECT/DISCARD hand-type mismatch let a one-card discard earn reward.
 - **Mutation testing** ([docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md)): the 0.3 changes were mutation-tested (cargo-mutants, mutmut); every surviving mutant was either killed with a new test, removed by refactoring, or documented as equivalent. A phase-transition table and hidden-state lifecycle checks guard every state machine (`state_machine_audit.rs`).
-- **Verification**: 20 engine invariants (I1–I20, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical under every shipped reward config, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
-- Scoring engine is allocation-free (bitmask hand classifier); Rust step 22.2 µs → 1.59 µs (best-hand evaluator 2.9 µs → 0.33 µs).
+- **Verification**: 22 engine invariants (I1–I22, random games over all decks/stakes), Kani proofs K1–K5, historical-bug property tests (Rust B1–B12, Python P1–P10 run against both the Python and the Rust reward), parity tests (gRPC↔PyO3, Python↔Rust reward bit-identical under every shipped reward config, SB3↔fast_ppo distribution/encoder/normalizer, CUDA graph↔eager, compact↔full observation lossless).
+- Scoring engine is allocation-free (bitmask hand classifier). History: in engine 0.2 a Rust step went from 22.2 µs to 1.59 µs (best-hand evaluator 2.9 µs → 0.33 µs). Engine 0.3.1 on the Colab T4 High-RAM: rules 2.17 µs and full observation 8.24 µs per step on one core, best-hand evaluator 0.58 µs (`examples/step_profile`, `examples/hand_bench`).
 
 ## Environment
 
@@ -182,12 +200,12 @@ The same reward is implemented in `python-env/src/joker_env/reward.py` and `rust
 | Big blind cleared with money | +0.04 / +0.08 | $6+ / $10+ going into the boss |
 | Play hand | ≈ −0.05 … +0.50 | progress toward the blind, hand-type bonus, efficiency, Joker contribution (≤ 0.08), score efficiency (≤ 0.06), build match; sum capped at 0.5 |
 | Discard | −0.05 / −0.02, plus shaping | empty discard −0.05; first two discards in a row also get hand-improvement and potential-change shaping; from the third in a row −0.02 per extra discard |
-| Buy Joker | ≈ −0.04 … +0.80 | phase-weighted, larger for the first Jokers; failed purchase −0.05 |
+| Buy Joker | ≈ −0.04 … +0.80 | phase-weighted, larger for the first Jokers; failed purchase −0.05 (success is read from `shop_item_bought`, so a free joker counts); a bought consumable or playing card is neither |
 | Sell Joker | −0.50 … −0.02 | heavily penalised when few Jokers are held |
 | Skip blind | −0.25 … +0.30 | tag value vs. opportunity cost (shop quality, Joker count, money) |
 | Reroll | −0.15 … +0.05 | shop-quality aware; rerolls beyond the second in one shop visit are penalised increasingly |
 | Use consumable | +0.09 … +0.22 | |
-| Buy voucher / pack | voucher +0.02 … +0.19, pack +0.05 | failed purchase −0.05 / −0.03 |
+| Buy voucher / pack | voucher +0.02 … +0.19, pack +0.05 (free packs included) | failed purchase −0.05 / −0.03 |
 | Cash out | money 0 … +0.175, Joker holding −0.08 … +0.08, synergy 0 … +0.08 | |
 | Leaving the shop short of Jokers | −0.27 … 0 | charged once per shop visit |
 | No-op PLAY/DISCARD, repeated SELECT | −0.03 | reward-hacking guard |
@@ -225,7 +243,7 @@ Keys: `win_reward`, `lose_base`, `lose_progress`, and `scale` for `blind_clear`,
 | `--cuda-graph`, `--amp`, `--compile-update`, `--compile-policy`, `--double-buffer`, `--compact-obs`, `--zero-copy` | off | speed options used in the table above (compact obs and zero-copy need `pyo3`) |
 | `--epoch-graph`, `--dynamic-loss-scale` | off | optional: whole epoch incl. optimizer step in one CUDA graph (needs `--cuda-graph`); GradScaler-style dynamic loss scale for FP16 |
 | `--timing` | off | per-iteration timing breakdown |
-| `--deck` / `--stake` | standard / white | starting deck and stake by name (`red`, `blue`, ... / `white` ... `gold`); stored in the checkpoint; needs `pyo3` |
+| `--deck` / `--stake` | red / white | starting deck and stake by name (`red`, `blue`, ... / `white` ... `gold`); stored in the checkpoint; needs `pyo3` |
 | `--reward-config` | none | reward config JSON |
 | `--eval CKPT` | — | evaluation mode (`--episodes`, default 300) |
 
@@ -282,7 +300,8 @@ joker-guide/
 │   │   └── service/             # state, step, observation (full + compact), action mask, info,
 │   │                            #   invariant / regression / integration tests
 │   ├── py/                      # joker_core: PyO3 extension (in-process batched engine)
-│   └── examples/                # step_profile, hand_bench, rng_cost micro-benchmarks
+│   ├── golden/                  # golden results: poker hands, scoring (from the game's code), reward
+│   └── examples/                # step_profile, hand_bench, rng_cost micro-benchmarks; joker_table_dump, shop_pool_audit
 ├── python-env/
 │   ├── src/joker_env/
 │   │   ├── fast_ppo.py          # fast PPO trainer (PyO3 / gRPC backends, CUDA Graphs, FP16)
@@ -302,8 +321,9 @@ joker-guide/
 ├── proto/joker_guide.proto      # gRPC protocol
 ├── scripts/                     # setup, proto generation, eval_compare, evaluate, benchmarks, parity checks, profiling
 ├── notebooks/                   # Colab notebook (+ generator)
-├── docs/                        # EVALUATION (protocol), FIDELITY_AUDIT (engine vs. real game),
-│                                #   AUDIT_FULL (rule audit vs. game 1.0.1o), STATE_MACHINE_AUDIT, history/
+├── docs/                        # EVALUATION (protocol), AUDIT_FULL (rule audit vs. game 1.0.1o), STATE_MACHINE_AUDIT,
+│                                #   MUTATION_TESTING, FIDELITY_AUDIT (first name-level pass), history/
+├── results/                     # one small JSON summary per finished training run
 ├── data/                        # game reference data (JSON)
 └── train.sh                     # gRPC + SB3 training launcher
 ```
@@ -311,14 +331,15 @@ joker-guide/
 ## Testing
 
 ```bash
-# Rust tests (240: unit, invariants I1-I20, property tests B1-B12, compact-obs, hand classifier oracles)
+# Rust tests (382: unit, audit areas A-O, invariants I1-I22, property tests B1-B12, state-machine table,
+# observation spec, reward golden, compact-obs, hand classifier oracles)
 cd rust-engine && cargo test --release --lib
-# 6,000-game invariant hunt (prints counterexamples, if any)
+# 3,000-game invariant hunt (prints counterexamples, if any)
 HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocapture
 # Kani proofs K1-K5 (requires `cargo install kani-verifier && cargo kani setup`)
 cargo kani --lib
 
-# Python tests (186: reward, P1-P10 on the Python AND Rust reward, parity tests, Gymnasium env, deck/stake options).
+# Python tests (202: reward, P1-P10 on the Python AND Rust reward, parity tests, Gymnasium env, deck/stake options).
 # Needs joker_core installed; the 4 gRPC<->PyO3 parity tests also need the server binary (cargo build --release).
 cd python-env && PYTHONPATH=src pytest tests/
 ```

@@ -194,12 +194,28 @@ struct StepOut {
     done: bool,
     truncated: bool,
     finished: Option<[f64; 4]>, // (return, length, final ante, win)
+    /// 結束那一局的最後觀測（只在 done 時配置，寬度與 `o` 相同）
+    terminal: Option<Vec<f32>>,
 }
 
-fn step_one(st: &mut EnvState, tr: &mut Track, setup: Setup, a_type: i32, a_id: u32, seed: u64, o: &mut [f32], t: &mut [f32], m: &mut [bool], ii: &mut [i64], ff: &mut [f32]) -> StepOut {
+/// `info_out`：要回傳 EnvInfo 的路徑才給（fast path 不需要，省掉每步的寫入）
+#[allow(clippy::too_many_arguments)]
+fn step_one(
+    st: &mut EnvState,
+    tr: &mut Track,
+    setup: Setup,
+    a_type: i32,
+    a_id: u32,
+    seed: u64,
+    o: &mut [f32],
+    m: &mut [bool],
+    info_out: Option<(&mut [i64], &mut [f32])>,
+) -> StepOut {
     let result = execute_step_logic(st, a_type, a_id, &[]);
     let info = step_env_info(st, &result, a_type);
-    write_info(&info, ii, ff);
+    if let Some((ii, ff)) = info_out {
+        write_info(&info, ii, ff);
+    }
     let mut si = step_info(&info);
     // HSM-13：步數上限結束視為時間截斷（不給失敗懲罰），與 env.apply_step_limit_truncation 相同
     let truncated = result.done && si.game_end == 2 && si.episode_step >= MAX_STEPS as i64;
@@ -210,18 +226,21 @@ fn step_one(st: &mut EnvState, tr: &mut Track, setup: Setup, a_type: i32, a_id: 
     tr.ep_ret += r as f64;
     tr.ep_len += 1;
     let mut finished = None;
+    let mut terminal = None;
     if result.done {
+        let mut t = vec![0f32; o.len()];
         if t.len() == COMPACT_OBS_SIZE {
-            write_compact_observation(st, t);
+            write_compact_observation(st, &mut t);
         } else {
             t.copy_from_slice(&observation_from_state(st).data);
         }
+        terminal = Some(t);
         finished = Some([tr.ep_ret, tr.ep_len as f64, si.ante as f64, (si.game_end == 1) as i64 as f64]);
         *st = setup.new_state(seed);
         *tr = Track::with_config(tr.reward.config); // 新的一局：保留獎勵設定
     }
     write_obs(st, false, o, m);
-    StepOut { reward: r, done: result.done, truncated, finished }
+    StepOut { reward: r, done: result.done, truncated, finished, terminal }
 }
 
 impl BatchEnv {
@@ -339,11 +358,10 @@ impl BatchEnv {
         }
         let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
         let mut obs = vec![0f32; n * w];
-        let mut term = vec![0f32; n * w];
         let mut mask = vec![false; n * MASK];
         let mut ints = vec![0i64; n * KI];
         let mut floats = vec![0f32; n * KF];
-        let mut done = vec![false; n];
+        let mut done: Vec<Option<Vec<f32>>> = (0..n).map(|_| None).collect();
         let states = &mut self.states;
         let setup = self.setup;
         let tracks = &mut self.tracks;
@@ -352,28 +370,26 @@ impl BatchEnv {
                 .par_iter_mut()
                 .zip(tracks.par_iter_mut())
                 .enumerate()
-                .zip(obs.par_chunks_mut(w).zip(term.par_chunks_mut(w)))
+                .zip(obs.par_chunks_mut(w))
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
                 .zip(done.par_iter_mut())
-                .for_each(|(((((i, (st, tr)), (o, t)), m), (ii, ff)), d)| {
-                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, ii, ff);
-                    *d = out.done;
+                .for_each(|(((((i, (st, tr)), o), m), (ii, ff)), d)| {
+                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, Some((ii, ff)));
+                    *d = out.terminal;
                 });
         });
-        let k = done.iter().filter(|&&d| d).count();
+        let k = done.iter().filter(|d| d.is_some()).count();
         let mut term_rows = Vec::with_capacity(k * w);
-        for (i, &d) in done.iter().enumerate() {
-            if d {
-                term_rows.extend_from_slice(&term[i * w..(i + 1) * w]);
-            }
+        for t in done.iter().flatten() {
+            term_rows.extend_from_slice(t);
         }
         Ok((
             to_2d(py, obs, w)?,
             to_2d(py, mask, MASK)?,
             to_2d(py, ints, KI)?,
             to_2d(py, floats, KF)?,
-            PyArray1::from_vec(py, done),
+            PyArray1::from_vec(py, done.iter().map(|d| d.is_some()).collect::<Vec<bool>>()),
             if k == 0 {
                 PyArray1::<f32>::from_vec(py, vec![]).reshape([0, w])?
             } else {
@@ -425,14 +441,14 @@ impl BatchEnv {
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(rew.par_iter_mut().zip(term_f.par_iter_mut().zip(trunc_f.par_iter_mut())))
                 .map(|((((i, (st, tr)), o), m), (r, (te, tu)))| {
-                    let mut t = vec![0f32; w];
-                    let mut ii = [0i64; KI];
-                    let mut ff = [0f32; KF];
-                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, &mut t, m, &mut ii, &mut ff);
+                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, None);
                     *r = out.reward;
                     *te = out.done && !out.truncated;
                     *tu = out.truncated;
-                    out.finished.map(|f| (i, f, t))
+                    match (out.finished, out.terminal) {
+                        (Some(f), Some(t)) => Some((i, f, t)),
+                        _ => None,
+                    }
                 })
                 .collect();
             fin_rows = results.into_iter().flatten().collect();
@@ -479,7 +495,6 @@ impl BatchEnv {
         let aid = aid.to_vec();
         let seeds: Vec<u64> = (0..n).map(|_| self.next_seed()).collect();
         let mut obs = vec![0f32; n * w];
-        let mut term = vec![0f32; n * w];
         let mut mask = vec![false; n * MASK];
         let mut outs: Vec<Option<StepOut>> = (0..n).map(|_| None).collect();
         let states = &mut self.states;
@@ -490,13 +505,11 @@ impl BatchEnv {
                 .par_iter_mut()
                 .zip(tracks.par_iter_mut())
                 .enumerate()
-                .zip(obs.par_chunks_mut(w).zip(term.par_chunks_mut(w)))
+                .zip(obs.par_chunks_mut(w))
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(outs.par_iter_mut())
-                .for_each(|((((i, (st, tr)), (o, t)), m), out)| {
-                    let mut ii = [0i64; KI];
-                    let mut ff = [0f32; KF];
-                    *out = Some(step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, t, m, &mut ii, &mut ff));
+                .for_each(|((((i, (st, tr)), o), m), out)| {
+                    *out = Some(step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, None));
                 });
         });
         let mut reward = Vec::with_capacity(n);
@@ -504,14 +517,14 @@ impl BatchEnv {
         let mut truncated = Vec::with_capacity(n);
         let mut term_rows = Vec::new();
         let mut fin = Vec::new();
-        for (i, o) in outs.into_iter().enumerate() {
+        for o in outs.into_iter() {
             let o = o.expect("step output");
             reward.push(o.reward);
             terminated.push(o.done && !o.truncated);
             truncated.push(o.truncated);
-            if o.done {
-                term_rows.extend_from_slice(&term[i * w..(i + 1) * w]);
-                fin.extend_from_slice(&o.finished.expect("finished stats"));
+            if let (Some(t), Some(f)) = (&o.terminal, &o.finished) {
+                term_rows.extend_from_slice(t);
+                fin.extend_from_slice(f);
             }
         }
         Ok((

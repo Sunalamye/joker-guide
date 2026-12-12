@@ -160,7 +160,14 @@ message EnvInfo {
   float score_efficiency = 32;     // 分數效率
 
   // v7.0: Boss Blind 識別
-  int32 boss_blind_id = 33;        // Boss Blind ID (0-26), -1 = 無 Boss
+  int32 boss_blind_id = 33;        // Boss Blind ID (0-27，28 個 Boss), -1 = 無 Boss
+
+  // v10.0: 商店品質評估（Reroll / Skip 用）
+  float shop_quality_score = 34;   // [0, 1]
+  int32 reroll_count_this_shop = 35;
+
+  // 0.3 / 0.3.1: 這步買到的商店格（獎勵用它判斷購買成功，免費的也算）
+  int32 shop_item_bought = 36;     // 0 沒買到、1 Joker、2 消耗品、3 撲克牌、4 卡包
 }
 ```
 
@@ -230,7 +237,7 @@ python-env/
 
 ### Tag 價值系統
 
-Skip Blind 決策的關鍵，25 種 Tag 的價值映射：
+Skip Blind 決策的關鍵，遊戲 1.0.1o 的 24 種 Tag 的價值映射（引擎 0.3 起沒有自創的 Celestial Tag）：
 
 | Tag 類型 | 價值 | 說明 |
 |----------|------|------|

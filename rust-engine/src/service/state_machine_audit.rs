@@ -145,7 +145,10 @@ pub fn lifecycle_violations(before: &EnvState, t: i32, after: &EnvState) -> Vec<
     }
     let (pb, pa) = (phase(before), phase(after));
     // 每步的閂鎖：只有對應的動作會設定
-    fail(after.last_bought == crate::game::shop::BoughtKind::Nothing || t == ACTION_TYPE_BUY_JOKER, "bought latch");
+    fail(
+        after.last_bought == crate::game::shop::BoughtKind::Nothing || t == ACTION_TYPE_BUY_JOKER || t == ACTION_TYPE_BUY_PACK,
+        "bought latch",
+    );
     fail(after.last_sold_joker_id == -1 || t == ACTION_TYPE_SELL_JOKER, "sold latch");
     fail(after.last_tag_id == -1 || t == ACTION_TYPE_SKIP_BLIND, "tag latch");
     fail(

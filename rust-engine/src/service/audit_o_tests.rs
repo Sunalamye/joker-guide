@@ -350,6 +350,34 @@ fn o_buying_a_consumable_is_reported_as_a_purchase() {
 }
 
 #[test]
+fn o_free_pack_and_joker_are_reported_as_purchases() {
+    // Coupon Tag：商店的牌與卡包都免費；免費買到的也是「買到」（0.3.1 之前卡包被當成買失敗）
+    let mut s = shop(19);
+    s.refresh_shop();
+    s.money = 0;
+    s.shop.items[0].other = None;
+    s.shop.items[0].cost = 0;
+    s.shop.items[0].couponed = true;
+    let jokers = s.jokers.len();
+    let r = execute_step_logic(&mut s, crate::game::ACTION_TYPE_BUY_JOKER, 0, &[]);
+    let info = crate::service::info::step_env_info(&s, &r, crate::game::ACTION_TYPE_BUY_JOKER);
+    assert_eq!((info.shop_item_bought, info.last_action_cost, s.jokers.len()), (1, 0, jokers + 1));
+    assert!(!s.shop_packs.is_empty());
+    s.shop_packs[0].cost = 0;
+    let r = execute_step_logic(&mut s, ACTION_TYPE_BUY_PACK, 0, &[]);
+    let info = crate::service::info::step_env_info(&s, &r, ACTION_TYPE_BUY_PACK);
+    assert_eq!((info.shop_item_bought, info.last_action_cost), (4, 0));
+    assert!(s.open_pack.is_some());
+    // 買不起：什麼都沒買到
+    let mut s = shop(20);
+    s.refresh_shop();
+    s.money = 0;
+    let r = execute_step_logic(&mut s, ACTION_TYPE_BUY_PACK, 0, &[]);
+    let info = crate::service::info::step_env_info(&s, &r, ACTION_TYPE_BUY_PACK);
+    assert_eq!(info.shop_item_bought, 0);
+}
+
+#[test]
 fn o_pack_emperor_needs_a_free_consumable_slot() {
     let mut s = shop(18);
     open_pack(&mut s, BoosterPackType::Arcana, PackSize::Normal);
