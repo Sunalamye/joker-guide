@@ -1,0 +1,40 @@
+{
+ "experiment": "reward_minimal_v040",
+ "date": "2026-12-12",
+ "engine_version": "0.4.0",
+ "git_commit": "9625e2d6556fc14fc56af29f903732c8fc994771 (main + diagnosis change; the trainer is identical to main)",
+ "hardware": "Colab T4 High-RAM",
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --reward-config configs/reward/minimal.json --timesteps 100000000 --save-interval 50000000",
+ "configs": {
+  "minimal": "reward: terminal + blind clears + ante progress only; shop, cash-out (money) and other shaping off"
+ },
+ "eval": "JG-Eval v1 (1,000 games) at 100M",
+ "runs": [
+  {
+   "cfg": "minimal",
+   "seed": 0,
+   "final_sps": 141838,
+   "final_entropy": 5.76
+  }
+ ],
+ "points": [
+  {
+   "cfg": "minimal",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 705.1,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 1.047,
+   "ante>=2": 0.044,
+   "ante>=3": 0.003,
+   "mean_return": -23.435812148950106
+  }
+ ],
+ "stopped": "Planned for 3 seeds; stopped after seed 0 because the gap to the default reward (1.05 vs 4.27) left no doubt. Seed 1 was at 50M when stopped and was not kept.",
+ "artifacts": "rew_ckpts.tar (sha256 0c92f3ae247c7262b778bcc82e43428d6e6def7ff7950f722a2af6aae26deb10), rew_logs.tgz (5ad894ea641ce0ef9989ef69e8796745c0d324f35e0803e16592a6f923555ab0). Public: https://huggingface.co/Soane/joker-guide-checkpoints reward_minimal_v040/, logs/reward_minimal_v040_logs.tgz",
+ "reading": "With only sparse progress reward the policy does not learn in 100M steps (mean ante 1.047, ante >= 2 in 4.4% of games); its entropy rises to 5.76. The idea was to remove the spending penalty and the money reward that may explain why the agent dies with about $60. The shaping is needed at this budget; removing only the money terms is still untested."
+}

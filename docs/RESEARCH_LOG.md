@@ -32,6 +32,9 @@ How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repo
 | 2026-12-12 17:53–18:07 | 0.3.1 | training speed on Colab L4 and A100 (H100 and G4 not available) | #42 |
 | 2026-12-12 18:28–19:07 | 0.4.0 | engine 0.4 on T4 and L4, standard and 2048-env configurations trained to 100M and evaluated; 2048 envs, 3 seeds on L4 | #43 |
 | 2026-12-12 19:02–19:24 | 0.4.0 | lossless speed options on T4 (alignment, static-feature cache, pinned uploads) | #43 |
+| 2026-12-12 19:26–20:36 | 0.4.0 | 1B-step run, 2048 envs, evaluated every 100M | #45 |
+| 2026-12-12 19:49–20:14 | 0.4.0 | minimal reward (sparse progress only), stopped after seed 0 | #45 |
+| 2026-12-12 20:05–20:56 | 0.5.0 | boss hand rules in the observation; 3 seeds × 100M; per-boss hazard in `diagnose_losses.py` | #44, #45 |
 
 ## 2. Simulator fidelity
 
@@ -235,6 +238,32 @@ Hazard at 100M (mean of the 3 seeds; games lost at this blind / games that reach
 
 The losses moved from the first blind to the boss blinds and the big blinds from ante 5 on, where the score target outgrows what the agent builds with jokers.
 
+### Engine 0.4.0, 1B steps (2048 envs), evaluated every 100M
+
+[results/2026-12-12_v040_big_1B.json](../results/2026-12-12_v040_big_1B.json). One seed on a Colab L4, 265k SPS, 63 minutes of training. The entropy schedule (0.06 → 0.025) runs over the whole 1B steps, so the early points are not the same as a 100M run's.
+
+| steps | 100M | 200M | 300M | 400M | 500M | 600M | 700M | 800M | 900M | 1B |
+|---|---|---|---|---|---|---|---|---|---|---|
+| mean ante | 3.07 | 3.71 | 3.91 | 4.27 | 4.35 | 4.62 | 4.62 | 4.87 | 4.92 | **5.01** |
+| wins / 1,000 | 7 | 11 | 21 | 22 | 35 | 43 | 42 | 55 | 49 | **58** (95% CI 45–74) |
+
+Boss hazard at 1B: ante 4 12%, ante 5 25%, ante 6 31%, ante 7 43%, ante 8 43% (the standard 100M runs in the next-to-last table: 25%, 46%, 40%, 50%, 62%). Late losses still hold about $49 and 5 jokers.
+
+### Engine 0.5.0: boss hand rules in the observation, 3 seeds × 100M
+
+[results/2026-12-12_v050_boss_100M.json](../results/2026-12-12_v050_boss_100M.json). The Eye (no repeated hand type), The Mouth (only the first hand type) and The Ox (the most played hand sets money to 0) depend on what has been played, which the 0.4 observation did not show. 0.5 adds `boss_block` (12 hand types, blocked now or not) and `ox_hand`. Same 2048-env configuration; 0.4 comparison from the L4 runs above; per-boss hazard from `diagnose_losses.py`, 1,000 games per seed.
+
+| engine | mean ante at 100M | wins / 1,000 | The Mouth hazard | The Eye hazard |
+|---|---|---|---|---|
+| 0.4.0 | 4.373 / 4.067 / 4.362 | 16 / 14 / 21 | 51.7% / 50.9% / 48.3% | 30.0% / 35.2% / 30.7% |
+| 0.5.0 | 4.214 / 4.247 / 4.187 | 13 / 20 / 20 | 40.5% / 36.2% / 31.8% | 30.9% / 23.9% / 28.0% |
+
+The targeted deaths fall (The Mouth by 14 points), but these bosses are only about 7% of boss encounters, so mean ante does not move.
+
+### Minimal reward on engine 0.4.0
+
+[results/2026-12-12_reward_minimal_v040.json](../results/2026-12-12_reward_minimal_v040.json). With only terminal, blind-clear and ante-progress reward (shop, money and other shaping off), seed 0 reaches mean ante 1.047 at 100M (entropy rises to 5.76); stopped after one seed. On the pre-audit engine this config had been better than the default (finding 3); on 0.4 the shaping is needed.
+
 ### Where the 0.3.1 agent loses
 
 [results/2026-12-12_v031_hazard_by_blind.json](../results/2026-12-12_v031_hazard_by_blind.json): the 100M seed-0 checkpoint, 1,000 games. Hazard = games lost at this blind / games that reached it.
@@ -268,6 +297,9 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 7. **Tried and not kept** (slower or no change end to end): values computed after the rollout instead of during it (about 5% slower on T4); one GEMM for the first layers of policy and value; `--epoch-graph`.
 8. **One T4 is at its limit.** Lossless options (alignment to Tensor Core shapes, pinned uploads, a static-feature cache) added at most 1.5% on engine 0.4. Six optimizations that do not change the math gave no end-to-end gain; under full load the GPU runs at about 1,125 MHz (thermal and power limited). More speed now needs a smaller input (for example Deep Sets over the shop and pack slots) or a faster GPU.
 9. **On 0.3.1, low entropy (0.01 → 0.001) learns fastest early and then stalls.** It leads the base up to 75M (1.52 vs 1.31) and trails at 100M (1.58 vs 1.73, 3 seeds each). The entropy collapses and the KL early stop cuts almost every later update. So finding 3 does not carry over to the audited engine as is; a schedule that ends higher than 0.001, or a larger `target_kl` late in training, are the next things to test. The default stays 0.06 → 0.025.
+10. **Longer training is the cheapest gain now.** The 2048-env run goes from mean ante 3.07 at 100M to 5.01 at 1B (wins 0.7% → 5.8%) and has not flattened (one seed).
+11. **Showing rule-relevant state helps the targeted situation but not always the average.** Engine 0.5 shows the boss hand rules: The Mouth deaths drop from 50% to 36%, mean ante is unchanged at 100M. Engine 0.4's hand features changed the most common decision and doubled mean ante.
+12. **The agent dies rich.** Late losses hold $49–65 (interest stops at $25) and almost full joker slots, so the next gap is spending: replacing jokers, rerolling and buying. Removing all shaping (minimal reward) does not learn at 100M.
 
 ## 6. Artifacts
 
@@ -281,6 +313,9 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | `2026-12-12_v040_hand_100M.json` | public: `v040_hand_100M/`, `logs/v040_hand_100M_logs.tgz` |
 | `2026-12-12_gpu_speed.json` | none: speed only, the runtimes were deleted after reading the trainer's final log lines |
 | `2026-12-12_v040_gpu.json` | public: `gpu_v040/t4/`, `gpu_v040/l4/`, `logs/gpu_v040_*.tgz` |
+| `2026-12-12_v040_big_1B.json` | public: `v040_big_1B/`, `logs/v040_big_1B_logs.tgz` |
+| `2026-12-12_reward_minimal_v040.json` | public: `reward_minimal_v040/`, `logs/reward_minimal_v040_logs.tgz` |
+| `2026-12-12_v050_boss_100M.json` | public: `v050_boss_100M/`, `logs/v050_boss_100M_logs.tgz` |
 | `2026-12-12_phase_a_speed.json` | public: `logs/phase_a_t4_logs.tgz` (12M-step speed runs, checkpoints not kept) |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
