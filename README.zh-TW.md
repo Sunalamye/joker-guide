@@ -146,7 +146,7 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 
 ## 環境
 
-### 觀測向量（引擎 0.5：4,307 維；緊湊版 576 維，其中 569 維有用）
+### 觀測向量（引擎 0.6：4,343 維；緊湊版 608 維，其中 605 維有用）
 
 版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（154 個欄位，每個是 dense 或 id）。Python 讀產生出來的 `python-env/src/joker_env/obs_schema.py`（CI 檢查），由 `joker_env.encoder.SchemaEncoder` 編碼：Joker、消耗品、Voucher 的 id 查共用 embedding，小詞彙展開成 one-hot。
 
@@ -157,7 +157,8 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 | 手牌 | 12 × 26 | 點數、花色、強化、封印、版本、面朝下、debuff、forced；引擎 0.4 另加 3 個輔助特徵：同點數張數 / 4、同花色張數 / 5（照同花判定）、是否為看得到的牌中最佳牌型的計分牌（面朝下與 Stone 是 0） |
 | 牌型、牌組 | 12、52 | 選中的牌的牌型、剩餘的牌 |
 | Boss 牌型限制 | 12、12 | 引擎 0.5：現在打出各牌型會不會被 Boss 擋掉（The Eye：打過的；The Mouth：第一手以外的），以及 The Ox 的目標牌型 |
-| Joker | 8 × 159 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Polychrome |
+| 戰力 | 4 | 引擎 0.6：log10(這個或上一個 Blind 的最高單手分數 / 下一關目標) / 3、同樣對這個 Ante 的 Boss 目標（都夾在 ±1）、log10(最高分 + 1) / 10、是否已經出過牌 |
+| Joker | 8 × 163 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Polychrome；引擎 0.6 加上成長型 Joker 目前累積的數值：chips / 100、mult / 20、log2(x_mult) / 2、計數器 / 25（夾在 ±4） |
 | 商店 | 4 × 233 | 每格是 Joker、消耗品或撲克牌，含旗標與價格 |
 | Boss、牌組、難度、Voucher | 28、15、8、32 | |
 | 商店 Voucher | 3 × 33 | Voucher 與價格 |
@@ -169,7 +170,7 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 
 ### 動作
 
-`MultiDiscrete`，23 個動作頭（動作類型、12 個選牌位元、Blind、商店格、賣 Joker、Reroll、Skip、用消耗品、Voucher 格、卡包格、卡包裡的牌、賣消耗品），搭配 **76 維 action mask**：
+`MultiDiscrete`，23 個動作頭（動作類型、12 個選牌位元、Blind、商店格、賣 Joker、Reroll、Skip、用消耗品、Voucher 格、卡包格、卡包裡的牌、賣消耗品），搭配 **77 維 action mask**（引擎 0.6 加了 `PLAY_BEST`）：
 
 | ID | 動作 | ID | 動作 |
 |----|------|----|------|
@@ -181,7 +182,7 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 | 5 | BUY_JOKER（任何商店格） | 14 | SKIP_PACK |
 | 6 | NEXT_ROUND | 15 | REROLL_BOSS |
 | 7 | REROLL | 16 | SELL_CONSUMABLE |
-| 8 | SELL_JOKER | | |
+| 8 | SELL_JOKER | 17 | PLAY_BEST（引擎 0.6：選好最佳牌型的計分牌並出牌） |
 
 PLAY 和 DISCARD 作用在先用 SELECT 選好的牌上。打贏 Ante 8 的 Boss 即獲勝（有 Hieroglyph/Petroglyph Voucher 時更早）；每局最多 1,500 步，超過即截斷。
 

@@ -56,7 +56,26 @@ fn reward_matches_python_golden() {
 /// 0.6：shop_fix 設定（xMult 購買、滿槽換卡、錢多 Reroll）
 #[test]
 fn reward_shop_fix_matches_python_golden() {
-    check_golden("reward_shop_fix.json", RewardConfig { shop_fix: true, ..RewardConfig::default() });
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../configs/reward/shop_fix.json")).unwrap();
+    let cfg = RewardConfig::from_json(&text).unwrap();
+    assert_eq!(cfg, RewardConfig { shop_fix: true, ..RewardConfig::default() });
+    check_golden("reward_shop_fix.json", cfg);
+}
+
+/// 0.6 的設定鍵：shop_fix 收 bool 或數字（非 0 = 開）；potential / potential_gamma 是數字
+#[test]
+fn reward_config_parses_the_06_keys() {
+    let p = |t: &str| RewardConfig::from_json(t);
+    assert!(p(r#"{"shop_fix": true}"#).unwrap().shop_fix);
+    assert!(p(r#"{"shop_fix": 1}"#).unwrap().shop_fix);
+    assert!(!p(r#"{"shop_fix": 0}"#).unwrap().shop_fix);
+    assert!(!p(r#"{"shop_fix": false}"#).unwrap().shop_fix);
+    assert!(p(r#"{"shop_fix": "yes"}"#).is_err());
+    let c = p(r#"{"potential": 0.5, "potential_gamma": 0.9}"#).unwrap();
+    assert_eq!((c.potential, c.potential_gamma), (0.5, 0.9));
+    assert!(p(r#"{"potential": "x"}"#).is_err());
+    let d = RewardConfig::default();
+    assert_eq!((d.shop_fix, d.potential, d.potential_gamma), (false, 0.0, 0.99));
 }
 
 /// 0.6：位勢塑形（configs/reward/pbrs.json）

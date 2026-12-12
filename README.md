@@ -146,7 +146,7 @@ The speed-ups must not reduce learning per environment step compared with SB3's 
 
 ## Environment
 
-### Observation (engine 0.5: 4,307 dims; compact form: 576, of which 569 are used)
+### Observation (engine 0.6: 4,343 dims; compact form: 608, of which 605 are used)
 
 One table, `rust-engine/src/game/obs_schema.rs`, defines the layout (154 fields, each dense or an id). Python reads a generated copy (`python-env/src/joker_env/obs_schema.py`, checked in CI) and `joker_env.encoder.SchemaEncoder` encodes it: shared embeddings for joker, consumable and voucher ids, one-hot for small vocabularies.
 
@@ -157,7 +157,8 @@ One table, `rust-engine/src/game/obs_schema.rs`, defines the layout (154 fields,
 | Hand | 12 × 26 | rank, suit, enhancement, seal, edition, face-down, debuffed, forced; plus 3 helper features added in engine 0.4: same-rank count / 4, same-suit count / 5 (flush rules), and whether the card scores in the best hand of the visible cards (0 for face-down and Stone cards) |
 | Hand type, deck | 12, 52 | hand type of the selected cards, remaining cards |
 | Boss hand rules | 12, 12 | engine 0.5: which hand types the boss blocks right now (The Eye: already played; The Mouth: anything but the first hand) and The Ox's target hand |
-| Jokers | 8 × 159 | id (150) + face-down, debuffed, Eternal, Perishable, Rental, Negative, Foil, Holo, Polychrome |
+| Power | 4 | engine 0.6: log10(best single hand of this or the previous blind / next blind target) / 3 and the same against the ante's boss target (both clipped to ±1), log10(best + 1) / 10, and whether any hand has been played yet |
+| Jokers | 8 × 163 | id (150) + face-down, debuffed, Eternal, Perishable, Rental, Negative, Foil, Holo, Polychrome; engine 0.6 adds the accumulated value of growing jokers: chips / 100, mult / 20, log2(x_mult) / 2, counter / 25 (clipped to ±4) |
 | Shop | 4 × 233 | each slot is a joker, a consumable or a playing card, with flags and price |
 | Boss, deck, stake, vouchers | 28, 15, 8, 32 | |
 | Shop vouchers | 3 × 33 | voucher and price |
@@ -169,7 +170,7 @@ The compact form (`--compact-obs`, fast path only) stores each id field as one i
 
 ### Actions
 
-`MultiDiscrete` with 23 heads (action type, 12 card-select bits, blind, shop slot, sell joker, reroll, skip, use consumable, voucher slot, pack slot, pack card, sell consumable) and a **76-dim action mask**:
+`MultiDiscrete` with 23 heads (action type, 12 card-select bits, blind, shop slot, sell joker, reroll, skip, use consumable, voucher slot, pack slot, pack card, sell consumable) and a **77-dim action mask** (engine 0.6 added `PLAY_BEST`):
 
 | ID | Action | ID | Action |
 |----|--------|----|--------|
@@ -181,7 +182,7 @@ The compact form (`--compact-obs`, fast path only) stores each id field as one i
 | 5 | BUY_JOKER (any shop slot) | 14 | SKIP_PACK |
 | 6 | NEXT_ROUND | 15 | REROLL_BOSS |
 | 7 | REROLL | 16 | SELL_CONSUMABLE |
-| 8 | SELL_JOKER | | |
+| 8 | SELL_JOKER | 17 | PLAY_BEST (engine 0.6: select the best hand's scoring cards and play them) |
 
 PLAY and DISCARD act on the cards chosen with SELECT. A game is won by clearing the ante-8 boss (earlier with the Hieroglyph/Petroglyph vouchers); episodes are truncated at 1,500 steps.
 
