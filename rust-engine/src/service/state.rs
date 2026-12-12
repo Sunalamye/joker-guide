@@ -187,6 +187,10 @@ pub struct EnvState {
     // Boss Blind 追蹤
     pub played_hand_types: Vec<usize>,
     pub first_hand_type: Option<usize>,
+    /// 0.6 觀測 power 用：這個 Blind 打出的最高單手分數（進 Blind 時歸零）
+    pub best_hand_score_blind: f64,
+    /// 0.6：上一個有出過牌的 Blind 的最高單手分數（進 Blind 時從 best_hand_score_blind 接過來）
+    pub best_hand_score_prev: f64,
 
     // 經濟
     pub money: i64,
@@ -290,7 +294,9 @@ pub struct EnvState {
     pub last_consumable_id: i32,
 
     // Joker 交易追蹤
-    pub last_sold_joker_id: i32,  // 賣出的 Joker ID (-1 = 無)
+    pub last_sold_joker_id: i32,
+    /// 0.6：這一步在商店買到的 Joker（-1 = 沒有）；EnvInfo.joker_bought_id
+    pub last_bought_joker_id: i32,  // 賣出的 Joker ID (-1 = 無)
     pub last_bought: crate::game::shop::BoughtKind, // 這步買到的商店格（每步開頭歸零的閂鎖）
 
     /// HSM-10 安全網實際截斷的次數（正常應永遠為 0；不變式 I17 監控「靜默刪除」）
@@ -400,6 +406,8 @@ impl EnvState {
             score: 0.0,
             played_hand_types: Vec::new(),
             first_hand_type: None,
+            best_hand_score_blind: 0.0,
+            best_hand_score_prev: 0.0,
             money: STARTING_MONEY,
             reward: 0,
             tags: Vec::new(),
@@ -447,6 +455,7 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
+            last_bought_joker_id: -1,
             last_bought: crate::game::shop::BoughtKind::Nothing,
             capacity_clamps: 0,
             best_hand_cache: None,
@@ -488,6 +497,8 @@ impl EnvState {
             score: 0.0,
             played_hand_types: Vec::new(),
             first_hand_type: None,
+            best_hand_score_blind: 0.0,
+            best_hand_score_prev: 0.0,
             money: deck_config.starting_money,
             reward: 0,
             tags: Vec::new(),
@@ -535,6 +546,7 @@ impl EnvState {
             last_tag_id: -1,
             last_consumable_id: -1,
             last_sold_joker_id: -1,
+            last_bought_joker_id: -1,
             last_bought: crate::game::shop::BoughtKind::Nothing,
             capacity_clamps: 0,
             best_hand_cache: None,
@@ -673,6 +685,7 @@ impl EnvState {
         self.last_tag_id = -1;
         self.last_consumable_id = -1;
         self.last_sold_joker_id = -1;
+        self.last_bought_joker_id = -1;
         self.last_bought = crate::game::shop::BoughtKind::Nothing;
     }
 
@@ -728,6 +741,30 @@ impl EnvState {
         self.stage = Stage::PreBlind;
 
         Some(tag)
+    }
+
+    /// 0.6 觀測 power 用：（這一關的目標分數——Blind 中就是現在這關、其他時候是下一關，那個 Ante 的 Boss 目標分數）。
+    /// Boss 倍數用看得到的 Boss（還沒出現就照一般 Boss 的 2 倍）。打過 Boss 之後的結算與商店（blind_type 還是 Boss，
+    /// Ante 要到 NEXT_ROUND 才前進）：下一關是下一個 Ante 的 Small Blind；advance_ante 的每條路都讓 ante_num 加 1，
+    /// 下一個 Boss 還沒抽，照 2 倍
+    pub fn power_targets(&self) -> (f64, f64) {
+        let deck_mult = if self.deck_type.uses_plasma_scoring() { 2.0 } else { 1.0 };
+        if self.stage != Stage::Blind && self.blind_type == Some(BlindType::Boss) {
+            let base = crate::game::blinds::ante_base_chips(self.ante_num() + 1, self.stake.ante_scaling());
+            return ((base * deck_mult).floor(), (base * 2.0 * deck_mult).floor());
+        }
+        let base = crate::game::blinds::ante_base_chips(self.ante_num(), self.stake.ante_scaling());
+        let boss_mult = self.visible_boss().map(|b| b.score_multiplier()).unwrap_or(2.0) as f64;
+        let boss = (base * boss_mult * deck_mult).floor();
+        let next = if self.stage == Stage::Blind {
+            self.required_score()
+        } else {
+            match self.next_blind() {
+                BlindType::Boss => boss,
+                b => (base * b.score_multiplier() as f64 * deck_mult).floor(),
+            }
+        };
+        (next, boss)
     }
 
     pub fn required_score(&self) -> f64 {

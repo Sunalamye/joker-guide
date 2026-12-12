@@ -235,7 +235,7 @@ fn o_layout_sizes_and_compact_round_trip() {
     assert_eq!(SCHEMA.iter().map(|f| f.width).sum::<usize>(), FULL_SIZE);
     assert_eq!(OBS_SIZE as usize, FULL_SIZE);
     assert_eq!(ACTION_MASK_SIZE as usize, mask_offsets().sell_c + crate::game::CONSUMABLE_SLOT_COUNT);
-    assert_eq!(ACTION_TYPE_COUNT, 17);
+    assert_eq!(ACTION_TYPE_COUNT, 18);
     let mut s = shop(12);
     s.jokers = vec![JokerSlot::new(JokerId::Perkeo), JokerSlot::new(JokerId::RedCard)];
     s.refresh_shop();
@@ -708,7 +708,7 @@ fn o_shop_jokers_need_a_slot_unless_negative() {
 #[test]
 fn o_compact_size_is_the_raw_size_rounded_to_8() {
     use crate::game::obs_schema::{COMPACT_RAW, COMPACT_SIZE};
-    assert_eq!((FULL_SIZE, COMPACT_RAW, COMPACT_SIZE), (4307, 569, 576));
+    assert_eq!((FULL_SIZE, COMPACT_RAW, COMPACT_SIZE), (4343, 605, 608));
     assert!(COMPACT_SIZE % 8 == 0 && COMPACT_SIZE >= COMPACT_RAW && COMPACT_SIZE < COMPACT_RAW + 8);
     let ids = SCHEMA.iter().filter(|f| f.kind == crate::game::obs_schema::Kind::Id).count();
     let dense: usize = SCHEMA.iter().filter(|f| f.kind == crate::game::obs_schema::Kind::Dense).map(|f| f.width).sum();

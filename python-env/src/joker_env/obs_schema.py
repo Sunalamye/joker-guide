@@ -58,23 +58,32 @@ SCHEMA = [
     ('hand_type', 'id', 12, 'hand_type'),
     ('boss_block', 'dense', 12, ''),
     ('ox_hand', 'id', 12, 'hand_type'),
+    ('power', 'dense', 4, ''),
     ('deck', 'dense', 52, ''),
     ('joker0.id', 'id', 150, 'joker'),
     ('joker0.flags', 'dense', 9, ''),
+    ('joker0.value', 'dense', 4, ''),
     ('joker1.id', 'id', 150, 'joker'),
     ('joker1.flags', 'dense', 9, ''),
+    ('joker1.value', 'dense', 4, ''),
     ('joker2.id', 'id', 150, 'joker'),
     ('joker2.flags', 'dense', 9, ''),
+    ('joker2.value', 'dense', 4, ''),
     ('joker3.id', 'id', 150, 'joker'),
     ('joker3.flags', 'dense', 9, ''),
+    ('joker3.value', 'dense', 4, ''),
     ('joker4.id', 'id', 150, 'joker'),
     ('joker4.flags', 'dense', 9, ''),
+    ('joker4.value', 'dense', 4, ''),
     ('joker5.id', 'id', 150, 'joker'),
     ('joker5.flags', 'dense', 9, ''),
+    ('joker5.value', 'dense', 4, ''),
     ('joker6.id', 'id', 150, 'joker'),
     ('joker6.flags', 'dense', 9, ''),
+    ('joker6.value', 'dense', 4, ''),
     ('joker7.id', 'id', 150, 'joker'),
     ('joker7.flags', 'dense', 9, ''),
+    ('joker7.value', 'dense', 4, ''),
     ('shop0.joker', 'id', 150, 'joker'),
     ('shop0.consumable', 'id', 52, 'consumable'),
     ('shop0.rank', 'id', 13, 'rank'),
@@ -161,9 +170,9 @@ SCHEMA = [
     ('pack4.flags', 'dense', 7, ''),
 ]
 
-FULL_SIZE = 4307
-COMPACT_RAW = 569
-COMPACT_SIZE = 576
+FULL_SIZE = 4343
+COMPACT_RAW = 605
+COMPACT_SIZE = 608
 
 SCALAR_COUNT = 34
 HAND_SIZE = 12
@@ -175,10 +184,10 @@ SHOP_JOKER_COUNT = 4
 SHOP_VOUCHER_COUNT = 3
 SHOP_PACK_COUNT = 2
 PACK_SLOTS = 5
-ACTION_TYPE_COUNT = 17
+ACTION_TYPE_COUNT = 18
 
 # 這份版面所屬的引擎版本（gRPC 後端沒有 joker_core 時也能知道）
-ENGINE_VERSION = '0.5.0'
+ENGINE_VERSION = '0.6.0'
 
 ACTION_TYPE_SELECT = 0
 ACTION_TYPE_PLAY = 1
@@ -197,6 +206,7 @@ ACTION_TYPE_PICK_PACK_CARD = 13
 ACTION_TYPE_SKIP_PACK = 14
 ACTION_TYPE_REROLL_BOSS = 15
 ACTION_TYPE_SELL_CONSUMABLE = 16
+ACTION_TYPE_PLAY_BEST = 17
 
 ACTION_TYPE_NAMES = [
     'SELECT',
@@ -216,4 +226,5 @@ ACTION_TYPE_NAMES = [
     'SKIP_PACK',
     'REROLL_BOSS',
     'SELL_CONSUMABLE',
+    'PLAY_BEST',
 ]

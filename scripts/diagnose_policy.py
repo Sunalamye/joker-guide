@@ -13,7 +13,7 @@ import joker_core as jc
 from joker_env.fast_ppo import ActorCritic, actions_to_type_id, check_engine_compatible
 from joker_env.obs_schema import ACTION_TYPE_NAMES
 
-ACTION_NAMES = ACTION_TYPE_NAMES  # 17 個動作類型（引擎 0.3）
+ACTION_NAMES = ACTION_TYPE_NAMES  # 動作類型（引擎 0.6 起 18 個，多了 PLAY_BEST）
 BLIND = {0: "small", 1: "big", 2: "boss"}
 
 
