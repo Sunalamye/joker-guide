@@ -26,6 +26,8 @@ How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repo
 | 2026-12-12 12:00–12:38 | 0.3.1 | free purchases count as purchases (reward fix); first 100M run on the audited engine; release workflow | #33, #34 |
 | 2026-12-12 14:40 | 0.3.1 | 50M-step network ablation, 4 configs × 3 seeds | #36 |
 | 2026-12-12 15:48 | 0.3.1 | 100M-step ablation (shared trunk + relevant heads vs base, 3 seeds, evaluated every 25M); per-blind hazard rates | #36 |
+| 2026-12-12 16:30 | 0.3.1 | checkpoints and logs published on the Hugging Face Hub | #39 |
+| 2026-12-12 16:16–16:58 | 0.3.1 | entropy retune: 0.01 → 0.001, 3 seeds × 100M, evaluated every 25M | this PR |
 
 ## 2. Simulator fidelity
 
@@ -136,6 +138,8 @@ All rows: fast_ppo, Red Deck, White Stake, JG-Eval v1. Per-run numbers are in [r
 
 This round ran on a commit that computed values after the rollout, about 5% slower than main for every config.
 
+![Mean ante during training, 50M-step ablation](figures/ablation_50M_mean_ante.png)
+
 ### Engine 0.3.1, 100M-step ablation, evaluated every 25M steps
 
 [results/2026-12-12_ablation_100M.json](../results/2026-12-12_ablation_100M.json). The two options that looked best at 50M, combined, against the base. Mean ante over seeds; training time excludes compilation. Base seed 0 is the 100M run above (only its 100M checkpoint was kept), so base has 2 seeds before 100M.
@@ -146,6 +150,19 @@ This round ran on a commit that computed values after the rollout, about 5% slow
 | shared trunk + relevant heads | **169,324 (+30%)** | 1.060 | 1.118 | 1.170 | 1.289 (1.264–1.302) | 9.8 |
 
 By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base 1.31 at 9.6 min); after that the base leads.
+
+![Mean ante by steps and by training time, 100M-step ablation](figures/ablation_100M_mean_ante.png)
+
+### Engine 0.3.1, entropy retune, 100M steps, 3 seeds
+
+[results/2026-12-12_entropy_100M.json](../results/2026-12-12_entropy_100M.json). Same flags as the base of the 100M ablation, only `--ent-coef 0.01 --ent-final 0.001` (default 0.06 → 0.025); main at `952fa10`. Mean ante over seeds; base row copied from the table above.
+
+| config | SPS | 25M | 50M | 75M | 100M | minutes to 100M |
+|---|---|---|---|---|---|---|
+| base (0.06 → 0.025) | 129,806 | 1.065 | 1.126 | 1.312 | **1.728** (1.633–1.809) | 12.9 |
+| low entropy (0.01 → 0.001) | 144,388 | **1.294** | **1.432** | **1.524** | 1.580 (1.498–1.657) | 11.5 |
+
+No run won a JG-Eval game at 100M (one game at 75M on seed 0). Why the curve flattens: the policy entropy falls to about 0.5 (base about 1.9 at 100M), and the KL early stop (`target_kl` 0.02) ends about 95% of the updates in the second half of training (base about 8%). Cutting the update short is also why SPS is higher. At 100M the low-entropy agents lose 55–66% of games at the first small blind (base seed 0: 34%), yet the games that pass ante 1 go further than the base's: their mean final ante is 3.6–3.7, against 3.2 for base seed 0.
 
 ### Where the 0.3.1 agent loses
 
@@ -159,7 +176,15 @@ By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base
 | ante 4 small / big / boss | 152 / 138 / 112 | 9% / 19% / 41% |
 | ante 5 small / big / boss | 66 / 59 / 34 | 11% / 42% / 65% |
 
+![Hazard rate by blind](figures/hazard_by_blind.png)
+
 659 of 1,000 games end in ante 1, on average with 68% of the target score, no plays left and 0.65 jokers held. The first small blind (300 chips, before any shop) already ends 34% of games.
+
+### Training curves
+
+[results/curves/2026-12-12_ablation_curves.csv](../results/curves/2026-12-12_ablation_curves.csv) holds the TensorBoard scalars of every run above (and of the four 12M-step speed A/B runs), sampled every 1M steps, in long format (`experiment, config, seed, step, wall_seconds, metric, value`). Metrics: mean ante and win rate of games finished during training, episode return, entropy and its coefficient, value and policy loss, approx KL, clip fraction, SPS. Base seed 0 of the 100M round is the earlier run, whose log is not in these archives.
+
+They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose sha256 match the results files. All 32 JG-Eval files in those archives were checked against the results files: no difference. The figures are drawn by [scripts/plot_curves.py](../scripts/plot_curves.py).
 
 ## 5. Findings so far
 
@@ -171,18 +196,21 @@ By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base
 6. **Short comparisons mislead.** On engine 0.3.1 the learning curves separate only after 50M steps: every config was within noise at 50M (relheads had one lucky seed). Compare at 100M steps or more, at least 3 seeds, by time to reach a target.
 7. **Tried and not kept** (slower or no change end to end): values computed after the rollout instead of during it (about 5% slower on T4); one GEMM for the first layers of policy and value; `--epoch-graph`.
 8. **One T4 is at its limit.** Six optimizations that do not change the math gave no end-to-end gain; under full load the GPU runs at about 1,125 MHz (thermal and power limited). More speed now needs a smaller input (for example Deep Sets over the shop and pack slots) or a faster GPU.
-9. **Entropy is untested on 0.3.1.** The fast_ppo default is 0.06 → 0.025. On the pre-audit engine 0.01 → 0.001 gave the best run (finding 3).
+9. **On 0.3.1, low entropy (0.01 → 0.001) learns fastest early and then stalls.** It leads the base up to 75M (1.52 vs 1.31) and trails at 100M (1.58 vs 1.73, 3 seeds each). The entropy collapses and the KL early stop cuts almost every later update. So finding 3 does not carry over to the audited engine as is; a schedule that ends higher than 0.001, or a larger `target_kl` late in training, are the next things to test. The default stays 0.06 → 0.025.
 
 ## 6. Artifacts
 
 | results file | checkpoints and logs |
 |---|---|
 | `2026-12-11_preaudit_100M.json` | lost |
-| `2026-12-12_v031_red_white_s0.json` | saved (sha256 in the file); held by the owner, not yet public |
-| `2026-12-12_ablation_50M.json` | saved (sha256 in the file); held by the owner, not yet public |
-| `2026-12-12_ablation_100M.json` | saved (sha256 in the file); held by the owner, not yet public |
+| `2026-12-12_v031_red_white_s0.json` | public: `v031_red_white_s0/`, `logs/v031_red_white_s0_logs.tgz` |
+| `2026-12-12_ablation_50M.json` | public: `ablation_50M/`, `logs/ablation_50M_logs.tgz` |
+| `2026-12-12_ablation_100M.json` | public: `ablation_100M/`, `logs/ablation_100M_logs.tgz` |
+| `2026-12-12_entropy_100M.json` | public: `entropy_100M/`, `logs/entropy_100M_logs.tgz` |
 
-For others to use these runs as data points, the checkpoints should be published, for example on the Hugging Face Hub or as a GitHub release archived on Zenodo (which gives a DOI).
+The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
+
+The checkpoints and log archives are public on the Hugging Face Hub at [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints) (paths above are relative to that repo). Its `SHA256SUMS` lists the hash of every file there (the results files list the hashes of the archives the files came from). A DOI would still need an archive such as Zenodo.
 
 ## 7. Adding a record
 
