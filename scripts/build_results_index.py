@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Rebuild results/index.csv: one row per evaluated training run, from results/*.json.
 
-Two file shapes are read:
+File shapes read:
   * a single run: top-level "run", "setup", "eval"
-  * an experiment: top-level "experiment", "configs", "runs" (one entry per config and seed)
+  * an experiment: top-level "experiment", "configs", "runs" (one entry per config and seed,
+    with its eval metrics)
+  * an experiment with learning curves: as above plus "points" (one entry per config, seed and
+    evaluation step); then every point is a row and "runs" only adds the SPS
+Other JSON files in results/ (diagnostics such as hazard tables) are listed as skipped.
 
 Usage:
   python scripts/build_results_index.py          # write results/index.csv
@@ -33,6 +37,7 @@ COLUMNS = [
     "deck",
     "stake",
     "timesteps",
+    "train_seconds",
     "sps",
     "eval_games",
     "win_rate",
@@ -64,6 +69,7 @@ def _rows_single(name: str, d: dict) -> list[dict]:
             "deck": e.get("deck", s.get("deck", "")),
             "stake": e.get("stake", s.get("stake", "")),
             "timesteps": s.get("timesteps", ""),
+            "train_seconds": "",
             "sps": _num(s.get("end_to_end_sps")),
             "eval_games": _num(e.get("episodes")),
             "win_rate": _num(e.get("win_rate")),
@@ -94,8 +100,10 @@ def _rows_experiment(name: str, d: dict) -> list[dict]:
     common = d.get("common", "")
     saved = d.get("artifacts", "")
     saved = "no" if (not saved or str(saved).startswith("none")) else "yes"
+    sps = {(r["cfg"], r["seed"]): r.get("sps", r.get("final_sps")) for r in d["runs"]}
+    entries = d.get("points") or d["runs"]
     rows = []
-    for r in d["runs"]:
+    for r in entries:
         rows.append(
             {
                 "file": name,
@@ -106,8 +114,9 @@ def _rows_experiment(name: str, d: dict) -> list[dict]:
                 "engine_version": d.get("engine_version", ""),
                 "deck": _flag(common, "--deck", ""),
                 "stake": _flag(common, "--stake", ""),
-                "timesteps": _timesteps(common),
-                "sps": _num(r.get("sps")),
+                "timesteps": r.get("steps", _timesteps(common)),
+                "train_seconds": _num(r.get("train_seconds")),
+                "sps": _num(sps.get((r["cfg"], r["seed"]))),
                 "eval_games": 1000 if "JG-Eval v1" in d.get("eval", "") else "",
                 "win_rate": _num(r.get("win_rate")),
                 "win_rate_ci95_lo": "",
@@ -131,7 +140,7 @@ def build() -> str:
         elif "run" in d:
             rows += _rows_single(path.name, d)
         else:
-            sys.exit(f"{path.name}: unknown results format (needs 'run' or 'experiment' + 'runs')")
+            print(f"skipped {path.name}: not a training-run record (no 'run' or 'experiment' + 'runs')")
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n")
     w.writeheader()
