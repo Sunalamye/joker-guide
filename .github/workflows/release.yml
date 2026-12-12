@@ -1,0 +1,79 @@
+# Creates a GitHub release (and its tag) on GitHub's side, from a commit on main.
+# Run it from the Actions tab ("Release" → "Run workflow") or with workflow_dispatch.
+#
+# Guards: the tag must look like vX.Y.Z, must not exist yet, the target must be on main,
+# and the tag must equal ENGINE_VERSION at the target (rust-engine/src/lib.rs).
+#
+# A tag created here with GITHUB_TOKEN does not start other workflows, so wheels.yml
+# (and its PyPI publish) does not run on its own; run wheels.yml by hand if you want wheels.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to create, e.g. v0.3.1 (must equal ENGINE_VERSION at the target)"
+        required: true
+        type: string
+      target:
+        description: "Commit SHA or branch on main to tag"
+        required: true
+        default: main
+        type: string
+      notes:
+        description: "Release notes (empty = generated from merged PRs)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the inputs
+        id: check
+        env:
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag must look like vX.Y.Z, got '$TAG'"; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::tag $TAG already exists"; exit 1
+          fi
+          sha=$(git rev-parse --verify "origin/$TARGET^{commit}" 2>/dev/null || git rev-parse --verify "$TARGET^{commit}")
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$TARGET ($sha) is not on main"; exit 1
+          fi
+          version=$(git show "$sha:rust-engine/src/lib.rs" | sed -n 's/^pub const ENGINE_VERSION: &str = "\(.*\)";$/\1/p')
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::ENGINE_VERSION at $sha is '$version', which does not match $TAG"; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Tagging $sha as $TAG (ENGINE_VERSION $version)"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ steps.check.outputs.sha }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          if [ -n "$NOTES" ]; then
+            gh release create "$TAG" --target "$SHA" --title "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" --target "$SHA" --title "$TAG" --generate-notes
+          fi
