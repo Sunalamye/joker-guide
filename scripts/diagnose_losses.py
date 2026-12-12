@@ -32,14 +32,23 @@ def _pos(key):
     return ante, _BLIND_ORDER.get(blind, 4)
 
 
-def hazard(where, wins: int) -> dict:
+def hazard(where, wins: int, final_ante: int = 8) -> dict:
     """每一關的條件陣亡率 h = P(死在這一關 | 活到這一關)：mean ante 會被長尾拉扯，這個直接指出卡在哪一關。
-    活到某一關的局數 = 死在這一關或之後的局數 + 贏的局數。"""
-    keys = sorted(where, key=_pos)
+    活到某一關的局數 = 死在這一關或之後的局數 + 贏的局數。有人活到、但沒有人死的關也列出（died = 0），
+    直到最後一個有人到達的關（有贏局時一路到 final_ante 的 Boss）。"""
+    last = max((_pos(k) for k in where), default=(1, 0))
+    if wins:
+        last = max(last, (final_ante, _BLIND_ORDER["boss"]))
+    keys = [(a, b) for a in range(1, last[0] + 1) for b in ("small", "big", "boss") if (a, _BLIND_ORDER[b]) <= last]
+    keys += [k for k in where if k[1] not in ("small", "big", "boss")]  # "none" 等其他位置
+    keys = sorted(set(keys), key=_pos)
     out, alive = {}, sum(where.values()) + wins
     for k in keys:
-        out[f"ante {k[0]} {k[1]}"] = {"reached": alive, "died": where[k], "hazard": round(where[k] / alive, 4)}
-        alive -= where[k]
+        died = where.get(k, 0)
+        if alive == 0:
+            break
+        out[f"ante {k[0]} {k[1]}"] = {"reached": alive, "died": died, "hazard": round(died / alive, 4)}
+        alive -= died
     return out
 
 

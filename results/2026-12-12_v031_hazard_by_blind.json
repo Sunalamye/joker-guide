@@ -117,6 +117,11 @@
       "died": 5,
       "hazard": 0.625
     },
+    "ante 7 small": {
+      "reached": 3,
+      "died": 0,
+      "hazard": 0.0
+    },
     "ante 7 big": {
       "reached": 3,
       "died": 1,

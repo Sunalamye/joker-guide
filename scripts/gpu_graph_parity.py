@@ -54,7 +54,7 @@ for amp, compiled in ((False, False), (True, False), (True, True)):
 # inference graph vs eager (deterministic mode)
 gp = GraphedPolicy(ref, 1024, False, dev)
 o, mk = obs[:1024], mask[:1024]
-act_g, lp_g, v_rollout = gp(o, mk)
+act_g, lp_g, v_rollout = gp(o, mk)  # the graph's value output
 with torch.no_grad():
     d, v_e = ref(o, mk)
     lp_e = d.log_prob_heads(act_g).sum(-1)
@@ -72,11 +72,11 @@ assert torch.equal(gp.packed, pack_actions_torch(act_g)), "graph-captured packin
 for amp in (False, True):
     ref.amp = amp
     gpc = GraphedPolicy(ref, 1024, False, dev, compile_fn=True)
-    act_c, lp_c, _ = gpc(o, mk)
+    act_c, lp_c, v_c = gpc(o, mk)  # v_c = the compiled graph's own value output (feeds GAE in training)
     with torch.no_grad():
         d, v_e = ref(o, mk)
         lp_e = d.log_prob_heads(act_c).sum(-1)
-        v_c = ref.value(o)
+        assert torch.equal(ref.value(o), v_e), "value-only path differs from the full forward"
     legal = torch.cat([mk, torch.zeros(1024, 1, dtype=torch.bool, device=dev)], 1)[:, ref.gather]
     assert bool((legal.gather(-1, act_c.unsqueeze(-1)).squeeze(-1) | ~legal.any(-1)).all()), "compiled graph: illegal action"
     assert torch.equal(gpc.packed, pack_actions_torch(act_c))
