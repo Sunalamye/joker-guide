@@ -163,12 +163,58 @@ def fig_hazard() -> None:
     plt.close(fig)
 
 
+def fig_progress() -> None:
+    """Mean ante and win rate by training steps across engine releases (JG-Eval v1 points)."""
+
+    def points(name, cfg=None):
+        pts = json.loads((RES / name).read_text())["points"]
+        df = pd.DataFrame([p for p in pts if cfg is None or p["cfg"] == cfg])
+        return df.groupby("steps", as_index=False).agg(mean_ante=("mean_ante", "mean"), win_rate=("win_rate", "mean"), n=("seed", "count"))
+
+    series = [
+        # ablation_100M already holds base seed 0 at 100M (the v031_red_white_s0 run), so no extra point
+        ("engine 0.3.1, 1024 envs", "#257de0", points("2026-12-12_ablation_100M.json", "base")),
+        ("engine 0.4.0 (hand features), 1024 envs", "#f47230", points("2026-12-12_v040_hand_100M.json")),
+        ("engine 0.5.0 (boss rules), 2048 envs", "#00b894", points("2026-12-12_v050_boss_100M.json")),
+        ("engine 0.4.0, 2048 envs, 1B steps", "#f2a600", points("2026-12-12_v040_big_1B.json")),
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+    for ax, key, scale, ylabel in [
+        (axes[0], "mean_ante", 1, "mean ante reached"),
+        (axes[1], "win_rate", 100, "win rate (%)"),
+    ]:
+        for label, color, df in series:
+            ax.plot(df.steps / 1e6, df[key] * scale, "-", color=color, lw=2, marker="o", ms=5, mec="white", mew=1.5, label=label)
+        ax.set_xscale("log")
+        ax.set_xticks([25, 50, 100, 200, 500, 1000], ["25M", "50M", "100M", "200M", "500M", "1B"])
+        ax.minorticks_off()
+        ax.set_xlabel("environment steps (log scale)")
+        ax.set_ylabel(ylabel)
+    last = series[-1][2].iloc[-1]
+    axes[0].annotate(f"{last.mean_ante:.2f}", (last.steps / 1e6, last.mean_ante), xytext=(-6, 8), textcoords="offset points", ha="right", fontsize=9, color=TEXT)
+    axes[1].annotate(f"{last.win_rate:.1%}", (last.steps / 1e6, last.win_rate * 100), xytext=(-6, 8), textcoords="offset points", ha="right", fontsize=9, color=TEXT)
+    axes[0].legend(loc="lower right", frameon=False, fontsize=8.5, labelcolor=TEXT)
+    fig.suptitle("Joker Guide PPO on Balatro (Red Deck / White Stake): from 0.1% to 5.8% wins", x=0.01, ha="left", color=TEXT, fontsize=11)
+    fig.text(
+        0.01, -0.02,
+        "JG-Eval v1 (1,000 games) at each saved checkpoint; mean over seeds (3 per 100M configuration, 1 for the 1B run). "
+        "Entropy and learning rate anneal over each run's length,\n"
+        "so the early points of the 1B run are not 100M runs. Engines differ only in what the agent observes. "
+        "Data: results/2026-12-12_{ablation_100M,v040_hand_100M,v050_boss_100M,v040_big_1B}.json.",
+        color=TEXT2, fontsize=8, va="top",
+    )
+    fig.tight_layout()
+    fig.savefig(OUT / "progress_mean_ante_win_rate.png", bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     curves = pd.read_csv(RES / "curves" / "2026-12-12_ablation_curves.csv")
     fig_round2(curves)
     fig_round1(curves)
     fig_hazard()
+    fig_progress()
     print("wrote", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))
 
 
