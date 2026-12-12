@@ -1,0 +1,59 @@
+{
+  "measurement": "gpu_speed",
+  "date": "2026-12-12",
+  "engine_version": "0.3.1",
+  "git_commit": "31fc29e (main)",
+  "what": "End-to-end fast_ppo training speed (env-steps/s, including the PPO update) and Rust env-only throughput on the Colab GPUs that could be assigned. Speed only: no evaluation; 12M-step runs, seed 0, reported SPS is the trainer's cumulative FPS at the end of the run.",
+  "commands": {
+    "env_only": "PYTHONPATH=python-env/src python scripts/env_throughput.py {1024,2048}   # rayon default threads",
+    "std": "python -m joker_env.fast_ppo --backend pyo3 --deck red --stake white --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --seed 0 --timesteps 12000000",
+    "big": "same as std with --n-envs 2048 --batch-size 4096 (32k samples per iteration; changes the update geometry, learning not validated)"
+  },
+  "software": "torch 2.14.1+cu130 (Colab image of 2026-12-12), joker_core built from 31fc29e with maturin --release",
+  "machines": [
+    {
+      "gpu": "Tesla T4 16 GB (Colab High-RAM)",
+      "cpu": "4 cores / 8 threads Xeon 2.0 GHz",
+      "env_only_1024": 780000,
+      "std_sps": "128000-132000",
+      "std_rollout_ms": "40-42",
+      "std_update_ms": "82-87",
+      "big_sps": null,
+      "source": "earlier same-day measurements in the README (engine 0.3.1 speed table) and results/2026-12-12_ablation_100M.json (base 129,806)"
+    },
+    {
+      "gpu": "NVIDIA L4 24 GB, 72 W",
+      "cpu": "12 vCPU Intel Xeon 2.20 GHz, 52 GB RAM",
+      "env_only_1024": 1064649,
+      "env_only_2048": 1269631,
+      "std_sps": 210968,
+      "std_rollout_ms": 32.9,
+      "std_update_ms": 44.6,
+      "std_wall_s": 210,
+      "big_sps": 287871,
+      "big_rollout_ms": 46.4,
+      "big_update_ms": 65.8,
+      "big_wall_s": 232,
+      "gpu_busy_median": {"util_pct": 59, "sm_mhz": 2040, "power_w": 48.3, "temp_max_c": 76}
+    },
+    {
+      "gpu": "NVIDIA A100-SXM4 40 GB, 400 W",
+      "cpu": "12 vCPU Intel Xeon 2.20 GHz, 83 GB RAM",
+      "env_only_1024": 1127213,
+      "env_only_2048": 1258170,
+      "std_sps": 255613,
+      "std_rollout_ms": 31.5,
+      "std_update_ms": 31.9,
+      "std_wall_s": 237,
+      "big_sps": 358577,
+      "big_rollout_ms": 48.3,
+      "big_update_ms": 43.7,
+      "big_wall_s": 200,
+      "gpu_busy_median": {"util_pct": 57, "sm_mhz": 1410, "power_w": 113.9, "temp_max_c": 40}
+    }
+  ],
+  "not_measured": "H100 and G4 were listed as eligible, but creating them failed three times with FAILED_PRECONDITION (also with only 2-3 runtimes active), so most likely no capacity at the time. TPUs were not tried: the trainer is CUDA-only.",
+  "artifacts": "none: the runtimes were deleted after reading the numbers; the train logs and nvidia-smi samples were not copied off. The numbers above are the trainer's own final log lines.",
+  "cost": "about 3.7 Colab compute units for both runtimes, setup included",
+  "reading": "Standard config: L4 1.65x and A100 2.0x the T4. The GPU is busy only ~57-59% of the time: on A100 the rollout (31.5 ms per 16k samples) is as long as the update (31.9 ms), so the CPU side and per-step inference now matter. The 12-vCPU hosts also run the Rust env 35-45% faster than the T4's 4-core host. Doubling the envs and the batch fills the GPU better (L4 2.25x, A100 2.8x) but halves gradient steps per env step; bs4096 alone did not learn better at 50M (ablation_50M). 100M steps take about 13 min on T4, 8 min on L4, 6.5 min on A100 with the standard config."
+}
