@@ -82,6 +82,26 @@ mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.
 - 剩下 2 個等價異變：`next_k_subset` 與組遮罩時的 `|` 換成 `^`。兩邊的位元不重疊，所以結果相同，已在程式註解說明。
 - 3 個逾時是 `next_k_subset` 被換成常數或 `+` 換成 `*`，列舉不會結束。
 
+## 結果（0.6.0）
+
+0.6 的新程式碼分三組跑，各用最窄的測試篩選（`cargo mutants --in-place --re <新加的行或函式>`）：
+
+| 組 | 範圍 | 測試篩選 | 結果 |
+|---|---|---|---|
+| 獎勵 | `reward.rs`：`shop_fix` / `potential` 設定解析、`is_xmult_joker_06`、xMult 加倍、有錢 Reroll、滿槽賣、`progress_potential`、位勢塑形 | `reward_golden`、`reward_config` | 78 個：77 抓到、1 沒抓到 |
+| 觀測 | `joker_value`、`power_features`、`power_ratio`、`power_targets` | `v06`、`service::observation` | 第一輪 55 個漏 6 個；補測試與重構後 54 個全部抓到 |
+| 動作 | PLAY_BEST 分支、遮罩位元、`play_best_mask`、`best_hand_score_*` 的更新 | `v06`、`phase_machine` | 25 個：24 抓到、1 沒抓到 |
+
+沒抓到的處理：
+- `progress_potential` 的 `blind_target > 0` → `>= 0`：目標 0 時才不同。補 `progress_potential_edges`（目標 0、負數、商店、終局）。
+- 第一輪（還沒有位勢塑形時）`RewardConfig::from_json` 的 `shop_fix` 分支整個刪掉、`!= 0.0` → `== 0.0` 沒被抓到：golden 測試直接建構設定，沒走 JSON。改成讀 `configs/reward/shop_fix.json` 並補 `reward_config_parses_the_06_keys`。
+- `joker_value` 的 `x_mult > 0.0` → `>= 0.0` 與 `-4.0` 刪掉負號：x_mult ≤ 0 不會發生，前者是等價異變。重構成 `x_mult.max(0.0).log2()`（−∞ 夾成 −4），沒有分支可變。
+- `power_features` 的 `&&` → `||`、`>` → `>=`（目標的檢查）：拆成 `power_ratio` 並直接測目標 0、負數、無限大、NaN，以及最佳分數無限大。
+- `power_targets` 的兩個 `* deck_mult` → `/`：只有 Plasma Deck 會不同。補 `power_targets_follow_the_plasma_deck`。
+- `best_hand_score_blind` 更新的 `>` → `>=`：等價異變（相等時設成同一個值）。重構成 `max`，只留 `is_finite` 的檢查（把它反過來的異變會被抓到）。
+- `info.rs` 把 PLAY_BEST 回報成 PLAY 的判斷（`==` → `!=`）手動驗證會被 `v06` 抓到（那一行的檔案還有既有的 `reset_env_info` 欄位刪除異變，與 0.6 無關，沒有跑）。
+- 範圍外：`estimate_joker_value` 的 `>` → `>=`（0.3 以前的程式碼，被 `joker_value` 這個正規表示式順帶選到）沒有抓到，記在這裡，沒有處理。
+
 ## 結果（0.5.0）
 
 0.5 的差異是觀測的 Boss 牌型限制（`observation::boss_hand_rules`、`obs_hand_index`）。只跑 `service::observation` 的測試：20 個異變全部抓到，沒有等價異變。

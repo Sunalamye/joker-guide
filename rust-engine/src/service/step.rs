@@ -588,8 +588,8 @@ fn execute_blind_stage_logic(
                     result.joker_xmult_contrib = (out.joker_x.ln() / 4f64.ln()).min(1.0) as f32;
                 }
                 state.score += out.score;
-                if out.score.is_finite() && out.score > state.best_hand_score_blind {
-                    state.best_hand_score_blind = out.score;
+                if out.score.is_finite() {
+                    state.best_hand_score_blind = state.best_hand_score_blind.max(out.score);
                 }
                 state.hands_played_this_blind += 1;
                 state.hands_played_run += 1;
