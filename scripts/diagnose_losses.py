@@ -22,6 +22,13 @@ from joker_env.obs_schema import ACTION_TYPE_NAMES
 
 ACTION_NAMES = ACTION_TYPE_NAMES  # 17 個動作類型（引擎 0.3）
 BLINDS = {0: "small", 1: "big", 2: "boss", -1: "none"}
+# Rust BossBlind::to_int 的順序（見 rust-engine/src/game/blinds.rs）
+BOSS_NAMES = dict(enumerate([
+    "The Hook", "The Wall", "The Wheel", "The Arm", "The Flint", "The Club", "The Window", "The Head",
+    "The Goad", "The Psychic", "The Mouth", "The Eye", "The Plant", "The Serpent", "The Ox", "The House",
+    "The Mark", "The Fish", "The Manacle", "The Pillar", "The Needle", "The Water", "Violet Vessel",
+    "Crimson Heart", "Cerulean Bell", "Amber Acorn", "Verdant Leaf", "The Tooth",
+]))
 
 
 _BLIND_ORDER = {"small": 0, "big": 1, "boss": 2, "none": 3}
@@ -79,6 +86,9 @@ def main():
     quota = -(-a.episodes // a.n_envs)
     per_env = [0] * a.n_envs
     ends, wins = [], 0
+    # 每局遇到的 Boss（ante → boss id），用來算每個 Boss 的陣亡率
+    seen_boss = [dict() for _ in range(a.n_envs)]
+    boss_reached, boss_died = collections.Counter(), collections.Counter()
     while sum(per_env) < quota * a.n_envs:
         with torch.no_grad():
             d, _ = m(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
@@ -87,12 +97,25 @@ def main():
         for i, t in enumerate(at):
             counts[i][ACTION_NAMES[t]] += 1
         obs, mask, ints, _, done, _ = env.step(at, aid)
+        for i in np.flatnonzero(~done):
+            row = ints[i]
+            if row[F["blind_type"]] == 2 and row[F["boss_blind_id"]] >= 0:
+                seen_boss[i][int(row[F["ante"]])] = int(row[F["boss_blind_id"]])
         for i in np.flatnonzero(done):
             row = ints[i]
             if per_env[i] >= quota:  # 這個環境的局數已滿：繼續玩但不記錄
                 counts[i] = collections.Counter()
+                seen_boss[i] = {}
                 continue
             per_env[i] += 1
+            if row[F["blind_type"]] == 2 and row[F["boss_blind_id"]] >= 0:
+                seen_boss[i][int(row[F["ante"]])] = int(row[F["boss_blind_id"]])
+            lost_at_boss = row[F["game_end"]] != 1 and row[F["blind_type"]] == 2
+            for ante_, b in seen_boss[i].items():
+                boss_reached[b] += 1
+                if lost_at_boss and ante_ == int(row[F["ante"]]):
+                    boss_died[b] += 1
+            seen_boss[i] = {}
             if row[F["game_end"]] == 1:
                 wins += 1
             else:
@@ -125,6 +148,20 @@ def main():
             "truncated_at_step_limit": int(sum(e["step"] >= 1500 for e in a1)),
             "action_mix": {k: round(v / len(a1), 1) for k, v in
                            sum((collections.Counter(e["actions"]) for e in a1), collections.Counter()).most_common()},
+        }
+    out["boss_hazard"] = {
+        BOSS_NAMES.get(b, str(b)): {"reached": boss_reached[b], "died": boss_died[b],
+                                    "hazard": round(boss_died[b] / boss_reached[b], 4)}
+        for b in sorted(boss_reached, key=lambda b: -boss_died[b] / max(1, boss_reached[b]))
+    }
+    late = [e for e in ends if e["ante"] >= 4]
+    if late:
+        out["late_losses"] = {  # Ante 4 以後的敗局：差多少分、手上有幾張 Joker、錢
+            "count": len(late),
+            "at_boss": sum(e["blind"] == "boss" for e in late),
+            "score_fraction_of_target": float(np.mean([e["chips"] / max(1, e["target"]) for e in late])),
+            "jokers": float(np.mean([e["jokers"] for e in late])),
+            "money": float(np.mean([e["money"] for e in late])),
         }
     print(json.dumps(out, indent=2))
 
