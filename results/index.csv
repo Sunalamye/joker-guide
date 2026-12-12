@@ -1,0 +1,17 @@
+file,experiment,config,seed,date,engine_version,deck,stake,timesteps,sps,eval_games,win_rate,win_rate_ci95_lo,win_rate_ci95_hi,mean_ante,ante_ge2,ante_ge3,mean_return,artifacts_saved
+2026-12-11_preaudit_100M.json,preaudit_100M,default,1,2026-12-11,pre-audit (before PR #4; the README of that time called it engine 0.2),red,white,100000000,,1000,0.006,,,1.54,,,,no
+2026-12-11_preaudit_100M.json,preaudit_100M,minimal,1,2026-12-11,pre-audit (before PR #4; the README of that time called it engine 0.2),red,white,100000000,,1000,0.011,,,1.6,,,,no
+2026-12-11_preaudit_100M.json,preaudit_100M,lowent,1,2026-12-11,pre-audit (before PR #4; the README of that time called it engine 0.2),red,white,100000000,,1000,0.019,,,1.85,,,,no
+2026-12-12_ablation_50M.json,ablation_50M,base,0,2026-12-12,0.3.1,red,white,50000000,120658,1000,0.0,,,1.158,0.076,0.045,-0.9381064925880387,yes
+2026-12-12_ablation_50M.json,ablation_50M,base,1,2026-12-12,0.3.1,red,white,50000000,121363,1000,0.0,,,1.16,0.091,0.043,-0.9057192687320348,yes
+2026-12-12_ablation_50M.json,ablation_50M,base,2,2026-12-12,0.3.1,red,white,50000000,121383,1000,0.0,,,1.253,0.116,0.079,-0.36696734641629153,yes
+2026-12-12_ablation_50M.json,ablation_50M,shared,0,2026-12-12,0.3.1,red,white,50000000,156453,1000,0.0,,,1.172,0.079,0.047,-0.8745455331273229,yes
+2026-12-12_ablation_50M.json,ablation_50M,shared,1,2026-12-12,0.3.1,red,white,50000000,153322,1000,0.0,,,1.213,0.093,0.065,-0.6877093446785189,yes
+2026-12-12_ablation_50M.json,ablation_50M,shared,2,2026-12-12,0.3.1,red,white,50000000,158060,1000,0.0,,,1.223,0.099,0.071,-0.6798695445262615,yes
+2026-12-12_ablation_50M.json,ablation_50M,bs4096,0,2026-12-12,0.3.1,red,white,50000000,138105,1000,0.0,,,1.166,0.072,0.049,-0.8379989323397103,yes
+2026-12-12_ablation_50M.json,ablation_50M,bs4096,1,2026-12-12,0.3.1,red,white,50000000,138028,1000,0.0,,,1.176,0.085,0.052,-0.8374280682435356,yes
+2026-12-12_ablation_50M.json,ablation_50M,bs4096,2,2026-12-12,0.3.1,red,white,50000000,138775,1000,0.0,,,1.17,0.073,0.05,-0.8177823867293263,yes
+2026-12-12_ablation_50M.json,ablation_50M,relheads,0,2026-12-12,0.3.1,red,white,50000000,122727,1000,0.0,,,1.58,0.259,0.154,1.3486495515952694,yes
+2026-12-12_ablation_50M.json,ablation_50M,relheads,1,2026-12-12,0.3.1,red,white,50000000,122632,1000,0.0,,,1.198,0.089,0.053,-0.7209830519624707,yes
+2026-12-12_ablation_50M.json,ablation_50M,relheads,2,2026-12-12,0.3.1,red,white,50000000,123835,1000,0.0,,,1.169,0.083,0.048,-0.8851447388198107,yes
+2026-12-12_v031_red_white_s0.json,v031_red_white_s0,default (none),0,2026-12-12,0.3.1,red,white,100007936,127128,1000,0.001,0.0001765418290572713,0.0056427029601604705,1.742,0.323,0.211,2.394332370421182,yes
