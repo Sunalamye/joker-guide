@@ -1013,6 +1013,10 @@ class RewardConfig:
     boss_tiebreak: float = 1.0
     # 0.6 商店獎勵修正（預設關）：xMult Joker 購買 ×2、Ante ≥ 3 滿槽賣不扣分、錢 > $25 Reroll 不扣基礎 / 飽和懲罰
     shop_fix: bool = False
+    # 0.6 位勢獎勵塑形（Ng et al. 1999）：每步加 γ·Φ(s′) − Φ(s)，Φ = potential ×（過掉或跳過的 Blind 數 + Blind 中的
+    # 分數 / 目標，最多 1）；終局 Φ = 0。0 = 關（預設）
+    potential: float = 0.0
+    potential_gamma: float = 0.99
 
     @classmethod
     def from_json(cls, text: str) -> "RewardConfig":
@@ -1026,7 +1030,7 @@ class RewardConfig:
         for k, v in d.items():
             if k in ("name", "description"):
                 continue
-            if k in ("win_reward", "lose_base", "lose_progress"):
+            if k in ("win_reward", "lose_base", "lose_progress", "potential", "potential_gamma"):
                 kw[k] = float(v)
             elif k == "shop_fix":
                 if not isinstance(v, (bool, int, float)):
@@ -1939,6 +1943,16 @@ def voucher_buy_reward(cost: int, money_before: int, ante: int) -> float:
 # 主要獎勵計算函數
 # ============================================================================
 
+def progress_potential(blinds: float, info: "StepInfo") -> float:
+    """位勢 Φ（不含倍率）：過掉或跳過的 Blind 數 + Blind 中的分數進度（最多 1）；終局是 0（與 Rust 相同）"""
+    if info.game_end != GAME_END_NONE:
+        return 0.0
+    frac = 0.0
+    if info.stage == STAGE_BLIND and info.blind_target > 0:
+        frac = min(max(float(info.chips) / float(info.blind_target), 0.0), 1.0)
+    return blinds + frac
+
+
 class RewardCalculator:
     """獎勵計算器：根據遊戲狀態計算獎勵"""
 
@@ -1953,6 +1967,9 @@ class RewardCalculator:
         self._prev_flush_potential: float = 0.0
         self._prev_straight_potential: float = 0.0
         self._prev_pairs_potential: float = 0.0
+        # 位勢塑形：這局過掉或跳過的 Blind 數，與上一步的 Φ
+        self._pot_blinds: float = 0.0
+        self._pot_prev: float = 0.0
 
     def reset(self):
         """重置內部狀態"""
@@ -1964,6 +1981,8 @@ class RewardCalculator:
         self._prev_flush_potential = 0.0
         self._prev_straight_potential = 0.0
         self._prev_pairs_potential = 0.0
+        self._pot_blinds = 0.0
+        self._pot_prev = 0.0
 
     def calculate(self, info_dict: dict) -> float:
         """dict 介面（gRPC 路徑）"""
@@ -2274,6 +2293,15 @@ class RewardCalculator:
             and info.blind_type == BLIND_BOSS
             and action_type in (ACTION_TYPE_PLAY, ACTION_TYPE_DISCARD)):
             reward += c.boss_tiebreak * 0.0001
+
+        if c.potential != 0.0:
+            if info.game_end == GAME_END_NONE and (
+                info.blind_cleared or (action_type == ACTION_TYPE_SKIP_BLIND and info.tag_id >= 0)
+            ):
+                self._pot_blinds += 1.0
+            phi = c.potential * progress_potential(self._pot_blinds, info)
+            reward += c.potential_gamma * phi - self._pot_prev
+            self._pot_prev = phi
 
         # 保存當前狀態作為下一步的參考
         self._prev_info = info

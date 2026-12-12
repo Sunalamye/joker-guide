@@ -95,11 +95,24 @@ pub struct RewardConfig {
     /// 0.6 商店獎勵修正（預設關，關著時與舊版逐位元相同）：
     /// 買到 xMult Joker 價值 ×2（XMULT_JOKER_IDS_06）、Ante ≥ 3 滿槽賣 Joker 不扣分、錢 > $25 時 Reroll 不扣基礎與飽和懲罰
     pub shop_fix: bool,
+    /// 0.6 位勢獎勵塑形（Ng et al. 1999）：每步加 γ·Φ(s′) − Φ(s)，Φ = potential ×（這局過掉或跳過的 Blind 數 +
+    /// Blind 中的 分數 / 目標，最多 1）；終局 Φ = 0。0 = 關（預設，與舊版逐位元相同）
+    pub potential: f64,
+    /// 位勢塑形的 γ（照 PPO 的 gamma）
+    pub potential_gamma: f64,
 }
 
 impl Default for RewardConfig {
     fn default() -> Self {
-        Self { win_reward: 5.0, lose_base: -2.0, lose_progress: 1.5, scale: [1.0; 11], shop_fix: false }
+        Self {
+            win_reward: 5.0,
+            lose_base: -2.0,
+            lose_progress: 1.5,
+            scale: [1.0; 11],
+            shop_fix: false,
+            potential: 0.0,
+            potential_gamma: 0.99,
+        }
     }
 }
 
@@ -115,6 +128,8 @@ impl RewardConfig {
                 "win_reward" => c.win_reward = num(val)?,
                 "lose_base" => c.lose_base = num(val)?,
                 "lose_progress" => c.lose_progress = num(val)?,
+                "potential" => c.potential = num(val)?,
+                "potential_gamma" => c.potential_gamma = num(val)?,
                 "name" | "description" => {}
                 "shop_fix" => {
                     c.shop_fix = val
@@ -741,6 +756,9 @@ pub struct RewardCalculator {
     prev_straight: f64,
     prev_pairs: f64,
     pub config: RewardConfig,
+    /// 位勢塑形：這局過掉或跳過的 Blind 數，與上一步的 Φ
+    pot_blinds: f64,
+    pot_prev: f64,
 }
 
 impl Default for RewardCalculator {
@@ -754,8 +772,23 @@ impl Default for RewardCalculator {
             prev_straight: 0.0,
             prev_pairs: 0.0,
             config: RewardConfig::default(),
+            pot_blinds: 0.0,
+            pot_prev: 0.0,
         }
     }
+}
+
+/// 位勢 Φ（不含倍率）：過掉或跳過的 Blind 數 + Blind 中的分數進度（最多 1）；終局是 0
+pub fn progress_potential(blinds: f64, info: &StepInfo) -> f64 {
+    if info.game_end != GAME_END_NONE {
+        return 0.0;
+    }
+    let frac = if info.stage == STAGE_BLIND && info.blind_target > 0 {
+        (info.chips as f64 / info.blind_target as f64).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    blinds + frac
 }
 
 impl RewardCalculator {
@@ -975,6 +1008,17 @@ impl RewardCalculator {
 
         if info.stage == STAGE_BLIND && info.blind_type == BLIND_BOSS && (at == ACTION_PLAY || at == ACTION_DISCARD) {
             reward += c.s(S_BOSS_TIE) * 0.0001;
+        }
+
+        if c.potential != 0.0 {
+            if info.game_end == GAME_END_NONE
+                && (info.blind_cleared || (at == ACTION_SKIP_BLIND && info.tag_id >= 0))
+            {
+                self.pot_blinds += 1.0;
+            }
+            let phi = c.potential * progress_potential(self.pot_blinds, info);
+            reward += c.potential_gamma * phi - self.pot_prev;
+            self.pot_prev = phi;
         }
 
         self.prev = Some(*info);

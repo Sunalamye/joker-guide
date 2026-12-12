@@ -59,6 +59,13 @@ fn reward_shop_fix_matches_python_golden() {
     check_golden("reward_shop_fix.json", RewardConfig { shop_fix: true, ..RewardConfig::default() });
 }
 
+/// 0.6：位勢塑形（configs/reward/pbrs.json）
+#[test]
+fn reward_pbrs_matches_python_golden() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../configs/reward/pbrs.json")).unwrap();
+    check_golden("reward_pbrs.json", RewardConfig::from_json(&text).unwrap());
+}
+
 fn check_golden(name: &str, cfg: RewardConfig) {
     let path = format!("{}/golden/{name}", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(path).unwrap();

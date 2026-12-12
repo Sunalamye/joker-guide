@@ -98,7 +98,7 @@ _CONFIGS = sorted(glob.glob(str(_CONFIG_DIR / "*.json")))
 
 def test_shipped_configs_exist():
     names = {pathlib.Path(p).stem for p in _CONFIGS}
-    assert {"default", "e4_cap2", "minimal", "shop_fix"} <= names
+    assert {"default", "e4_cap2", "minimal", "shop_fix", "pbrs"} <= names
 
 
 def test_default_json_equals_builtin_defaults():
@@ -148,7 +148,7 @@ def test_unknown_keys_are_rejected_on_both_sides(bad):
         joker_core.BatchEnv(2, seed=1, reward_config=bad)
 
 
-@pytest.mark.parametrize("name", ["e4_cap2", "minimal", "shop_fix"])
+@pytest.mark.parametrize("name", ["e4_cap2", "minimal", "shop_fix", "pbrs"])
 def test_step_fast_rewards_match_python_on_real_games_under_config(name, monkeypatch):
     """真實對局（含 episode 自動 reset）：Rust BatchEnv 的獎勵設定在新局之間保留，且與 Python 獎勵逐位元相同"""
     from joker_env.fast_ppo import CoreBatchEnv

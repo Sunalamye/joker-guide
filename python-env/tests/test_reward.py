@@ -891,3 +891,54 @@ class TestShopFix06:
         # $25 以下照舊；Reroll 成癮懲罰保留
         assert reroll_reward_v2(5, 25, 5, 0.5, 5, 5, 0, rich_fix=True) == reroll_reward_v2(5, 25, 5, 0.5, 5, 5, 0)
         assert reroll_reward_v2(5, 40, 5, 0.5, 5, 5, 4, rich_fix=True) < 0
+
+
+class TestPotentialShaping06:
+    """0.6 位勢塑形（configs/reward/pbrs.json）"""
+
+    def _cfg(self, gamma=1.0, potential=1.0):
+        import dataclasses
+
+        from joker_env.reward import RewardConfig
+
+        zero = {k: 0.0 for k in ("blind_clear", "play", "discard", "shop", "skip_blind", "consumable", "cash_out",
+                                 "ante_progress", "joker_shortage", "idle_penalty", "boss_tiebreak")}
+        return dataclasses.replace(RewardConfig(), potential=potential, potential_gamma=gamma, **zero)
+
+    def _episode(self, end):
+        base = dict(stage=1, ante=1, blind_type=0, chips=0, blind_target=300, game_end=0, blind_cleared=False,
+                    last_action_type=1, money=4, joker_count=0, joker_slot_limit=5)
+        return [
+            dict(base, chips=150),
+            dict(base, chips=300, stage=2, blind_cleared=True),
+            dict(base, stage=0, last_action_type=9, tag_id=3),  # 跳過 Big
+            dict(base, stage=1, blind_type=2, chips=200, blind_target=600),
+            dict(base, stage=1, blind_type=2, chips=400, blind_target=600, game_end=end),
+        ]
+
+    def test_shaping_telescopes_to_zero_with_gamma_one(self):
+        from joker_env.reward import RewardCalculator, game_end_reward
+
+        for end in (1, 2):
+            calc = RewardCalculator(self._cfg(gamma=1.0))
+            total = sum(calc.calculate(dict(i)) for i in self._episode(end))
+            assert abs(total - game_end_reward(end, 1, calc.config)) < 1e-12
+
+    def test_each_step_gets_the_potential_difference(self):
+        from joker_env.reward import RewardCalculator
+
+        calc = RewardCalculator(self._cfg(gamma=1.0, potential=2.0))
+        r = [calc.calculate(dict(i)) for i in self._episode(2)[:4]]
+        # Φ：0.5 → 1（過關）→ 2（跳過）→ 2 + 1/3
+        assert r[0] == 2.0 * 0.5 and r[1] == 2.0 * 0.5 and r[2] == 2.0 * 1.0
+        assert abs(r[3] - 2.0 / 3.0) < 1e-12
+
+    def test_off_by_default_and_reset_clears_progress(self):
+        from joker_env.reward import RewardCalculator, RewardConfig
+
+        assert RewardConfig().potential == 0.0
+        calc = RewardCalculator(self._cfg())
+        for i in self._episode(2)[:3]:
+            calc.calculate(dict(i))
+        calc.reset()
+        assert calc.calculate(dict(self._episode(2)[0])) == 0.5

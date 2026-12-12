@@ -22,6 +22,9 @@ OUT = ROOT / "rust-engine" / "golden" / "reward.json"
 # 0.6：shop_fix 設定的 golden（商店動作、滿槽、錢多、買到 xMult / 非 xMult Joker 的情境多一點）
 OUT_SHOP_FIX = ROOT / "rust-engine" / "golden" / "reward_shop_fix.json"
 _XM = sorted(XMULT_JOKER_IDS_06)
+# 0.6：位勢塑形（configs/reward/pbrs.json）的 golden
+OUT_PBRS = ROOT / "rust-engine" / "golden" / "reward_pbrs.json"
+PBRS = ROOT / "configs" / "reward" / "pbrs.json"
 
 INT_RANGES = {
     "episode_step": (0, 2000), "chips": (0, 10**6), "blind_target": (-5, 10**6), "ante": (0, 10),
@@ -99,6 +102,25 @@ def render_shop_fix() -> str:
     return json.dumps(cases, separators=(",", ":")) + "\n"
 
 
+def render_pbrs() -> str:
+    rng = np.random.default_rng(20261214)
+    cfg = RewardConfig.from_json(PBRS.read_text())
+    cases = []
+    for _ in range(150):
+        calc = RewardCalculator(cfg)
+        steps, prev = [], None
+        for _ in range(int(rng.integers(1, 26))):
+            info = random_info(rng, prev)
+            if rng.random() < 0.5:  # Blind 中的分數進度與跳過 Blind 的分支
+                info.update(stage=1, game_end=0)
+            if rng.random() < 0.1:
+                info.update(last_action_type=9)
+            steps.append({"info": info, "reward": calc.calculate(dict(info))})
+            prev = info
+        cases.append(steps)
+    return json.dumps(cases, separators=(",", ":")) + "\n"
+
+
 def render() -> str:
     rng = np.random.default_rng(20261212)
     cases = []
@@ -131,7 +153,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    for out, text in ((OUT, render()), (OUT_SHOP_FIX, render_shop_fix())):
+    for out, text in ((OUT, render()), (OUT_SHOP_FIX, render_shop_fix()), (OUT_PBRS, render_pbrs())):
         if a.check:
             if not out.exists() or out.read_text() != text:
                 sys.exit(f"{out.relative_to(ROOT)} is out of date: run scripts/gen_reward_golden.py")
