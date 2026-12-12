@@ -4,7 +4,7 @@ use rand::RngCore;
 
 use super::action_mask::action_mask_from_state;
 use super::info::step_env_info;
-use super::observation::{power_features, write_compact_observation};
+use super::observation::{power_features, power_ratio, write_compact_observation};
 use super::state::EnvState;
 use super::state_machine_audit::observe_edges;
 use super::step::{execute_step_logic, play_best_mask};
@@ -181,4 +181,26 @@ fn entering_a_blind_carries_the_best_hand_to_prev() {
     s.selected_mask = 0;
     execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
     assert_eq!((s.best_hand_score_blind, s.best_hand_score_prev), (0.0, 500.0));
+}
+
+#[test]
+fn power_ratio_and_odd_values() {
+    assert_eq!(power_ratio(100.0, 100.0), 0.0);
+    assert_eq!(power_ratio(1000.0, 1.0), 1.0);
+    assert!((power_ratio(10.0, 100.0) + 1.0 / 3.0).abs() < 1e-7);
+    // 目標不是有限正數：0
+    for t in [0.0, -5.0, f64::INFINITY, f64::NAN] {
+        assert_eq!(power_ratio(100.0, t), 0.0, "{t}");
+    }
+    // 最佳單手是無限大（無盡模式）：當成沒有資料
+    let mut s = EnvState::new(11);
+    s.best_hand_score_prev = f64::INFINITY;
+    assert_eq!(power_features(&s), [0.0; 4]);
+    // x_mult ≤ 0 不會發生；真的發生時夾成 −4
+    let mut j = JokerSlot::new(JokerId::Hologram);
+    j.ab.x_mult = 0.0;
+    s.jokers = vec![j];
+    assert_eq!(compact_field(&s, "joker0.value")[2], -4.0);
+    s.jokers[0].ab.x_mult = -1.0;
+    assert_eq!(compact_field(&s, "joker0.value")[2], -4.0);
 }

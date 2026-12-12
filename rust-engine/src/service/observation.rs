@@ -120,7 +120,8 @@ fn joker_value(j: &JokerSlot) -> [f32; 4] {
     [
         c(a.chips / 100.0),
         c(a.mult / 20.0),
-        c(if a.x_mult > 0.0 { a.x_mult.log2() / 2.0 } else { -4.0 }),
+        // x_mult ≤ 0（不會發生）時 log2 是 −∞，夾成 −4
+        c(a.x_mult.max(0.0).log2() / 2.0),
         c(a.n as f64 / 25.0),
     ]
 }
@@ -134,8 +135,16 @@ pub(crate) fn power_features(state: &EnvState) -> [f32; 4] {
         return [0.0; 4];
     }
     let (next, boss) = state.power_targets();
-    let ratio = |t: f64| if t.is_finite() && t > 0.0 { ((best / t).log10() / 3.0).clamp(-1.0, 1.0) as f32 } else { 0.0 };
-    [ratio(next), ratio(boss), ((best + 1.0).log10() / 10.0).min(4.0) as f32, 1.0]
+    [power_ratio(best, next), power_ratio(best, boss), ((best + 1.0).log10() / 10.0).min(4.0) as f32, 1.0]
+}
+
+/// log10(最佳 / 目標) / 3，夾在 ±1；目標不是有限正數（無盡模式的無限大目標）時給 0
+pub(crate) fn power_ratio(best: f64, target: f64) -> f32 {
+    if target.is_finite() && target > 0.0 {
+        ((best / target).log10() / 3.0).clamp(-1.0, 1.0) as f32
+    } else {
+        0.0
+    }
 }
 
 /// 牌型 → 觀測編號（跳過第 9 格 Royal Flush）
