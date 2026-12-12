@@ -1,8 +1,23 @@
 # Joker Guide RL
 
+[![Tests](https://github.com/Sunalamye/joker-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/Sunalamye/joker-guide/actions/workflows/ci.yml)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sunalamye/joker-guide/blob/main/notebooks/colab_train.ipynb)
+[![Hugging Face checkpoints](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-checkpoints-yellow)](https://huggingface.co/Soane/joker-guide-checkpoints)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 [English Version](README.md)
 
 > **非官方粉絲專案。** 與 LocalThunk、Playstack 無關，也未經其認可。Balatro 是他們的遊戲；本 repo 為研究目的重新實作遊戲規則，不含任何遊戲程式碼或素材。請支持正版。
+
+**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，最快每秒 26.5 萬步。每一次訓練、每個 checkpoint 和 log 都公開。
+
+![各引擎版本隨訓練步數的平均 ante 與勝率](docs/figures/progress_mean_ante_win_rate.png)
+
+| 最強 AI | 速度 | 正確性 | 可重現 |
+|---|---|---|---|
+| 10 億步後 **勝率 5.8%**、平均 ante **5.01**：在一張 Colab L4 上 63 分鐘 | Colab T4 / L4 上端到端每秒 **12.7–26.5 萬步**；同一張 T4 上是 SB3 + gRPC 的 178 倍 | 對照遊戲 1.0.1o 原始碼逐項檢查了 **393** 項規則、數值與效果；150 張 Joker 全部實作 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、每次訓練都在[研究紀錄](docs/RESEARCH_LOG.md)、checkpoint 與 log 都在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+
+馬上試試：點 **Open in Colab** 徽章會在 Colab GPU 上編譯引擎並開始訓練；[Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)有幾行就能載入最強 AI 的範例。
 
 Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端進行。兩邊可以在同一個行程裡接（PyO3 擴充 `joker_core`，`fast_ppo.py` 用的）或透過 gRPC 接（Stable-Baselines3）；見 [docs/REFERENCE.zh-TW.md](docs/REFERENCE.zh-TW.md#架構)。
 
@@ -10,11 +25,8 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 ## 亮點
 
-- **最強的模型：** 引擎 0.4.0 訓練 10 億步（2048 環境，Colab L4 約 63 分鐘）：**平均 ante 5.01、勝率 5.8%**（95% 信賴區間 4.5–7.4%），還在進步（[結果](results/2026-12-12_v040_big_1B.json)）。Checkpoint 與 log：[Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints)。這個 checkpoint 要用引擎 0.4.0（commit `f14c2da`）；main 已經是較新的引擎。
 - **單一改動中進步最多的：** 告訴模型哪幾張牌組成最佳牌型（引擎 0.4），1 億步的平均 ante 從 1.73 到 3.98，第一個 Blind 就輸的比例從 34% 降到 2% 以下。
-- **快：** 2048 環境設定下，Colab L4 端到端每秒約 27 萬步、T4 約 14.5 萬步，1 億步只要 6–12 分鐘。
-- **有驗證：** 對照遊戲程式稽核 393 項、異變測試、狀態機與隱藏狀態檢查、Rust↔Python 獎勵對拍、Kani 證明。
-- **有紀錄：** [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md)（時間軸、每次實驗、發現）、[results/index.csv](results/index.csv)、[CITATION.cff](CITATION.cff)。
+- **哪個引擎：** 最強的 checkpoint（10 億步）要用引擎 0.4.0（commit `f14c2da`）；main 已經是較新的引擎，請從那個 commit 載入（見 [Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)）。
 
 ## 最強的模型實際怎麼打
 

@@ -1,8 +1,23 @@
 # Joker Guide RL
 
+[![Tests](https://github.com/Sunalamye/joker-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/Sunalamye/joker-guide/actions/workflows/ci.yml)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sunalamye/joker-guide/blob/main/notebooks/colab_train.ipynb)
+[![Hugging Face checkpoints](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-checkpoints-yellow)](https://huggingface.co/Soane/joker-guide-checkpoints)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 [繁體中文版本](README.zh-TW.md)
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
+
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 265k steps per second. Every run, checkpoint and log is public.
+
+![Mean ante and win rate by training steps across engine releases](docs/figures/progress_mean_ante_win_rate.png)
+
+| Best agent | Speed | Fidelity | Reproducible |
+|---|---|---|---|
+| **5.8% wins**, mean ante **5.01** after 1B steps: 63 minutes on one Colab L4 | **127k–265k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), every run in the [research log](docs/RESEARCH_LOG.md), checkpoints and logs on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+
+Try it: the **Open in Colab** badge builds the engine and trains on a Colab GPU; the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints) loads the strongest agent in a few lines.
 
 A reinforcement-learning project for Balatro. The game runs in a Rust engine; training runs in Python. They connect in-process (the `joker_core` PyO3 extension, used by `fast_ppo.py`) or over gRPC (Stable-Baselines3); see [docs/REFERENCE.md](docs/REFERENCE.md#architecture).
 
@@ -10,11 +25,8 @@ Rules are re-implemented from the game's 1.0.1o code and audited item by item; e
 
 ## Highlights
 
-- **Strongest agent:** engine 0.4.0 trained for 1B steps (2048 envs, about 63 minutes on a Colab L4): **mean ante 5.01, win rate 5.8%** (95% CI 4.5–7.4%), still improving ([results](results/2026-12-12_v040_big_1B.json)). Checkpoints and logs: [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints). This checkpoint needs engine 0.4.0 (commit `f14c2da`); main is now on a newer engine.
 - **Biggest single gain:** telling the agent which cards form the best hand (engine 0.4) took mean ante at 100M steps from 1.73 to 3.98 and first-blind deaths from 34% to under 2%.
-- **Fast:** about 270k env-steps/s end to end on a Colab L4 and 145k on a T4 (2048-env setup), so 100M steps take 6–12 minutes.
-- **Checked:** 393 audit items against the game's code, mutation testing, state-machine and hidden-state checks, Rust↔Python reward parity, Kani proofs.
-- **Recorded:** [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) (timeline, every run, findings), [results/index.csv](results/index.csv), [CITATION.cff](CITATION.cff).
+- **Which engine:** the strongest checkpoint (1B steps) needs engine 0.4.0 (commit `f14c2da`); main is on a newer engine, so load it from that commit (see the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints)).
 
 ## What the strongest agent does
 
