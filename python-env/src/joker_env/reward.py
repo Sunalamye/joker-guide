@@ -717,7 +717,7 @@ class StepInfo:
     # v10.0: 商店品質與 Reroll 追蹤
     shop_quality_score: float = 0.5   # 商店品質分數 [0, 1]
     reroll_count_this_shop: int = 0   # 本次商店訪問的 Reroll 次數
-    shop_item_bought: int = -1        # 0.3：買到的商店格（0 沒買到、1 Joker、2 消耗品、3 撲克牌；-1 = 舊引擎）
+    shop_item_bought: int = -1        # 0.3：買到的商店格（0 沒買到、1 Joker、2 消耗品、3 撲克牌、4 卡包；-1 = 舊引擎）
 
 
 def parse_env_info(info: dict) -> StepInfo:
@@ -2100,9 +2100,15 @@ class RewardCalculator:
             # Fix: 檢查購買是否成功（joker_count 增加且 money 減少）
             # 防止失敗的購買嘗試不受懲罰（reward hacking 防護）
             if prev is not None:
-                if info.shop_item_bought >= 2:
+                # 0.3.1：用 shop_item_bought 判斷買到了沒有（免費的 Joker / 卡包也算買到）；
+                # -1 是沒有這個欄位的舊引擎，沿用「錢變少」的舊判斷
+                if info.shop_item_bought >= 0:
+                    joker_bought = info.shop_item_bought == 1
+                else:
+                    joker_bought = info.joker_count > prev.joker_count and info.money_delta < 0
+                if info.shop_item_bought in (2, 3):
                     pass  # 消耗品 / 撲克牌：買到了就不算失敗（不加購買獎勵）
-                elif info.joker_count > prev.joker_count and info.money_delta < 0:
+                elif joker_bought and info.joker_count > prev.joker_count:
                     reward += c.shop * joker_buy_reward(
                         info.last_action_cost,
                         prev.money,
@@ -2170,9 +2176,13 @@ class RewardCalculator:
         elif action_type == ACTION_TYPE_BUY_PACK:
             # Fix: 檢查購買是否成功（cost > 0 且 money 減少）
             # 防止失敗的購買嘗試獲得正向獎勵
-            if info.last_action_cost > 0 and info.money_delta < 0:
+            if info.shop_item_bought >= 0:
+                bought, failed = info.shop_item_bought == 4, info.shop_item_bought == 0
+            else:
+                bought, failed = info.last_action_cost > 0 and info.money_delta < 0, info.last_action_cost == 0
+            if bought:
                 reward += c.shop * 0.05
-            elif info.last_action_cost == 0:
+            elif failed:
                 # 購買失敗：懲罰無效動作
                 reward -= c.shop * 0.03
 

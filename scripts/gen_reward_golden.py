@@ -27,7 +27,7 @@ INT_RANGES = {
     "last_action_cost": (0, 20), "joker_count": (0, 6), "joker_slot_limit": (1, 6), "game_end": (0, 2),
     "cards_played": (0, 5), "cards_discarded": (0, 5), "hand_type": (-1, 12), "tag_id": (-1, 23),
     "consumable_id": (-1, 51), "joker_sold_id": (-1, 149), "best_shop_joker_cost": (0, 12),
-    "boss_blind_id": (-1, 27), "reroll_count_this_shop": (0, 8), "shop_item_bought": (-1, 3),
+    "boss_blind_id": (-1, 27), "reroll_count_this_shop": (0, 8), "shop_item_bought": (-1, 4),
 }
 FLOAT_RANGES = {
     "flush_potential": 1.0, "straight_potential": 1.0, "pairs_potential": 1.0, "joker_chip_contrib": 1.0,
@@ -66,13 +66,17 @@ def render() -> str:
             steps.append({"info": info, "reward": calc.calculate(dict(info))})
             prev = info
         cases.append(steps)
-    # 手寫的情境：買商店格的每個分支（Joker 數增加 / 不變，錢減少 / 不變，買到消耗品）
+    # 手寫的情境：買商店格的每個分支（Joker 數增加 / 不變，錢減少 / 不變，買到消耗品，免費的 Joker / 卡包）
     base = random_info(np.random.default_rng(7), None)
     base.update(stage=3, joker_count=2, money=20, money_delta=0, last_action_type=-1, game_end=0, blind_cleared=False)
-    for jc, md, bought, cost in [(3, -5, 1, 5), (3, 0, 1, 5), (2, 0, 0, 0), (2, -3, 2, 3), (2, -1, 3, 1), (1, 0, -1, 0)]:
+    # 卡包（動作 12）：付費 / 免費（Coupon Tag）/ 沒買到 / 舊引擎（-1）
+    buys = [(5, 3, -5, 1, 5), (5, 3, 0, 1, 5), (5, 3, 0, 1, 0), (5, 2, 0, 0, 0), (5, 2, -3, 2, 3), (5, 2, -1, 3, 1),
+            (5, 1, 0, -1, 0), (5, 3, -4, -1, 4), (12, 2, -4, 4, 4), (12, 2, 0, 4, 0), (12, 2, 0, 0, 0),
+            (12, 2, -4, -1, 4), (12, 2, 0, -1, 0)]
+    for at, jc, md, bought, cost in buys:
         calc = RewardCalculator()
         first = dict(base)
-        second = dict(base, joker_count=jc, money=20 + md, money_delta=md, last_action_type=5,
+        second = dict(base, joker_count=jc, money=20 + md, money_delta=md, last_action_type=at,
                       shop_item_bought=bought, last_action_cost=cost)
         cases.append([{"info": first, "reward": calc.calculate(dict(first))},
                       {"info": second, "reward": calc.calculate(dict(second))}])

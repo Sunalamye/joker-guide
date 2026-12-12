@@ -164,7 +164,7 @@ PACK_SLOTS = 5
 ACTION_TYPE_COUNT = 17
 
 # 這份版面所屬的引擎版本（gRPC 後端沒有 joker_core 時也能知道）
-ENGINE_VERSION = '0.3.0'
+ENGINE_VERSION = '0.3.1'
 
 ACTION_TYPE_SELECT = 0
 ACTION_TYPE_PLAY = 1

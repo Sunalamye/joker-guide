@@ -824,9 +824,16 @@ impl RewardCalculator {
             self.prev_pairs = info.pairs_potential;
         } else if at == ACTION_BUY_JOKER {
             if let Some(p) = prev {
-                if info.shop_item_bought >= 2 {
+                // 0.3.1：用 shop_item_bought 判斷買到了沒有（免費的 Joker / 卡包也算買到）；
+                // -1 是沒有這個欄位的舊引擎，沿用「錢變少」的舊判斷
+                let joker_bought = if info.shop_item_bought >= 0 {
+                    info.shop_item_bought == 1
+                } else {
+                    info.joker_count > p.joker_count && info.money_delta < 0
+                };
+                if info.shop_item_bought == 2 || info.shop_item_bought == 3 {
                     // 消耗品 / 撲克牌：買到了就不算失敗（不加購買獎勵）
-                } else if info.joker_count > p.joker_count && info.money_delta < 0 {
+                } else if joker_bought && info.joker_count > p.joker_count {
                     reward += c.s(S_SHOP) * joker_buy_reward(
                         info.last_action_cost,
                         p.money,
@@ -872,9 +879,14 @@ impl RewardCalculator {
                 reward -= c.s(S_SHOP) * 0.05;
             }
         } else if at == ACTION_BUY_PACK {
-            if info.last_action_cost > 0 && info.money_delta < 0 {
+            let (bought, failed) = if info.shop_item_bought >= 0 {
+                (info.shop_item_bought == 4, info.shop_item_bought == 0)
+            } else {
+                (info.last_action_cost > 0 && info.money_delta < 0, info.last_action_cost == 0)
+            };
+            if bought {
                 reward += c.s(S_SHOP) * 0.05;
-            } else if info.last_action_cost == 0 {
+            } else if failed {
                 reward -= c.s(S_SHOP) * 0.03;
             }
         } else if at == ACTION_CASH_OUT {
