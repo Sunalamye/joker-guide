@@ -24,7 +24,7 @@ import signal
 import time
 from collections import deque
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -841,10 +841,13 @@ class RustBatchEnv:
     rollout 必然已對同一個 CUDA stream 做過 act.cpu() 同步，因此不會覆寫尚未搬完的資料。"""
 
     def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False,
-                 reward_config: Optional[str] = None, deck: str = "red", stake: str = "white"):
+                 reward_config: Optional[str] = None, deck: str = "red", stake: str = "white",
+                 disable_types: Sequence[int] = ()):
         import joker_core
 
         self.n = n_envs
+        # 消融用：把這些動作類型從遮罩拿掉（例如 0.6 的 PLAY_BEST = 17）；訓練與評估都照 checkpoint 的設定
+        self.disable_types = sorted({int(t) for t in disable_types})
         self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact, reward_config=reward_config,
                                         deck=deck, stake=stake)
         self.width = self.core.obs_width
@@ -863,8 +866,14 @@ class RustBatchEnv:
         if self.zero_copy:
             self.obs_buf.numpy()[:] = obs
             self.mask_buf.numpy()[:] = mask
+            self._drop(self.mask_buf.numpy())
             return self.obs_buf, self.mask_buf
+        self._drop(mask)
         return obs, mask
+
+    def _drop(self, mask: np.ndarray) -> None:
+        if self.disable_types:
+            mask[:, self.disable_types] = False
 
     def step(self, actions: np.ndarray):
         at, aid = actions_to_type_id(actions)
@@ -877,9 +886,11 @@ class RustBatchEnv:
             term_obs, fin = self.core.step_fast_into(
                 at, aid, self.obs_buf.numpy(), self.mask_buf.numpy(), self.rew, self.term, self.trunc
             )
+            self._drop(self.mask_buf.numpy())
             obs, mask, rew, term, trunc = self.obs_buf, self.mask_buf, self.rew.copy(), self.term.copy(), self.trunc.copy()
         else:
             obs, mask, rew, term, trunc, term_obs, fin = self.core.step_fast(at, aid)
+            self._drop(mask)
         terminal_obs: Dict[int, np.ndarray] = {}
         done_idx = np.flatnonzero(term | trunc)
         if trunc.any():
@@ -985,7 +996,8 @@ def train(a: argparse.Namespace) -> None:
         assert a.n_envs % 2 == 0
         half = a.n_envs // 2
         env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None, compact=a.compact_obs, zero_copy=zc,
-                                   reward_config=reward_text, deck=a.deck, stake=a.stake)
+                                   reward_config=reward_text, deck=a.deck, stake=a.stake,
+                                   disable_types=a.disable_action_types)
                       for k in range(2)]
         env = None
         if a.start_mode != "fresh":
@@ -998,6 +1010,9 @@ def train(a: argparse.Namespace) -> None:
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
                        reward_config=reward_text, deck=a.deck, stake=a.stake)
+        if a.disable_action_types:
+            assert isinstance(env, RustBatchEnv), "--disable-action-types 需要 pyo3 後端"
+            env.disable_types = sorted(set(a.disable_action_types))
         if a.start_mode != "fresh":
             raise SystemExit("--start-mode 目前需要 --double-buffer --zero-copy")
     model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk, align=a.align_dims,
@@ -1490,6 +1505,8 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     stake = a.stake or ck["args"].get("stake") or "white"
     env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact,
                    deck=deck, stake=stake)
+    if ck["args"].get("disable_action_types"):
+        env.disable_types = sorted(set(ck["args"]["disable_action_types"]))
     obs, mask = env.reset()
 
     def step_fn(obs, mask):
@@ -1527,6 +1544,8 @@ def main() -> None:
                    help="起始牌組名稱（red、blue、...；standard 等於 red）；訓練預設 red，評估預設沿用 checkpoint 的設定")
     p.add_argument("--stake", default=None,
                    help="難度名稱（white、red、green、black、blue、purple、orange、gold）；訓練預設 white")
+    p.add_argument("--disable-action-types", type=int, nargs="*", default=[],
+                   help="消融：從遮罩拿掉這些動作類型（例如 17 = 0.6 的 PLAY_BEST）；存進 checkpoint，評估照用")
     p.add_argument("--reward-config", default=None,
                    help="獎勵設定 JSON（configs/reward/*.json）；不給 = 預設（與舊版逐位元相同）")
     p.add_argument("--timesteps", type=int, default=10_000_000)

@@ -82,6 +82,9 @@ def main():
     env = joker_core.BatchEnv(a.n_envs, seed=a.seed, compact=compact, deck=deck, stake=stake)
     F = {k: i for i, k in enumerate(joker_core.INT_FIELDS)}
     obs, mask, ints, _ = env.reset()
+    drop = sorted(set(ck["args"].get("disable_action_types") or ()))  # 消融訓練的 checkpoint：照樣拿掉那些動作
+    if drop:
+        mask[:, drop] = False
     counts = [collections.Counter() for _ in range(a.n_envs)]
     # 每個環境恰好貢獻 quota 局（與 collect_episodes 相同）：「先結束的前 N 局」會偏向短局＝早輸的局
     quota = -(-a.episodes // a.n_envs)
@@ -99,6 +102,8 @@ def main():
         for i, t in enumerate(at):
             counts[i][ACTION_NAMES[t]] += 1
         obs, mask, ints, _, done, _ = env.step(at, aid)
+        if drop:
+            mask[:, drop] = False
         for i in np.flatnonzero(~done):
             row = ints[i]
             now = row[F["blind_type"]] == 2 and row[F["stage"]] == 1 and row[F["boss_blind_id"]] >= 0
