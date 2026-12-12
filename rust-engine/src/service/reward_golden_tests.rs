@@ -101,3 +101,31 @@ fn check_golden(name: &str, cfg: RewardConfig) {
     }
     assert!(n > 1000);
 }
+
+/// 0.6 位勢：Blind 中才算分數進度，目標不是正數時（引擎不會給，但 EnvInfo 是 int64）進度算 0，終局是 0
+#[test]
+fn progress_potential_edges() {
+    use crate::reward::progress_potential;
+    let mut s: StepInfo = info(&serde_json::json!({
+        "episode_step": 0, "chips": 150, "blind_target": 300, "ante": 1, "stage": 1, "blind_type": 0,
+        "plays_left": 3, "discards_left": 3, "money": 4, "score_delta": 0, "money_delta": 0, "last_action_type": 1,
+        "last_action_cost": 0, "joker_count": 0, "joker_slot_limit": 5, "game_end": 0, "blind_cleared": false,
+        "cards_played": 0, "cards_discarded": 0, "hand_type": -1, "tag_id": -1, "consumable_id": -1,
+        "joker_sold_id": -1, "best_shop_joker_cost": 0, "flush_potential": 0.0, "straight_potential": 0.0,
+        "pairs_potential": 0.0, "joker_chip_contrib": 0.0, "joker_mult_contrib": 0.0, "joker_xmult_contrib": 0.0,
+        "score_efficiency": 0.0, "boss_blind_id": -1, "shop_quality_score": 0.5, "reroll_count_this_shop": 0,
+        "shop_item_bought": -1
+    }));
+    assert_eq!(progress_potential(2.0, &s), 2.5);
+    s.chips = 900;
+    assert_eq!(progress_potential(2.0, &s), 3.0); // 最多 1
+    s.blind_target = 0;
+    assert_eq!(progress_potential(2.0, &s), 2.0);
+    s.blind_target = -5;
+    assert_eq!(progress_potential(2.0, &s), 2.0);
+    s.blind_target = 300;
+    s.stage = 3;
+    assert_eq!(progress_potential(2.0, &s), 2.0); // 商店：沒有分數進度
+    s.game_end = 2;
+    assert_eq!(progress_potential(2.0, &s), 0.0);
+}
