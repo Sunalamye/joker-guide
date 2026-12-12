@@ -208,6 +208,40 @@ def fig_progress() -> None:
     plt.close(fig)
 
 
+SHOWDOWN = {"Violet Vessel", "Crimson Heart", "Verdant Leaf", "Amber Acorn", "Cerulean Bell"}
+
+
+def fig_boss_1b() -> None:
+    """Loss rate per boss blind for the engine 0.4.0 1B-step agent (1,000 JG-Eval v1 games)."""
+    h = json.loads((RES / "2026-12-12_v040_big_1B.json").read_text())["hazard_1B"]["per_boss_and_late_losses"]["boss_hazard"]
+    df = pd.DataFrame([dict(boss=k, **v) for k, v in h.items()]).sort_values("hazard")
+    fig, ax = plt.subplots(figsize=(8, 7.2))
+    colors = ["#f47230" if b in SHOWDOWN else "#257de0" for b in df.boss]
+    ax.barh(range(len(df)), df.hazard * 100, color=colors, height=0.7)
+    for i, (hz, died, n) in enumerate(zip(df.hazard, df.died, df.reached)):
+        ax.annotate(f"{hz:.0%}  ({died}/{n})", (hz * 100, i), xytext=(4, 0), textcoords="offset points",
+                    va="center", fontsize=8, color=TEXT)
+    ax.set_yticks(range(len(df)), df.boss, fontsize=8.5)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("games lost at this boss / games that reached it (%)")
+    ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color="#257de0", label="boss blind (antes 1-7)"),
+                       Patch(color="#f47230", label="showdown boss (ante 8, the last blind)")],
+              loc="lower right", frameon=False, fontsize=8.5, labelcolor=TEXT)
+    ax.set_title("Where the strongest agent loses: boss blinds (engine 0.4.0, 1B steps)",
+                 loc="left", color=TEXT, fontsize=11)
+    fig.text(0.01, -0.01,
+             "scripts/diagnose_losses.py, 1,000 games, JG-Eval seeds, CPU sampling (45 wins; the JG-Eval run on GPU drew 58 with the same policy). "
+             "In brackets: lost / reached;\na rerolled boss counts as reached. Showdown bosses are reached by few games, so their rates are rough. "
+             "The Mouth and The Eye restrict hand types; engine 0.5.0 shows those rules.\n"
+             "Data: results/2026-12-12_v040_big_1B.json (hazard_1B.per_boss_and_late_losses).",
+             color=TEXT2, fontsize=7.5, va="top")
+    fig.tight_layout()
+    fig.savefig(OUT / "boss_hazard_v040_1B.png", bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     curves = pd.read_csv(RES / "curves" / "2026-12-12_ablation_curves.csv")
@@ -215,6 +249,7 @@ def main() -> None:
     fig_round1(curves)
     fig_hazard()
     fig_progress()
+    fig_boss_1b()
     print("wrote", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))
 
 
