@@ -2,7 +2,7 @@
 
 `scripts/behavior_report.py` on the 1B-step checkpoint (`v040_big_1B/big1b_s0/ckpt_1000013824.pt`, sha256 `716ba3d7…0939e`), 1,000 games on the red deck, white stake, sampled actions. Data: [results/2026-12-12_behavior_1B.json](../results/2026-12-12_behavior_1B.json). Run it on engine 0.4.0 (commit `f14c2da`); the checkpoint does not load on later engines.
 
-**45 wins / 1,000, mean ante 4.97** (the JG-Eval run of the same checkpoint, with another seed, gave 58 / 1,000, CI 4.5–7.4%).
+**45 wins / 1,000, mean ante 4.97** (the JG-Eval run of the same checkpoint gave 58 / 1,000, CI 4.5–7.4%; same seed, but that run sampled actions on the GPU and this one on the CPU, so the games differ).
 
 ## Summary
 

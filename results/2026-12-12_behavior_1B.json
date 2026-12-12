@@ -10,7 +10,7 @@
   "sha256": "716ba3d7d9555839eb3863268f5595281d34ee6713a716cac4244ea60bc0939e",
   "source": "results/2026-12-12_v040_big_1B.json (1B steps, 2048 envs, seed 0)"
  },
- "note": "Sampled actions (as JG-Eval v1) with seed 20261211, so the win count differs from the JG-Eval run of the same checkpoint (58 / 1,000, CI 4.5-7.4%): 45 / 1,000 here is inside that interval. Each env plays exactly 10 games. Names come from the engine's Rust identifiers.",
+ "note": "Sampled actions (as JG-Eval v1), seed 20261211, on the CPU. The JG-Eval run of the same checkpoint used the same seed on the GPU, where the sampled actions differ, and gave 58 / 1,000 (CI 4.5-7.4%); 45 / 1,000 here is inside that interval. Each env plays exactly 10 games. Names come from the engine's Rust identifiers.",
  "checkpoint_engine_version": "0.4.0",
  "deck": "red",
  "stake": "white",
