@@ -226,7 +226,8 @@ def main():
                     r["shop"].append(f"voucher {names['voucher'][k]}")
                 vown[i] = v.copy()
             # blind finished
-            if row[F["blind_cleared"]] or (done[i] and row[F["stage"]] != 0):
+            # a blind ends when it is cleared, or when the game is lost inside it (a win ends after the last clear)
+            if row[F["blind_cleared"]] or (done[i] and int(row[F["game_end"]]) == 2 and int(p[F["stage"]]) == 1):
                 bt = int(p[F["blind_type"]]) if p[F["blind_type"]] >= 0 else int(row[F["blind_type"]])
                 boss = int(row[F["boss_blind_id"]]) if bt == 2 else -1
                 r["blinds"].append({
@@ -311,19 +312,19 @@ def render_story(story, out) -> str:
              ""]
     ante = None
     for b in story["blinds"]:
-        if b.get("skipped"):
-            lines.append(f"- skipped a blind for **{b['tag']}**")
-            continue
         if b["ante"] != ante:
             ante = b["ante"]
             lines += ["", f"## Ante {ante}", ""]
+        if b.get("skipped"):
+            lines.append(f"- skipped a blind for **{b['tag']}**")
+            continue
         if b["shop_before"]:
             lines.append(f"- shop / packs before this blind: {', '.join(b['shop_before'])}")
         hands = ", ".join(f"{k} ×{v}" for k, v in sorted(b["hands"].items(), key=lambda x: -x[1])) or "none"
         boss = f" ({b['boss']})" if b["boss"] else ""
         res = "cleared" if b["cleared"] else "lost"
         lines.append(f"- **{b['blind']}{boss}**: {res}, {b['score']:,} / {b['target']:,} with {hands}; "
-                     f"{b['plays_left']} hands left, ${b['money']} after; jokers: {', '.join(b['jokers']) or 'none'}")
+                     f"{b['plays_left']} hand{'' if b['plays_left'] == 1 else 's'} left, ${b['money']} after; jokers: {', '.join(b['jokers']) or 'none'}")
     if story["consumables_used"]:
         lines += ["", f"Consumables used: {', '.join(story['consumables_used'])}."]
     if story["vouchers"]:

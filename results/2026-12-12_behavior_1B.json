@@ -1,0 +1,1086 @@
+{
+ "experiment": "behavior_1B",
+ "date": "2026-12-12",
+ "engine_version": "0.4.0",
+ "git_commit": "engine and python-env at f14c2da3 (last 0.4.0 commit on main); scripts/behavior_report.py from 608f3437c938 (branch exp/engine-06, with this file)",
+ "command": "PYTHONPATH=<0.4 wheel>:<f14c2da>/python-env/src python scripts/behavior_report.py --fast v040_big_1B/big1b_s0/ckpt_1000013824.pt --episodes 1000 --n-envs 100 --out results/2026-12-12_behavior_1B.json --story docs/BEHAVIOR_1B.md",
+ "hardware": "cloud workspace CPU (2 cores), about 5 minutes",
+ "checkpoint": {
+  "path": "https://huggingface.co/Soane/joker-guide-checkpoints v040_big_1B/big1b_s0/ckpt_1000013824.pt",
+  "sha256": "716ba3d7d9555839eb3863268f5595281d34ee6713a716cac4244ea60bc0939e",
+  "source": "results/2026-12-12_v040_big_1B.json (1B steps, 2048 envs, seed 0)"
+ },
+ "note": "Sampled actions (as JG-Eval v1) with seed 20261211, so the win count differs from the JG-Eval run of the same checkpoint (58 / 1,000, CI 4.5-7.4%): 45 / 1,000 here is inside that interval. Each env plays exactly 10 games. Names come from the engine's Rust identifiers.",
+ "checkpoint_engine_version": "0.4.0",
+ "deck": "red",
+ "stake": "white",
+ "games": 1000,
+ "wins": 45,
+ "seed": 20261211,
+ "sampling": "sample",
+ "mean_ante": 4.969,
+ "hand_types_played": {
+  "Pair": [
+   13143,
+   0.381
+  ],
+  "High Card": [
+   9331,
+   0.2705
+  ],
+  "Two Pair": [
+   6576,
+   0.1906
+  ],
+  "Straight": [
+   1741,
+   0.0505
+  ],
+  "Three of a Kind": [
+   1474,
+   0.0427
+  ],
+  "Flush": [
+   1206,
+   0.035
+  ],
+  "Full House": [
+   953,
+   0.0276
+  ],
+  "Four of a Kind": [
+   59,
+   0.0017
+  ],
+  "Straight Flush": [
+   12,
+   0.0003
+  ]
+ },
+ "hand_types_played_in_wins": {
+  "High Card": 1052,
+  "Pair": 949,
+  "Two Pair": 271,
+  "Three of a Kind": 59,
+  "Straight": 58,
+  "Flush": 45,
+  "Full House": 26,
+  "Four of a Kind": 4
+ },
+ "top_jokers_bought": [
+  [
+   "Banner",
+   243
+  ],
+  [
+   "Abstract Joker",
+   219
+  ],
+  [
+   "Blue Joker",
+   211
+  ],
+  [
+   "Green Joker",
+   210
+  ],
+  [
+   "Misprint",
+   208
+  ],
+  [
+   "Swashbuckler",
+   202
+  ],
+  [
+   "Raised Fist",
+   188
+  ],
+  [
+   "Gros Michel",
+   180
+  ],
+  [
+   "Ice Cream",
+   179
+  ],
+  [
+   "Supernova",
+   174
+  ]
+ ],
+ "top_jokers_acquired_any_way": [
+  [
+   "Banner",
+   301
+  ],
+  [
+   "Green Joker",
+   289
+  ],
+  [
+   "Abstract Joker",
+   280
+  ],
+  [
+   "Blue Joker",
+   266
+  ],
+  [
+   "Misprint",
+   254
+  ],
+  [
+   "Swashbuckler",
+   238
+  ],
+  [
+   "Raised Fist",
+   228
+  ],
+  [
+   "Gros Michel",
+   221
+  ],
+  [
+   "Supernova",
+   219
+  ],
+  [
+   "Ice Cream",
+   218
+  ]
+ ],
+ "top_jokers_sold": [
+  [
+   "Ice Cream",
+   82
+  ],
+  [
+   "Even Steven",
+   82
+  ],
+  [
+   "Jolly Joker",
+   76
+  ],
+  [
+   "Joker",
+   64
+  ],
+  [
+   "Mad Joker",
+   62
+  ],
+  [
+   "Sly Joker",
+   62
+  ],
+  [
+   "Raised Fist",
+   61
+  ],
+  [
+   "Clever Joker",
+   59
+  ],
+  [
+   "Odd Todd",
+   56
+  ],
+  [
+   "Gluttonous Joker",
+   55
+  ]
+ ],
+ "top_jokers_held_at_end_of_wins": [
+  [
+   "Green Joker",
+   31
+  ],
+  [
+   "Banner",
+   20
+  ],
+  [
+   "Bootstraps",
+   17
+  ],
+  [
+   "Stuntman",
+   16
+  ],
+  [
+   "Bull",
+   15
+  ],
+  [
+   "Blue Joker",
+   11
+  ],
+  [
+   "Swashbuckler",
+   10
+  ],
+  [
+   "Misprint",
+   10
+  ],
+  [
+   "Abstract Joker",
+   9
+  ],
+  [
+   "Supernova",
+   7
+  ]
+ ],
+ "top_jokers_held_at_end_of_losses": [
+  [
+   "Banner",
+   247
+  ],
+  [
+   "Green Joker",
+   236
+  ],
+  [
+   "Abstract Joker",
+   235
+  ],
+  [
+   "Blue Joker",
+   222
+  ],
+  [
+   "Swashbuckler",
+   192
+  ],
+  [
+   "Misprint",
+   189
+  ],
+  [
+   "Supernova",
+   174
+  ],
+  [
+   "Raised Fist",
+   161
+  ],
+  [
+   "Sly Joker",
+   88
+  ],
+  [
+   "Bull",
+   84
+  ]
+ ],
+ "consumables_used": [
+  [
+   "Mercury",
+   649
+  ],
+  [
+   "The Hermit",
+   427
+  ],
+  [
+   "The Wheel of Fortune",
+   421
+  ],
+  [
+   "Temperance",
+   356
+  ],
+  [
+   "Uranus",
+   304
+  ],
+  [
+   "Pluto",
+   261
+  ],
+  [
+   "The High Priestess",
+   254
+  ],
+  [
+   "The Fool",
+   209
+  ],
+  [
+   "The Emperor",
+   181
+  ],
+  [
+   "Venus",
+   125
+  ],
+  [
+   "Mars",
+   122
+  ],
+  [
+   "Saturn",
+   119
+  ],
+  [
+   "Neptune",
+   114
+  ],
+  [
+   "Jupiter",
+   101
+  ],
+  [
+   "Earth",
+   101
+  ],
+  [
+   "Ectoplasm",
+   36
+  ],
+  [
+   "Judgement",
+   34
+  ],
+  [
+   "Immolate",
+   29
+  ],
+  [
+   "Black Hole",
+   22
+  ],
+  [
+   "Ouija",
+   18
+  ],
+  [
+   "Incantation",
+   12
+  ],
+  [
+   "Grim",
+   12
+  ],
+  [
+   "Sigil",
+   8
+  ],
+  [
+   "Familiar",
+   8
+  ],
+  [
+   "The Sun",
+   4
+  ],
+  [
+   "The World",
+   2
+  ],
+  [
+   "The Hierophant",
+   2
+  ],
+  [
+   "Justice",
+   2
+  ],
+  [
+   "Strength",
+   2
+  ],
+  [
+   "The Soul",
+   2
+  ],
+  [
+   "The Star",
+   2
+  ],
+  [
+   "Hex",
+   1
+  ],
+  [
+   "The Moon",
+   1
+  ],
+  [
+   "The Hanged Man",
+   1
+  ]
+ ],
+ "vouchers_bought": [
+  [
+   "Hieroglyph",
+   224
+  ],
+  [
+   "Grabber",
+   210
+  ],
+  [
+   "Hone",
+   133
+  ],
+  [
+   "Wasteful",
+   101
+  ],
+  [
+   "Director's Cut",
+   64
+  ],
+  [
+   "Telescope",
+   61
+  ],
+  [
+   "Overstock",
+   60
+  ],
+  [
+   "Seed Money",
+   56
+  ],
+  [
+   "Reroll Surplus",
+   45
+  ],
+  [
+   "Tarot Merchant",
+   42
+  ],
+  [
+   "Planet Merchant",
+   40
+  ],
+  [
+   "Crystal Ball",
+   35
+  ],
+  [
+   "Petroglyph",
+   34
+  ],
+  [
+   "Nacho Tong",
+   30
+  ],
+  [
+   "Clearance Sale",
+   30
+  ],
+  [
+   "Magic Trick",
+   27
+  ],
+  [
+   "Paint Brush",
+   25
+  ],
+  [
+   "Blank",
+   22
+  ],
+  [
+   "Recyclomancy",
+   11
+  ],
+  [
+   "Glow Up",
+   10
+  ],
+  [
+   "Omen Globe",
+   3
+  ],
+  [
+   "Overstock Plus",
+   3
+  ],
+  [
+   "Reroll Glut",
+   2
+  ],
+  [
+   "Retcon",
+   1
+  ],
+  [
+   "Palette",
+   1
+  ],
+  [
+   "Illusion",
+   1
+  ]
+ ],
+ "action_share": {
+  "SELECT": 0.2728,
+  "PLAY": 0.212,
+  "SELECT_BLIND": 0.0875,
+  "CASH_OUT": 0.0817,
+  "NEXT_ROUND": 0.0817,
+  "DISCARD": 0.0595,
+  "BUY_JOKER": 0.0494,
+  "BUY_PACK": 0.0374,
+  "PICK_PACK_CARD": 0.029,
+  "REROLL": 0.0278,
+  "USE_CONSUMABLE": 0.0175,
+  "SELL_JOKER": 0.0131,
+  "SKIP_PACK": 0.0108,
+  "BUY_VOUCHER": 0.0078,
+  "SKIP_BLIND": 0.0064,
+  "SELL_CONSUMABLE": 0.0053,
+  "REROLL_BOSS": 0.0004
+ },
+ "per_game_means": {
+  "rerolls": 4.527,
+  "skips": 1.041,
+  "money_end": 44.866,
+  "jokers_bought": 5.477,
+  "consumables_used": 3.942,
+  "vouchers": 1.271
+ },
+ "per_won_game_means": {
+  "rerolls": 4.333333333333333,
+  "skips": 1.7777777777777777,
+  "money_end": 149.62222222222223,
+  "jokers_bought": 7.266666666666667,
+  "consumables_used": 5.377777777777778,
+  "vouchers": 3.066666666666667
+ },
+ "story_game": {
+  "env": 74,
+  "game_in_env": 1,
+  "blinds": [
+   {
+    "ante": 1,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 408,
+    "target": 300,
+    "hands": {
+     "Two Pair": 1,
+     "Straight": 1
+    },
+    "plays_left": 2,
+    "money": 4,
+    "jokers": [],
+    "shop_before": []
+   },
+   {
+    "ante": 1,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 864,
+    "target": 450,
+    "hands": {
+     "Flush": 1
+    },
+    "plays_left": 3,
+    "money": -9,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Stencil"
+    ],
+    "shop_before": [
+     "+Satellite (pack)",
+     "+Credit Card",
+     "+Stencil"
+    ]
+   },
+   {
+    "ante": 1,
+    "blind": "Boss",
+    "boss": "The Window",
+    "cleared": true,
+    "score": 672,
+    "target": 600,
+    "hands": {
+     "Pair": 1,
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": -16,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Stencil",
+     "Jolly Joker"
+    ],
+    "shop_before": [
+     "+Jolly Joker (pack)",
+     "voucher Grabber"
+    ]
+   },
+   {
+    "ante": 2,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 888,
+    "target": 800,
+    "hands": {
+     "Pair": 3
+    },
+    "plays_left": 2,
+    "money": -8,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Stencil",
+     "Jolly Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 2,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 1704,
+    "target": 1200,
+    "hands": {
+     "Pair": 2,
+     "Two Pair": 2
+    },
+    "plays_left": 1,
+    "money": -3,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Stencil",
+     "Jolly Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 2,
+    "blind": "Boss",
+    "boss": "The Head",
+    "cleared": true,
+    "score": 4020,
+    "target": 1600,
+    "hands": {
+     "Pair": 1
+    },
+    "plays_left": 4,
+    "money": -4,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Jolly Joker",
+     "Banner",
+     "Popcorn"
+    ],
+    "shop_before": [
+     "-Stencil (sold)",
+     "+Banner",
+     "+Popcorn"
+    ]
+   },
+   {
+    "ante": 3,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 2312,
+    "target": 2000,
+    "hands": {
+     "High Card": 1
+    },
+    "plays_left": 4,
+    "money": 5,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Jolly Joker",
+     "Banner",
+     "Popcorn"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 3,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 3300,
+    "target": 3000,
+    "hands": {
+     "Pair": 1
+    },
+    "plays_left": 4,
+    "money": 13,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Jolly Joker",
+     "Banner",
+     "Popcorn"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 3,
+    "blind": "Boss",
+    "boss": "The Needle",
+    "cleared": true,
+    "score": 3240,
+    "target": 2000,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 0,
+    "money": 23,
+    "jokers": [
+     "Satellite",
+     "Credit Card",
+     "Jolly Joker",
+     "Banner",
+     "Popcorn"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 4,
+    "skipped": true,
+    "tag": "Holographic Tag"
+   },
+   {
+    "ante": 4,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 10584,
+    "target": 7500,
+    "hands": {
+     "Pair": 2,
+     "High Card": 1,
+     "Three of a Kind": 1
+    },
+    "plays_left": 1,
+    "money": 22,
+    "jokers": [
+     "Credit Card",
+     "Jolly Joker",
+     "Banner",
+     "Swashbuckler"
+    ],
+    "shop_before": [
+     "-Satellite (sold)",
+     "+Swashbuckler"
+    ]
+   },
+   {
+    "ante": 4,
+    "blind": "Boss",
+    "boss": "The Flint",
+    "cleared": true,
+    "score": 13585,
+    "target": 10000,
+    "hands": {
+     "High Card": 2,
+     "Two Pair": 1
+    },
+    "plays_left": 2,
+    "money": 31,
+    "jokers": [
+     "Credit Card",
+     "Jolly Joker",
+     "Banner",
+     "Swashbuckler",
+     "Bull"
+    ],
+    "shop_before": [
+     "+Bull"
+    ]
+   },
+   {
+    "ante": 5,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 15025,
+    "target": 11000,
+    "hands": {
+     "High Card": 2,
+     "Pair": 1
+    },
+    "plays_left": 2,
+    "money": 43,
+    "jokers": [
+     "Credit Card",
+     "Jolly Joker",
+     "Banner",
+     "Swashbuckler",
+     "Bull"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 5,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 27362,
+    "target": 16500,
+    "hands": {
+     "Three of a Kind": 1,
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 50,
+    "jokers": [
+     "Jolly Joker",
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint"
+    ],
+    "shop_before": [
+     "-Credit Card (sold)",
+     "+Misprint"
+    ]
+   },
+   {
+    "ante": 5,
+    "blind": "Boss",
+    "boss": "The Hook",
+    "cleared": true,
+    "score": 30388,
+    "target": 22000,
+    "hands": {
+     "Pair": 2,
+     "High Card": 1
+    },
+    "plays_left": 2,
+    "money": 62,
+    "jokers": [
+     "Jolly Joker",
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 6,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 24276,
+    "target": 20000,
+    "hands": {
+     "Pair": 1,
+     "High Card": 1
+    },
+    "plays_left": 3,
+    "money": 71,
+    "jokers": [
+     "Jolly Joker",
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 6,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 31175,
+    "target": 30000,
+    "hands": {
+     "High Card": 2
+    },
+    "plays_left": 3,
+    "money": 76,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": [
+     "-Jolly Joker (sold)",
+     "+Bootstraps"
+    ]
+   },
+   {
+    "ante": 6,
+    "blind": "Boss",
+    "boss": "The Water",
+    "cleared": true,
+    "score": 51365,
+    "target": 40000,
+    "hands": {
+     "High Card": 3,
+     "Pair": 1
+    },
+    "plays_left": 1,
+    "money": 88,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 7,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 54863,
+    "target": 35000,
+    "hands": {
+     "High Card": 2
+    },
+    "plays_left": 3,
+    "money": 99,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 7,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 83209,
+    "target": 52500,
+    "hands": {
+     "High Card": 2,
+     "Pair": 1
+    },
+    "plays_left": 2,
+    "money": 110,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 7,
+    "blind": "Boss",
+    "boss": "The Ox",
+    "cleared": true,
+    "score": 86550,
+    "target": 70000,
+    "hands": {
+     "High Card": 3
+    },
+    "plays_left": 2,
+    "money": 121,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 8,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 64465,
+    "target": 50000,
+    "hands": {
+     "Pair": 1,
+     "High Card": 1
+    },
+    "plays_left": 3,
+    "money": 133,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 8,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 84759,
+    "target": 75000,
+    "hands": {
+     "Pair": 2
+    },
+    "plays_left": 3,
+    "money": 144,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 8,
+    "blind": "Boss",
+    "boss": "Crimson Heart",
+    "cleared": true,
+    "score": 107034,
+    "target": 100000,
+    "hands": {
+     "Pair": 3,
+     "High Card": 1
+    },
+    "plays_left": 1,
+    "money": 146,
+    "jokers": [
+     "Banner",
+     "Swashbuckler",
+     "Bull",
+     "Misprint",
+     "Bootstraps"
+    ],
+    "shop_before": [
+     "voucher Paint Brush"
+    ]
+   }
+  ],
+  "vouchers": [
+   "Grabber",
+   "Paint Brush"
+  ],
+  "consumables_used": [
+   "Mercury"
+  ]
+ }
+}
