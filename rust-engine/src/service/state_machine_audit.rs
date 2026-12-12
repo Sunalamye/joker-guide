@@ -177,6 +177,17 @@ pub fn lifecycle_violations(before: &EnvState, t: i32, after: &EnvState) -> Vec<
     if pb != Phase::Blind && pa == Phase::Blind {
         fail(after.discards_used_this_blind == 0 && after.hands_played_this_blind == 0, "blind counters reset");
         fail(after.score == 0.0, "score reset");
+        // 0.5 起觀測看得到（boss_block）：The Eye / The Mouth 用的牌型紀錄每個 Blind 從空的開始
+        fail(after.played_hand_types.is_empty() && after.first_hand_type.is_none(), "blind hand-type record reset");
+    }
+    // Blind 裡：牌型紀錄與這個 Blind 打出的手數一致（每手都記，包括被 Boss 擋掉的）
+    if pa == Phase::Blind {
+        fail(after.played_hand_types.len() == after.hands_played_this_blind as usize, "hand-type record length");
+        // 被 Boss 擋掉的第一手（例如 The Psychic 少於 5 張）不設定；The Mouth 下第一手不會被擋，所以一定有
+        if after.active_boss() == Some(BossBlind::TheMouth) {
+            fail(after.first_hand_type.is_some() == (after.hands_played_this_blind > 0), "mouth hand set after a play");
+        }
+        fail(after.hands_played_this_blind > 0 || after.first_hand_type.is_none(), "first hand type before any play");
     }
     // 進商店：Reroll 次數歸零、格數正確、獎金已發
     if pb == Phase::PostBlind && pa == Phase::Shop {

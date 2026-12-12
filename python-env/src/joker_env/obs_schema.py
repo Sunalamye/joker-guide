@@ -56,6 +56,8 @@ SCHEMA = [
     ('hand11.card', 'dense', 6, ''),
     ('hand11.aux', 'dense', 3, ''),
     ('hand_type', 'id', 12, 'hand_type'),
+    ('boss_block', 'dense', 12, ''),
+    ('ox_hand', 'id', 12, 'hand_type'),
     ('deck', 'dense', 52, ''),
     ('joker0.id', 'id', 150, 'joker'),
     ('joker0.flags', 'dense', 9, ''),
@@ -159,9 +161,9 @@ SCHEMA = [
     ('pack4.flags', 'dense', 7, ''),
 ]
 
-FULL_SIZE = 4283
-COMPACT_RAW = 556
-COMPACT_SIZE = 560
+FULL_SIZE = 4307
+COMPACT_RAW = 569
+COMPACT_SIZE = 576
 
 SCALAR_COUNT = 34
 HAND_SIZE = 12
@@ -176,7 +178,7 @@ PACK_SLOTS = 5
 ACTION_TYPE_COUNT = 17
 
 # 這份版面所屬的引擎版本（gRPC 後端沒有 joker_core 時也能知道）
-ENGINE_VERSION = '0.4.0'
+ENGINE_VERSION = '0.5.0'
 
 ACTION_TYPE_SELECT = 0
 ACTION_TYPE_PLAY = 1

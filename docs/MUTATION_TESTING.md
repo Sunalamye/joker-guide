@@ -82,6 +82,10 @@ mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.
 - 剩下 2 個等價異變：`next_k_subset` 與組遮罩時的 `|` 換成 `^`。兩邊的位元不重疊，所以結果相同，已在程式註解說明。
 - 3 個逾時是 `next_k_subset` 被換成常數或 `+` 換成 `*`，列舉不會結束。
 
+## 結果（0.5.0）
+
+0.5 的差異是觀測的 Boss 牌型限制（`observation::boss_hand_rules`、`obs_hand_index`）。只跑 `service::observation` 的測試：20 個異變全部抓到，沒有等價異變。
+
 ## 狀態機
 
 異變測試也讓我們回頭檢查所有狀態機。結果見 [STATE_MACHINE_AUDIT.md](STATE_MACHINE_AUDIT.md) 的 0.3 一節，包括轉移表測試、隱藏狀態生命週期和遮罩自身一致性。

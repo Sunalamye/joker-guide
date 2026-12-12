@@ -74,7 +74,7 @@ rust-engine/
 │   ├── lib.rs          # Proto module inclusion
 │   ├── main.rs         # gRPC 服務實現 (EnvService)
 │   ├── game/           # 核心遊戲邏輯 (13 模組)
-│   │   ├── constants.rs    # 槽位上限、動作類型（OBS_SIZE 4283、ACTION_MASK_SIZE 76）
+│   │   ├── constants.rs    # 槽位上限、動作類型（OBS_SIZE 4307、ACTION_MASK_SIZE 76）
 │   │   ├── obs_schema.rs   # 0.3 觀測版面（唯一來源，Python 由 scripts/gen_obs_schema.py 產生）
 │   │   ├── cards.rs        # Card, Enhancement, Seal, Edition
 │   │   ├── blinds.rs       # Stage, BlindType, BossBlind (28 types, game 1.0.1o)
@@ -300,9 +300,9 @@ reward = calculator.calculate(info_dict)
 
 ## 強化學習設計
 
-### 觀測空間（引擎 0.4：完整 4,283 維 / 緊湊 560 維，其中 556 維有用）
+### 觀測空間（引擎 0.5：完整 4,307 維 / 緊湊 576 維，其中 569 維有用）
 
-版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（152 個欄位，每個是 dense 或 id）。
+版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（154 個欄位，每個是 dense 或 id）。
 Python 端的 `joker_env/obs_schema.py` 由 `scripts/gen_obs_schema.py` 產生（CI 以 `--check` 檢查），
 `joker_env/obs_layout.py` 由它推出偏移、Dict 分組、動作頭，`joker_env/encoder.py`（SchemaEncoder）依它編碼：
 Joker / 消耗品 / Voucher 的 id 查共用 embedding，小詞彙（點數、花色、牌型、Boss…）展開成 one-hot。
@@ -312,7 +312,8 @@ Joker / 消耗品 / Voucher 的 id 查共用 embedding，小詞彙（點數、�
 | `scalars` | 34 | 分數進度、Ante、階段、出牌 / 棄牌、錢、牌型等級、Reroll 價、卡包還能選幾張、能否重抽 Boss… |
 | `selection` | 12 | 已選手牌 |
 | `hand` | 12 × 26 | 點數、花色（id）＋ 強化 / 封印 / 版本 / 面朝下 / debuff / forced ＋ 輔助特徵 `aux`（0.4）：同點數張數 / 4、同花色張數 / 5（照同花判定）、是否為整手最佳牌型的計分牌；面朝下與 Stone 是 0 |
-| `hand_type`, `deck` | 12, 52 | 最佳牌型、牌組剩餘 |
+| `hand_type`, `deck` | 12, 52 | 選中的牌的牌型、牌組剩餘 |
+| `boss_block`, `ox_hand` | 12, 12 | 0.5：現在打出各牌型會不會被 Boss 擋掉（The Eye 打過的、The Mouth 第一手以外的）；The Ox 的目標牌型 |
 | `joker` | 8 × 159 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Poly |
 | `shop` | 4 × 233 | 每格是 Joker、消耗品或撲克牌其中之一，加 8 個旗標（含價格） |
 | `boss`, `deck_type`, `stake`, `vouchers` | 28, 15, 8, 32 | |
