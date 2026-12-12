@@ -37,10 +37,9 @@ impl<'a> W<'a> {
     fn id(&mut self, v: Option<usize>) {
         let fld = &SCHEMA[self.f];
         debug_assert!(fld.kind == Kind::Id, "{}", fld.name);
-        self.out[self.o] = match v {
-            Some(i) if i < fld.width => (i + 1) as f32,
-            _ => 0.0,
-        };
+        // id 都來自列舉（點數、花色、Joker…），一定小於欄位寬度；寬度與列舉大小由測試鎖住
+        debug_assert!(v.is_none_or(|i| i < fld.width), "{} id {v:?}", fld.name);
+        self.out[self.o] = v.map_or(0.0, |i| (i + 1) as f32);
         self.o += 1;
         self.f += 1;
     }
@@ -231,9 +230,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
 
     let mut v = [0f32; VOUCHER_FEATURES];
     for o in &state.voucher_effects.owned {
-        if o.to_index() < VOUCHER_FEATURES {
-            v[o.to_index()] = 1.0;
-        }
+        v[o.to_index()] = 1.0; // 32 張 Voucher 各一格（every_voucher_and_tag_has_an_observation_slot）
     }
     w.dense(&v);
     for i in 0..SHOP_VOUCHER_COUNT {
@@ -254,9 +251,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     let mut tags = [0f32; TAG_FEATURES];
     for t in state.tags.iter().filter(|t| !t.used) {
         let i = t.id.to_index();
-        if i < TAG_FEATURES {
-            tags[i] = (tags[i] + 0.2).min(1.0);
-        }
+        tags[i] = (tags[i] + 0.2).min(1.0);
     }
     w.dense(&tags);
     // 選 Blind 時看得到 Small / Big Blind 跳過會給的 Tag（已打過或已跳過的不顯示）

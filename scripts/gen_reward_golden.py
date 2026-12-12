@@ -42,6 +42,13 @@ def random_info(rng: np.random.Generator, prev: dict | None) -> dict:
         for k in ("ante", "joker_count", "joker_slot_limit", "stage", "blind_type"):
             d[k] = prev[k]
         d["money"] = prev["money"] + d["money_delta"]
+    # 邊界值：常見的動作類型、錢與數量不變 / 剛好跨過門檻，好讓每個分支（含 == 0 的比較）都走得到
+    if rng.random() < 0.5:
+        d["last_action_type"] = int(rng.choice([1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12]))
+    if rng.random() < 0.3:
+        d["money_delta"] = int(rng.choice([-1, 0, 1]))
+    if prev is not None and rng.random() < 0.3:
+        d["joker_count"] = prev["joker_count"] + int(rng.choice([-1, 0, 1]))
     d["blind_cleared"] = bool(rng.random() < 0.15)
     for k, hi in FLOAT_RANGES.items():
         d[k] = float(np.float32(rng.random() * hi))  # f32 精度，與 EnvInfo 相同

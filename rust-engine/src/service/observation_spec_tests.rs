@@ -303,3 +303,22 @@ fn compact_and_full_convert_both_ways_on_real_states() {
         id(&full, f.name);
     }
 }
+
+#[test]
+fn face_down_selection_does_not_leak_the_hand_type() {
+    let mut s = blind_state();
+    s.hand[0].face_down = true; // 一對 K 裡有一張面朝下
+    let obs = observation_from_state(&s).data;
+    assert_eq!(id(&obs, "hand_type"), Some(HandId::HighCard.to_index()));
+    s.hand[0].face_down = false;
+    let obs = observation_from_state(&s).data;
+    assert_eq!(id(&obs, "hand_type"), Some(HandId::Pair.to_index()));
+}
+
+#[test]
+fn every_voucher_and_tag_has_an_observation_slot() {
+    use crate::game::vouchers::VOUCHER_DEFS;
+    assert_eq!(VOUCHER_DEFS.len(), VOUCHER_FEATURES);
+    assert!(VOUCHER_DEFS.iter().enumerate().all(|(i, d)| d.id.to_index() == i));
+    assert!(TagId::all().iter().all(|t| t.to_index() < crate::game::TAG_FEATURES));
+}
