@@ -53,7 +53,10 @@ def test_diagnose_losses_reports_boss_hazard(tmp_path):
     torch.manual_seed(0)
     m = ActorCritic([16], compact=True)
     ck = tmp_path / "ck.pt"
-    torch.save({"model": m.state_dict(), "args": {"net_arch": [16], "compact_obs": True}}, ck)
+    from joker_env.fast_ppo import engine_version, layout_fingerprint
+
+    torch.save({"model": m.state_dict(), "args": {"net_arch": [16], "compact_obs": True},
+                "engine_version": engine_version(), "layout": layout_fingerprint()}, ck)
     root = Path(__file__).resolve().parents[2]
     r = subprocess.run([sys.executable, str(root / "scripts/diagnose_losses.py"), "--fast", str(ck), "--episodes", "20",
                         "--n-envs", "10"], capture_output=True, text=True, cwd=root,
