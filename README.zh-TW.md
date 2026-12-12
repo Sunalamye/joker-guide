@@ -1,8 +1,23 @@
 # Joker Guide RL
 
+[![Tests](https://github.com/Sunalamye/joker-guide/actions/workflows/ci.yml/badge.svg)](https://github.com/Sunalamye/joker-guide/actions/workflows/ci.yml)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sunalamye/joker-guide/blob/main/notebooks/colab_train.ipynb)
+[![Hugging Face checkpoints](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-checkpoints-yellow)](https://huggingface.co/Soane/joker-guide-checkpoints)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 [English Version](README.md)
 
 > **非官方粉絲專案。** 與 LocalThunk、Playstack 無關，也未經其認可。Balatro 是他們的遊戲；本 repo 為研究目的重新實作遊戲規則，不含任何遊戲程式碼或素材。請支持正版。
+
+**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，最快每秒 26.5 萬步。每一次訓練、每個 checkpoint 和 log 都公開。
+
+![各引擎版本隨訓練步數的平均 ante 與勝率](docs/figures/progress_mean_ante_win_rate.png)
+
+| 最強 AI | 速度 | 正確性 | 可重現 |
+|---|---|---|---|
+| 10 億步後 **勝率 5.8%**、平均 ante **5.01**：在一張 Colab L4 上 63 分鐘 | Colab T4 / L4 上端到端每秒 **12.7–26.5 萬步**；同一張 T4 上是 SB3 + gRPC 的 178 倍 | 對照遊戲 1.0.1o 原始碼逐項檢查了 **393** 項規則、數值與效果；150 張 Joker 全部實作 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、每次訓練都在[研究紀錄](docs/RESEARCH_LOG.md)、checkpoint 與 log 都在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+
+馬上試試：點 **Open in Colab** 徽章會在 Colab GPU 上編譯引擎並開始訓練；[Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)有幾行就能載入最強 AI 的範例。
 
 Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端進行。兩邊有兩種接法：
 
@@ -27,6 +42,9 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
 - 目前最強的模型：引擎 0.4.0 訓練 10 億步（2048 環境、batch 4096、1 個 seed，Colab L4 約 63 分鐘）：**平均 ante 5.01、勝率 5.8%（95% 信賴區間 4.5–7.4%），90% 的牌局到得了 Ante 2**；到 10 億步還在進步（[results/2026-12-12_v040_big_1B.json](results/2026-12-12_v040_big_1B.json)）。引擎 0.5 再加上 Boss 對牌型的限制（The Eye、The Mouth、The Ox），死在 The Mouth 的比例從 50% 降到 36%，但 1 億步的平均 ante 沒有變（[results/2026-12-12_v050_boss_100M.json](results/2026-12-12_v050_boss_100M.json)）。
+
+  ![10 億步模型在各 Boss 的陣亡率](docs/figures/boss_hazard_v040_1B.png)
+
 - 學習效果，引擎 0.4.0（JG-Eval v1，Red Deck / White 難度，1 億步，預設設定，3 個 seed）：**平均 ante 3.96–3.99、勝率 0.9–1.0%，87% 的牌局到得了 Ante 2**（[results/2026-12-12_v040_hand_100M.json](results/2026-12-12_v040_hand_100M.json)）。和 0.3.1 唯一的差別是每張手牌多 3 個輔助特徵（同點數張數、同花色張數、是否屬於最佳牌型）；死在第一個 Blind 的比例從 34% 降到 2% 以下，現在主要輸在 Ante 4 以後的 Boss Blind。在一張 T4 上訓練約 13 分鐘。
 - 學習效果，引擎 0.3.1（同一規範）：平均 ante 1.63–1.81、勝率 0–0.1%；seed 0 有 32% 的牌局到得了 Ante 2、21% 到得了 Ante 3（[results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)）。34% 的牌局死在第一個 Small Blind：瓶頸是出牌選牌，不是商店。所有速度與消融實驗見 [docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md)。引擎 0.2（稽核之前）的 run 是勝率 0.6–1.9%、平均 ante 1.5–1.85；兩者不可比較（0.3 的規則、觀測與動作都不同）。
 - 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。每一次訓練的設定與評估都記錄在 [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) 和 [results/index.csv](results/index.csv)；引用方式見 [CITATION.cff](CITATION.cff)。這些訓練的 checkpoint 與訓練 log 放在 Hugging Face Hub：[Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints)（附 `SHA256SUMS`）。
