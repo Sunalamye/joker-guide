@@ -129,6 +129,23 @@ def check_engine_compatible(ck: Dict[str, Any], what: str) -> None:
         )
 
 
+def match_optimizer_state(opt: torch.optim.Optimizer, osd: Dict[str, Any]) -> Dict[str, Any]:
+    """接續訓練時 --align-dims 與 checkpoint 不同：第一層權重由 ActorCritic 的載入 hook 補 0 欄或切掉，
+    Adam 的 exp_avg / exp_avg_sq 也要照同樣方式調整（補的欄狀態是 0，與從未更新過一致）"""
+    params = [p for g in opt.param_groups for p in g["params"]]
+    for i, st in osd.get("state", {}).items():
+        p = params[int(i)]
+        for k in ("exp_avg", "exp_avg_sq"):
+            t = st.get(k)
+            if t is None or t.shape == p.shape or t.dim() != 2 or t.shape[0] != p.shape[0]:
+                continue
+            if t.shape[1] < p.shape[1]:
+                st[k] = torch.cat([t, t.new_zeros(t.shape[0], p.shape[1] - t.shape[1])], 1)
+            else:
+                st[k] = t[:, : p.shape[1]].contiguous()
+    return osd
+
+
 def entropy_coef(num_steps: int, start_steps: int, steps_this_run: int, ent_start: float, ent_final: float) -> float:
     """餘弦熵排程。與 HSM-16 相同的修正：進度用「絕對步數 / (續訓起點 + 本次步數)」，
     中斷後以剩餘步數續訓時排程接著走，而不是從 ent_start 重新開始。"""
@@ -894,7 +911,7 @@ def train(a: argparse.Namespace) -> None:
         ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
         check_engine_compatible(ck, f"resume {ckpt_path}")
         model.load_state_dict(ck["model"])
-        opt.load_state_dict(ck["optim"])
+        opt.load_state_dict(match_optimizer_state(opt, ck["optim"]))
         rnorm.load_state_dict(ck["reward_norm"])
         num_steps = ck["num_timesteps"]
         print(f"resumed from {ckpt_path} at {num_steps:,} steps")
