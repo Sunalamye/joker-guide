@@ -157,7 +157,7 @@ All rows: fast_ppo, Red Deck, White Stake, JG-Eval v1. Per-run numbers are in [r
 
 ![Mean ante and win rate by training steps across engine releases](figures/progress_mean_ante_win_rate.png)
 
-Overview: engine 0.3.1 → 0.4.0 (hand features) → 0.5.0 (boss rules), and the 1B-step run on 0.4.0. Drawn by `scripts/plot_curves.py` from the results files listed under the figure.
+Overview: engine 0.3.1 → 0.4.0 (hand features) → 0.5.0 (boss rules), and the 1B-step run on 0.4.0. Drawn by `scripts/plot_curves.py` from the results files named under the figure.
 
 ### Pre-audit engine, 100M steps, seed 1
 

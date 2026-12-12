@@ -166,15 +166,14 @@ def fig_hazard() -> None:
 def fig_progress() -> None:
     """Mean ante and win rate by training steps across engine releases (JG-Eval v1 points)."""
 
-    def points(name, cfg=None, extra=None):
+    def points(name, cfg=None):
         pts = json.loads((RES / name).read_text())["points"]
-        df = pd.DataFrame([p for p in pts if cfg is None or p["cfg"] == cfg] + (extra or []))
+        df = pd.DataFrame([p for p in pts if cfg is None or p["cfg"] == cfg])
         return df.groupby("steps", as_index=False).agg(mean_ante=("mean_ante", "mean"), win_rate=("win_rate", "mean"), n=("seed", "count"))
 
-    v031 = json.loads((RES / "2026-12-12_v031_red_white_s0.json").read_text())
-    s0 = {"steps": v031["setup"]["timesteps"], "seed": 0, "mean_ante": v031["eval"]["mean_ante"], "win_rate": v031["eval"]["win_rate"]}
     series = [
-        ("engine 0.3.1, 1024 envs", "#257de0", points("2026-12-12_ablation_100M.json", "base", [s0])),
+        # ablation_100M already holds base seed 0 at 100M (the v031_red_white_s0 run), so no extra point
+        ("engine 0.3.1, 1024 envs", "#257de0", points("2026-12-12_ablation_100M.json", "base")),
         ("engine 0.4.0 (hand features), 1024 envs", "#f47230", points("2026-12-12_v040_hand_100M.json")),
         ("engine 0.5.0 (boss rules), 2048 envs", "#00b894", points("2026-12-12_v050_boss_100M.json")),
         ("engine 0.4.0, 2048 envs, 1B steps", "#f2a600", points("2026-12-12_v040_big_1B.json")),
@@ -201,7 +200,7 @@ def fig_progress() -> None:
         "JG-Eval v1 (1,000 games) at each saved checkpoint; mean over seeds (3 per 100M configuration, 1 for the 1B run). "
         "Entropy and learning rate anneal over each run's length,\n"
         "so the early points of the 1B run are not 100M runs. Engines differ only in what the agent observes. "
-        "Data: results/2026-12-12_{ablation_100M,v031_red_white_s0,v040_hand_100M,v050_boss_100M,v040_big_1B}.json.",
+        "Data: results/2026-12-12_{ablation_100M,v040_hand_100M,v050_boss_100M,v040_big_1B}.json.",
         color=TEXT2, fontsize=8, va="top",
     )
     fig.tight_layout()
