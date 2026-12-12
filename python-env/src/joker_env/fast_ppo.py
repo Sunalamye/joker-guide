@@ -260,12 +260,11 @@ class ActorCritic(nn.Module):
                 continue
             w, want = state_dict[key], getattr(module, net)[0].in_features
             real = module.encoder.out_dim - module.encoder.pad  # 不含對齊補零的特徵寬度
-            # 只處理「同一個觀測、只差對齊補零」的情況；其他寬度（例如別的引擎版本）照常由 load_state_dict 報錯
-            if w.shape[1] == real and want > real:
-                state_dict[key] = torch.cat([w, w.new_zeros(w.shape[0], want - real)], 1)
-            elif want == real and w.shape[1] > real and w.shape[1] % 8 == 0 and w.shape[1] - real < 64 \
-                    and not w[:, real:].any():
-                state_dict[key] = w[:, :real].contiguous()
+            # 只處理「同一個觀測、只差對齊補零」的情況（未對齊 ↔ 對齊、或兩種對齊寬度之間）：checkpoint 至少有 real 欄，
+            # 而且 real 之後全是 0。其他寬度（例如別的引擎版本的觀測）不動，照常由 load_state_dict 報錯
+            if w.shape[1] != want and w.shape[1] >= real and not w[:, real:].any():
+                w = w[:, :real]
+                state_dict[key] = torch.cat([w, w.new_zeros(w.shape[0], want - real)], 1).contiguous()
 
     amp: bool = False  # FP16 Tensor Core（只用於 MLP matmul；logits / mask / softmax / loss 維持 FP32）
 

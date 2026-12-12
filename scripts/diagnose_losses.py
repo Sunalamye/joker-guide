@@ -87,8 +87,9 @@ def main():
     quota = -(-a.episodes // a.n_envs)
     per_env = [0] * a.n_envs
     ends, wins = [], 0
-    # 每局遇到的 Boss（ante → boss id），用來算每個 Boss 的陣亡率
-    seen_boss = [dict() for _ in range(a.n_envs)]
+    # 每局進過的 Boss Blind（依序；Hieroglyph / Petroglyph 會讓 Ante 數字倒退，所以不能用 Ante 當鍵）
+    seen_boss = [[] for _ in range(a.n_envs)]
+    in_boss = [False] * a.n_envs
     boss_reached, boss_died = collections.Counter(), collections.Counter()
     while sum(per_env) < quota * a.n_envs:
         with torch.no_grad():
@@ -100,23 +101,22 @@ def main():
         obs, mask, ints, _, done, _ = env.step(at, aid)
         for i in np.flatnonzero(~done):
             row = ints[i]
-            if row[F["blind_type"]] == 2 and row[F["boss_blind_id"]] >= 0:
-                seen_boss[i][int(row[F["ante"]])] = int(row[F["boss_blind_id"]])
+            now = row[F["blind_type"]] == 2 and row[F["stage"]] == 1 and row[F["boss_blind_id"]] >= 0
+            if now and not in_boss[i]:  # 剛進入一個 Boss Blind：記一次遭遇
+                seen_boss[i].append(int(row[F["boss_blind_id"]]))
+            in_boss[i] = bool(now)
         for i in np.flatnonzero(done):
             row = ints[i]
+            encounters, seen_boss[i], in_boss[i] = seen_boss[i], [], False
             if per_env[i] >= quota:  # 這個環境的局數已滿：繼續玩但不記錄
                 counts[i] = collections.Counter()
-                seen_boss[i] = {}
                 continue
             per_env[i] += 1
-            if row[F["blind_type"]] == 2 and row[F["boss_blind_id"]] >= 0:
-                seen_boss[i][int(row[F["ante"]])] = int(row[F["boss_blind_id"]])
-            lost_at_boss = row[F["game_end"]] != 1 and row[F["blind_type"]] == 2
-            for ante_, b in seen_boss[i].items():
+            for b in encounters:
                 boss_reached[b] += 1
-                if lost_at_boss and ante_ == int(row[F["ante"]]):
-                    boss_died[b] += 1
-            seen_boss[i] = {}
+            # 輸在 Boss Blind：一定是最後一次遭遇（進 Boss Blind 的那一步不會同時結束遊戲）
+            if row[F["game_end"]] != 1 and row[F["blind_type"]] == 2 and encounters:
+                boss_died[encounters[-1]] += 1
             if row[F["game_end"]] == 1:
                 wins += 1
             else:
