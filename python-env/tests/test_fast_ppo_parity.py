@@ -266,3 +266,53 @@ def test_shared_trunk_has_one_mlp():
     n = lambda m: sum(p.numel() for p in m.parameters())  # noqa: E731
     mlp = sum(p.numel() for p in sep.vf_net.parameters())
     assert n(sep) - n(sh) == mlp
+
+
+def test_align_dims_keeps_the_function_and_loads_both_ways():
+    """--align-dims：同一個 seed 的初始權重與不對齊時相同（補的欄是 0），輸出相同；兩種 checkpoint 可以互相載入"""
+    from joker_env.fast_ppo import ActorCritic
+
+    torch.manual_seed(3)
+    m0 = ActorCritic([64, 32], compact=True)
+    torch.manual_seed(3)
+    m1 = ActorCritic([64, 32], compact=True, align=64)
+    assert m1.encoder.out_dim % 64 == 0 and m1.pi_net[0].in_features == m1.encoder.out_dim
+    real = m0.pi_net[0].in_features
+    assert torch.equal(m1.pi_net[0].weight[:, :real], m0.pi_net[0].weight)
+    assert not m1.pi_net[0].weight[:, real:].any()
+    x = torch.randint(0, 3, (16, m0.obs_dim)).float()
+    mask = torch.ones(16, 76, dtype=torch.bool)
+    (d0, v0), (d1, v1) = m0(x, mask), m1(x, mask)
+    assert torch.allclose(v0, v1, atol=1e-5)
+    a = d0.mode()
+    assert torch.allclose(d0.log_prob_heads(a), d1.log_prob_heads(a), atol=1e-5)
+    ActorCritic([64, 32], compact=True).load_state_dict(m1.state_dict())
+    ActorCritic([64, 32], compact=True, align=64).load_state_dict(m0.state_dict())
+
+
+@pytest.mark.parametrize("src_align,dst_align", [(0, 64), (64, 0)])
+def test_resume_across_alignment_keeps_adam_state_usable(src_align, dst_align):
+    """接續訓練時改了 --align-dims：模型與 Adam 狀態都要調成新寬度，之後的 optimizer step 不能出錯"""
+    from joker_env.fast_ppo import ActorCritic, match_optimizer_state
+
+    torch.manual_seed(0)
+    src = ActorCritic([32, 16], compact=True, align=src_align)
+    opt = torch.optim.Adam(src.parameters(), lr=1e-3)
+    x = torch.randint(0, 3, (8, src.obs_dim)).float()
+    mask = torch.ones(8, 76, dtype=torch.bool)
+    _, v = src(x, mask)
+    v.sum().backward()
+    opt.step()
+    ck = {"model": src.state_dict(), "optim": opt.state_dict()}
+    dst = ActorCritic([32, 16], compact=True, align=dst_align)
+    dst.load_state_dict(ck["model"])
+    opt2 = torch.optim.Adam(dst.parameters(), lr=1e-3)
+    opt2.load_state_dict(match_optimizer_state(opt2, ck["optim"]))
+    _, v2 = dst(x, mask)
+    v2.sum().backward()
+    opt2.step()
+    real = min(src.vf_net[0].in_features, dst.vf_net[0].in_features)
+    w = opt2.state[dst.vf_net[0].weight]["exp_avg"]
+    assert w.shape == dst.vf_net[0].weight.shape
+    if dst_align:  # 補出來的欄：權重與 Adam 狀態都保持 0
+        assert not dst.vf_net[0].weight[:, real:].any() and not w[:, real:].any()
