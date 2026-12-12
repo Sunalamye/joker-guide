@@ -59,9 +59,9 @@ pub fn fingerprint(s: &EnvState) -> String {
         s.plays_left, s.discards_left, s.score, s.money, s.reward
     );
     let _ = write!(f, "{:?}|{}|{}|{}|", s.hand, s.deck.len(), s.discarded.len(), s.selected_mask);
-    let _ = write!(f, "{:?}|{:?}|", s.jokers, s.consumables.items);
+    let _ = write!(f, "{:?}|{:?}|", s.jokers, s.consumables.items());
     let _ = write!(f, "{:?}|{:?}|{:?}|{:?}|", s.shop.items, s.shop_vouchers, s.shop_packs, s.open_pack);
-    let _ = write!(f, "{:?}|{:?}|", s.consumables.negative, s.boss_rerolled_this_ante);
+    let _ = write!(f, "{:?}|{:?}|", s.consumables, s.boss_rerolled_this_ante);
     let _ = write!(f, "{}|{:?}|{:?}|", s.tags.len(), s.voucher_effects.owned, s.hand_levels);
     let _ = write!(f, "{}|{}|", s.blinds_skipped, s.rerolls_this_run);
     // 消耗品使用計數也是狀態（Fortune Teller、Constellation 等會讀）；少了它，The Emperor 剛好又生成一張
@@ -242,11 +242,11 @@ fn check_state(s: &EnvState, done: bool, r: &mut Report, ctx: &str) {
     }
     // 0.3：Negative 消耗品不佔「容量」，但總數不超過觀測的格數
     if s.consumables.used() > s.consumables.capacity
-        || s.consumables.items.len() > CONSUMABLE_SLOT_COUNT
+        || s.consumables.items().len() > CONSUMABLE_SLOT_COUNT
         || s.consumables.capacity > CONSUMABLE_SLOT_COUNT
     {
         r.hit("I3 consumables<=cap", || {
-            format!("{ctx} items={} cap={}", s.consumables.items.len(), s.consumables.capacity)
+            format!("{ctx} items={} cap={}", s.consumables.items().len(), s.consumables.capacity)
         });
     }
     let mask = action_mask_from_state(s, done).data;
@@ -372,7 +372,7 @@ fn check_transition(s: &EnvState, r: &mut Report, select_choice: u32, ctx: &str)
 }
 
 /// 隨機起始狀態：可選擇給予隨機 Joker / 消耗品 / 金錢以擴大覆蓋
-fn fuzz_start(seed: u64, rng: &mut StdRng, enrich: bool) -> EnvState {
+pub(crate) fn fuzz_start(seed: u64, rng: &mut StdRng, enrich: bool) -> EnvState {
     // 1/3 的對局使用隨機牌組 / 難度（訓練預設只用 Standard + White，其餘路徑也要覆蓋）
     let mut s = if seed % 3 == 1 {
         let decks = crate::game::DeckType::all();
@@ -604,8 +604,8 @@ mod tests {
         let mut r = Report::default();
         let s = run_game_until(seed, explore, enrich, false, &mut r, step);
         let n = run_game_until(seed, explore, enrich, false, &mut Report::default(), step + 1);
-        println!("NEXT clamps={} stage={:?} hand={} jokers={:?} cons={:?} cap={}", n.capacity_clamps, n.stage, n.hand.len(), n.jokers.iter().map(|j| j.id).collect::<Vec<_>>(), n.consumables.items, n.consumables.capacity);
-        println!("THIS clamps={} cons={:?} cap={} tags={:?}", s.capacity_clamps, s.consumables.items, s.consumables.capacity, s.tags.iter().map(|t| (t.id, t.used)).collect::<Vec<_>>());
+        println!("NEXT clamps={} stage={:?} hand={} jokers={:?} cons={:?} cap={}", n.capacity_clamps, n.stage, n.hand.len(), n.jokers.iter().map(|j| j.id).collect::<Vec<_>>(), n.consumables.items(), n.consumables.capacity);
+        println!("THIS clamps={} cons={:?} cap={} tags={:?}", s.capacity_clamps, s.consumables.items(), s.consumables.capacity, s.tags.iter().map(|t| (t.id, t.used)).collect::<Vec<_>>());
         println!("stage={:?} bt={:?} boss={:?} deck={} hand={} disc={}", s.stage, s.blind_type, s.boss_blind, s.deck.len(), s.hand.len(), s.discarded.len());
         println!("jokers={:?}", s.jokers.iter().map(|j| (j.id, j.enabled)).collect::<Vec<_>>());
         println!("hand={:?}", s.hand);
@@ -614,7 +614,7 @@ mod tests {
         let id: u32 = std::env::var("ID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
         println!("selected_mask={:b} money={} boss={:?} last_used={:?}", s.selected_mask, s.money, s.boss_blind, s.last_used_consumable);
         execute_step_logic(&mut c, t, id, &[]);
-        println!("after: stage={:?} deck={} hand={} disc={} cons={:?} sel={:b} money={} changed={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len(), c.consumables.items, c.selected_mask, c.money, fingerprint(&c) != fingerprint(&s));
+        println!("after: stage={:?} deck={} hand={} disc={} cons={:?} sel={:b} money={} changed={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len(), c.consumables.items(), c.selected_mask, c.money, fingerprint(&c) != fingerprint(&s));
     }
 
     /// 記錄一局的 (動作, 指紋) 軌跡

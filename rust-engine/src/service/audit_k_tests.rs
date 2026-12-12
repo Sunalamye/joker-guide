@@ -21,7 +21,7 @@ fn pick(s: &mut EnvState) {
 
 fn st(seed: u64) -> EnvState {
     let mut s = EnvState::new_with_config(seed, DeckType::Red, Stake::White);
-    s.consumables.items.clear();
+    s.consumables.clear();
     s
 }
 

@@ -1,0 +1,60 @@
+# 異變測試（mutation testing）
+
+引擎 0.3 的改動做過異變測試。目的是確認測試真的會因為程式碼出錯而失敗，而不只是跑過程式碼。
+
+- Rust 用 [cargo-mutants](https://mutants.rs)。
+- Python 用 mutmut 2。
+
+## 怎麼跑
+
+```bash
+# Rust：只測 0.3 改到的程式碼。build.rs 要讀 ../proto，所以用 --in-place。
+cd rust-engine
+git diff --relative origin/main...HEAD -- src ':!src/**/*_tests.rs' > /tmp/rel.diff
+PROTOC=$(which protoc) cargo mutants --in-place --in-diff /tmp/rel.diff \
+    --profile release --cargo-test-arg=--lib --timeout 30 -f src/service/step.rs   # 一次一兩個檔案
+
+# 跑完（或中斷）後確認原始碼沒有殘留異變，proptest 的回歸檔也還原：
+git status --short && git checkout rust-engine/proptest-regressions
+
+# Python
+cd python-env
+mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.py" \
+    --runner "env PYTHONPATH=src python -m pytest -x -q tests/test_extractor.py tests/test_fast_ppo_parity.py tests/test_core_env.py" \
+    --tests-dir tests
+```
+
+每個異變大約要 20 秒 build 加 8 秒測試（release，增量編譯）。整份 0.3 的差異大約有 1,000 個異變，要跑好幾個小時，所以一次只跑一兩個檔案。
+
+## 結果（0.3.0）
+
+| 範圍 | 異變數 | 第一輪沒抓到 | 處理之後還沒抓到 |
+|---|---|---|---|
+| `action_mask`、`state`、`consumables`、`shop`、`tag_events`、`vouchers`、`info`、`joker_events` | 265 | 40 | 9（等價，見下） |
+| `step.rs` | 327 | 15 | 2（等價） |
+| `observation.rs`、`obs_schema.rs`、`constants.rs`、`reward.rs` | 219 | 119 | 最後一輪 164 個裡 6 個沒抓到：1 個由加強的獎勵 golden 抓到；其餘 5 個是等價異變（只在 debug 用的游標、不可能的花色值、one-hot 的 `>` 和 `>=`），已重構掉其中 3 個 |
+| Python `obs_layout.py`、`encoder.py` | 約 250 | 37 | 9（等價：字串、型別註記、`at==0` 本來就換成 0…） |
+
+每個沒抓到的異變，都用下面其中一種方式處理：
+
+1. **補測試**：
+   - 觀測的每個欄位都有規格測試（`observation_spec_tests.rs`）。之前只檢查了版面，標量公式和牌、Joker、商店的編碼都沒有測。
+   - Rust 獎勵有 golden 對拍（`reward_golden_tests.rs`，資料由 `scripts/gen_reward_golden.py` 用 Python 獎勵產生）。之前只有 pytest 會檢查 Rust 獎勵。
+   - 另外補了價格、Illusion、Gift Card、卡包觀測、商店品質、參數欄位對應遮罩段、`parse_action` 邊界等測試。
+2. **重構**（異變存活是因為程式碼本身有問題）：
+   - 重複的價格表抽成 `Edition::extra_cost` 和 `consumable_price`。
+   - Joker 空位判斷合成 `joker_has_room`。
+   - 卡包路徑和一般路徑共用同一段步尾。
+   - 拿掉死碼：`BoosterPackType::base_cost`、沒用的觀測常數、只在 debug 有作用的檢查。
+   - 消耗品用 `use_consumable_inner` 的回傳值，不再讀閂鎖。
+   - Reroll 的參數頭直接用類型的條件。
+3. **等價異變**：改了也不改變任何可觀察的行為，例如：
+   - 機率門檻 `>` 和 `>=`；
+   - 只在商店外才會不同的重新定價；
+   - 結構上不可能發生的狀態（卡包不會在 Blind 中打開）。
+
+   這類異變記錄在這裡，不另外處理。
+
+## 狀態機
+
+異變測試也讓我們回頭檢查所有狀態機。結果見 [STATE_MACHINE_AUDIT.md](STATE_MACHINE_AUDIT.md) 的 0.3 一節，包括轉移表測試、隱藏狀態生命週期和遮罩自身一致性。

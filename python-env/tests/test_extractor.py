@@ -135,3 +135,78 @@ def test_generated_schema_matches_joker_core():
     from joker_env.obs_schema import ENGINE_VERSION
 
     assert jc.ENGINE_VERSION == ENGINE_VERSION
+
+
+def test_group_shapes_follow_the_schema():
+    from joker_env.obs_layout import group_shape
+
+    assert group_shape("scalars") == (34,)
+    assert group_shape("open_pack") == (9,)
+    assert group_shape("offered_tag") == (2, 24)
+    assert group_shape("pack") == (5, 232)
+    assert group_shape("consumable") == (4, 54)
+    # 一筆（沒有 batch 維）的 torch 也能接回
+    d = {k: torch.as_tensor(v) for k, v in split_observation(np.arange(FULL_SIZE, dtype=np.float32)).items()}
+    assert torch.equal(join_observation(d), torch.arange(FULL_SIZE, dtype=torch.float32))
+
+
+def test_param_columns_point_at_the_right_heads():
+    """每個有參數的動作讀的那個頭，寬度要等於遮罩裡那一段的寬度（與 Rust mask_offsets 對應）"""
+    from joker_env.obs_layout import PARAM_COLUMN
+    from joker_env.obs_schema import (
+        ACTION_TYPE_BUY_JOKER, ACTION_TYPE_BUY_PACK, ACTION_TYPE_SELECT_BLIND, ACTION_TYPE_SELL_JOKER,
+        ACTION_TYPE_USE_CONSUMABLE, CONSUMABLE_SLOT_COUNT, PACK_SLOTS, SHOP_JOKER_COUNT, SHOP_PACK_COUNT,
+        SHOP_VOUCHER_COUNT,
+    )
+
+    seg = {"blind": 3, "buy": SHOP_JOKER_COUNT, "sell": JOKER_SLOTS, "use": CONSUMABLE_SLOT_COUNT,
+           "voucher": SHOP_VOUCHER_COUNT, "pack": SHOP_PACK_COUNT, "pick": PACK_SLOTS, "sell_c": CONSUMABLE_SLOT_COUNT}
+    owner = {ACTION_TYPE_SELECT_BLIND: "blind", ACTION_TYPE_BUY_JOKER: "buy", ACTION_TYPE_SELL_JOKER: "sell",
+             ACTION_TYPE_USE_CONSUMABLE: "use", ACTION_TYPE_BUY_VOUCHER: "voucher", ACTION_TYPE_BUY_PACK: "pack",
+             ACTION_TYPE_PICK_PACK_CARD: "pick", ACTION_TYPE_SELL_CONSUMABLE: "sell_c"}
+    assert set(PARAM_COLUMN) == set(owner)
+    # 頭的順序 = 遮罩段的順序：第 col 個頭在遮罩裡的起點就是那一段
+    starts = np.cumsum([0] + ACTION_PARAM_SIZES)
+    for t, name in owner.items():
+        col = PARAM_COLUMN[t]
+        assert ACTION_PARAM_SIZES[col] == seg[name], name
+        assert starts[col] == MASK_OFFSETS[name], name
+
+
+def test_parse_action_edge_cases():
+    assert parse_action(5) == (5, 0)
+    assert parse_action(np.array([], dtype=int)) == (0, 0)
+    assert parse_action([3]) == (3, 0)  # 參數欄不在時當 0
+    a = np.zeros(len(ACTION_PARAM_SIZES), dtype=int)
+    a[0] = 17  # 不存在的類型 → SELECT（沒選牌）
+    assert parse_action(a) == (0, 0)
+    a[0], a[1] = -1, 1
+    assert parse_action(a) == (0, 1)
+    short = np.zeros(14, dtype=int)  # BUY_JOKER 的參數在第 14 欄，剛好不在
+    short[0] = 5
+    assert parse_action(short) == (5, 0)
+
+
+def test_encoder_defaults_and_feature_count():
+    from joker_env.encoder import EMBED_DIMS
+
+    enc = SchemaEncoder()
+    assert not enc.compact and enc.in_dim == FULL_SIZE
+    assert SchemaEncoder(compact=True).in_dim == COMPACT_SIZE
+    expected = 0
+    for _, kind, w, vocab in SCHEMA:
+        if kind == "dense":
+            expected += w
+        else:
+            expected += EMBED_DIMS.get(vocab, w)
+    assert enc.out_dim == expected
+    for v, emb in enc.emb.items():
+        w = next(w for _, k, w, vv in SCHEMA if vv == v)
+        assert emb.num_embeddings == w + 1 and emb.padding_idx == 0
+    # dense 值照抄：改一個標量，輸出的同一格跟著變
+    x = torch.zeros(1, FULL_SIZE)
+    y = x.clone()
+    y[0, 0] = 0.75
+    with torch.no_grad():
+        diff = (enc(y) - enc(x)).abs()
+    assert diff.sum().item() == 0.75

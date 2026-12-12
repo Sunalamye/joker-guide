@@ -9,7 +9,7 @@ use crate::service::{execute_step_logic, EnvState};
 
 fn st(seed: u64) -> EnvState {
     let mut s = EnvState::new_with_config(seed, DeckType::Red, Stake::White);
-    s.consumables.items.clear();
+    s.consumables.clear();
     s
 }
 
@@ -22,14 +22,14 @@ fn n_sell_and_use_before_a_blind_and_at_cash_out() {
             s.blind_type = Some(BlindType::Small);
         }
         s.jokers = vec![JokerSlot::new(JokerId::Joker)];
-        s.consumables.items = vec![Consumable::Tarot(TarotId::TheHermit), Consumable::Tarot(TarotId::TheLovers)];
+        s.consumables.replace_all(vec![Consumable::Tarot(TarotId::TheHermit), Consumable::Tarot(TarotId::TheLovers)]);
         s.money = 10;
         let m = action_mask_from_state(&s, false).data;
         assert_eq!(m[8], 1.0, "{stage:?} SELL");
         assert_eq!(m[10], 1.0, "{stage:?} USE");
         // Lovers 要選手牌：這時候不能用；Hermit 可以
         execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 1, &[]);
-        assert_eq!(s.consumables.items.len(), 2);
+        assert_eq!(s.consumables.items().len(), 2);
         execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
         assert_eq!(s.money, 20);
         let m0 = s.money;
@@ -61,7 +61,7 @@ fn n_held_cards_at_round_end_are_retriggered() {
     // Gold：1 + Red Seal + 3 個 Mime（含 Blueprint）= 5 次 × $3；被 debuff 的不給
     assert_eq!(s.money, 15);
     // Blue Seal：1 + 3 次，但消耗品只有 2 格
-    assert_eq!(s.consumables.items, vec![Consumable::Planet(PlanetId::Mars), Consumable::Planet(PlanetId::Mars)]);
+    assert_eq!(s.consumables.items(), vec![Consumable::Planet(PlanetId::Mars), Consumable::Planet(PlanetId::Mars)]);
     // Gold 的錢在結算之前，所以算進利息
     let r0 = s.calc_reward();
     s.money = 0;

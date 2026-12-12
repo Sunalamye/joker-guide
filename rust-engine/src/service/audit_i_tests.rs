@@ -52,7 +52,7 @@ fn i_consumable_packs_follow_the_pool() {
     let mut total = 0;
     for seed in 0..4000 {
         let mut s = st(seed);
-        s.consumables.items = vec![Consumable::Tarot(TarotId::TheHermit)];
+        s.consumables.replace_all(vec![Consumable::Tarot(TarotId::TheHermit)]);
         if seed % 2 == 0 {
             s.voucher_effects.grant(VoucherId::CrystalBall);
             s.voucher_effects.grant(VoucherId::OmenGlobe);
@@ -162,5 +162,5 @@ fn i_buffoon_and_celestial_packs() {
     assert!(s.open_pack.is_none());
     let after: u32 = (0..13).map(|h| s.hand_levels.get(h)).sum();
     assert!(after == before + 1 || after == before + 12, "{before} {after}"); // Black Hole 也可能
-    assert!(s.consumables.items.is_empty());
+    assert!(s.consumables.items().is_empty());
 }

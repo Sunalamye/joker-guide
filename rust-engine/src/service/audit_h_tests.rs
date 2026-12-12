@@ -254,12 +254,12 @@ fn h_tag_freebies_and_astronomer_from_any_source() {
     s.reprice_all();
     assert_eq!(s.shop_packs[0].cost, 4);
     s.jokers = vec![JokerSlot::new(JokerId::Astronomer), JokerSlot::new(JokerId::Joker)];
-    s.consumables.items = vec![Consumable::Tarot(TarotId::TheHermit)];
+    s.consumables.replace_all(vec![Consumable::Tarot(TarotId::TheHermit)]);
     execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
     assert_eq!(s.shop_packs[0].cost, 0);
     // Hex 只挑沒版本的 Joker：Astronomer 有 Foil，所以 Joker 留下、Astronomer 被摧毀
     s.jokers[0].edition = Edition::Foil;
-    s.consumables.items = vec![Consumable::Spectral(SpectralId::Hex)];
+    s.consumables.replace_all(vec![Consumable::Spectral(SpectralId::Hex)]);
     execute_step_logic(&mut s, ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
     assert!(!s.jokers.iter().any(|j| j.id == JokerId::Astronomer));
     assert_eq!(s.shop_packs[0].cost, 4);

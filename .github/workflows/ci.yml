@@ -63,6 +63,8 @@ jobs:
         run: |
           maturin build --release -o dist
           pip install dist/joker_core-*.whl
+      - name: Rust reward golden matches the Python reward
+        run: python scripts/gen_reward_golden.py --check
       - name: pytest
         working-directory: python-env
         run: PYTHONPATH=src pytest -q tests

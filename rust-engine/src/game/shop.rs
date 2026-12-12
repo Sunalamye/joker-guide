@@ -14,6 +14,16 @@ pub enum ShopCard {
     Playing(super::cards::Card),
 }
 
+/// 這一步從商店買到的格子（EnvInfo.shop_item_bought 的值）
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BoughtKind {
+    #[default]
+    Nothing = 0,
+    Joker = 1,
+    Consumable = 2,
+    PlayingCard = 3,
+}
+
 /// 商店物品：`other` 為 None 時是 Joker（`joker`），否則是消耗品或撲克牌（`joker` 不用）
 #[derive(Clone, Debug)]
 pub struct ShopItem {

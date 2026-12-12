@@ -25,10 +25,6 @@ pub const MAX_STEPS: i32 = 1500; // HSM-13: 600 步會在 8 Ante 完整流程（
 // ============================================================================
 
 pub const SCALAR_COUNT: usize = 34; // 標量特徵數（0.3：+ 卡包可選張數、能否重抽 Boss）
-pub const SELECTION_FEATURES: usize = HAND_SIZE;
-pub const CARD_BASE_FEATURES: usize = 17; // 13 rank + 4 suit
-pub const CARD_ENHANCE_FEATURES: usize = 6; // enhancement, seal, edition, face_down, debuffed, forced
-pub const CARD_FEATURES: usize = CARD_BASE_FEATURES + CARD_ENHANCE_FEATURES; // 23
 /// 引擎內部的牌型格數（第 9 格 Royal Flush 只是顯示名稱，觀測不含）
 pub const HAND_TYPE_COUNT: usize = 13;
 /// 觀測的牌型數（遊戲的 12 種）

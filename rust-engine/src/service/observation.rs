@@ -23,26 +23,40 @@ pub const COMPACT_OBS_SIZE: usize = COMPACT_SIZE;
 struct W<'a> {
     out: &'a mut [f32],
     o: usize,
+    /// 目前寫到 SCHEMA 的第幾個欄位：只在 debug build 用來檢查寫入順序與寬度
+    #[cfg(debug_assertions)]
     f: usize,
 }
 
 impl<'a> W<'a> {
+    fn new(out: &'a mut [f32]) -> Self {
+        Self {
+            out,
+            o: 0,
+            #[cfg(debug_assertions)]
+            f: 0,
+        }
+    }
     fn dense(&mut self, vals: &[f32]) {
-        let fld = &SCHEMA[self.f];
-        debug_assert!(fld.kind == Kind::Dense && fld.width == vals.len(), "{} {}", fld.name, vals.len());
+        #[cfg(debug_assertions)]
+        {
+            let fld = &SCHEMA[self.f];
+            assert!(fld.kind == Kind::Dense && fld.width == vals.len(), "{} {}", fld.name, vals.len());
+            self.f += 1;
+        }
         self.out[self.o..self.o + vals.len()].copy_from_slice(vals);
         self.o += vals.len();
-        self.f += 1;
     }
     fn id(&mut self, v: Option<usize>) {
-        let fld = &SCHEMA[self.f];
-        debug_assert!(fld.kind == Kind::Id, "{}", fld.name);
-        self.out[self.o] = match v {
-            Some(i) if i < fld.width => (i + 1) as f32,
-            _ => 0.0,
-        };
+        #[cfg(debug_assertions)]
+        {
+            // id 都來自列舉（點數、花色、Joker…），一定小於欄位寬度；寬度與列舉大小由測試鎖住
+            let fld = &SCHEMA[self.f];
+            assert!(fld.kind == Kind::Id && v.is_none_or(|i| i < fld.width), "{} id {v:?}", fld.name);
+            self.f += 1;
+        }
+        self.out[self.o] = v.map_or(0.0, |i| (i + 1) as f32);
         self.o += 1;
-        self.f += 1;
     }
     /// 一張撲克牌：rank、suit（Id）+ 強化 / 封印 / 版本 / 面朝下 / 被 debuff / 被強制選取（6 個數）。
     /// 面朝下的牌看不到內容，只知道面朝下
@@ -157,7 +171,7 @@ fn write_item(w: &mut W, joker: Option<&JokerSlot>, cons: Option<Consumable>, ca
 /// 直接從狀態寫出緊湊觀測（PyO3 熱路徑用）
 pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     debug_assert_eq!(out.len(), COMPACT_OBS_SIZE);
-    let mut w = W { out, o: 0, f: 0 };
+    let mut w = W::new(out);
 
     let mut sc = [0f32; SCALAR_COUNT];
     write_scalars(state, &mut sc);
@@ -231,9 +245,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
 
     let mut v = [0f32; VOUCHER_FEATURES];
     for o in &state.voucher_effects.owned {
-        if o.to_index() < VOUCHER_FEATURES {
-            v[o.to_index()] = 1.0;
-        }
+        v[o.to_index()] = 1.0; // 32 張 Voucher 各一格（every_voucher_and_tag_has_an_observation_slot）
     }
     w.dense(&v);
     for i in 0..SHOP_VOUCHER_COUNT {
@@ -243,7 +255,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     }
 
     for i in 0..CONSUMABLE_SLOT_COUNT {
-        let c = state.consumables.items.get(i);
+        let c = state.consumables.items().get(i);
         w.id(c.map(|c| c.to_global_index()));
         w.dense(&[
             b(c.is_some() && state.consumables.is_negative(i)),
@@ -254,9 +266,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     let mut tags = [0f32; TAG_FEATURES];
     for t in state.tags.iter().filter(|t| !t.used) {
         let i = t.id.to_index();
-        if i < TAG_FEATURES {
-            tags[i] = (tags[i] + 0.2).min(1.0);
-        }
+        tags[i] = (tags[i] + 0.2).min(1.0);
     }
     w.dense(&tags);
     // 選 Blind 時看得到 Small / Big Blind 跳過會給的 Tag（已打過或已跳過的不顯示）
@@ -301,7 +311,8 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
         }
     }
 
-    debug_assert_eq!(w.f, SCHEMA.len());
+    #[cfg(debug_assertions)]
+    assert_eq!(w.f, SCHEMA.len());
     debug_assert_eq!(w.o, COMPACT_RAW);
     let o = w.o;
     out[o..].fill(0.0);
@@ -318,9 +329,9 @@ pub fn decompress_observation(c: &[f32]) -> Vec<f32> {
                 o += fld.width;
             }
             Kind::Id => {
-                let id = c[o] as usize;
+                let hot = (c[o] as usize).checked_sub(1); // 0 = 沒有
                 for k in 0..fld.width {
-                    full.push(if id > 0 && k == id - 1 { 1.0 } else { 0.0 });
+                    full.push(if hot == Some(k) { 1.0 } else { 0.0 });
                 }
                 o += 1;
             }

@@ -11,7 +11,7 @@ use crate::service::{execute_step_logic, EnvState};
 fn with(jokers: &[JokerId]) -> EnvState {
     let mut s = EnvState::new_with_config(11, DeckType::Red, Stake::White);
     s.jokers = jokers.iter().map(|&j| JokerSlot::new(j)).collect();
-    s.consumables.items.clear();
+    s.consumables.clear();
     s
 }
 
@@ -93,7 +93,7 @@ fn f_round_end_and_shop_events() {
     setting_blind(&mut s, false);
     assert_eq!(s.jokers.len(), 3);
     assert_eq!(s.jokers[0].ab.mult, 2.0 * victim_sell as f64);
-    assert_eq!(s.consumables.items.len(), 1);
+    assert_eq!(s.consumables.items().len(), 1);
     assert_eq!(s.deck.len(), deck_before + 1);
     let mut s = with(&[JokerId::Madness, JokerId::Joker]);
     setting_blind(&mut s, false);
@@ -251,7 +251,7 @@ fn f_blind_start_skips_marked_jokers_and_counts_copied_burglars() {
     s.jokers[1].is_eternal = true;
     let r = setting_blind(&mut s, false);
     assert_eq!(s.jokers.len(), 2);
-    assert!(s.consumables.items.is_empty());
+    assert!(s.consumables.items().is_empty());
     assert_eq!(r.burglars, 0);
     // Blueprint 複製 Burglar：兩次
     let mut s = with(&[JokerId::Blueprint, JokerId::Burglar]);
