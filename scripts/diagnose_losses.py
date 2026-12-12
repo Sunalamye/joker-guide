@@ -18,10 +18,38 @@ import numpy as np
 import torch
 
 from joker_env.fast_ppo import ActorCritic, actions_to_type_id
+from joker_env.obs_schema import ACTION_TYPE_NAMES
 
-ACTION_NAMES = ["SELECT", "PLAY", "DISCARD", "SELECT_BLIND", "CASH_OUT", "BUY_JOKER", "NEXT_ROUND", "REROLL",
-                "SELL_JOKER", "SKIP_BLIND", "USE_CONSUMABLE", "BUY_VOUCHER", "BUY_PACK"]
+ACTION_NAMES = ACTION_TYPE_NAMES  # 17 個動作類型（引擎 0.3）
 BLINDS = {0: "small", 1: "big", 2: "boss", -1: "none"}
+
+
+_BLIND_ORDER = {"small": 0, "big": 1, "boss": 2, "none": 3}
+
+
+def _pos(key):
+    ante, blind = key
+    return ante, _BLIND_ORDER.get(blind, 4)
+
+
+def hazard(where, wins: int, final_ante: int = 8) -> dict:
+    """每一關的條件陣亡率 h = P(死在這一關 | 活到這一關)：mean ante 會被長尾拉扯，這個直接指出卡在哪一關。
+    活到某一關的局數 = 死在這一關或之後的局數 + 贏的局數。有人活到、但沒有人死的關也列出（died = 0），
+    直到最後一個有人到達的關（有贏局時一路到 final_ante 的 Boss）。"""
+    last = max((_pos(k) for k in where), default=(1, 0))
+    if wins:
+        last = max(last, (final_ante, _BLIND_ORDER["boss"]))
+    keys = [(a, b) for a in range(1, last[0] + 1) for b in ("small", "big", "boss") if (a, _BLIND_ORDER[b]) <= last]
+    keys += [k for k in where if k[1] not in ("small", "big", "boss")]  # "none" 等其他位置
+    keys = sorted(set(keys), key=_pos)
+    out, alive = {}, sum(where.values()) + wins
+    for k in keys:
+        died = where.get(k, 0)
+        if alive == 0:
+            break
+        out[f"ante {k[0]} {k[1]}"] = {"reached": alive, "died": died, "hazard": round(died / alive, 4)}
+        alive -= died
+    return out
 
 
 def main():
@@ -39,7 +67,7 @@ def main():
     ck = torch.load(a.fast, map_location=dev, weights_only=False)
     args = ck["args"]
     compact = bool(args.get("compact_obs", False))
-    m = ActorCritic(args["net_arch"], compact=compact).to(dev)
+    m = ActorCritic.from_checkpoint_args(args, compact).to(dev)
     m.load_state_dict(ck["model"])
     m.eval()
     deck, stake = args.get("deck") or "red", args.get("stake") or "white"
@@ -81,7 +109,8 @@ def main():
     where = collections.Counter((e["ante"], e["blind"]) for e in ends)
     out = {
         "checkpoint": a.fast, "deck": deck, "stake": stake, "games": n, "wins": wins,
-        "losses_by_ante_blind": {f"ante {k[0]} {k[1]}": v for k, v in sorted(where.items())},
+        "losses_by_ante_blind": {f"ante {k[0]} {k[1]}": v for k, v in sorted(where.items(), key=lambda kv: _pos(kv[0]))},
+        "hazard_by_ante_blind": hazard(where, wins),
         "ante1_losses": {},
     }
     a1 = [e for e in ends if e["ante"] == 1]

@@ -1,5 +1,6 @@
 """fast_ppo 與 SB3 MaskablePPO / 既有元件的數值對拍"""
 import numpy as np
+import pytest
 
 from joker_env.obs_schema import ACTION_TYPE_COUNT, HAND_SIZE  # noqa: E402
 import torch
@@ -220,3 +221,48 @@ def test_engine_version_without_joker_core(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", no_core)
     assert fast_ppo.engine_version() == ENGINE_VERSION != "unknown"
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_policy_only_and_value_only_paths_equal_the_full_forward(shared):
+    """只算 policy、只算 value 的兩條路徑必須與完整 forward 逐位元相同"""
+    torch.manual_seed(1)
+    model = ActorCritic([64, 32], shared_trunk=shared)
+    obs = (torch.rand(16, TOTAL_OBS_SIZE) > 0.97).float()
+    mask = torch.rand(16, ACTION_MASK_SIZE) > 0.3
+    with torch.no_grad():
+        dist, value = model(obs, mask)
+        assert torch.equal(model.policy(obs, mask).log_p, dist.log_p)
+        assert torch.equal(model.policy(obs, mask).active, dist.active)
+        assert torch.equal(model.value(obs), value)
+
+
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+
+
+@pytest.mark.parametrize("double_buffer,shared", [(False, False), (True, False), (True, True)])
+def test_fast_ppo_trains_on_cpu(tmp_path, double_buffer, shared):
+    """整個訓練迴圈（rollout → GAE → 更新 → 存檔）在 CPU 上跑得完"""
+    pytest.importorskip("joker_core")
+    cmd = [sys.executable, "-m", "joker_env.fast_ppo", "--backend", "pyo3", "--n-envs", "8", "--n-steps", "4",
+           "--batch-size", "16", "--n-epochs", "2", "--net-arch", "32", "32", "--timesteps", "64",
+           "--out", str(tmp_path)]
+    if double_buffer:
+        cmd += ["--double-buffer", "--compact-obs", "--zero-copy"]
+    if shared:
+        cmd += ["--shared-trunk"]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stderr[-2000:]
+    ck = torch.load(tmp_path / "ckpt_latest.pt", map_location="cpu", weights_only=False)
+    assert ck["num_timesteps"] == 64
+    m = ActorCritic.from_checkpoint_args(ck["args"], compact=double_buffer)
+    m.load_state_dict(ck["model"])
+    assert m.shared_trunk == shared and (m.vf_net is m.pi_net) == shared
+
+
+def test_shared_trunk_has_one_mlp():
+    sep, sh = ActorCritic([64, 32]), ActorCritic([64, 32], shared_trunk=True)
+    n = lambda m: sum(p.numel() for p in m.parameters())  # noqa: E731
+    mlp = sum(p.numel() for p in sep.vf_net.parameters())
+    assert n(sep) - n(sh) == mlp

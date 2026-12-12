@@ -26,7 +26,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 ## 目前狀態
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
-- 學習效果（JG-Eval v1，Red Deck / White 難度，單一 seed，1 億步，引擎 0.3.1，預設設定）：勝率 0.1%（95% 信賴區間 0.02–0.56%）、平均 ante 1.74；32% 的牌局到得了 Ante 2、21% 到得了 Ante 3（[results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)）。大多數牌局仍輸在第 1 個 Ante。引擎 0.2（稽核之前）的 run 是勝率 0.6–1.9%、平均 ante 1.5–1.85；兩者不可比較（0.3 的規則、觀測與動作都不同）。
+- 學習效果（JG-Eval v1，Red Deck / White 難度，1 億步，引擎 0.3.1，預設設定，3 個 seed）：平均 ante 1.63–1.81、勝率 0–0.1%；seed 0 有 32% 的牌局到得了 Ante 2、21% 到得了 Ante 3（[results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)）。34% 的牌局死在第一個 Small Blind：瓶頸是出牌選牌，不是商店。所有速度與消融實驗見 [docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md)。大多數牌局仍輸在第 1 個 Ante。引擎 0.2（稽核之前）的 run 是勝率 0.6–1.9%、平均 ante 1.5–1.85；兩者不可比較（0.3 的規則、觀測與動作都不同）。
 - 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。每一次訓練的設定與評估都記錄在 [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) 和 [results/index.csv](results/index.csv)；引用方式見 [CITATION.cff](CITATION.cff)。
 
 ## 快速開始
@@ -100,7 +100,7 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 | 網路輸入（encoder 輸出寬度） | 690 | 1,701 |
 | 單核單步（`examples/step_profile`）：規則 / 完整觀測 | 0.83 / 1.03 µs | 2.17 / 8.24 µs |
 
-0.3 變慢的原因：PPO 更新受 GPU 限制，時間跟著網路第一層變長，而第一層的輸入寬了 2.5 倍（商店、卡包裡的牌、消耗品現在都在觀測裡）；規則每步做的事變多（照遊戲順序的 f64 計分、每張 Joker 的效果、卡包是一個階段）；緊湊觀測從 232 個值變成 520 個。Rust 環境和 GPU 推論是重疊的，所以它不是瓶頸。試過並保留的：只在牌局結束時才配置最後的觀測（環境 +11%）。試過但沒保留的（端到端各跑 2 次都沒有差別）：把 policy 與 value MLP 的第一層合成一個 GEMM、`--epoch-graph`。要再快，得把網路縮小或共用，這會改變學習，必須先用多個 seed 驗證。
+0.3 變慢的原因：PPO 更新受 GPU 限制，時間跟著網路第一層變長，而第一層的輸入寬了 2.5 倍（商店、卡包裡的牌、消耗品現在都在觀測裡）；規則每步做的事變多（照遊戲順序的 f64 計分、每張 Joker 的效果、卡包是一個階段）；緊湊觀測從 232 個值變成 520 個。Rust 環境和 GPU 推論是重疊的，所以它不是瓶頸。試過並保留的：只在牌局結束時才配置最後的觀測（環境 +11%）。試過但沒保留的（端到端各跑 2 次，沒有差別或更慢）：把 policy 與 value MLP 的第一層合成一個 GEMM、`--epoch-graph`、rollout 後才算 value（−5%）。改網路的設定用 3 個 seed、以「達到同樣成績的訓練時間」比較：`--shared-trunk` 加 `--relevant-heads` 每步快 31%，但 1 億步時平均 ante 1.29，基準是 1.73；`--batch-size 4096` 快 14% 但學習沒有變好。所以預設不變（[docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md)）。
 
 ### 引擎 0.2（歷史紀錄）
 
@@ -237,6 +237,7 @@ Balatro 1.0.1o 的 150 張 Joker、28 個 Boss Blind、15 種牌組、8 種難�
 | `--n-envs` / `--n-steps` | 128 / 256 | 建議 1024 / 16（每輪 16k 樣本） |
 | `--batch-size` / `--n-epochs` | 4096 / 3 | 建議 2048 / 3 |
 | `--net-arch` | 512 512 256 | MLP 隱藏層 |
+| `--shared-trunk` | 關 | policy 與 value 共用一個 MLP（實驗選項；快 31%，但學得較慢，見 docs/EXPERIMENTS_2026-12.md） |
 | `--gamma` / `--gae-lambda` | 0.99 / 0.95 | |
 | `--ent-coef` → `--ent-final` | 0.06 → 0.025 | entropy 排程（resume 時正確接續） |
 | `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
@@ -322,7 +323,7 @@ joker-guide/
 ├── scripts/                     # 安裝、proto 生成、eval_compare、evaluate、基準測試、對拍檢查、效能分析
 ├── notebooks/                   # Colab notebook（+ 生成腳本）
 ├── docs/                        # EVALUATION（評估規範）、AUDIT_FULL（對照遊戲 1.0.1o 的規則稽核）、STATE_MACHINE_AUDIT、
-│                                #   MUTATION_TESTING、FIDELITY_AUDIT（第一輪只比對名稱）、history/
+│                                #   MUTATION_TESTING、EXPERIMENTS_2026-12（速度與消融實驗）、FIDELITY_AUDIT、history/
 ├── results/                     # 每個訓練完成的 run 一份小的 JSON 摘要
 ├── data/                        # 遊戲參考資料（JSON）
 └── train.sh                     # gRPC + SB3 訓練啟動腳本
@@ -339,7 +340,7 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani 證明 K1-K5（需 `cargo install kani-verifier && cargo kani setup`）
 cargo kani --lib
 
-# Python 測試（202 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試、Gymnasium 環境、牌組/難度選項）
+# Python 測試（210 個：獎勵、P1-P10 同時驗證 Python 與 Rust 獎勵、對拍測試、Gymnasium 環境、牌組/難度選項）
 # 需要已安裝 joker_core；其中 4 個 gRPC<->PyO3 對拍測試另需伺服器執行檔（cargo build --release）
 cd python-env && PYTHONPATH=src pytest tests/
 ```

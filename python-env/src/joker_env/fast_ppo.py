@@ -205,13 +205,15 @@ def _mlp(inp: int, arch: List[int]) -> Tuple[nn.Sequential, int]:
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, net_arch: List[int], compact: bool = False):
+    def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False):
         super().__init__()
         self.compact = compact
+        self.shared_trunk = shared_trunk
         self.obs_dim = COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE
         self.encoder = CompactEncoder() if compact else Encoder()
         self.pi_net, d = _mlp(self.encoder.out_dim, net_arch)
-        self.vf_net, d2 = _mlp(self.encoder.out_dim, net_arch)
+        # shared_trunk：policy 與 value 共用同一個 MLP（實驗選項，預設關；SB3 預設是兩個獨立的 MLP）
+        self.vf_net, d2 = (self.pi_net, d) if shared_trunk else _mlp(self.encoder.out_dim, net_arch)
         self.action_head = nn.Linear(d, ACTION_MASK_SIZE)
         self.value_head = nn.Linear(d2, 1)
         nn.init.orthogonal_(self.action_head.weight, 0.01)
@@ -232,21 +234,52 @@ class ActorCritic(nn.Module):
         idx = self.gather.reshape(-1)
         return w[idx], b[idx]
 
-    def _trunk(self, obs: torch.Tensor):
-        f = self.encoder(obs)
+    @classmethod
+    def from_checkpoint_args(cls, args: Dict[str, Any], compact: bool) -> "ActorCritic":
+        return cls(args["net_arch"], compact=compact, shared_trunk=bool(args.get("shared_trunk", False)))
+
+    def _autocast(self, on_cuda: bool):
+        return torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and on_cuda)
+
+    def _logits_from(self, h: torch.Tensor, on_cuda: bool) -> torch.Tensor:
         w, b = self._padded_head()
-        with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and obs.is_cuda):
-            # 試過把 pi / vf 第一層拼成一個 GEMM：T4 上端到端沒有差別（2026-12-12，各 2 次 12M 步），所以維持兩個
-            logits = nn.functional.linear(self.pi_net(f), w, b)
-            value = self.value_head(self.vf_net(f))
-        return logits.float().view(obs.shape[0], N_HEADS, MAX_HEAD), value.float().squeeze(-1)
+        with self._autocast(on_cuda):
+            logits = nn.functional.linear(h, w, b)
+        return logits.float().view(h.shape[0], N_HEADS, MAX_HEAD)
+
+    def _value_from(self, h: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        with self._autocast(on_cuda):
+            value = self.value_head(h)
+        return value.float().squeeze(-1)
+
+    def _hidden(self, net: nn.Module, f: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        with self._autocast(on_cuda):
+            return net(f)
+
+    def _logits(self, f: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        return self._logits_from(self._hidden(self.pi_net, f, on_cuda), on_cuda)
+
+    def _value(self, f: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        return self._value_from(self._hidden(self.vf_net, f, on_cuda), on_cuda)
+
+    def _trunk(self, obs: torch.Tensor):
+        # 試過把 pi / vf 第一層拼成一個 GEMM：T4 上端到端沒有差別（2026-12-12，各 2 次 12M 步），所以維持兩個
+        f = self.encoder(obs)
+        if self.shared_trunk:  # 共用的 MLP 只跑一次
+            h = self._hidden(self.pi_net, f, obs.is_cuda)
+            return self._logits_from(h, obs.is_cuda), self._value_from(h, obs.is_cuda)
+        return self._logits(f, obs.is_cuda), self._value(f, obs.is_cuda)
 
     def forward(self, obs: torch.Tensor, mask: torch.Tensor):
         logits, value = self._trunk(obs)
         return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
 
+    def policy(self, obs: torch.Tensor, mask: torch.Tensor) -> MaskedMultiCategorical:
+        """只算動作分佈（不跑 value 的 MLP；評估與診斷用）"""
+        return MaskedMultiCategorical(self._logits(self.encoder(obs), obs.is_cuda), mask, self.gather, self.real)
+
     def value(self, obs: torch.Tensor) -> torch.Tensor:
-        return self._trunk(obs)[1]
+        return self._value(self.encoder(obs), obs.is_cuda)
 
     def head_weights(self, actions: torch.Tensor, relevant_only: bool) -> torch.Tensor:
         """(B, 頭數) 權重：預設全 1（與 SB3 相同）；relevant_only 時只計入被 action_type 使用的頭"""
@@ -287,6 +320,8 @@ class GraphedPolicy:
 
     @staticmethod
     def _pre_impl(model, obs, mask):
+        # value 在 rollout 時一起算：試過 rollout 只算 policy、value 事後一次大批算，T4 上端到端反而慢 5%
+        # （rollout 的時間主要不在 GPU 計算，事後那一批卻加在更新上；2026-12-12，各 2 次 12M 步）
         dist, v = model(obs, mask)
         return dist.log_p, dist.active, v
 
@@ -814,7 +849,7 @@ def train(a: argparse.Namespace) -> None:
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
                        reward_config=reward_text, deck=a.deck, stake=a.stake)
-    model = ActorCritic(a.net_arch, compact=a.compact_obs).to(dev)
+    model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
                            capturable=bool(a.epoch_graph and dev.type == "cuda"))
@@ -1195,7 +1230,7 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     ck = torch.load(a.eval, map_location=dev, weights_only=False)
     check_engine_compatible(ck, f"eval {a.eval}")
     compact = bool(ck["args"].get("compact_obs", False))
-    model = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
+    model = ActorCritic.from_checkpoint_args(ck["args"], compact).to(dev)
     model.load_state_dict(ck["model"])
     model.eval()
     deck = a.deck or ck["args"].get("deck") or "red"  # 預設：用訓練時的牌組與難度
@@ -1258,6 +1293,8 @@ def main() -> None:
     p.add_argument("--target-kl", type=float, default=0.02)
     p.add_argument("--normalize-advantage", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--net-arch", type=int, nargs="+", default=[512, 512, 256])
+    p.add_argument("--shared-trunk", action="store_true",
+                   help="policy 與 value 共用同一個 MLP（實驗選項；預設是兩個獨立的 MLP，與 SB3 相同）")
     p.add_argument("--relevant-heads", action="store_true",
                    help="只把被 action_type 使用的動作頭計入 log-prob/entropy（降低無關頭的梯度雜訊；預設關閉以對齊 SB3）")
     p.add_argument("--compile", action="store_true", help="torch.compile 推論路徑")

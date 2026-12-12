@@ -26,7 +26,7 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 ## Current status
 
 - Training speed (engine 0.3.1): **about 130k env-steps/s end to end on a Colab T4**, about 178× the SB3 + gRPC baseline on the same machine (731 env-steps/s). Engine 0.2 reached 189k; 0.3 is slower because its observation and network input are 2.5× wider and its rules do more work per step (details below).
-- Learning (JG-Eval v1, Red Deck / White Stake, one seed, 100M steps, engine 0.3.1, default settings): win rate 0.1% (95% CI 0.02–0.56%), mean ante 1.74; 32% of games reach ante 2 and 21% reach ante 3 ([results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)). Most games are still lost in ante 1. Engine 0.2 runs (before the audit) reached 0.6–1.9% and mean ante 1.5–1.85; the two are not comparable (the 0.3 rules, observation and actions are different).
+- Learning (JG-Eval v1, Red Deck / White Stake, 100M steps, engine 0.3.1, default settings, 3 seeds): mean ante 1.63–1.81, win rate 0–0.1%; seed 0 reaches ante 2 in 32% of games and ante 3 in 21% ([results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)). 34% of games end at the very first Small Blind: card selection, not the shop, is the bottleneck. All speed and ablation experiments: [docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md). Most games are still lost in ante 1. Engine 0.2 runs (before the audit) reached 0.6–1.9% and mean ante 1.5–1.85; the two are not comparable (the 0.3 rules, observation and actions are different).
 - The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI). Every run, its settings and its evaluation are recorded in [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) and [results/index.csv](results/index.csv); to cite, see [CITATION.cff](CITATION.cff).
 
 ## Quick start
@@ -100,7 +100,7 @@ Colab T4 High-RAM (4C/8T Xeon 2.0 GHz), the fast-path command from Quick start, 
 | network input (encoder output width) | 690 | 1,701 |
 | one step on one core (`examples/step_profile`): rules / full observation | 0.83 / 1.03 µs | 2.17 / 8.24 µs |
 
-Why 0.3 is slower: the PPO update (GPU-bound) grows with the network's first layer, whose input is 2.5× wider (the shop, pack cards and consumables are now in the observation); the rules do more per step (the game's scoring order in f64, every joker effect, packs as a stage); and the compact observation is 520 values instead of 232. The Rust env is overlapped with GPU inference, so it is not the limit. Checked and kept: the terminal observation is allocated only when a game ends (env +11%); not kept, because end to end they changed nothing (2 runs each): one GEMM for the first layers of the policy and value MLPs, and `--epoch-graph`. Larger gains need a smaller or shared network, which changes learning and has to be validated with several seeds first.
+Why 0.3 is slower: the PPO update (GPU-bound) grows with the network's first layer, whose input is 2.5× wider (the shop, pack cards and consumables are now in the observation); the rules do more per step (the game's scoring order in f64, every joker effect, packs as a stage); and the compact observation is 520 values instead of 232. The Rust env is overlapped with GPU inference, so it is not the limit. Checked and kept: the terminal observation is allocated only when a game ends (env +11%); not kept, because end to end they changed nothing or were slower (2 runs each): one GEMM for the first layers of the policy and value MLPs, `--epoch-graph`, and computing values after the rollout (−5%). Network changes were compared with 3 seeds by wall-clock time to the same score: `--shared-trunk` + `--relevant-heads` is 31% faster per step but at 100M steps reaches mean ante 1.29 vs 1.73, and `--batch-size 4096` is 14% faster with no learning gain, so the defaults stay ([docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md)).
 
 ### Engine 0.2 (history)
 
@@ -237,6 +237,7 @@ Keys: `win_reward`, `lose_base`, `lose_progress`, and `scale` for `blind_clear`,
 | `--n-envs` / `--n-steps` | 128 / 256 | recommended 1024 / 16 (16k samples per iteration) |
 | `--batch-size` / `--n-epochs` | 4096 / 3 | recommended 2048 / 3 |
 | `--net-arch` | 512 512 256 | MLP hidden layers |
+| `--shared-trunk` | off | policy and value share one MLP (experimental; 31% faster, learns more slowly, see docs/EXPERIMENTS_2026-12.md) |
 | `--gamma` / `--gae-lambda` | 0.99 / 0.95 | |
 | `--ent-coef` → `--ent-final` | 0.06 → 0.025 | entropy schedule (continues correctly on resume) |
 | `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
@@ -322,7 +323,7 @@ joker-guide/
 ├── scripts/                     # setup, proto generation, eval_compare, evaluate, benchmarks, parity checks, profiling
 ├── notebooks/                   # Colab notebook (+ generator)
 ├── docs/                        # EVALUATION (protocol), AUDIT_FULL (rule audit vs. game 1.0.1o), STATE_MACHINE_AUDIT,
-│                                #   MUTATION_TESTING, FIDELITY_AUDIT (first name-level pass), history/
+│                                #   MUTATION_TESTING, EXPERIMENTS_2026-12 (speed + ablations), FIDELITY_AUDIT, history/
 ├── results/                     # one small JSON summary per finished training run
 ├── data/                        # game reference data (JSON)
 └── train.sh                     # gRPC + SB3 training launcher
@@ -339,7 +340,7 @@ HUNT_GAMES=3000 cargo test --release --lib invariant_hunt -- --ignored --nocaptu
 # Kani proofs K1-K5 (requires `cargo install kani-verifier && cargo kani setup`)
 cargo kani --lib
 
-# Python tests (202: reward, P1-P10 on the Python AND Rust reward, parity tests, Gymnasium env, deck/stake options).
+# Python tests (210: reward, P1-P10 on the Python AND Rust reward, parity tests, Gymnasium env, deck/stake options).
 # Needs joker_core installed; the 4 gRPC<->PyO3 parity tests also need the server binary (cargo build --release).
 cd python-env && PYTHONPATH=src pytest tests/
 ```
