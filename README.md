@@ -27,7 +27,7 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 
 - Training speed (engine 0.3.1): **about 130k env-steps/s end to end on a Colab T4**, about 178× the SB3 + gRPC baseline on the same machine (731 env-steps/s). Engine 0.2 reached 189k; 0.3 is slower because its observation and network input are 2.5× wider and its rules do more work per step (details below).
 - Learning (JG-Eval v1, Red Deck / White Stake, one seed, 100M steps, engine 0.3.1, default settings): win rate 0.1% (95% CI 0.02–0.56%), mean ante 1.74; 32% of games reach ante 2 and 21% reach ante 3 ([results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)). Most games are still lost in ante 1. Engine 0.2 runs (before the audit) reached 0.6–1.9% and mean ante 1.5–1.85; the two are not comparable (the 0.3 rules, observation and actions are different).
-- The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI).
+- The game engine went through a state-machine audit and rule fixes (see [Correctness](#correctness-and-verification)). Win rates are reported with the fixed protocol in [docs/EVALUATION.md](docs/EVALUATION.md) (Red Deck, White Stake, 1,000 held-out games, 95% CI). Every run, its settings and its evaluation are recorded in [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) and [results/index.csv](results/index.csv); to cite, see [CITATION.cff](CITATION.cff).
 
 ## Quick start
 

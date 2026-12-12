@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: >-
+  If you use this engine, its evaluation protocol (JG-Eval v1) or the results in
+  results/ and docs/RESEARCH_LOG.md, please cite it as below and give the engine
+  version: results are only comparable within one engine release (major.minor).
+title: "Joker Guide: a fast, audited Balatro simulator and RL training base"
+type: software
+authors:
+  - alias: Sunalamye
+repository-code: "https://github.com/Sunalamye/joker-guide"
+license: MIT
+version: 0.3.1
+date-released: "2026-12-12"
+keywords:
+  - reinforcement learning
+  - Balatro
+  - roguelike deck-building
+  - simulator fidelity
+  - PPO
+  - benchmark

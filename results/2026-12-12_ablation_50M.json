@@ -1,0 +1,282 @@
+{
+ "experiment": "ablation_50M",
+ "date": "2026-12-12",
+ "engine_version": "0.3.1",
+ "git_commit": "068a0d1 (branch perf/deferred-value; values computed after rollout, same math, ~5% slower than main)",
+ "hardware": "Colab T4 High-RAM (4C/8T Xeon 2.0 GHz); GPU observed at ~1125 MHz SM clock, 62 W / 77 C (power/thermal limited)",
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 1024 --n-steps 16 --n-epochs 3 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --timesteps 50000000",
+ "configs": {
+  "base": "--batch-size 2048",
+  "shared": "--batch-size 2048 --shared-trunk",
+  "bs4096": "--batch-size 4096",
+  "relheads": "--batch-size 2048 --relevant-heads"
+ },
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "eval": "JG-Eval v1 (1,000 games) on the 50M checkpoint",
+ "aggregate": {
+  "base": {
+   "sps_mean": 121135,
+   "mean_ante": [
+    1.158,
+    1.16,
+    1.253
+   ],
+   "mean_ante_avg": 1.19,
+   "ante>=2": [
+    0.076,
+    0.091,
+    0.116
+   ],
+   "ante>=3": [
+    0.045,
+    0.043,
+    0.079
+   ],
+   "win_rate": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "update_ms_mean": 92.1
+  },
+  "shared": {
+   "sps_mean": 155945,
+   "mean_ante": [
+    1.172,
+    1.213,
+    1.223
+   ],
+   "mean_ante_avg": 1.203,
+   "ante>=2": [
+    0.079,
+    0.093,
+    0.099
+   ],
+   "ante>=3": [
+    0.047,
+    0.065,
+    0.071
+   ],
+   "win_rate": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "update_ms_mean": 64.8
+  },
+  "bs4096": {
+   "sps_mean": 138303,
+   "mean_ante": [
+    1.166,
+    1.176,
+    1.17
+   ],
+   "mean_ante_avg": 1.171,
+   "ante>=2": [
+    0.072,
+    0.085,
+    0.073
+   ],
+   "ante>=3": [
+    0.049,
+    0.052,
+    0.05
+   ],
+   "win_rate": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "update_ms_mean": 76.8
+  },
+  "relheads": {
+   "sps_mean": 123065,
+   "mean_ante": [
+    1.58,
+    1.198,
+    1.169
+   ],
+   "mean_ante_avg": 1.316,
+   "ante>=2": [
+    0.259,
+    0.089,
+    0.083
+   ],
+   "ante>=3": [
+    0.154,
+    0.053,
+    0.048
+   ],
+   "win_rate": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "update_ms_mean": 93.0
+  }
+ },
+ "runs": [
+  {
+   "cfg": "base",
+   "seed": 0,
+   "sps": 120658,
+   "rollout_ms": 40.4,
+   "update_ms": 93.8,
+   "win_rate": 0.0,
+   "mean_ante": 1.158,
+   "ante>=2": 0.076,
+   "ante>=3": 0.045,
+   "mean_return": -0.9381064925880387,
+   "mean_len": 25.699
+  },
+  {
+   "cfg": "base",
+   "seed": 1,
+   "sps": 121363,
+   "rollout_ms": 39.4,
+   "update_ms": 87.4,
+   "win_rate": 0.0,
+   "mean_ante": 1.16,
+   "ante>=2": 0.091,
+   "ante>=3": 0.043,
+   "mean_return": -0.9057192687320348,
+   "mean_len": 26.089
+  },
+  {
+   "cfg": "base",
+   "seed": 2,
+   "sps": 121383,
+   "rollout_ms": 39.3,
+   "update_ms": 95.1,
+   "win_rate": 0.0,
+   "mean_ante": 1.253,
+   "ante>=2": 0.116,
+   "ante>=3": 0.079,
+   "mean_return": -0.36696734641629153,
+   "mean_len": 31.103
+  },
+  {
+   "cfg": "shared",
+   "seed": 0,
+   "sps": 156453,
+   "rollout_ms": 41.0,
+   "update_ms": 64.3,
+   "win_rate": 0.0,
+   "mean_ante": 1.172,
+   "ante>=2": 0.079,
+   "ante>=3": 0.047,
+   "mean_return": -0.8745455331273229,
+   "mean_len": 26.269
+  },
+  {
+   "cfg": "shared",
+   "seed": 1,
+   "sps": 153322,
+   "rollout_ms": 39.4,
+   "update_ms": 66.7,
+   "win_rate": 0.0,
+   "mean_ante": 1.213,
+   "ante>=2": 0.093,
+   "ante>=3": 0.065,
+   "mean_return": -0.6877093446785189,
+   "mean_len": 27.951
+  },
+  {
+   "cfg": "shared",
+   "seed": 2,
+   "sps": 158060,
+   "rollout_ms": 39.1,
+   "update_ms": 63.5,
+   "win_rate": 0.0,
+   "mean_ante": 1.223,
+   "ante>=2": 0.099,
+   "ante>=3": 0.071,
+   "mean_return": -0.6798695445262615,
+   "mean_len": 28.059
+  },
+  {
+   "cfg": "bs4096",
+   "seed": 0,
+   "sps": 138105,
+   "rollout_ms": 42.4,
+   "update_ms": 76.6,
+   "win_rate": 0.0,
+   "mean_ante": 1.166,
+   "ante>=2": 0.072,
+   "ante>=3": 0.049,
+   "mean_return": -0.8379989323397103,
+   "mean_len": 25.275
+  },
+  {
+   "cfg": "bs4096",
+   "seed": 1,
+   "sps": 138028,
+   "rollout_ms": 40.0,
+   "update_ms": 77.6,
+   "win_rate": 0.0,
+   "mean_ante": 1.176,
+   "ante>=2": 0.085,
+   "ante>=3": 0.052,
+   "mean_return": -0.8374280682435356,
+   "mean_len": 26.184
+  },
+  {
+   "cfg": "bs4096",
+   "seed": 2,
+   "sps": 138775,
+   "rollout_ms": 39.9,
+   "update_ms": 76.1,
+   "win_rate": 0.0,
+   "mean_ante": 1.17,
+   "ante>=2": 0.073,
+   "ante>=3": 0.05,
+   "mean_return": -0.8177823867293263,
+   "mean_len": 24.987
+  },
+  {
+   "cfg": "relheads",
+   "seed": 0,
+   "sps": 122727,
+   "rollout_ms": 39.6,
+   "update_ms": 93.7,
+   "win_rate": 0.0,
+   "mean_ante": 1.58,
+   "ante>=2": 0.259,
+   "ante>=3": 0.154,
+   "mean_return": 1.3486495515952694,
+   "mean_len": 46.799
+  },
+  {
+   "cfg": "relheads",
+   "seed": 1,
+   "sps": 122632,
+   "rollout_ms": 38.5,
+   "update_ms": 92.0,
+   "win_rate": 0.0,
+   "mean_ante": 1.198,
+   "ante>=2": 0.089,
+   "ante>=3": 0.053,
+   "mean_return": -0.7209830519624707,
+   "mean_len": 26.754
+  },
+  {
+   "cfg": "relheads",
+   "seed": 2,
+   "sps": 123835,
+   "rollout_ms": 41.0,
+   "update_ms": 93.2,
+   "win_rate": 0.0,
+   "mean_ante": 1.169,
+   "ante>=2": 0.083,
+   "ante>=3": 0.048,
+   "mean_return": -0.8851447388198107,
+   "mean_len": 26.403
+  }
+ ],
+ "artifacts": "exp_round1_ckpts.tar (sha256 2044707a...41bc), exp_round1_logs.tgz (sha256 df2d1e9e...46a4); copied off the VM",
+ "reading": "At 50M steps all configs are close to the start (mean ante 1.16-1.25) except relheads seed 0 (1.58). shared trunk: same learning, +28% SPS. bs4096: no learning gain, +14% SPS. 50M is early (seed-0 baseline reached 1.74 at 100M), so round 2 runs 100M."
+}

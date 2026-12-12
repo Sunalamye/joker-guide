@@ -35,6 +35,8 @@ jobs:
         run: python3 scripts/gen_obs_schema.py --check
       - name: Audit ledger summary is current (docs/AUDIT_FULL.md)
         run: python3 scripts/audit_summary.py --check
+      - name: Results index is current (results/index.csv)
+        run: python3 scripts/build_results_index.py --check
 
   python:
     name: Python (pytest, incl. Rust<->Python parity)
