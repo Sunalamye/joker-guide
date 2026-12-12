@@ -22,6 +22,7 @@
 #![allow(unused_imports)]
 
 pub mod constants;
+pub mod obs_schema;
 pub mod cards;
 pub mod blinds;
 pub mod hand_types;

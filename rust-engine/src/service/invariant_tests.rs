@@ -11,7 +11,7 @@
 //! I6  未結束 ⇒ 至少一個合法 action_type（無死鎖）
 //! I7  花錢的動作之後 money ≥ -debt_limit（Credit Card 賣掉後、Rental 租金、The Tooth 造成的負數是遊戲允許的）
 //! I8  Blind ⇒ blind_type 有值、plays_left > 0、score < required
-//! I9  PreBlind / Shop ⇒ 手牌、棄牌堆皆空，selected_mask = 0
+//! I9  PreBlind / Shop（沒有打開卡包時）⇒ 手牌、棄牌堆皆空，selected_mask = 0
 //! I10 不涉及卡牌的動作（SELECT / CASH_OUT / NEXT_ROUND / REROLL / SKIP / BUY_JOKER / SELL / VOUCHER）不改變總牌數
 //! I11 observation 長度 = OBS_SIZE 且全為有限值；mask 長度 = ACTION_MASK_SIZE
 //! I12 ante ∈ [1, 8] 且單調不減
@@ -43,10 +43,11 @@ use crate::game::{
 };
 use crate::service::{action_mask_from_state, execute_step_logic, observation_from_state, EnvState};
 
-const SHOP_START: usize = ACTION_TYPE_COUNT as usize + HAND_SIZE * 2 + 3;
-const SELL_START: usize = SHOP_START + SHOP_JOKER_COUNT;
-const CONS_START: usize = SELL_START + JOKER_SLOTS + 2;
-const PACK_START: usize = CONS_START + CONSUMABLE_SLOT_COUNT + 1;
+const OFF: crate::service::action_mask::MaskOffsets = crate::service::action_mask::mask_offsets();
+const SHOP_START: usize = OFF.buy;
+const SELL_START: usize = OFF.sell;
+const CONS_START: usize = OFF.use_c;
+const PACK_START: usize = OFF.pack;
 
 /// 狀態指紋：涵蓋 agent 可觀測與影響未來的所有欄位（不含 episode_step 與 rng）
 pub fn fingerprint(s: &EnvState) -> String {
@@ -58,8 +59,9 @@ pub fn fingerprint(s: &EnvState) -> String {
         s.plays_left, s.discards_left, s.score, s.money, s.reward
     );
     let _ = write!(f, "{:?}|{}|{}|{}|", s.hand, s.deck.len(), s.discarded.len(), s.selected_mask);
-    let _ = write!(f, "{:?}|{:?}|", s.jokers, s.consumables.items);
-    let _ = write!(f, "{:?}|{:?}|{:?}|", s.shop.items, s.shop_voucher, s.shop_packs.len());
+    let _ = write!(f, "{:?}|{:?}|", s.jokers, s.consumables.items());
+    let _ = write!(f, "{:?}|{:?}|{:?}|{:?}|", s.shop.items, s.shop_vouchers, s.shop_packs, s.open_pack);
+    let _ = write!(f, "{:?}|{:?}|", s.consumables, s.boss_rerolled_this_ante);
     let _ = write!(f, "{}|{:?}|{:?}|", s.tags.len(), s.voucher_effects.owned, s.hand_levels);
     let _ = write!(f, "{}|{}|", s.blinds_skipped, s.rerolls_this_run);
     // 消耗品使用計數也是狀態（Fortune Teller、Constellation 等會讀）；少了它，The Emperor 剛好又生成一張
@@ -119,6 +121,27 @@ pub fn legal_actions(s: &EnvState, select_choice: u32) -> Vec<(i32, u32)> {
             ACTION_TYPE_BUY_PACK => {
                 for i in 0..SHOP_PACK_COUNT {
                     if m[PACK_START + i] > 0.5 {
+                        out.push((t, i as u32));
+                    }
+                }
+            }
+            crate::game::ACTION_TYPE_BUY_VOUCHER => {
+                for i in 0..crate::game::SHOP_VOUCHER_COUNT {
+                    if m[OFF.voucher + i] > 0.5 {
+                        out.push((t, i as u32));
+                    }
+                }
+            }
+            crate::game::ACTION_TYPE_PICK_PACK_CARD => {
+                for i in 0..crate::game::PACK_SLOTS {
+                    if m[OFF.pick + i] > 0.5 {
+                        out.push((t, i as u32));
+                    }
+                }
+            }
+            crate::game::ACTION_TYPE_SELL_CONSUMABLE => {
+                for i in 0..CONSUMABLE_SLOT_COUNT {
+                    if m[OFF.sell_c + i] > 0.5 {
                         out.push((t, i as u32));
                     }
                 }
@@ -215,11 +238,15 @@ fn check_state(s: &EnvState, done: bool, r: &mut Report, ctx: &str) {
         r.hit("I2 selection", || format!("{ctx} mask={:b} hand={}", s.selected_mask, s.hand.len()));
     }
     if s.jokers.len() > JOKER_SLOTS {
-        r.hit("I3 jokers<=5", || format!("{ctx} jokers={}", s.jokers.len()));
+        r.hit("I3 jokers<=cap", || format!("{ctx} jokers={}", s.jokers.len()));
     }
-    if s.consumables.items.len() > s.consumables.capacity || s.consumables.capacity > CONSUMABLE_SLOT_COUNT {
+    // 0.3：Negative 消耗品不佔「容量」，但總數不超過觀測的格數
+    if s.consumables.used() > s.consumables.capacity
+        || s.consumables.items().len() > CONSUMABLE_SLOT_COUNT
+        || s.consumables.capacity > CONSUMABLE_SLOT_COUNT
+    {
         r.hit("I3 consumables<=cap", || {
-            format!("{ctx} items={} cap={}", s.consumables.items.len(), s.consumables.capacity)
+            format!("{ctx} items={} cap={}", s.consumables.items().len(), s.consumables.capacity)
         });
     }
     let mask = action_mask_from_state(s, done).data;
@@ -236,7 +263,9 @@ fn check_state(s: &EnvState, done: bool, r: &mut Report, ctx: &str) {
             r.hit("I14 boss only in boss blind", || format!("{ctx} bt={:?} boss={:?}", s.blind_type, s.boss_blind));
         }
     }
+    // （打開 Arcana / Spectral 卡包時會發一手牌給 Tarot 用，那時候例外）
     if matches!(s.stage, Stage::PreBlind | Stage::Shop)
+        && s.open_pack.is_none()
         && (!s.hand.is_empty() || !s.discarded.is_empty() || s.selected_mask != 0)
     {
         r.hit("I9 no cards outside blind", || {
@@ -289,7 +318,11 @@ fn check_transition(s: &EnvState, r: &mut Report, select_choice: u32, ctx: &str)
         let mut c = s.clone();
         let before_cards = total_cards(&c);
         let res = execute_step_logic(&mut c, t, aid, &[]);
-        if fingerprint(&c) == fp && !res.done {
+        // 卡包裡重選成同樣的牌是合法的空動作（遊戲裡點同一組牌也什麼都不變）
+        let same_pack_selection = t == crate::game::ACTION_TYPE_SELECT
+            && s.open_pack.is_some()
+            && crate::game::rules::clamp_selection(aid, s.hand.len()) == s.selected_mask;
+        if fingerprint(&c) == fp && !res.done && !same_pack_selection {
             r.hit("I4 legal=>effect", || format!("{ctx} type={t} id={aid} stage={:?}", s.stage));
         }
         let card_neutral = matches!(
@@ -303,9 +336,15 @@ fn check_transition(s: &EnvState, r: &mut Report, select_choice: u32, ctx: &str)
                 | ACTION_TYPE_SELL_JOKER
                 | ACTION_TYPE_BUY_VOUCHER
         );
-        // 例外：跳過 Blind 時 Standard Tag 開 Mega Standard 卡包，合法地加入 2 張牌（遊戲：跳過後立刻開）
-        let used_std = |x: &EnvState| x.tags.iter().filter(|g| g.used && g.id == crate::game::TagId::StandardTag).count();
-        let allowed = if t == ACTION_TYPE_SKIP_BLIND { 2 * (used_std(&c) - used_std(s)) } else { 0 };
+        // （0.3：Standard Tag 的卡包在跳過時只是打開，牌要用 PICK_PACK_CARD 拿，所以跳過本身不加牌）
+        // 買商店裡的撲克牌（Magic Trick / Illusion）會加一張牌
+        let allowed = if t == ACTION_TYPE_BUY_JOKER
+            && matches!(s.shop.items.get(aid as usize).and_then(|i| i.other.as_ref()), Some(crate::game::shop::ShopCard::Playing(_)))
+        {
+            1
+        } else {
+            0
+        };
         if card_neutral && total_cards(&c) != before_cards + allowed {
             r.hit("I10 card conservation", || {
                 format!("{ctx} type={t} cards {before_cards}->{} jokers={:?}", total_cards(&c),
@@ -333,7 +372,7 @@ fn check_transition(s: &EnvState, r: &mut Report, select_choice: u32, ctx: &str)
 }
 
 /// 隨機起始狀態：可選擇給予隨機 Joker / 消耗品 / 金錢以擴大覆蓋
-fn fuzz_start(seed: u64, rng: &mut StdRng, enrich: bool) -> EnvState {
+pub(crate) fn fuzz_start(seed: u64, rng: &mut StdRng, enrich: bool) -> EnvState {
     // 1/3 的對局使用隨機牌組 / 難度（訓練預設只用 Standard + White，其餘路徑也要覆蓋）
     let mut s = if seed % 3 == 1 {
         let decks = crate::game::DeckType::all();
@@ -565,8 +604,8 @@ mod tests {
         let mut r = Report::default();
         let s = run_game_until(seed, explore, enrich, false, &mut r, step);
         let n = run_game_until(seed, explore, enrich, false, &mut Report::default(), step + 1);
-        println!("NEXT clamps={} stage={:?} hand={} jokers={:?} cons={:?} cap={}", n.capacity_clamps, n.stage, n.hand.len(), n.jokers.iter().map(|j| j.id).collect::<Vec<_>>(), n.consumables.items, n.consumables.capacity);
-        println!("THIS clamps={} cons={:?} cap={} tags={:?}", s.capacity_clamps, s.consumables.items, s.consumables.capacity, s.tags.iter().map(|t| (t.id, t.used)).collect::<Vec<_>>());
+        println!("NEXT clamps={} stage={:?} hand={} jokers={:?} cons={:?} cap={}", n.capacity_clamps, n.stage, n.hand.len(), n.jokers.iter().map(|j| j.id).collect::<Vec<_>>(), n.consumables.items(), n.consumables.capacity);
+        println!("THIS clamps={} cons={:?} cap={} tags={:?}", s.capacity_clamps, s.consumables.items(), s.consumables.capacity, s.tags.iter().map(|t| (t.id, t.used)).collect::<Vec<_>>());
         println!("stage={:?} bt={:?} boss={:?} deck={} hand={} disc={}", s.stage, s.blind_type, s.boss_blind, s.deck.len(), s.hand.len(), s.discarded.len());
         println!("jokers={:?}", s.jokers.iter().map(|j| (j.id, j.enabled)).collect::<Vec<_>>());
         println!("hand={:?}", s.hand);
@@ -575,7 +614,7 @@ mod tests {
         let id: u32 = std::env::var("ID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
         println!("selected_mask={:b} money={} boss={:?} last_used={:?}", s.selected_mask, s.money, s.boss_blind, s.last_used_consumable);
         execute_step_logic(&mut c, t, id, &[]);
-        println!("after: stage={:?} deck={} hand={} disc={} cons={:?} sel={:b} money={} changed={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len(), c.consumables.items, c.selected_mask, c.money, fingerprint(&c) != fingerprint(&s));
+        println!("after: stage={:?} deck={} hand={} disc={} cons={:?} sel={:b} money={} changed={}", c.stage, c.deck.len(), c.hand.len(), c.discarded.len(), c.consumables.items(), c.selected_mask, c.money, fingerprint(&c) != fingerprint(&s));
     }
 
     /// 記錄一局的 (動作, 指紋) 軌跡

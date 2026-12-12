@@ -225,18 +225,18 @@ TAG_STANDARD = 9
 TAG_BUFFOON = 10
 TAG_METEOR = 11
 TAG_ETHEREAL = 12
-TAG_CELESTIAL = 13
-TAG_COUPON = 14
-TAG_DOUBLE = 15
-TAG_JUGGLE = 16
-TAG_D6 = 17
-TAG_TOP_UP = 18
-TAG_SPEED = 19
-TAG_ORBITAL = 20
-TAG_ECONOMY = 21
-TAG_HANDY = 22
-TAG_GARBAGE = 23
-TAG_CHARM = 24
+# 0.3：自創的 Celestial Tag 已移除，之後的編號往前移一格（與 Rust TagId::all() 相同）
+TAG_COUPON = 13
+TAG_DOUBLE = 14
+TAG_JUGGLE = 15
+TAG_D6 = 16
+TAG_TOP_UP = 17
+TAG_SPEED = 18
+TAG_ORBITAL = 19
+TAG_ECONOMY = 20
+TAG_HANDY = 21
+TAG_GARBAGE = 22
+TAG_CHARM = 23
 
 # Tag 價值映射（基於遊戲影響力估算）
 # 高價值：Joker 強化 / 稀有 Joker
@@ -256,7 +256,6 @@ TAG_VALUES = {
     TAG_BUFFOON: 0.20,       # Buffoon Pack (Joker)
     TAG_METEOR: 0.15,        # Meteor Pack
     TAG_ETHEREAL: 0.18,      # Ethereal Pack (Spectral)
-    TAG_CELESTIAL: 0.15,     # Celestial Pack (Planet)
     TAG_COUPON: 0.20,        # 商店 50% off
     TAG_DOUBLE: 0.22,        # 複製下一個 Tag（依賴下一個）
     TAG_JUGGLE: 0.10,        # +3 手牌大小（暫時）
@@ -271,7 +270,15 @@ TAG_VALUES = {
 }
 
 # 計算加權平均 Tag 價值（假設均勻分布）
-AVG_TAG_VALUE = sum(TAG_VALUES.values()) / len(TAG_VALUES)  # ≈ 0.20
+def _plain_sum(values):
+    """逐項相加（Python 3.12 起 sum() 會做補償加總，和 Rust 的 f64 逐項相加差一點點）"""
+    total = 0.0
+    for v in values:
+        total += v
+    return total
+
+
+AVG_TAG_VALUE = _plain_sum(TAG_VALUES.values()) / len(TAG_VALUES)  # ≈ 0.20
 
 # ============================================================================
 # Hand types / build tracking (aligned with Rust HandId order)
@@ -710,6 +717,7 @@ class StepInfo:
     # v10.0: 商店品質與 Reroll 追蹤
     shop_quality_score: float = 0.5   # 商店品質分數 [0, 1]
     reroll_count_this_shop: int = 0   # 本次商店訪問的 Reroll 次數
+    shop_item_bought: int = -1        # 0.3：買到的商店格（0 沒買到、1 Joker、2 消耗品、3 撲克牌；-1 = 舊引擎）
 
 
 def parse_env_info(info: dict) -> StepInfo:
@@ -753,6 +761,7 @@ def parse_env_info(info: dict) -> StepInfo:
         # v10.0: 商店品質與 Reroll 追蹤
         shop_quality_score=info.get("shop_quality_score", 0.5),
         reroll_count_this_shop=info.get("reroll_count_this_shop", 0),
+        shop_item_bought=info.get("shop_item_bought", -1),
     )
 
 
@@ -2091,7 +2100,9 @@ class RewardCalculator:
             # Fix: 檢查購買是否成功（joker_count 增加且 money 減少）
             # 防止失敗的購買嘗試不受懲罰（reward hacking 防護）
             if prev is not None:
-                if info.joker_count > prev.joker_count and info.money_delta < 0:
+                if info.shop_item_bought >= 2:
+                    pass  # 消耗品 / 撲克牌：買到了就不算失敗（不加購買獎勵）
+                elif info.joker_count > prev.joker_count and info.money_delta < 0:
                     reward += c.shop * joker_buy_reward(
                         info.last_action_cost,
                         prev.money,

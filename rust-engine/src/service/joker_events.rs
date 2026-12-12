@@ -326,6 +326,8 @@ pub fn discard(st: &mut EnvState, cards: &[Card], hook: bool) -> Vec<usize> {
 pub fn end_of_round(st: &mut EnvState, boss: bool) {
     let prob = st.probability_normal();
     let gift = st.jokers.iter().filter(|j| j.is_active() && j.id == JokerId::GiftCard).count() as i64;
+    // Gift Card：消耗品的售價也 +1
+    st.consumables.add_extra_value_all(gift);
     let mut j = 0;
     while j < st.jokers.len() {
         let mut destroy = false;
@@ -478,13 +480,14 @@ pub fn booster_opened(st: &mut EnvState) {
     }
 }
 
-/// 離開商店（Perkeo：複製一張持有的消耗品，可被複製）。引擎的消耗品沒有 Negative 版本，複製品佔一格
+/// 離開商店（Perkeo：複製一張持有的消耗品，可被複製）。複製品是 Negative，不佔消耗品格
 pub fn shop_ended(st: &mut EnvState) {
     for (t, _) in actors(st) {
-        if st.jokers[t].id == JokerId::Perkeo && !st.consumables.items.is_empty() && !st.consumables.is_full() {
-            let i = st.rng.gen_range(0..st.consumables.items.len());
-            let c = st.consumables.items[i].clone();
-            st.consumables.add(c);
+        // 遊戲：隨機一張持有消耗品的 Negative 複製品（不佔位）
+        if st.jokers[t].id == JokerId::Perkeo && !st.consumables.items().is_empty() {
+            let i = st.rng.gen_range(0..st.consumables.items().len());
+            let c = st.consumables.items()[i];
+            st.consumables.add_negative(c);
         }
     }
 }
@@ -540,7 +543,7 @@ mod golden {
         let mut st = EnvState::new(1);
         st.deck.clear();
         st.discarded.clear();
-        st.consumables.items.clear();
+        st.consumables.clear();
         st.stage = Stage::Blind;
         st.blind_type = Some(BlindType::Small);
         st.money = case["dollars"].as_i64().unwrap();
@@ -582,8 +585,8 @@ mod golden {
         if removed.len() as i64 != e["removed"].as_i64().unwrap() {
             bad.push(format!("removed {} vs {}", removed.len(), e["removed"]));
         }
-        if st.consumables.items.len() as i64 != e["tarots"].as_i64().unwrap() {
-            bad.push(format!("tarots {} vs {}", st.consumables.items.len(), e["tarots"]));
+        if st.consumables.items().len() as i64 != e["tarots"].as_i64().unwrap() {
+            bad.push(format!("tarots {} vs {}", st.consumables.items().len(), e["tarots"]));
         }
         for (name, lv) in e["levels"].as_object().unwrap() {
             let h = hand_from_game_name(name).unwrap().to_index();

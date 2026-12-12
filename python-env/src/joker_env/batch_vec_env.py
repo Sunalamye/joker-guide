@@ -11,31 +11,16 @@ from joker_env.proto import joker_guide_pb2
 from joker_env.env import (
     ACTION_MASK_SIZE,
     ACTION_PARAM_SIZES,
-    BOSS_BLIND_COUNT,
-    CARD_FEATURES,
-    CONSUMABLE_FEATURES,
-    CONSUMABLE_SLOT_COUNT,
-    DECK_FEATURES,
-    DECK_TYPE_FEATURES,
-    HAND_SIZE,
-    HAND_TYPE_COUNT,
-    JOKER_SINGLE_FEATURES,
-    JOKER_SLOTS,
     RewardCalculator,
     SCALAR_COUNT,
-    SELECTION_FEATURES,
-    SHOP_JOKER_COUNT,
-    SHOP_SINGLE_FEATURES,
-    STAKE_FEATURES,
-    TAG_FEATURES,
     TOTAL_OBS_SIZE,
-    VOUCHER_FEATURES,
     _info_to_dict,
     _normalize_action_mask,
     _parse_action,
     _split_observation,
     _tensor_to_numpy,
     apply_step_limit_truncation,
+    dict_observation_space,
     EpisodeMetrics,
     AggregatedMetrics,
 )
@@ -54,52 +39,7 @@ class JokerBatchVecEnv(VecEnv):
         self._client = JokerEnvClient(address)
 
         self.action_space = spaces.MultiDiscrete(ACTION_PARAM_SIZES)
-        self.observation_space = spaces.Dict(
-            {
-                "scalars": spaces.Box(
-                    low=-np.inf, high=np.inf, shape=(SCALAR_COUNT,), dtype=np.float32
-                ),
-                "selection_mask": spaces.Box(
-                    low=0.0, high=1.0, shape=(SELECTION_FEATURES,), dtype=np.float32
-                ),
-                "hand": spaces.Box(
-                    low=0.0,
-                    high=1.0,
-                    shape=(HAND_SIZE, CARD_FEATURES),
-                    dtype=np.float32,
-                ),
-                "hand_type": spaces.Box(
-                    low=0.0, high=1.0, shape=(HAND_TYPE_COUNT,), dtype=np.float32
-                ),
-                "deck": spaces.Box(
-                    low=0.0, high=1.0, shape=(DECK_FEATURES,), dtype=np.float32
-                ),
-                "jokers": spaces.Box(
-                    low=0.0, high=1.0, shape=(JOKER_SLOTS, JOKER_SINGLE_FEATURES), dtype=np.float32
-                ),
-                "shop": spaces.Box(
-                    low=0.0, high=np.inf, shape=(SHOP_JOKER_COUNT, SHOP_SINGLE_FEATURES), dtype=np.float32
-                ),
-                "boss_blind": spaces.Box(
-                    low=0.0, high=1.0, shape=(BOSS_BLIND_COUNT,), dtype=np.float32
-                ),
-                "deck_type": spaces.Box(
-                    low=0.0, high=1.0, shape=(DECK_TYPE_FEATURES,), dtype=np.float32
-                ),
-                "stake": spaces.Box(
-                    low=0.0, high=1.0, shape=(STAKE_FEATURES,), dtype=np.float32
-                ),
-                "vouchers": spaces.Box(
-                    low=0.0, high=1.0, shape=(VOUCHER_FEATURES,), dtype=np.float32
-                ),
-                "consumables": spaces.Box(
-                    low=0.0, high=1.0, shape=(CONSUMABLE_SLOT_COUNT, CONSUMABLE_FEATURES), dtype=np.float32
-                ),
-                "tags": spaces.Box(
-                    low=0.0, high=1.0, shape=(TAG_FEATURES,), dtype=np.float32
-                ),
-            }
-        )
+        self.observation_space = dict_observation_space()
 
         self._track_metrics = track_metrics
         self._reward_calculators = [RewardCalculator() for _ in range(n_envs)]

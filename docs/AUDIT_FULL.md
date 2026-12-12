@@ -20,6 +20,7 @@ Order of authority:
 |---|---|
 | 0.1.x | engine before this audit (and the fidelity fixes of PRs #4, #5) |
 | 0.2.0-audit.1 | audit areas A+B (decks, stakes, stickers, antes, blinds, boss selection, endless scaling) and the official joker table (rarity, cost, sticker compatibility) |
+| 0.3.0 | release: the audit is complete (areas A–O). Invented ids removed (150 jokers, 32 vouchers, 24 tags, 15 decks; Standard = Red). Packs are a stage (pick / skip, pack hand, Jumbo / Mega), typed shop cards, boss reroll, selling consumables, Negative consumables, Ghost Deck Hex. **New observation** from one schema: full 4247 / compact 520; **action mask 46 → 76**, 23 action heads; EnvInfo gains shop_item_bought. Checkpoints from 0.2 cannot be resumed or evaluated. Also: state-machine and mutation-testing fixes (cards leave the hand at round end, Magic Deck starts with 3 consumable slots), see STATE_MACHINE_AUDIT.md and MUTATION_TESTING.md. |
 | 0.2.0-audit.8 | audit area N (state machine): sell and use consumables before a blind and at cash-out, held cards at round end with retriggers (before interest), Hieroglyph / Petroglyph step the ante back; observation size unchanged |
 | 0.2.0-audit.7 | audit area K (tags): the 24 game tags with ante limits, tags fixed per ante, Double Tag, money tags, free packs and Boss Tag right after the skip, Uncommon / Rare in the shop, Voucher and Juggle Tags; observation size unchanged |
 | 0.2.0-audit.6 | audit area I (booster packs): game pack odds, first-shop Buffoon, pack contents (pools, The Soul / Black Hole, Omen Globe, Telescope, Standard cards), picked Planets used at once; observation size unchanged |
@@ -28,12 +29,12 @@ Order of authority:
 | 0.2.0-audit.3 | audit areas C, D, E, F: game-faithful poker hands, scoring pipeline (f64) and all 150 jokers; interest; observation size unchanged |
 | 0.2.0-audit.2 | audit area L (all 28 bosses); jokers can be sold during a blind; face-down cards and jokers hidden in the observation; **observation 1654 → 1655** (boss one-hot 27 → 28) |
 
-Until the audit is done, only small training runs are made, each labelled with the engine version.
+The audit is done with 0.3.0. Every checkpoint and evaluation summary carries the engine version; `fast_ppo` refuses to resume or evaluate a checkpoint from another engine release (major.minor).
 
 ## Progress
 
 <!-- audit-summary:begin -->
-**382 items listed.** OK: 133, WRONG: 193, MISSING: 45, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **230 fixed**, **16 still open**.
+**393 items listed.** OK: 136, WRONG: 199, MISSING: 47, INVENTED: 8, UNVERIFIED: 3. Of the WRONG / MISSING / INVENTED items, **254 fixed**, **0 still open**.
 
 | area | OK | WRONG | MISSING | INVENTED | UNVERIFIED |
 |---|---|---|---|---|---|
@@ -51,6 +52,7 @@ Until the audit is done, only small training runs are made, each labelled with t
 | L | 7 | 21 | 8 | 1 | 0 |
 | M | 11 | 1 | 0 | 0 | 0 |
 | N | 2 | 3 | 3 | 0 | 0 |
+| O | 3 | 6 | 2 | 0 | 0 |
 <!-- audit-summary:end -->
 
 Verdicts: **OK** engine matches the source; **WRONG** engine differs; **MISSING** the game has it, the engine does not; **INVENTED** the engine has something the game does not; **UNVERIFIED** not checked yet. A WRONG / MISSING / INVENTED row with a PR in the last column is fixed; without one it is open (and has a GitHub issue).
@@ -68,7 +70,7 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | A | Black Deck | +1 joker slot, −1 hand | +1 joker slot, −1 hand | game 1.0.1o | OK | a_deck_starting_values | |
 | A | Magic Deck | Crystal Ball voucher + 2 × The Fool | same | game 1.0.1o | OK | a_deck_starting_items | |
 | A | Nebula Deck | Telescope voucher, −1 consumable slot | same (what Telescope does is checked under J) | game 1.0.1o | OK | a_deck_starting_items | |
-| A | Ghost Deck | flag "×2 spectral rate", never read | Spectral cards can appear in the shop (rate 2); start with a Hex | game 1.0.1o | MISSING | | |
+| A | Ghost Deck | flag "×2 spectral rate", never read | Spectral cards can appear in the shop (rate 2); start with a Hex | game 1.0.1o | MISSING | o_shop_has_two_card_slots_plus_overstock_and_typed_cards | #29 |
 | A | Abandoned Deck | 40 cards, no face cards | no face cards | wiki Decks | OK | a_deck_compositions | |
 | A | Checkered Deck | 26 Spades + 26 **Diamonds** (wrong suit id) | 26 Spades + 26 Hearts | game 1.0.1o | WRONG | a_deck_compositions | #6 |
 | A | Zodiac Deck | Tarot Merchant, Planet Merchant, Overstock | same | game 1.0.1o | OK | a_deck_starting_items | |
@@ -77,7 +79,7 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | A | Plasma Deck: blind size | not applied | base blind size ×2 | game 1.0.1o | MISSING | b_required_score_uses_stake_table_and_plasma | #6 |
 | A | Plasma Deck: chips/mult balancing | chips and mult both set to ⌊(chips+mult)/2⌋ at the end | same | game 1.0.1o | OK | a_plasma_deck_balances_chips_and_mult | |
 | A | Erratic Deck | 52 random rank/suit cards | all ranks and suits randomized | wiki Decks | OK | a_deck_compositions | |
-| A | `DeckType::Standard` | default deck for every run | does not exist (the game's default is Red Deck) | game 1.0.1o | INVENTED | | |
+| A | `DeckType::Standard` | default deck for every run | does not exist (the game's default is Red Deck) | game 1.0.1o | INVENTED | test_standard_deck_config | #28 |
 | A | Starting values | $4, 4 hands, 3 discards, hand size 8, 5 joker, 2 consumable slots | same | wiki Decks (implicit), game defaults | OK | a_deck_starting_values | |
 | A | Blind start: hands/discards from deck + stake | deck + stake modifiers | deck + stake modifiers | wiki Decks, Stakes | OK | a_blind_start_hands_and_discards | |
 | A | Stakes stack cumulatively | yes | yes | game 1.0.1o (run start) | OK | a_stake_effects_stack | |
@@ -96,7 +98,7 @@ Columns: area · item · engine behaviour (before the fix, if fixed) · real beh
 | A | Jokers that cannot be Eternal / Perishable | no restriction | 11 jokers cannot be Eternal, 18 cannot be Perishable (per-joker flags) | game 1.0.1o | MISSING | a_sticker_odds_gold_stake | #6 |
 | A | Stickers on Buffoon-pack jokers | never | rolled the same way as shop jokers | game 1.0.1o | MISSING | a_sticker_odds_gold_stake | #6 |
 
-Open issues for A: #7 (Ghost Deck), #8 (DeckType::Standard).
+#7 (Ghost Deck) fixed by #29. #8 (DeckType::Standard) fixed by #28: removed; the default and the name "standard" mean Red Deck.
 
 ## B. Antes and blinds
 
@@ -162,11 +164,11 @@ All 28 bosses checked against the 1.0.1o blind table and blind behaviour. Effect
 | L | Selling jokers during a blind | not allowed | allowed | game 1.0.1o | MISSING | l_verdant_leaf_debuffs_everything_until_a_joker_is_sold | #14 |
 | L | Disabling when the score is already met | — | the blind is won at once | game 1.0.1o | MISSING | l_disabling_a_boss_clears_the_blind_when_the_score_is_already_met | #14 |
 | L | Debuffed Luchador | — | no boss disable | game 1.0.1o | OK | l_debuffed_luchador_does_not_disable_the_boss |  |
-| L | Observation: per-card debuff and forced flags | — | the game shows both | game 1.0.1o | MISSING |  |  |
+| L | Observation: per-card debuff and forced flags | — | the game shows both | game 1.0.1o | MISSING | o_observation_shows_debuffed_and_forced_cards | #29 |
 | L | Pareidolia with The Plant / The Mark | — | every card is a face card | game 1.0.1o | MISSING | l_pareidolia_makes_the_plant_debuff_every_card | #16 |
 | L | Oops! All 6s and boss odds | — | doubles The Wheel's odds (done); rest of the card is area F | game 1.0.1o | MISSING | l_oops_all_sixes_doubles_joker_odds | #16 |
 
-Open issues for L: #11 (observation flags). #12 (Pareidolia) and #13 (Oops! All 6s) are fixed by #16.
+#11 (observation flags) fixed by #29. #12 (Pareidolia) and #13 (Oops! All 6s) are fixed by #16.
 
 ## C. Cards
 
@@ -224,7 +226,7 @@ The game's own hand evaluation was run on 3000 random hands; `game/poker.rs` mat
 
 ## F. Jokers (150)
 
-Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_events.rs`, all values in `JokerSlot.ab` (f64). "Before" verdicts for scoring jokers come from running the pre-audit engine on single-joker hands where its no-joker score was already right; event jokers were compared by reading the old code. The 9 engine-only jokers and 5 placeholders are never offered and are removed with the versioned release (O).
+Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_events.rs`, all values in `JokerSlot.ab` (f64). "Before" verdicts for scoring jokers come from running the pre-audit engine on single-joker hands where its no-joker score was already right; event jokers were compared by reading the old code. The 9 engine-only jokers and 5 placeholders were never offered and are removed from `JokerId` in #28 (engine ids keep their numbers, with gaps).
 
 | area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
 |---|---|---|---|---|---|---|---|
@@ -290,7 +292,7 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | To Do List | different (see real behaviour) | $4 when the target hand is played; new target each round | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Cavendish | different (see real behaviour) | ×3; 1 in 1000 to go extinct; appears only after Gros Michel | game 1.0.1o | WRONG | f_round_end_and_shop_events | #16 |
 | F | Card Sharp | different (see real behaviour) | ×3 if this hand was already played this round | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
-| F | Red Card | grows only when a pack is skipped; the engine cannot skip a pack (area I) | +3 mult per booster pack skipped | game 1.0.1o | MISSING |  | |
+| F | Red Card | grows only when a pack is skipped; the engine cannot skip a pack (area I) | +3 mult per booster pack skipped | game 1.0.1o | MISSING | o_skipping_a_pack_feeds_red_card | #29 |
 | F | Madness | different (see real behaviour) | on Small/Big blind start: +×0.5 and destroy another joker | game 1.0.1o | WRONG | f_blind_start_marks_removals_and_adds_new_jokers_afterwards | #16 |
 | F | Square Joker | different (see real behaviour) | +4 chips each time exactly 4 cards are played | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Seance | same effect (scoring order was wrong for every joker, see E) | Spectral if the hand contains a Straight Flush | game 1.0.1o | OK | e_scoring_matches_the_game |  |
@@ -377,9 +379,9 @@ Scoring effects are in `service/pipeline.rs`, other timings in `service/joker_ev
 | F | Triboulet | different (see real behaviour) | ×2 per scoring K or Q | game 1.0.1o | WRONG | e_scoring_matches_the_game | #16 |
 | F | Yorick | same effect (scoring order was wrong for every joker, see E) | +×1 every 23 cards discarded | game 1.0.1o | OK | f_discard_jokers_match_the_game |  |
 | F | Chicot | different (see real behaviour) | disables every boss | game 1.0.1o | WRONG | l_water_needle_wall_violet_and_disabling | #16 |
-| F | Perkeo | now copies a held consumable on leaving the shop, but the copy takes a slot: the engine has no Negative consumables (area G) | copy of a held consumable on leaving the shop (Negative in the game) | game 1.0.1o | WRONG | f_round_end_and_shop_events | |
+| F | Perkeo | now copies a held consumable on leaving the shop, but the copy takes a slot: the engine has no Negative consumables (area G) | copy of a held consumable on leaving the shop (Negative in the game) | game 1.0.1o | WRONG | f_round_end_and_shop_events | #29 |
 
-Open issues for C–F: #18 (Red Card needs pack skipping, area I), #19 (Perkeo needs Negative consumables, area G). Astronomer fixed in #23 (area H).
+#18 (Red Card) and #19 (Perkeo) fixed by #29. Astronomer fixed in #23 (area H).
 
 ## G. Consumables
 
@@ -415,9 +417,9 @@ Tarot, Planet and Spectral cards checked against the 1.0.1o consumable code: whe
 | G | Hex | any joker becomes Polychrome | a joker without an edition; other non-Eternal jokers destroyed | game 1.0.1o | WRONG | g_hex_and_wheel_pick_editionless_jokers | #20 |
 | G | Ankh | usable with full joker slots | needs a free joker slot and a joker limit above 1 | game 1.0.1o | WRONG | g_joker_targets_and_room | #20 |
 | G | Wraith / The Soul | random Rare / Legendary, owned ones included | pool without owned jokers (Showman allows repeats); Wraith sets money to $0 | game 1.0.1o | WRONG | g_black_hole_wraith_soul | #20 |
-| G | Negative consumables | not modelled | Perkeo copies and Negative consumables take no slot | game 1.0.1o | MISSING |  |  |
+| G | Negative consumables | not modelled | Perkeo copies and Negative consumables take no slot | game 1.0.1o | MISSING | o_perkeo_copy_is_negative_and_takes_no_slot | #29 |
 
-Open issues for G: #19 (Negative consumables; needs more consumable slots in the observation, part of the versioned release), #21 fixed by #27.
+#19 (Negative consumables) fixed by #29, #21 fixed by #27.
 
 ## H. Shop and economy
 
@@ -431,7 +433,7 @@ Shop generation, prices, rerolls and sell values checked against the 1.0.1o shop
 | H | Editions on other created jokers (Judgement, Riff-raff, Wraith, The Soul, tags) | never | same roll as the shop | game 1.0.1o | MISSING | h_created_jokers_roll_editions | #23 |
 | H | Shop joker pool | owned and same-shop jokers excluded; Gros Michel / Cavendish flag ignored | also the Gros Michel / Cavendish flag, and Steel Joker, Stone Joker, Lucky Cat, Golden Ticket, Glass Joker only when the deck has that enhancement | game 1.0.1o | WRONG | h_shop_pool_excludes_owned_seen_and_gated_jokers | #23 |
 | H | Rarity odds | 70 / 25 / 5 | same | game 1.0.1o | OK | roll_offerable_follows_game_odds_and_exclusions |  |
-| H | Shop cards other than jokers (Tarot, Planet, Spectral, playing cards) | jokers only | weights Joker 20, Tarot 4, Planet 4, Spectral 0 (Ghost 2), playing card 0 (Magic Trick 4) | game 1.0.1o | MISSING |  |  |
+| H | Shop cards other than jokers (Tarot, Planet, Spectral, playing cards) | jokers only | weights Joker 20, Tarot 4, Planet 4, Spectral 0 (Ghost 2), playing card 0 (Magic Trick 4) | game 1.0.1o | MISSING | o_shop_has_two_card_slots_plus_overstock_and_typed_cards | #29 |
 | H | Reroll cost | $5 + rerolls − voucher discount, floored at 0 | ($5 − $2 per Reroll Surplus / Glut, or $0 for the shop after D6) + paid rerolls this shop | game 1.0.1o | WRONG | h_reroll_cost_follows_the_game | #23 |
 | H | Free rerolls (Chaos the Clown) | free, but still raised the next price | free and the next price does not go up | game 1.0.1o | WRONG | h_reroll_cost_follows_the_game | #23 |
 | H | Coupon Tag | prices set to 0 once | items and packs in that shop stay free even after repricing | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #23 |
@@ -439,7 +441,7 @@ Shop generation, prices, rerolls and sell values checked against the 1.0.1o shop
 | H | Credit Card | can go to −$20 | same | game 1.0.1o | OK | h_reroll_cost_follows_the_game |  |
 | H | Pack price | $4 (discount rounded up) | $4 for a normal pack through the same set_cost formula | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #23 |
 
-Open issues for H: #22 (shop cards other than jokers, more shop slots; part of the versioned release).
+#22 (shop cards other than jokers, more shop slots) fixed by #29.
 
 ## J. Vouchers
 
@@ -450,7 +452,7 @@ The 32 vouchers in 16 base / upgrade pairs, checked against the 1.0.1o voucher t
 | J | Voucher list | 36 ids: invented Nadir, Blank Plus, Antimatter Plus, Observatory Plus; Antimatter and Observatory as base vouchers | 32 vouchers; Telescope → Observatory, Blank → Antimatter; the 4 invented ids are kept as unused slots until the versioned release | game 1.0.1o | INVENTED | test_all_voucher_effects_apply | #23 |
 | J | One voucher per ante | a new random voucher in every shop | one voucher per ante, the same in every shop of that ante until bought; a new one after the boss | game 1.0.1o | WRONG | j_one_voucher_per_ante | #23 |
 | J | Voucher price | $10 with the discount rounded up | $10 through set_cost | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #23 |
-| J | Overstock / Overstock Plus | no effect | +1 shop slot each | game 1.0.1o | MISSING |  |  |
+| J | Overstock / Overstock Plus | no effect | +1 shop slot each | game 1.0.1o | MISSING | o_shop_has_two_card_slots_plus_overstock_and_typed_cards | #29 |
 | J | Clearance Sale / Liquidation | −25% each, rounded up | 25% / 50% off (set, not added), rounded down, minimum $1 | game 1.0.1o | WRONG | test_discount_calculation | #23 |
 | J | Hone / Glow Up | edition rate ×2 each, never used | edition rate 2 / 4 for created jokers | game 1.0.1o | WRONG | h_created_jokers_roll_editions | #23 |
 | J | Reroll Surplus / Reroll Glut | −$2 each | same | game 1.0.1o | OK | h_reroll_cost_follows_the_game |  |
@@ -461,12 +463,12 @@ The 32 vouchers in 16 base / upgrade pairs, checked against the 1.0.1o voucher t
 | J | Seed Money / Money Tree | interest cap $50 / $100 | same | game 1.0.1o | OK | e_interest_follows_the_game |  |
 | J | Blank / Antimatter | +1 joker slot each (Blank Plus and Antimatter Plus invented) | Blank does nothing; Antimatter +1 joker slot | game 1.0.1o | WRONG | j_paint_brush_antimatter_astronomer | #23 |
 | J | Paint Brush / Palette | +$3 sell value on every joker | +1 hand size each | game 1.0.1o | INVENTED | j_paint_brush_antimatter_astronomer | #23 |
-| J | Tarot / Planet Merchant and Tycoon | extra tarot draw counter (unused) | shop weight of Tarots / Planets 9.6 / 32 | game 1.0.1o | MISSING |  |  |
-| J | Magic Trick / Illusion | extra shop slot counter (unused) | playing cards in the shop (Illusion: some enhanced, with editions) | game 1.0.1o | MISSING |  |  |
-| J | Director's Cut / Retcon | flags only, no action | reroll the boss for $10, once per ante / any number of times | game 1.0.1o | MISSING |  |  |
+| J | Tarot / Planet Merchant and Tycoon | extra tarot draw counter (unused) | shop weight of Tarots / Planets 9.6 / 32 | game 1.0.1o | MISSING | o_merchant_vouchers_raise_tarot_and_planet_weights | #29 |
+| J | Magic Trick / Illusion | extra shop slot counter (unused) | playing cards in the shop (Illusion: some enhanced, with editions) | game 1.0.1o | MISSING | o_buying_a_playing_card_adds_it_to_the_deck | #29 |
+| J | Director's Cut / Retcon | flags only, no action | reroll the boss for $10, once per ante / any number of times | game 1.0.1o | MISSING | o_boss_reroll_needs_the_voucher_and_ten_dollars | #29 |
 | J | Hieroglyph / Petroglyph | see area B | see area B | game 1.0.1o | WRONG | n_hieroglyph_steps_the_ante_back | #27 |
 
-Open issues for J: #22 (Overstock, Merchants, Magic Trick, Crystal Ball slot, boss reroll) (#9 Hieroglyph / Petroglyph fixed by #27).
+#22 (Overstock, Merchants, Magic Trick, Crystal Ball slot, boss reroll) fixed by #29; #9 Hieroglyph / Petroglyph fixed by #27.
 
 ## I. Booster packs
 
@@ -477,17 +479,17 @@ Pack kinds, sizes and contents checked against the 1.0.1o booster table, get_pac
 | I | Pack kind odds in the shop | 5 kinds equally likely | by the summed booster weights: Arcana, Celestial, Standard 6.5 each, Buffoon 1.95, Spectral 0.97 | game 1.0.1o | WRONG | i_pack_kinds_follow_the_game_weights | #24 |
 | I | First shop | random packs | the first pack of the run's first shop is a Buffoon pack | game 1.0.1o | MISSING | i_pack_kinds_follow_the_game_weights | #24 |
 | I | Pack prices | Buffoon $6, others $4 | normal $4, Jumbo $6, Mega $8, through set_cost | game 1.0.1o | WRONG | h_discount_vouchers_reprice_everything | #24 |
-| I | Jumbo / Mega packs | only normal size in the shop | Jumbo (more cards) and Mega (more cards, choose 2) | game 1.0.1o | MISSING |  |  |
+| I | Jumbo / Mega packs | only normal size in the shop | Jumbo (more cards) and Mega (more cards, choose 2) | game 1.0.1o | MISSING | o_skipping_a_pack_feeds_red_card | #29 |
 | I | Normal pack size | from an internal table | Arcana / Celestial / Standard 3 cards, Spectral / Buffoon 2 | game 1.0.1o | OK | i_pack_kinds_follow_the_game_weights |  |
 | I | Arcana / Celestial / Spectral contents | any card of the set, held cards included; no The Soul / Black Hole | consumable pool (no held or repeated cards, Showman excepted); 0.3% The Soul (Arcana, Spectral) and 0.3% Black Hole (Celestial, Spectral); Omen Globe: each Arcana card 20% Spectral | game 1.0.1o | WRONG | i_consumable_packs_follow_the_pool | #24 |
 | I | Telescope | no effect | first Celestial card is the planet of the most played hand | game 1.0.1o | MISSING | i_telescope_gives_the_most_played_planet | #24 |
 | I | Standard pack cards | invented enhancement / edition / seal odds | 40% enhanced (any of 8), editions at twice the joker rate without Negative, 20% sealed (Red / Blue / Gold / Purple 1 in 4) | game 1.0.1o | WRONG | i_standard_cards_follow_the_game_odds | #24 |
 | I | Buffoon pack jokers | invented edition odds (15% any edition), no Negative | same joker creation as the shop (editions, stickers, pool) | game 1.0.1o | WRONG | i_buffoon_and_celestial_packs | #24 |
-| I | Choosing from a pack, skipping a pack | the first card is taken automatically; packs cannot be skipped | the player chooses (or skips); Red Card counts skips | game 1.0.1o | MISSING |  |  |
+| I | Choosing from a pack, skipping a pack | the first card is taken automatically; packs cannot be skipped | the player chooses (or skips); Red Card counts skips | game 1.0.1o | MISSING | o_buying_a_pack_opens_it_and_only_pack_actions_are_legal | #29 |
 | I | Using a picked Planet / Black Hole | stored in a consumable slot | used at once (no slot needed) | game 1.0.1o | WRONG | i_buffoon_and_celestial_packs | #24 |
-| I | Using a picked Tarot / Spectral | stored in a consumable slot | used at once on a hand dealt for the pack | game 1.0.1o | MISSING |  |  |
+| I | Using a picked Tarot / Spectral | stored in a consumable slot | used at once on a hand dealt for the pack | game 1.0.1o | MISSING | o_arcana_pack_deals_a_hand_and_tarots_act_on_it | #29 |
 
-Open issues for I: #22 (pack choice and skip, pack hand, Jumbo / Mega; versioned release), #18 (Red Card).
+#22 (pack choice and skip, pack hand, Jumbo / Mega) and #18 (Red Card) fixed by #29.
 
 ## K. Tags
 
@@ -498,7 +500,7 @@ The 24 tags checked against the 1.0.1o tag table and Tag:apply_to_run, including
 | K | Tag pool | 25 tags (an invented Celestial Tag), no ante limits | the 24 game tags; Negative, Standard, Meteor, Buffoon, Handy, Garbage, Ethereal, Top-up and Orbital only from ante 2 | game 1.0.1o | WRONG | k_tag_pool_is_the_games_24_with_min_ante | #25 |
 | K | Celestial Tag | a free pack of 2 planets | does not exist (kept as an unused slot until the versioned release) | game 1.0.1o | INVENTED | k_tag_pool_is_the_games_24_with_min_ante | #25 |
 | K | Which tag a skip gives | rolled at the moment of skipping | fixed for the Small and Big blind of each ante, new after the boss | game 1.0.1o | WRONG | k_blind_tags_are_fixed_for_the_ante | #25 |
-| K | Offered tag in the observation | not shown | shown before deciding to skip | game 1.0.1o | MISSING |  |  |
+| K | Offered tag in the observation | not shown | shown before deciding to skip | game 1.0.1o | MISSING | o_offered_tags_are_observed | #29 |
 | K | Double Tag | one Double Tag turns the next tag into 2 | every unused Double Tag adds one copy of the next non-Double tag | game 1.0.1o | WRONG | k_double_tags_copy_the_next_tag | #25 |
 | K | Skip Tag | +$25 | +$5 per blind skipped this run (this one included) | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
 | K | Economy Tag | +$10 | doubles money, at most +$40 | game 1.0.1o | WRONG | k_immediate_money_tags | #25 |
@@ -515,7 +517,7 @@ The 24 tags checked against the 1.0.1o tag table and Tag:apply_to_run, including
 | K | Juggle Tag | no effect | +3 hand size for the next round | game 1.0.1o | MISSING | k_juggle_tag_is_one_round | #25 |
 | K | Investment Tag | +$25 after the boss | same | game 1.0.1o | OK | f_round_end_and_shop_events |  |
 
-Open issues for K: #22 (offered tag in the observation, two vouchers at once, choosing from tag packs).
+#22 (offered tag in the observation, two vouchers at once, choosing from tag packs) fixed by #29.
 
 ## M. Probabilities
 
@@ -549,10 +551,24 @@ What each stage allows, the order of the round end and how the ante moves, check
 | N | Skip | the tag and its effects at the next shop | tag gained at once, immediate tags and free packs right after the skip (area K) | game 1.0.1o | WRONG | k_pack_tags_open_mega_packs_right_away | #25 |
 | N | The boss cannot be skipped | same | same | game 1.0.1o | OK | test_step_state_machine_skip_boss_blocked_and_deck_conservation |  |
 | N | Lose / win | lose when no hands are left below the target (Mr. Bones saves at 25%); win after the ante 8 boss | same | game 1.0.1o | OK | f_mr_bones_saves_at_a_quarter |  |
-| N | Pack opening as its own stage | packs resolve inside the buy action | packs are a stage with their own choices (and a hand for Arcana / Spectral) | game 1.0.1o | MISSING |  |  |
+| N | Pack opening as its own stage | packs resolve inside the buy action | packs are a stage with their own choices (and a hand for Arcana / Spectral) | game 1.0.1o | MISSING | o_buying_a_pack_opens_it_and_only_pack_actions_are_legal | #29 |
 
-Open issues for N: #22 (pack stage, versioned release).
+#22 (pack stage) fixed by #29.
 
-## O
+## O. Observation and action mask
 
-Not audited yet: O (observation and mask). Each gets its own section when audited.
+What the agent sees and may do, checked against what the game shows the player and which buttons it enables. Layout from release 0.3 on: one table (`rust-engine/src/game/obs_schema.rs`) defines the full and compact observations; Python reads a generated copy (`scripts/gen_obs_schema.py --check` in CI).
+
+| area | item | engine behaviour | real behaviour | source | verdict | test | fix PR |
+|---|---|---|---|---|---|---|---|
+| O | Hand slots | 8 cards observed; hand size above 8 was cut | hand size 8, up to 12 with Juggler, Troubadour, Stuntman, Juggle Tag… | game 1.0.1o | WRONG | k_juggle_tag_is_one_round | #29 |
+| O | Joker slots | 5 observed | 5, more with Negatives, Antimatter, Black Deck (observed up to 8) | game 1.0.1o | WRONG | hsm10_jokers_capped_at_observable_slots | #29 |
+| O | Joker stickers and editions | enabled / eternal / negative only | the player sees face-down, debuff, Eternal, Perishable, Rental and every edition | game 1.0.1o | WRONG | l_amber_acorn_flips_jokers_and_hides_them | #29 |
+| O | Consumable slots | 2 observed | 2, more with Crystal Ball, Negatives (observed up to 4) | game 1.0.1o | WRONG | o_perkeo_copy_is_negative_and_takes_no_slot | #29 |
+| O | Shop | 2 joker slots with price | 2–4 card slots of any kind, up to 3 vouchers, 2 packs, all with prices | game 1.0.1o | WRONG | o_shop_has_two_card_slots_plus_overstock_and_typed_cards | #29 |
+| O | Open pack | not observed | its kind, size, picks left and every card | game 1.0.1o | MISSING | o_buying_a_pack_opens_it_and_only_pack_actions_are_legal | #29 |
+| O | Face-down cards and jokers | hidden | hidden (only the back is shown) | game 1.0.1o | OK | l_face_down_cards_score_normally_but_are_hidden_in_the_observation | |
+| O | Mask agrees with the engine | a masked-out action never changes the state | — | invariant I5 | OK | prop_all_invariants_hold | |
+| O | Compact observation | same information as the full one | — | design | OK | o_layout_sizes_and_compact_round_trip | |
+| O | Python layout | hand-written offsets | — | design | WRONG | test_generated_schema_matches_joker_core | #29 |
+| O | Actions | 13 types | also pick from / skip a pack, reroll the boss, sell a consumable | game 1.0.1o | MISSING | o_selling_consumables_anytime | #29 |

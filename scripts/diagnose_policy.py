@@ -37,7 +37,7 @@ def main():
     F = {k: i for i, k in enumerate(jc.INT_FIELDS)}
     n = a.n_envs
     # 用 checkpoint 訓練時的牌組 / 難度（與 eval_compare 相同的預設），並寫進報告
-    deck = a.deck or ck["args"].get("deck") or "standard"
+    deck = a.deck or ck["args"].get("deck") or "red"
     stake = a.stake or ck["args"].get("stake") or "white"
     env = jc.BatchEnv(n, seed=a.seed, compact=compact, deck=deck, stake=stake)
     obs, mask, _, _ = env.reset(None)

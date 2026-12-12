@@ -165,4 +165,7 @@ message EnvInfo {
   // v10.0: 商店品質評估（用於 Reroll/Skip 決策）
   float shop_quality_score = 34;   // 商店品質分數 [0, 1]：0=差, 1=優
   int32 reroll_count_this_shop = 35;  // 本次商店訪問的 Reroll 次數
+
+  // 0.3: 商店格可以是 Joker / 消耗品 / 撲克牌
+  int32 shop_item_bought = 36;  // 這次買到的商店格：0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌
 }

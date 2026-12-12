@@ -457,50 +457,122 @@ impl Consumable {
     }
 }
 
-/// 消耗品槽位
-#[derive(Clone, Debug, Default)]
+/// 消耗品槽位。
+///
+/// 不變式：`items`、`negative`、`extra` 一樣長（第 i 張的牌、是否 Negative、Gift Card 加的售價）。
+/// 三個欄位都是私有的，只能透過下面的方法改，所以不會有對不齊的時候（以前公開欄位時，直接 push / clear / truncate
+/// 會讓 Negative 標記錯位）。
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ConsumableSlots {
-    /// 消耗品列表
-    pub items: Vec<Consumable>,
-    /// 槽位上限
+    items: Vec<Consumable>,
+    /// 槽位上限（Negative 的不佔位）
     pub capacity: usize,
+    negative: Vec<bool>,
+    extra: Vec<i64>,
 }
 
 impl ConsumableSlots {
     pub fn new() -> Self {
-        Self {
-            items: Vec::new(),
-            capacity: CONSUMABLE_SLOTS,
-        }
+        Self { items: Vec::new(), capacity: CONSUMABLE_SLOTS, negative: Vec::new(), extra: Vec::new() }
     }
 
-    /// 添加消耗品
+    /// 持有的消耗品（依槽位順序）
+    pub fn items(&self) -> &[Consumable] {
+        &self.items
+    }
+
+    pub fn is_negative(&self, i: usize) -> bool {
+        self.negative.get(i).copied().unwrap_or(false)
+    }
+
+    /// 第 i 張 Gift Card 加的售價
+    pub fn extra_value(&self, i: usize) -> i64 {
+        self.extra.get(i).copied().unwrap_or(0)
+    }
+
+    fn push(&mut self, consumable: Consumable, negative: bool) {
+        self.items.push(consumable);
+        self.negative.push(negative);
+        self.extra.push(0);
+    }
+
+    /// 佔位的張數（Negative 不算）
+    pub fn used(&self) -> usize {
+        self.negative.iter().filter(|&&n| !n).count()
+    }
+
+    /// 添加消耗品（要有空位；總數不超過觀測的格數）
     pub fn add(&mut self, consumable: Consumable) -> bool {
-        if self.items.len() < self.capacity {
-            self.items.push(consumable);
-            true
-        } else {
-            false
+        if self.is_full() {
+            return false;
         }
+        self.push(consumable, false);
+        true
+    }
+
+    /// 添加 Negative 消耗品（不佔位，只受觀測格數限制）
+    pub fn add_negative(&mut self, consumable: Consumable) -> bool {
+        if self.items.len() >= super::constants::CONSUMABLE_SLOT_COUNT {
+            return false;
+        }
+        self.push(consumable, true);
+        true
+    }
+
+    /// 卡包裡選到的 Tarot / Spectral：暫時放進最後一格好用同一條使用流程，回傳它的位置（使用時會移除）。
+    /// 暫放的不佔位（遊戲裡它在卡包區，不在消耗品區）
+    pub fn add_from_pack(&mut self, consumable: Consumable) -> usize {
+        self.push(consumable, true);
+        self.items.len() - 1
     }
 
     /// 使用消耗品（移除並返回）
     pub fn use_item(&mut self, index: usize) -> Option<Consumable> {
-        if index < self.items.len() {
-            Some(self.items.remove(index))
-        } else {
-            None
+        if index >= self.items.len() {
+            return None;
+        }
+        self.negative.remove(index);
+        self.extra.remove(index);
+        Some(self.items.remove(index))
+    }
+
+    /// 清空（測試與 golden 對拍用）
+    pub fn clear(&mut self) {
+        self.items.clear();
+        self.negative.clear();
+        self.extra.clear();
+    }
+
+    /// 換成這些（都不是 Negative；測試用）
+    pub fn replace_all(&mut self, items: Vec<Consumable>) {
+        self.clear();
+        for c in items {
+            self.push(c, false);
         }
     }
 
-    /// 是否已滿
+    /// 只留前 n 張（觀測格數的上限）
+    pub fn truncate(&mut self, n: usize) {
+        self.items.truncate(n);
+        self.negative.truncate(n);
+        self.extra.truncate(n);
+    }
+
+    /// Gift Card：每張消耗品的售價 +delta
+    pub fn add_extra_value_all(&mut self, delta: i64) {
+        for e in &mut self.extra {
+            *e += delta;
+        }
+    }
+
+    /// 是否已滿（佔位的達上限，或總數達觀測格數）
     pub fn is_full(&self) -> bool {
-        self.items.len() >= self.capacity
+        self.used() >= self.capacity || self.items.len() >= super::constants::CONSUMABLE_SLOT_COUNT
     }
 
     /// 剩餘空間
     pub fn remaining(&self) -> usize {
-        self.capacity - self.items.len()
+        self.capacity.saturating_sub(self.used())
     }
 }
 

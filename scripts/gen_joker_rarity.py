@@ -31,7 +31,7 @@ def render() -> str:
 
     def table(fn: str, ty: str, field: str, fmt) -> str:
         arms = "\n".join(f"        JokerId::{e} => Some({fmt(v[field])})," for e, v in by_id.items())
-        return f"pub fn {fn}(id: JokerId) -> Option<{ty}> {{\n    match id {{\n{arms}\n        _ => None,\n    }}\n}}\n"
+        return f"#[allow(unreachable_patterns)]\npub fn {fn}(id: JokerId) -> Option<{ty}> {{\n    match id {{\n{arms}\n        _ => None,\n    }}\n}}\n"
 
     b = lambda x: "true" if x else "false"
     return (

@@ -7,22 +7,40 @@ use rand::rngs::StdRng;
 
 use super::joker::{JokerId, JokerSlot};
 
-/// 商店物品
+/// 商店卡片格裡不是 Joker 的牌（遊戲 create_card_for_shop 的 Tarot / Planet / Spectral / 撲克牌）
+#[derive(Clone, Debug)]
+pub enum ShopCard {
+    Consumable(super::consumables::Consumable),
+    Playing(super::cards::Card),
+}
+
+/// 這一步從商店買到的格子（EnvInfo.shop_item_bought 的值）
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BoughtKind {
+    #[default]
+    Nothing = 0,
+    Joker = 1,
+    Consumable = 2,
+    PlayingCard = 3,
+}
+
+/// 商店物品：`other` 為 None 時是 Joker（`joker`），否則是消耗品或撲克牌（`joker` 不用）
 #[derive(Clone, Debug)]
 pub struct ShopItem {
     pub joker: JokerSlot,
     pub cost: i64,
     /// Coupon Tag：這家商店免費
     pub couponed: bool,
+    pub other: Option<ShopCard>,
 }
 
 impl ShopItem {
     pub fn new(id: JokerId, cost: i64) -> Self {
-        Self {
-            joker: JokerSlot::new(id).with_sell_value((cost / 2).max(1)),
-            cost,
-            couponed: false,
-        }
+        Self { joker: JokerSlot::new(id).with_sell_value((cost / 2).max(1)), cost, couponed: false, other: None }
+    }
+
+    pub fn is_joker(&self) -> bool {
+        self.other.is_none()
     }
 }
 
@@ -96,14 +114,16 @@ const SYNERGY_GROUPS: &[&[u8]] = &[
 ///
 /// Returns: 0.0 (差) ~ 1.0 (優)
 pub fn calculate_shop_quality(shop: &Shop, owned_jokers: &[JokerSlot]) -> f32 {
-    if shop.items.is_empty() {
+    // 0.3：只算 Joker 格（消耗品 / 撲克牌的 joker 欄位只是佔位）
+    let jokers: Vec<&ShopItem> = shop.items.iter().filter(|it| it.is_joker()).collect();
+    if jokers.is_empty() {
         return 0.0;
     }
 
     let mut total_score = 0.0;
     let owned_ids: Vec<u8> = owned_jokers.iter().map(|j| j.id as u8).collect();
 
-    for item in &shop.items {
+    for item in &jokers {
         let joker_id = item.joker.id as u8;
         let rarity = item.joker.id.rarity();
         let base_cost = item.joker.id.base_cost();
@@ -138,7 +158,7 @@ pub fn calculate_shop_quality(shop: &Shop, owned_jokers: &[JokerSlot]) -> f32 {
     }
 
     // 取平均並正規化
-    (total_score / shop.items.len() as f32).clamp(0.0, 1.0)
+    (total_score / jokers.len() as f32).clamp(0.0, 1.0)
 }
 
 /// 計算單個 Joker 與已擁有 Joker 的協同分數

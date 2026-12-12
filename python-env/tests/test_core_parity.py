@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+from joker_env.obs_schema import ACTION_TYPE_COUNT, HAND_SIZE  # noqa: E402
 import pytest
 
 joker_core = pytest.importorskip("joker_core")
@@ -64,7 +66,7 @@ def test_pyo3_matches_grpc_step_by_step(grpc_client, seed):
         at = np.zeros(n, dtype=np.int64)
         aid = np.zeros(n, dtype=np.int64)
         for i in range(n):
-            legal = np.flatnonzero(mask_c[i, :13])
+            legal = np.flatnonzero(mask_c[i, :ACTION_TYPE_COUNT])
             at[i] = rng.choice(legal) if len(legal) else 0
             aid[i] = int(rng.integers(1, 256)) if at[i] == 0 else int(rng.integers(0, 2))
         obs_c, mask_c, _, term, trunc, _, _ = core.step_raw(at, aid)

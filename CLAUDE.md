@@ -74,18 +74,19 @@ rust-engine/
 │   ├── lib.rs          # Proto module inclusion
 │   ├── main.rs         # gRPC 服務實現 (EnvService)
 │   ├── game/           # 核心遊戲邏輯 (13 模組)
-│   │   ├── constants.rs    # OBS_SIZE=1556, ACTION_MASK_SIZE=46
+│   │   ├── constants.rs    # 槽位上限、動作類型（OBS_SIZE 4247、ACTION_MASK_SIZE 76）
+│   │   ├── obs_schema.rs   # 0.3 觀測版面（唯一來源，Python 由 scripts/gen_obs_schema.py 產生）
 │   │   ├── cards.rs        # Card, Enhancement, Seal, Edition
 │   │   ├── blinds.rs       # Stage, BlindType, BossBlind (28 types, game 1.0.1o)
 │   │   ├── hand_types.rs   # HandId, HandScore
 │   │   ├── scoring.rs      # JokerRules, score_hand_with_rules
-│   │   ├── joker.rs        # JokerId (164 jokers), JokerSlot
+│   │   ├── joker.rs        # JokerId (150 jokers), JokerSlot
 │   │   ├── joker_def.rs    # 聲明式效果系統
 │   │   ├── shop.rs         # Shop, ShopItem
-│   │   ├── tags.rs         # Tag, TagId (25 types)
-│   │   ├── decks.rs        # DeckType (16 types)
+│   │   ├── tags.rs         # Tag, TagId (24 types)
+│   │   ├── decks.rs        # DeckType (15 types)
 │   │   ├── stakes.rs       # Stake (8 difficulty levels)
-│   │   ├── vouchers.rs     # VoucherId (36 vouchers)
+│   │   ├── vouchers.rs     # VoucherId (32 vouchers)
 │   │   ├── consumables.rs  # Tarot/Planet/Spectral
 │   │   └── packs.rs        # PackType, PackContents
 │   └── service/        # gRPC 服務層 (4 模組)
@@ -292,57 +293,38 @@ reward = calculator.calculate(info_dict)
 
 ## 強化學習設計
 
-### 觀測空間（1,556 維度）
+### 觀測空間（引擎 0.3：完整 4,247 維 / 緊湊 520 維）
 
-| 組件 | 維度 | 編碼 | 說明 |
-|------|------|------|------|
-| `scalars` | 32 | 正規化浮點 | 分數進度、ante、stage、plays/discards、money 等 |
-| `selection_mask` | 8 | Binary | 當前選中的手牌 |
-| `hand` | 168 (8×21) | One-hot | 8 張牌：13 rank + 4 suit + enhancement/seal/edition |
-| `hand_type` | 13 | One-hot | 當前最佳牌型 |
-| `deck` | 52 | Counts | 牌組剩餘卡牌 |
-| `jokers` | 765 (5×153) | One-hot | 5 槽位：150 ID one-hot + enabled/eternal/negative |
-| `shop` | 302 (2×151) | One-hot + cost | 商店 Joker |
-| `boss_blind` | 28 | One-hot | 當前 Boss Blind |
-| `deck_type` | 16 | One-hot | 起始牌組變體 |
-| `stake` | 8 | One-hot | 難度等級 |
-| `vouchers` | 36 | Binary | 已擁有 Voucher |
-| `consumables` | 104 (2×52) | One-hot | 消耗品槽位 |
-| `tags` | 25 | Counts | Tag 庫存 |
+版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（140 個欄位，每個是 dense 或 id）。
+Python 端的 `joker_env/obs_schema.py` 由 `scripts/gen_obs_schema.py` 產生（CI 以 `--check` 檢查），
+`joker_env/obs_layout.py` 由它推出偏移、Dict 分組、動作頭，`joker_env/encoder.py`（SchemaEncoder）依它編碼：
+Joker / 消耗品 / Voucher 的 id 查共用 embedding，小詞彙（點數、花色、牌型、Boss…）展開成 one-hot。
 
-**特徵提取器** (`JokerFeaturesExtractor`)：將 150 維 Joker ID one-hot 壓縮為 32 維 learned embeddings。
+| 組 | 形狀 | 內容 |
+|---|---|---|
+| `scalars` | 34 | 分數進度、Ante、階段、出牌 / 棄牌、錢、牌型等級、Reroll 價、卡包還能選幾張、能否重抽 Boss… |
+| `selection` | 12 | 已選手牌 |
+| `hand` | 12 × 23 | 點數、花色（id）＋ 強化 / 封印 / 版本 / 面朝下 / debuff / forced |
+| `hand_type`, `deck` | 12, 52 | 最佳牌型、牌組剩餘 |
+| `joker` | 8 × 159 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Poly |
+| `shop` | 4 × 233 | 每格是 Joker、消耗品或撲克牌其中之一，加 8 個旗標（含價格） |
+| `boss`, `deck_type`, `stake`, `vouchers` | 28, 15, 8, 32 | |
+| `shop_voucher` | 3 × 33 | 商店的 Voucher 與價格 |
+| `consumable` | 4 × 54 | id ＋ Negative、售價 |
+| `tags`, `offered_tag` | 24, 2 × 24 | 持有的 Tag、這個 Ante 的 Small / Big Blind 提供的 Tag |
+| `shop_pack`, `open_pack`, `pack` | 2 × 9, 9, 5 × 232 | 商店卡包、打開中的卡包與它的牌 |
 
-### 動作空間（MultiDiscrete）
+緊湊觀測：同樣順序，id 欄位只佔一格（id+1，0 = 沒有）。
 
-```python
-ACTION_PARAM_SIZES = [
-    13,           # action_type
-    2, 2, 2, 2, 2, 2, 2, 2,  # card selection (8 binary)
-    3,            # blind selection
-    2,            # shop joker purchase slot
-    5,            # sell joker slot
-    1,            # reroll
-    1,            # skip blind
-    2,            # use consumable slot
-    1,            # buy voucher
-    2,            # buy pack slot
-]
-```
+### 動作空間（MultiDiscrete，23 個頭）
 
-### Action Mask（46 維度）
+`ACTION_PARAM_SIZES = [17, 2×12, 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]`：action_type、每張手牌選或不選、Blind、
+買商店格、賣 Joker、Reroll、Skip、用消耗品、買 Voucher、買卡包、拿卡包裡的牌、賣消耗品。
 
-| 偏移 | 大小 | 組件 | 閘門邏輯 |
-|------|------|------|----------|
-| 0-12 | 13 | Action types | Stage-aware |
-| 13-28 | 16 | Card selection | `in_blind` only |
-| 29-31 | 3 | Blind selection | `in_pre_blind` + 順序 |
-| 32-33 | 2 | Buy Joker | `in_shop AND money >= cost AND slots` |
-| 34-38 | 5 | Sell Joker | `in_shop AND joker exists AND NOT eternal` |
-| 39 | 1 | Reroll | `in_shop AND money >= cost` |
-| 40 | 1 | Skip Blind | `in_pre_blind AND NOT Boss` |
-| 41-42 | 2 | Use Consumable | 消耗品存在且非 Amber Boss |
-| 43 | 1 | Buy Voucher | `in_shop AND money >= cost` |
-| 44-45 | 2 | Buy Pack | `in_shop AND money >= cost` |
+### Action Mask（76 維度）
+
+偏移與 Rust `action_mask::mask_offsets()` 相同：types 0、select 17、blind 41、buy 44、sell 48、reroll 56、
+skip 57、use 58、voucher 62、pack 65、pick 67、sell_c 72。卡包打開時只有卡包動作（選手牌、拿、跳過、賣、用）合法。
 
 **重要**：PLAY/DISCARD 需要 `selected_mask > 0`（必須先用 SELECT 選卡）。
 
@@ -380,14 +362,18 @@ service JokerEnv {
 | 2 | DISCARD | 棄牌 |
 | 3 | SELECT_BLIND | 選擇進入 Blind |
 | 4 | CASH_OUT | 結算獎勵 |
-| 5 | BUY_JOKER | 購買 Joker |
+| 5 | BUY_JOKER | 購買商店格（Joker / 消耗品 / 撲克牌） |
 | 6 | NEXT_ROUND | 下一回合 |
 | 7 | REROLL | 重新整理商店 |
 | 8 | SELL_JOKER | 賣出 Joker |
 | 9 | SKIP_BLIND | 跳過 Blind |
 | 10 | USE_CONSUMABLE | 使用消耗品 |
-| 11 | BUY_VOUCHER | 購買 Voucher |
-| 12 | BUY_PACK | 購買卡包 |
+| 11 | BUY_VOUCHER | 購買 Voucher（action_id = 格） |
+| 12 | BUY_PACK | 購買卡包（買了就打開） |
+| 13 | PICK_PACK_CARD | 拿卡包裡的一張 |
+| 14 | SKIP_PACK | 跳過卡包 |
+| 15 | REROLL_BOSS | 重抽 Boss（Director's Cut / Retcon） |
+| 16 | SELL_CONSUMABLE | 賣消耗品 |
 
 ---
 

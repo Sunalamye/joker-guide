@@ -1,5 +1,7 @@
 """fast_ppo 與 SB3 MaskablePPO / 既有元件的數值對拍"""
 import numpy as np
+
+from joker_env.obs_schema import ACTION_TYPE_COUNT, HAND_SIZE  # noqa: E402
 import torch
 from hypothesis import given, settings, strategies as st
 
@@ -22,7 +24,7 @@ def test_masked_multicategorical_matches_sb3(seed):
     ref = MaskableMultiCategoricalDistribution(list(ACTION_PARAM_SIZES)).proba_distribution(logits)
     ref.apply_masking(mask.numpy())
     model = ActorCritic([8])
-    ours = MaskedMultiCategorical.from_logits46(logits, mask, model.gather, model.real)
+    ours = MaskedMultiCategorical.from_flat_logits(logits, mask, model.gather, model.real)
     acts = ours.sample()
     assert acts.shape == (B, len(ACTION_PARAM_SIZES))
     assert torch.allclose(ours.log_prob_heads(acts).sum(-1), ref.log_prob(acts), atol=1e-4)
@@ -36,31 +38,31 @@ def test_masked_multicategorical_matches_sb3(seed):
 
 
 def test_encoder_matches_sb3_feature_extractor():
-    from gymnasium import spaces
+    from joker_env.env import dict_observation_space
+    from joker_env.train_sb3 import JokerFeaturesExtractor
 
-    from joker_env.batch_vec_env import JokerBatchVecEnv
-    from joker_env.train_sb3 import JokerFeaturesExtractor, load_joker_vocab_size
+    from joker_env.obs_layout import FIELD_OFFSETS
+    from joker_env.obs_schema import SCHEMA
 
-    obs_space = JokerBatchVecEnv.__new__(JokerBatchVecEnv)
-    # 直接重建 observation_space（不連線）
-    JokerBatchVecEnv.__init__.__globals__  # noqa: B018
     rng = np.random.default_rng(0)
-    flat = rng.random((4, TOTAL_OBS_SIZE)).astype(np.float32)
-    # 讓 joker / shop / consumable one-hot 合法
-    flat[:] = (flat > 0.995).astype(np.float32)
+    flat = np.zeros((4, TOTAL_OBS_SIZE), dtype=np.float32)
+    for name, kind, w, _ in SCHEMA:  # 合法觀測：dense 隨機，id 欄位空或 one-hot
+        o, _ = FIELD_OFFSETS[name]
+        for i in range(4):
+            if kind == "dense":
+                flat[i, o : o + w] = rng.random(w)
+            elif rng.random() < 0.5:
+                flat[i, o + rng.integers(w)] = 1.0
     dicts = [_split_observation(f) for f in flat]
     batch = {k: torch.as_tensor(np.stack([d[k] for d in dicts])) for k in dicts[0]}
-    space = spaces.Dict({k: spaces.Box(-np.inf, np.inf, shape=v.shape[1:], dtype=np.float32) for k, v in batch.items()})
-    ref = JokerFeaturesExtractor(space, joker_vocab_size=load_joker_vocab_size())
+    ref = JokerFeaturesExtractor(dict_observation_space())
     ours = Encoder()
-    ours.joker_emb.load_state_dict(ref.joker_emb.state_dict())
-    ours.shop_emb.load_state_dict(ref.shop_emb.state_dict())
-    ours.cons_emb.load_state_dict(ref.consumable_emb.state_dict())
+    ours.load_state_dict(ref.encoder.state_dict())
     assert ours.out_dim == ref.features_dim
     assert torch.allclose(ours(torch.as_tensor(flat)), ref(batch), atol=1e-6)
 
 
-@given(st.lists(st.lists(st.integers(0, 12), min_size=len(ACTION_PARAM_SIZES), max_size=len(ACTION_PARAM_SIZES)),
+@given(st.lists(st.lists(st.integers(0, max(ACTION_PARAM_SIZES) - 1), min_size=len(ACTION_PARAM_SIZES), max_size=len(ACTION_PARAM_SIZES)),
                 min_size=1, max_size=32))
 def test_vectorized_action_parse_matches_reference(rows):
     acts = np.array(rows, dtype=np.int64) % np.array(ACTION_PARAM_SIZES)
@@ -93,9 +95,9 @@ def test_weight_gather_head_equals_activation_gather():
     obs = (torch.rand(8, TOTAL_OBS_SIZE) > 0.97).float()
     padded, _ = model._trunk(obs)
     f = model.encoder(obs)
-    logits46 = model.action_head(model.pi_net(f))
+    logits_flat = model.action_head(model.pi_net(f))
     pad = torch.zeros(8, 1)
-    ref = torch.cat([logits46, pad], 1)[:, model.gather]
+    ref = torch.cat([logits_flat, pad], 1)[:, model.gather]
     assert torch.allclose(padded, ref, atol=1e-6)
 
 
@@ -122,8 +124,8 @@ def test_compact_encoder_matches_full_encoder_on_real_states():
             assert torch.equal(enc_f(torch.as_tensor(of)), enc_c(torch.as_tensor(oc)))
         acts = np.zeros((n, len(ACTION_PARAM_SIZES)), dtype=np.int64)
         for i in range(n):
-            acts[i, 0] = rng.choice(np.flatnonzero(mf[i, :13]))
-        acts[:, 1:9] = rng.integers(0, 2, (n, 8))
+            acts[i, 0] = rng.choice(np.flatnonzero(mf[i, :ACTION_TYPE_COUNT]))
+        acts[:, 1 : 1 + HAND_SIZE] = rng.integers(0, 2, (n, HAND_SIZE))
         of, mf, rf, *_ = full.step(acts)
         oc, mc, rc, *_ = comp.step(acts)
         np.testing.assert_array_equal(rf, rc)
@@ -146,8 +148,8 @@ def test_zero_copy_path_matches_allocating_path():
         np.testing.assert_array_equal(ma, mb.numpy())
         acts = np.zeros((n, len(ACTION_PARAM_SIZES)), dtype=np.int64)
         for i in range(n):
-            acts[i, 0] = rng.choice(np.flatnonzero(ma[i, :13]))
-        acts[:, 1:9] = rng.integers(0, 2, (n, 8))
+            acts[i, 0] = rng.choice(np.flatnonzero(ma[i, :ACTION_TYPE_COUNT]))
+        acts[:, 1 : 1 + HAND_SIZE] = rng.integers(0, 2, (n, HAND_SIZE))
         oa, ma, ra, ta, ua, fa, toa = a_env.step(acts)
         ob, mb, rb, tb, ub, fb, tob = b_env.step(acts)
         np.testing.assert_array_equal(ra, rb)
@@ -155,7 +157,7 @@ def test_zero_copy_path_matches_allocating_path():
         assert fa == fb
 
 
-@given(st.lists(st.lists(st.integers(0, 12), min_size=len(ACTION_PARAM_SIZES), max_size=len(ACTION_PARAM_SIZES)),
+@given(st.lists(st.lists(st.integers(0, max(ACTION_PARAM_SIZES) - 1), min_size=len(ACTION_PARAM_SIZES), max_size=len(ACTION_PARAM_SIZES)),
                 min_size=1, max_size=64))
 def test_gpu_action_packing_matches_numpy(rows):
     from joker_env.fast_ppo import pack_actions_torch
@@ -183,3 +185,38 @@ def test_collect_episodes_is_unbiased_per_env():
     res = collect_episodes(step_fn, None, None, n * quota, n)
     assert len(res) == n * quota
     assert sorted(e["env"] for e in res) == sorted(list(range(n)) * quota)
+
+
+def test_checkpoints_from_another_engine_release_are_refused(monkeypatch):
+    import pytest
+
+    from joker_env import fast_ppo
+
+    monkeypatch.setattr(fast_ppo, "engine_version", lambda: "0.3.0")
+    fast_ppo.check_engine_compatible({"engine_version": "0.3.2"}, "resume")
+    for old in ("0.2.0-audit.8", "unknown"):
+        with pytest.raises(SystemExit):
+            fast_ppo.check_engine_compatible({"engine_version": old}, "resume")
+    with pytest.raises(SystemExit):
+        fast_ppo.check_engine_compatible({}, "eval")
+    # 有版面指紋時以指紋為準（gRPC 後端、版本未知也能續訓）
+    fast_ppo.check_engine_compatible({"engine_version": "unknown", "layout": fast_ppo.layout_fingerprint()}, "resume")
+    with pytest.raises(SystemExit):
+        fast_ppo.check_engine_compatible({"engine_version": "0.3.0", "layout": "0" * 16}, "resume")
+
+
+def test_engine_version_without_joker_core(monkeypatch):
+    import builtins
+
+    from joker_env import fast_ppo
+    from joker_env.obs_schema import ENGINE_VERSION
+
+    real = builtins.__import__
+
+    def no_core(name, *a, **k):
+        if name == "joker_core":
+            raise ImportError
+        return real(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", no_core)
+    assert fast_ppo.engine_version() == ENGINE_VERSION != "unknown"

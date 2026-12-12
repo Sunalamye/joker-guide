@@ -22,7 +22,7 @@ pub struct TagDef {
 }
 
 /// Tag 定義表（順序與 TagId 枚舉一致）
-pub static TAG_DEFS: [TagDef; 25] = [
+pub static TAG_DEFS: [TagDef; 24] = [
     // 0: UncommonTag
     TagDef { immediate_money: 0, gives_free_pack: false, doubles_next_tag: false },
     // 1: RareTag
@@ -48,8 +48,6 @@ pub static TAG_DEFS: [TagDef; 25] = [
     // 11: MeteorTag - free Meteor Pack
     TagDef { immediate_money: 0, gives_free_pack: true, doubles_next_tag: false },
     // 12: EtherealTag - free Ethereal Pack
-    TagDef { immediate_money: 0, gives_free_pack: true, doubles_next_tag: false },
-    // 13: CelestialTag - free Celestial Pack
     TagDef { immediate_money: 0, gives_free_pack: true, doubles_next_tag: false },
     // 14: CouponTag
     TagDef { immediate_money: 0, gives_free_pack: false, doubles_next_tag: false },
@@ -92,7 +90,6 @@ pub enum TagId {
     BuffoonTag,     // 獲得免費 Buffoon Pack
     MeteorTag,      // 獲得免費 Meteor Pack
     EtherealTag,    // 獲得免費 Ethereal Pack
-    CelestialTag,   // 獲得免費 Celestial Pack
     // 商店類
     CouponTag,  // 商店物品 50% off
     DoubleTag,  // 複製下一個選擇的 Tag
@@ -132,7 +129,6 @@ impl TagId {
             TagId::BuffoonTag,
             TagId::MeteorTag,
             TagId::EtherealTag,
-            TagId::CelestialTag,
             TagId::CouponTag,
             TagId::DoubleTag,
             TagId::JuggleTag,
@@ -148,9 +144,9 @@ impl TagId {
     }
 
     /// 常見的 Tags（用於隨機生成）
-    /// 遊戲的 24 種 Tag（Celestial Tag 是自創的保留位，不會出現）
+    /// 遊戲的 24 種 Tag（0.3 版移除了自創的 Celestial Tag）
     pub fn is_official(&self) -> bool {
-        *self != TagId::CelestialTag
+        true
     }
 
     /// 遊戲 Tag 表的 min_ante：這些要 Ante 2 起才會出現
@@ -252,7 +248,7 @@ mod tests {
 
     #[test]
     fn test_tag_indices() {
-        for (i, tag) in TagId::all().iter().enumerate() {
+        for tag in TagId::all().iter() {
             // 確保索引在範圍內
             assert!(tag.to_index() < TAG_DEFS.len());
         }

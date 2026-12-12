@@ -7,9 +7,21 @@ use crate::game::{
 use crate::service::tag_events::{add_tag, after_skip, roll_tag, shop_opened};
 use crate::service::{execute_step_logic, EnvState};
 
+/// 從打開的卡包拿第一張拿得到的
+fn pick(s: &mut EnvState) {
+    let n = s.open_pack.as_ref().map(|p| p.cards.len()).unwrap_or(0);
+    for i in 0..n {
+        if crate::service::step::pack_card_pickable(s, i) {
+            execute_step_logic(s, crate::game::ACTION_TYPE_PICK_PACK_CARD, i as u32, &[]);
+            return;
+        }
+    }
+    panic!("nothing pickable");
+}
+
 fn st(seed: u64) -> EnvState {
     let mut s = EnvState::new_with_config(seed, DeckType::Red, Stake::White);
-    s.consumables.items.clear();
+    s.consumables.clear();
     s
 }
 
@@ -108,12 +120,20 @@ fn k_pack_tags_open_mega_packs_right_away() {
     let mut s = st(8);
     s.tags.push(Tag::new(TagId::BuffoonTag));
     after_skip(&mut s);
+    // 卡包打開：4 張選 2
+    let p = s.open_pack.as_ref().unwrap();
+    assert_eq!((p.cards.len(), p.choose_left), (4, 2));
+    pick(&mut s);
+    pick(&mut s);
+    assert!(s.open_pack.is_none());
     assert_eq!(s.jokers.len(), 2);
     // Meteor：Mega Celestial（選 2，當場升級）
     let mut s = st(9);
     s.tags.push(Tag::new(TagId::MeteorTag));
     let before: u32 = (0..13).map(|h| s.hand_levels.get(h)).sum();
     after_skip(&mut s);
+    pick(&mut s);
+    pick(&mut s);
     let after: u32 = (0..13).map(|h| s.hand_levels.get(h)).sum();
     assert!(after >= before + 2);
     // Standard：Mega Standard（選 2）→ 牌組多 2 張
@@ -121,7 +141,21 @@ fn k_pack_tags_open_mega_packs_right_away() {
     let n = s.deck.len();
     s.tags.push(Tag::new(TagId::StandardTag));
     after_skip(&mut s);
+    pick(&mut s);
+    pick(&mut s);
     assert_eq!(s.deck.len(), n + 2);
+    // 兩個卡包 Tag：一個關掉後才開下一個
+    let mut s = st(12);
+    s.tags.push(Tag::new(TagId::StandardTag));
+    s.tags.push(Tag::new(TagId::EtherealTag));
+    after_skip(&mut s);
+    assert_eq!(s.open_pack.as_ref().unwrap().pack_type, crate::service::state::BoosterPackType::Standard);
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_SKIP_PACK, 0, &[]);
+    assert_eq!(s.open_pack.as_ref().unwrap().pack_type, crate::service::state::BoosterPackType::Spectral);
+    // Spectral 卡包會發一手牌（給 Spectral 用），跳過後收回牌組
+    assert!(!s.hand.is_empty());
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_SKIP_PACK, 0, &[]);
+    assert!(s.open_pack.is_none() && s.hand.is_empty());
     // Boss Tag：重抽 Boss
     let mut s = st(11);
     s.roll_upcoming_boss();
@@ -142,23 +176,26 @@ fn k_shop_tags() {
     assert_eq!(s.shop.items[0].joker.id.rarity(), 3);
     assert_eq!(s.shop.items[1].joker.id.rarity(), 2);
     assert!(s.shop.items.iter().all(|i| i.cost == 0 && i.couponed));
-    // Voucher Tag：原本那張買掉後顯示第二張
+    // Voucher Tag：商店同時多一張 Voucher
     let mut s = st(13);
     s.stage = Stage::Shop;
     s.money = 100;
     s.refresh_shop();
-    let first = s.shop_voucher.unwrap();
+    let first = s.shop_vouchers.first().copied().unwrap();
     // 兩張 Voucher Tag（例如 Double Tag 複製的）：兩張額外的 Voucher，依序顯示
     s.tags = vec![Tag::new(TagId::VoucherTag), Tag::new(TagId::VoucherTag)];
     shop_opened(&mut s);
-    assert_eq!(s.tag_vouchers.len(), 2);
-    let (second, third) = (s.tag_vouchers[0], s.tag_vouchers[1]);
+    assert_eq!(s.shop_vouchers.len(), 3);
+    let (second, third) = (s.shop_vouchers[1], s.shop_vouchers[2]);
     assert!(first != second && first != third && second != third);
+    // 買第三格那張（Tag 加的），原本那張還在
+    execute_step_logic(&mut s, crate::game::ACTION_TYPE_BUY_VOUCHER, 2, &[]);
+    assert!(s.voucher_effects.has(third));
+    assert_eq!(s.shop_vouchers, vec![first, second]);
+    assert!(!s.ante_voucher_bought);
     execute_step_logic(&mut s, crate::game::ACTION_TYPE_BUY_VOUCHER, 0, &[]);
-    assert_eq!(s.shop_voucher, Some(second));
     assert!(s.ante_voucher_bought);
-    execute_step_logic(&mut s, crate::game::ACTION_TYPE_BUY_VOUCHER, 0, &[]);
-    assert_eq!(s.shop_voucher, Some(third));
+    assert_eq!(s.shop_vouchers, vec![second]);
     // 高 Stake：Tag 給的商店 Joker 也擲貼紙
     let mut e = 0;
     for seed in 0..200 {
@@ -180,12 +217,12 @@ fn k_shop_tags() {
 fn k_juggle_tag_is_one_round() {
     let mut s = st(14);
     s.stage = Stage::PreBlind;
-    s.jokers = vec![JokerSlot::new(JokerId::Stuntman)]; // 6 張，才看得到 +3（觀測上限 8）
+    s.jokers = vec![JokerSlot::new(JokerId::Stuntman)]; // 6 張
     let hs = s.effective_hand_size();
     s.tags.push(Tag::new(TagId::JuggleTag));
     execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
     assert_eq!(s.blind_type, Some(BlindType::Small));
-    assert_eq!(s.effective_hand_size(), (hs + 3).min(8));
+    assert_eq!(s.effective_hand_size(), hs + 3);
     crate::service::step::end_of_round_jokers(&mut s);
     assert_eq!(s.effective_hand_size(), hs);
 }

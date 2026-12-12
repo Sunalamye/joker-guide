@@ -1,12 +1,12 @@
 """Fused MaskablePPO trainer (CleanRL-style) for Joker Guide.
 
 為什麼存在：SB3 MaskablePPO 在本專案每批 64 個環境的推論要 ~31 ms，其中絕大多數是 Python 開銷
-（13 個 dict 觀測分別搬上 GPU、17 個動作頭各自建 Categorical 並逐頭套 mask）。本模組在數學上對齊
+（每組 dict 觀測分別搬上 GPU、每個動作頭各自建 Categorical 並逐頭套 mask）。本模組在數學上對齊
 SB3 MaskablePPO（同一個 feature extractor、Tanh MLP、正交初始化、VecNormalize 式 reward 正規化、
 clip / value clip / target_kl / GAE、所有動作頭 log-prob 相加），但：
 
 * 觀測以單一扁平 tensor 上 GPU，在網路內切片
-* 17 個動作頭以 (B, 17, 13) 的 padded tensor 一次完成 mask / 取樣 / log-prob / entropy
+* 所有動作頭以 (B, 頭數, 最大頭寬) 的 padded tensor 一次完成 mask / 取樣 / log-prob / entropy
 * Rollout buffer 常駐 GPU
 * 時間截斷（MAX_STEPS）以 γ·V(s_terminal) bootstrap
 
@@ -31,67 +31,24 @@ import torch
 import torch.nn as nn
 
 from joker_env.client import JokerEnvClient
+from joker_env.encoder import SchemaEncoder
 from joker_env.env import (
     ACTION_MASK_SIZE,
     ACTION_PARAM_SIZES,
-    ACTION_TYPE_BUY_JOKER,
-    ACTION_TYPE_BUY_PACK,
+    ACTION_TYPE_COUNT,
     ACTION_TYPE_SELECT,
-    ACTION_TYPE_SELECT_BLIND,
-    ACTION_TYPE_SELL_JOKER,
-    ACTION_TYPE_USE_CONSUMABLE,
-    BOSS_BLIND_COUNT,
-    CARD_FEATURES,
-    CONSUMABLE_FEATURES,
-    CONSUMABLE_SLOT_COUNT,
-    DECK_FEATURES,
-    DECK_TYPE_FEATURES,
     HAND_SIZE,
-    HAND_TYPE_COUNT,
-    JOKER_ID_SIZE,
-    JOKER_SINGLE_FEATURES,
-    JOKER_SLOTS,
-    SCALAR_COUNT,
-    SELECTION_FEATURES,
-    SHOP_JOKER_COUNT,
-    SHOP_SINGLE_FEATURES,
-    STAKE_FEATURES,
-    TAG_FEATURES,
     TOTAL_OBS_SIZE,
-    VOUCHER_FEATURES,
     _info_to_dict,
     apply_step_limit_truncation,
 )
+from joker_env.obs_layout import PARAM_COLUMN
+from joker_env.obs_schema import COMPACT_SIZE
 from joker_env.proto import joker_guide_pb2
 from joker_env.reward import _STEP_INFO_FIELDS, RewardCalculator, step_info_from_fields
 
 # ============================================================================
-# 觀測切片（與 env._split_observation 相同的順序）
-# ============================================================================
-_SEGMENTS = [
-    ("scalars", SCALAR_COUNT),
-    ("selection", SELECTION_FEATURES),
-    ("hand", HAND_SIZE * CARD_FEATURES),
-    ("hand_type", HAND_TYPE_COUNT),
-    ("deck", DECK_FEATURES),
-    ("jokers", JOKER_SLOTS * JOKER_SINGLE_FEATURES),
-    ("shop", SHOP_JOKER_COUNT * SHOP_SINGLE_FEATURES),
-    ("boss", BOSS_BLIND_COUNT),
-    ("deck_type", DECK_TYPE_FEATURES),
-    ("stake", STAKE_FEATURES),
-    ("vouchers", VOUCHER_FEATURES),
-    ("consumables", CONSUMABLE_SLOT_COUNT * CONSUMABLE_FEATURES),
-    ("tags", TAG_FEATURES),
-]
-SLICES: Dict[str, slice] = {}
-_o = 0
-for _name, _n in _SEGMENTS:
-    SLICES[_name] = slice(_o, _o + _n)
-    _o += _n
-assert _o == TOTAL_OBS_SIZE, (_o, TOTAL_OBS_SIZE)
-
-# ============================================================================
-# 動作頭（MultiDiscrete）→ padded (17, 13) 索引
+# 動作頭（MultiDiscrete）→ padded (頭數, 最大頭寬) 索引
 # ============================================================================
 N_HEADS = len(ACTION_PARAM_SIZES)
 MAX_HEAD = max(ACTION_PARAM_SIZES)
@@ -108,11 +65,8 @@ for _h, _n in enumerate(ACTION_PARAM_SIZES):
 _HEAD_OWNER = np.full(N_HEADS, -1, dtype=np.int64)
 _HEAD_OWNER[0] = -2  # action_type 頭永遠相關
 _HEAD_OWNER[1 : 1 + HAND_SIZE] = ACTION_TYPE_SELECT
-_HEAD_OWNER[1 + HAND_SIZE] = ACTION_TYPE_SELECT_BLIND
-_HEAD_OWNER[2 + HAND_SIZE] = ACTION_TYPE_BUY_JOKER
-_HEAD_OWNER[3 + HAND_SIZE] = ACTION_TYPE_SELL_JOKER
-_HEAD_OWNER[6 + HAND_SIZE] = ACTION_TYPE_USE_CONSUMABLE
-_HEAD_OWNER[8 + HAND_SIZE] = ACTION_TYPE_BUY_PACK
+for _t, _col in PARAM_COLUMN.items():
+    _HEAD_OWNER[_col] = _t
 
 
 def collect_episodes(step_fn, obs, mask, episodes: int, n_envs: int) -> List[Dict[str, Any]]:
@@ -134,13 +88,45 @@ def collect_episodes(step_fn, obs, mask, episodes: int, n_envs: int) -> List[Dic
 
 
 def engine_version() -> str:
-    """遊戲規則版本（joker_core.ENGINE_VERSION）；寫進 checkpoint 與結果檔，不同版本的結果不可比較"""
+    """遊戲規則版本；寫進 checkpoint 與結果檔，不同版本的結果不可比較。
+    優先用 joker_core.ENGINE_VERSION；沒裝 joker_core（gRPC 後端）時用同一個 commit 產生的 obs_schema.ENGINE_VERSION"""
     try:
         import joker_core
 
         return str(getattr(joker_core, "ENGINE_VERSION", "unknown"))
     except ImportError:
-        return "unknown"
+        from joker_env.obs_schema import ENGINE_VERSION
+
+        return ENGINE_VERSION
+
+
+def layout_fingerprint() -> str:
+    """觀測版面與動作頭的指紋（checkpoint 的網路形狀取決於它）"""
+    import hashlib
+
+    from joker_env.obs_schema import SCHEMA
+
+    return hashlib.sha256(repr((SCHEMA, list(ACTION_PARAM_SIZES))).encode()).hexdigest()[:16]
+
+
+def check_engine_compatible(ck: Dict[str, Any], what: str) -> None:
+    """checkpoint 的引擎版本與目前不同大版本（觀測 / 動作版面不同）時拒絕續訓或評估。
+    有版面指紋時以指紋為準（與版本號無關，例如 gRPC 後端的舊 checkpoint 記成 unknown）"""
+    saved = str(ck.get("engine_version", "unknown"))
+    now = engine_version()
+    if "layout" in ck:
+        if ck["layout"] != layout_fingerprint():
+            raise SystemExit(f"{what}: checkpoint observation / action layout differs from this engine ({saved} vs {now})")
+        return
+
+    def major_minor(v: str) -> str:
+        return ".".join(v.split("-")[0].split(".")[:2])
+
+    if "unknown" in (saved, now) or major_minor(saved) != major_minor(now):
+        raise SystemExit(
+            f"{what}: checkpoint engine {saved} does not match this engine {now}; "
+            "observation / action layouts differ between engine releases"
+        )
 
 
 def entropy_coef(num_steps: int, start_steps: int, steps_this_run: int, ent_start: float, ent_final: float) -> float:
@@ -151,13 +137,13 @@ def entropy_coef(num_steps: int, start_steps: int, steps_this_run: int, ent_star
 
 
 class MaskedMultiCategorical:
-    """17 個 MultiDiscrete 頭一次完成的遮罩分佈（全被遮的頭 → 對真實選項均勻，與 SB3 相同）"""
+    """所有 MultiDiscrete 頭一次完成的遮罩分佈（全被遮的頭 → 對真實選項均勻，與 SB3 相同）"""
 
-    def __init__(self, lg: torch.Tensor, mask46: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
-        """lg: (B, H, 13) 已 padding 的 logits（見 ActorCritic._trunk；或用 from_logits46 從 46 維轉換）"""
+    def __init__(self, lg: torch.Tensor, mask_flat: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
+        """lg: (B, H, MAX_HEAD) 已 padding 的 logits（見 ActorCritic._trunk；或用 from_flat_logits 從遮罩維度轉換）"""
         b = lg.shape[0]
-        pad_mask = torch.zeros((b, 1), device=mask46.device, dtype=torch.bool)
-        mk = torch.cat([mask46, pad_mask], 1)[:, gather]
+        pad_mask = torch.zeros((b, 1), device=mask_flat.device, dtype=torch.bool)
+        mk = torch.cat([mask_flat, pad_mask], 1)[:, gather]
         none_legal = ~mk.any(-1, keepdim=True)
         # 全被遮的頭：取樣時對真實選項均勻；log-prob 與 entropy 記為 0（與 SB3 在 float32 下的實際行為一致，
         # 該頭不貢獻梯度）
@@ -168,9 +154,9 @@ class MaskedMultiCategorical:
         self.log_p = torch.log_softmax(self.logits, -1)
 
     @classmethod
-    def from_logits46(cls, logits46: torch.Tensor, mask46: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
-        pad = torch.zeros((logits46.shape[0], 1), device=logits46.device, dtype=logits46.dtype)
-        return cls(torch.cat([logits46, pad], 1)[:, gather], mask46, gather, real)
+    def from_flat_logits(cls, logits_flat: torch.Tensor, mask_flat: torch.Tensor, gather: torch.Tensor, real: torch.Tensor):
+        pad = torch.zeros((logits_flat.shape[0], 1), device=logits_flat.device, dtype=logits_flat.dtype)
+        return cls(torch.cat([logits_flat, pad], 1)[:, gather], mask_flat, gather, real)
 
     def sample(self) -> torch.Tensor:
         u = torch.rand_like(self.log_p).clamp_(1e-10, 1.0)
@@ -190,102 +176,21 @@ class MaskedMultiCategorical:
 # ============================================================================
 # 網路（等同 JokerFeaturesExtractor + SB3 MultiInputPolicy 預設結構）
 # ============================================================================
-class Encoder(nn.Module):
-    def __init__(self, embed_dim: int = 32):
-        super().__init__()
-        self.joker_emb = nn.Embedding(JOKER_ID_SIZE + 1, embed_dim, padding_idx=0)
-        self.shop_emb = nn.Embedding(JOKER_ID_SIZE + 1, embed_dim, padding_idx=0)
-        self.cons_emb = nn.Embedding(CONSUMABLE_FEATURES + 1, embed_dim, padding_idx=0)
-        self.out_dim = (
-            SCALAR_COUNT + SELECTION_FEATURES + HAND_SIZE * CARD_FEATURES + HAND_TYPE_COUNT + DECK_FEATURES
-            + JOKER_SLOTS * embed_dim + JOKER_SLOTS * 3 + SHOP_JOKER_COUNT * embed_dim + SHOP_JOKER_COUNT
-            + BOSS_BLIND_COUNT + DECK_TYPE_FEATURES + STAKE_FEATURES + VOUCHER_FEATURES
-            + CONSUMABLE_SLOT_COUNT * embed_dim + TAG_FEATURES
-        )
+class Encoder(SchemaEncoder):
+    """完整觀測的編碼器（依觀測版面；見 joker_env.encoder）"""
 
-    @staticmethod
-    def _ids(onehot: torch.Tensor) -> torch.Tensor:
-        has = onehot.sum(-1) > 0.5
-        return (onehot.argmax(-1) + 1) * has.long()
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        b = x.shape[0]
-        jokers = x[:, SLICES["jokers"]].view(b, JOKER_SLOTS, JOKER_SINGLE_FEATURES)
-        shop = x[:, SLICES["shop"]].view(b, SHOP_JOKER_COUNT, SHOP_SINGLE_FEATURES)
-        cons = x[:, SLICES["consumables"]].view(b, CONSUMABLE_SLOT_COUNT, CONSUMABLE_FEATURES)
-        return torch.cat(
-            [
-                x[:, SLICES["scalars"]],
-                x[:, SLICES["selection"]],
-                x[:, SLICES["hand"]],
-                x[:, SLICES["hand_type"]],
-                x[:, SLICES["deck"]],
-                self.joker_emb(self._ids(jokers[..., :JOKER_ID_SIZE])).flatten(1),
-                jokers[..., JOKER_ID_SIZE : JOKER_ID_SIZE + 3].flatten(1),
-                self.shop_emb(self._ids(shop[..., :JOKER_ID_SIZE])).flatten(1),
-                shop[..., JOKER_ID_SIZE] / 10.0,
-                x[:, SLICES["boss"]],
-                x[:, SLICES["deck_type"]],
-                x[:, SLICES["stake"]],
-                x[:, SLICES["vouchers"]],
-                self.cons_emb(self._ids(cons)).flatten(1),
-                x[:, SLICES["tags"]],
-            ],
-            1,
-        )
+    def __init__(self):
+        super().__init__(compact=False)
 
 
-COMPACT_CARD = 6
-_C_SEGMENTS = [
-    ("scalars", SCALAR_COUNT), ("selection", SELECTION_FEATURES), ("hand", HAND_SIZE * COMPACT_CARD),
-    ("hand_type", 1), ("deck", DECK_FEATURES), ("jokers", JOKER_SLOTS * 4), ("shop", SHOP_JOKER_COUNT * 2),
-    ("boss", 1), ("deck_type", 1), ("stake", 1), ("vouchers", VOUCHER_FEATURES),
-    ("consumables", CONSUMABLE_SLOT_COUNT), ("tags", TAG_FEATURES),
-]
-CSLICES: Dict[str, slice] = {}
-_o = 0
-for _name, _n in _C_SEGMENTS:
-    CSLICES[_name] = slice(_o, _o + _n)
-    _o += _n
-COMPACT_RAW = _o
-COMPACT_OBS_SIZE = (COMPACT_RAW + 7) // 8 * 8  # 與 Rust observation::COMPACT_OBS_SIZE 相同
+COMPACT_OBS_SIZE = COMPACT_SIZE  # 與 Rust observation::COMPACT_OBS_SIZE 相同
 
 
-class CompactEncoder(Encoder):
-    """緊湊觀測（one-hot → ID，0 = 空）版本：輸出與 Encoder(完整觀測) 完全相同的特徵向量。
-    one-hot 區段用 F.one_hot 在 GPU 上重建，ID 區段直接查 Embedding（不再 sum/argmax）。"""
+class CompactEncoder(SchemaEncoder):
+    """緊湊觀測（id 欄位只佔一格）的編碼器：輸出與 Encoder(完整觀測) 完全相同，權重可以互相載入"""
 
-    @staticmethod
-    def _oh(ids: torch.Tensor, n: int) -> torch.Tensor:
-        return nn.functional.one_hot(ids.long(), n + 1)[..., 1:].to(torch.float32)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        b = x.shape[0]
-        hand = x[:, CSLICES["hand"]].view(b, HAND_SIZE, COMPACT_CARD)
-        hand21 = torch.cat([self._oh(hand[..., 0], 13), self._oh(hand[..., 1], 4), hand[..., 2:6]], -1)
-        jokers = x[:, CSLICES["jokers"]].view(b, JOKER_SLOTS, 4)
-        shop = x[:, CSLICES["shop"]].view(b, SHOP_JOKER_COUNT, 2)
-        cons = x[:, CSLICES["consumables"]]
-        return torch.cat(
-            [
-                x[:, CSLICES["scalars"]],
-                x[:, CSLICES["selection"]],
-                hand21.flatten(1),
-                self._oh(x[:, CSLICES["hand_type"]].squeeze(-1), HAND_TYPE_COUNT),
-                x[:, CSLICES["deck"]],
-                self.joker_emb(jokers[..., 0].long()).flatten(1),
-                jokers[..., 1:4].flatten(1),
-                self.shop_emb(shop[..., 0].long()).flatten(1),
-                shop[..., 1] / 10.0,
-                self._oh(x[:, CSLICES["boss"]].squeeze(-1), BOSS_BLIND_COUNT),
-                self._oh(x[:, CSLICES["deck_type"]].squeeze(-1), DECK_TYPE_FEATURES),
-                self._oh(x[:, CSLICES["stake"]].squeeze(-1), STAKE_FEATURES),
-                x[:, CSLICES["vouchers"]],
-                self.cons_emb(cons.long()).flatten(1),
-                x[:, CSLICES["tags"]],
-            ],
-            1,
-        )
+    def __init__(self):
+        super().__init__(compact=True)
 
 
 def _mlp(inp: int, arch: List[int]) -> Tuple[nn.Sequential, int]:
@@ -320,8 +225,8 @@ class ActorCritic(nn.Module):
     amp: bool = False  # FP16 Tensor Core（只用於 MLP matmul；logits / mask / softmax / loss 維持 FP32）
 
     def _padded_head(self) -> Tuple[torch.Tensor, torch.Tensor]:
-        """把 46 維 action head 的「權重」gather 成 (H*13) 列：數學上等同先算 46 維 logits 再 gather，
-        但 backward 變成對 (221×256) 權重的 index，而非對 (B×221) 活化值（profiler：IndexBackward 佔 10%）"""
+        """把 action head 的「權重」gather 成 (H*MAX_HEAD) 列：數學上等同先算完整 logits 再 gather，
+        但 backward 變成對 (H·MAX_HEAD × hidden) 權重的 index，而非對 (B × H·MAX_HEAD) 活化值（profiler：IndexBackward 佔 10%）"""
         w = torch.cat([self.action_head.weight, self.action_head.weight.new_zeros(1, self.action_head.in_features)], 0)
         b = torch.cat([self.action_head.bias, self.action_head.bias.new_zeros(1)], 0)
         idx = self.gather.reshape(-1)
@@ -343,7 +248,7 @@ class ActorCritic(nn.Module):
         return self._trunk(obs)[1]
 
     def head_weights(self, actions: torch.Tensor, relevant_only: bool) -> torch.Tensor:
-        """(B, 17) 權重：預設全 1（與 SB3 相同）；relevant_only 時只計入被 action_type 使用的頭"""
+        """(B, 頭數) 權重：預設全 1（與 SB3 相同）；relevant_only 時只計入被 action_type 使用的頭"""
         if not relevant_only:
             return torch.ones_like(actions, dtype=torch.float32)
         at = actions[:, :1]
@@ -585,14 +490,7 @@ class GraphedEpoch(GraphedUpdate):
 # 扁平批次環境（gRPC StepBatch；之後由 PyO3 版本替換）
 # ============================================================================
 _BITS = (1 << np.arange(HAND_SIZE)).astype(np.int64)
-_OFF_BLIND = 1 + HAND_SIZE
-_PARAM_FOR_TYPE = {
-    ACTION_TYPE_SELECT_BLIND: _OFF_BLIND,
-    ACTION_TYPE_BUY_JOKER: _OFF_BLIND + 1,
-    ACTION_TYPE_SELL_JOKER: _OFF_BLIND + 2,
-    ACTION_TYPE_USE_CONSUMABLE: _OFF_BLIND + 5,
-    ACTION_TYPE_BUY_PACK: _OFF_BLIND + 7,
-}
+_PARAM_FOR_TYPE = dict(PARAM_COLUMN)
 
 
 def actions_to_type_id(actions: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -607,14 +505,14 @@ def actions_to_type_id(actions: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return at, aid
 
 
-_PARAM_COL = np.zeros(13, dtype=np.int64)  # action_type → 參數所在欄（0 = 無參數）
+_PARAM_COL = np.zeros(ACTION_TYPE_COUNT, dtype=np.int64)  # action_type → 參數所在欄（0 = 無參數）
 for _t, _c in _PARAM_FOR_TYPE.items():
     _PARAM_COL[_t] = _c
 
 
 def pack_actions_torch(act: torch.Tensor, bits: Optional[torch.Tensor] = None,
                        col_table: Optional[torch.Tensor] = None) -> torch.Tensor:
-    """GPU 版 actions_to_type_id：(B, 17) → (B, 2) = (action_type, action_id)，只需把 2 欄搬回 CPU。
+    """GPU 版 actions_to_type_id：(B, 頭數) → (B, 2) = (action_type, action_id)，只需把 2 欄搬回 CPU。
     bits / col_table 可預先放在 GPU（CUDA Graph 內不能做 host→device 拷貝）"""
     at = act[:, 0]
     if bits is None:
@@ -698,7 +596,7 @@ class FlatBatchEnv:
 class CoreBatchEnv:
     """PyO3 同行程批次環境（joker_core.BatchEnv），介面與 FlatBatchEnv 相同；獎勵仍在 Python 計算"""
 
-    def __init__(self, n_envs: int, seed: Optional[int] = None, deck: str = "standard", stake: str = "white"):
+    def __init__(self, n_envs: int, seed: Optional[int] = None, deck: str = "red", stake: str = "white"):
         import joker_core
 
         assert joker_core.OBS_SIZE == TOTAL_OBS_SIZE, (joker_core.OBS_SIZE, TOTAL_OBS_SIZE)
@@ -774,7 +672,7 @@ class RustBatchEnv:
     rollout 必然已對同一個 CUDA stream 做過 act.cpu() 同步，因此不會覆寫尚未搬完的資料。"""
 
     def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False,
-                 reward_config: Optional[str] = None, deck: str = "standard", stake: str = "white"):
+                 reward_config: Optional[str] = None, deck: str = "red", stake: str = "white"):
         import joker_core
 
         self.n = n_envs
@@ -834,7 +732,7 @@ def to_device(x, dev: torch.device) -> torch.Tensor:
 
 
 def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact: bool = False, zero_copy: bool = False,
-             reward_config: Optional[str] = None, deck: str = "standard", stake: str = "white"):
+             reward_config: Optional[str] = None, deck: str = "red", stake: str = "white"):
     """reward_config：JSON 文字（configs/reward/*.json）。Rust 獎勵直接收；Python 獎勵（pyo3-pyreward / grpc）
     經由 JOKER_REWARD_CONFIG 環境變數讀同一份檔案（train() 會設定）"""
     if backend == "auto":
@@ -850,7 +748,7 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact:
                             deck=deck, stake=stake)
     if backend == "pyo3-pyreward":
         return CoreBatchEnv(n_envs, seed=seed, deck=deck, stake=stake)
-    assert (deck, stake) == ("standard", "white"), "gRPC 後端只支援預設牌組與難度（--deck/--stake 需要 pyo3 後端）"
+    assert deck in ("red", "standard") and stake == "white", "gRPC 後端只支援預設牌組與難度（--deck/--stake 需要 pyo3 後端）"
     return FlatBatchEnv(f"127.0.0.1:{port}", n_envs, seed=seed)
 
 
@@ -889,7 +787,7 @@ class RewardNormalizer:
 # 訓練
 # ============================================================================
 def train(a: argparse.Namespace) -> None:
-    a.deck = a.deck or "standard"  # 存進 checkpoint（vars(a)），評估時沿用
+    a.deck = a.deck or "red"  # 存進 checkpoint（vars(a)），評估時沿用
     a.stake = a.stake or "white"
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -925,6 +823,7 @@ def train(a: argparse.Namespace) -> None:
     ckpt_path = Path(a.resume) if a.resume else (out_dir / "ckpt_latest.pt")
     if ckpt_path.exists():
         ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
+        check_engine_compatible(ck, f"resume {ckpt_path}")
         model.load_state_dict(ck["model"])
         opt.load_state_dict(ck["optim"])
         rnorm.load_state_dict(ck["reward_norm"])
@@ -1025,7 +924,8 @@ def train(a: argparse.Namespace) -> None:
     def save(tag: str) -> None:
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
               "num_timesteps": num_steps, "args": vars(a),
-              "reward_config": reward_text, "engine_version": engine_version()}
+              "reward_config": reward_text, "engine_version": engine_version(),
+              "layout": layout_fingerprint()}
         tmp = out_dir / "ckpt_tmp.pt"
         torch.save(ck, tmp)
         os.replace(tmp, out_dir / "ckpt_latest.pt")
@@ -1291,11 +1191,12 @@ def train(a: argparse.Namespace) -> None:
 def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ck = torch.load(a.eval, map_location=dev, weights_only=False)
+    check_engine_compatible(ck, f"eval {a.eval}")
     compact = bool(ck["args"].get("compact_obs", False))
     model = ActorCritic(ck["args"]["net_arch"], compact=compact).to(dev)
     model.load_state_dict(ck["model"])
     model.eval()
-    deck = a.deck or ck["args"].get("deck") or "standard"  # 預設：用訓練時的牌組與難度
+    deck = a.deck or ck["args"].get("deck") or "red"  # 預設：用訓練時的牌組與難度
     stake = a.stake or ck["args"].get("stake") or "white"
     env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact,
                    deck=deck, stake=stake)
@@ -1311,7 +1212,9 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     results = collect_episodes(step_fn, obs, mask, a.episodes, a.n_envs)
     antes = [r["ante"] for r in results]
     summary = {
-        "checkpoint": a.eval, "num_timesteps": ck["num_timesteps"], "deck": deck, "stake": stake, "episodes": len(results),
+        "checkpoint": a.eval, "engine_version": engine_version(),
+        "checkpoint_engine_version": ck.get("engine_version", "unknown"),
+        "num_timesteps": ck["num_timesteps"], "deck": deck, "stake": stake, "episodes": len(results),
         "win_rate": float(np.mean([r["win"] for r in results])), "mean_ante": float(np.mean(antes)),
         "ante_hist": {int(k): int(v) for k, v in zip(*np.unique(antes, return_counts=True))},
         "mean_len": float(np.mean([r["len"] for r in results])),
@@ -1331,7 +1234,7 @@ def main() -> None:
     p.add_argument("--out", default="runs/fast")
     p.add_argument("--resume", default=None)
     p.add_argument("--deck", default=None,
-                   help="起始牌組名稱（standard、red、blue、...）；訓練預設 standard，評估預設沿用 checkpoint 的設定")
+                   help="起始牌組名稱（red、blue、...；standard 等於 red）；訓練預設 red，評估預設沿用 checkpoint 的設定")
     p.add_argument("--stake", default=None,
                    help="難度名稱（white、red、green、black、blue、purple、orange、gold）；訓練預設 white")
     p.add_argument("--reward-config", default=None,

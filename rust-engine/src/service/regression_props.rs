@@ -35,9 +35,10 @@ mod tests {
     use crate::service::invariant_tests::{fingerprint, legal_actions, run_game_until, Report};
     use crate::service::{action_mask_from_state, build_selected_hand, execute_step_logic, EnvState};
 
-    const SHOP_START: usize = ACTION_TYPE_COUNT as usize + HAND_SIZE * 2 + 3;
-    const SELL_START: usize = SHOP_START + SHOP_JOKER_COUNT;
-    const VOUCHER_IDX: usize = SELL_START + JOKER_SLOTS + 2 + CONSUMABLE_SLOT_COUNT;
+    const OFF: crate::service::action_mask::MaskOffsets = crate::service::action_mask::mask_offsets();
+    const SHOP_START: usize = OFF.buy;
+    const SELL_START: usize = OFF.sell;
+    const VOUCHER_IDX: usize = OFF.voucher;
 
     /// 隨機可達狀態：隨機 seed / 探索率 / 起始豐富度，跑隨機步數後停下
     fn reachable_state() -> impl Strategy<Value = EnvState> {
@@ -107,7 +108,7 @@ mod tests {
                 if m[SHOP_START + i] > 0.5 {
                     let item = &s.shop.items[i];
                     prop_assert!(s.can_afford(item.cost));
-                    prop_assert!(s.jokers.len() < s.effective_joker_slot_limit());
+                    prop_assert!(crate::service::step::shop_item_has_room(&s, item));
                 }
             }
             for i in 0..JOKER_SLOTS {
@@ -116,7 +117,7 @@ mod tests {
                 }
             }
             if m[VOUCHER_IDX] > 0.5 {
-                let v = s.shop_voucher.expect("voucher legal but none in shop");
+                let v = s.shop_vouchers.first().copied().expect("voucher legal but none in shop");
                 prop_assert!(s.can_afford(s.voucher_effects.apply_discount(v.cost()).max(1)));
             }
             for (t, aid) in legal_actions(&s, 1) {
@@ -136,8 +137,8 @@ mod tests {
                 let mut c = s.clone();
                 execute_step_logic(&mut c, t, aid, &[]);
                 if t != ACTION_TYPE_SKIP_BLIND { prop_assert_eq!(c.last_tag_id, -1, "tag latch leaked on {}", t); }
-                if t != ACTION_TYPE_USE_CONSUMABLE && t != ACTION_TYPE_SELECT_BLIND {
-                    // SELECT_BLIND 可能觸發 Cerulean 強制使用消耗品
+                if t != ACTION_TYPE_USE_CONSUMABLE && t != ACTION_TYPE_SELECT_BLIND && t != crate::game::ACTION_TYPE_PICK_PACK_CARD {
+                    // SELECT_BLIND 可能觸發 Cerulean 強制使用消耗品；卡包裡的 Tarot / Spectral 選了就當場使用
                     prop_assert_eq!(c.last_consumable_id, -1, "consumable latch leaked on {}", t);
                 }
                 if t != ACTION_TYPE_SELL_JOKER { prop_assert_eq!(c.last_sold_joker_id, -1, "sold latch leaked on {}", t); }
@@ -249,10 +250,15 @@ mod tests {
     /// B6: JokerId 索引雙向一致，越界回傳 None（取代 unsafe transmute）
     #[test]
     fn b6_joker_index_roundtrip() {
+        // 0.3 版移除自創 id 後，引擎 id 有空號（None）；有的都要雙向一致
+        let mut n = 0;
         for i in 0..JOKER_COUNT {
-            let id = JokerId::from_index(i).expect("index in range");
-            assert_eq!(id.to_index(), i);
+            if let Some(id) = JokerId::from_index(i) {
+                assert_eq!(id.to_index(), i);
+                n += 1;
+            }
         }
+        assert_eq!(n, 150);
         for i in JOKER_COUNT..JOKER_COUNT + 64 {
             assert!(JokerId::from_index(i).is_none());
         }

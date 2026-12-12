@@ -17,16 +17,16 @@ fn blind(cons: &[Consumable], jokers: &[JokerId]) -> EnvState {
     s.stage = Stage::Blind;
     s.blind_type = Some(BlindType::Small);
     s.hand = hand(&[(2, 0), (5, 1), (7, 2), (9, 3), (11, 0), (12, 1), (13, 2), (1, 3)]);
-    s.consumables.items = cons.to_vec();
+    s.consumables.replace_all(cons.to_vec());
     s.jokers = jokers.iter().map(|&j| JokerSlot::new(j)).collect();
     s
 }
 
 fn use_slot(s: &mut EnvState, slot: usize, mask: u32) -> bool {
     s.selected_mask = mask;
-    let before = s.consumables.items.len();
+    let before = s.consumables.items().len();
     execute_step_logic(s, ACTION_TYPE_USE_CONSUMABLE, slot as u32, &[]);
-    s.consumables.items.len() < before || s.last_consumable_id >= 0
+    s.consumables.items().len() < before || s.last_consumable_id >= 0
 }
 
 fn usable(s: &EnvState, c: Consumable, mask: u32, in_hand: bool) -> bool {
@@ -114,9 +114,9 @@ fn g_the_fool_cannot_follow_the_fool() {
     assert!(!usable(&s, Consumable::Tarot(TarotId::TheFool), 0, true)); // 還沒用過任何 Tarot/Planet
     assert!(use_slot(&mut s, 0, 0)); // Pluto
     assert!(use_slot(&mut s, 0, 0)); // Fool → Pluto
-    assert_eq!(s.consumables.items, vec![Consumable::Planet(PlanetId::Pluto)]);
+    assert_eq!(s.consumables.items(), vec![Consumable::Planet(PlanetId::Pluto)]);
     assert_eq!(s.last_used_consumable, Some(Consumable::Tarot(TarotId::TheFool)));
-    s.consumables.items.push(Consumable::Tarot(TarotId::TheFool));
+    s.consumables.add_from_pack(Consumable::Tarot(TarotId::TheFool));
     assert!(!usable(&s, Consumable::Tarot(TarotId::TheFool), 0, true));
     // Spectral 不改「最後一張」
     let mut s = blind(&[Consumable::Tarot(TarotId::TheHermit), Consumable::Spectral(SpectralId::BlackHole)], &[]);
@@ -212,7 +212,7 @@ fn g_hex_and_wheel_pick_editionless_jokers() {
         let mut s = blind(&[Consumable::Tarot(TarotId::TheWheelOfFortune)], jokers);
         s.fixed_roll = Some(roll);
         use_slot(&mut s, 0, 0);
-        s.jokers[0].edition != Edition::Base
+        s.jokers.iter().any(|j| j.edition != Edition::Base)
     };
     assert!(wheel(&[JokerId::Joker], 0.2));
     assert!(!wheel(&[JokerId::Joker], 0.3));
@@ -243,9 +243,9 @@ fn g_created_consumables_follow_the_pool() {
         let mut s = blind(&[Consumable::Tarot(TarotId::TheEmperor)], &[]);
         s.rng = rand::SeedableRng::seed_from_u64(seed);
         assert!(use_slot(&mut s, 0, 0));
-        assert_eq!(s.consumables.items.len(), 2);
-        assert!(!s.consumables.items.contains(&Consumable::Tarot(TarotId::TheEmperor)));
-        assert_ne!(s.consumables.items[0], s.consumables.items[1]);
+        assert_eq!(s.consumables.items().len(), 2);
+        assert!(!s.consumables.items().contains(&Consumable::Tarot(TarotId::TheEmperor)));
+        assert_ne!(s.consumables.items()[0], s.consumables.items()[1]);
     }
     // Planet X / Ceres / Eris 要先打過對應牌型
     let mut s = blind(&[], &[]);

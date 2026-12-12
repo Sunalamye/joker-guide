@@ -10,7 +10,7 @@ use rand::prelude::*;
 use rand::rngs::StdRng;
 
 use super::cards::{Card, standard_deck};
-use super::constants::{DISCARDS_PER_BLIND, HAND_SIZE, JOKER_SLOTS, PLAYS_PER_BLIND, STARTING_MONEY};
+use super::constants::{DISCARDS_PER_BLIND, BASE_HAND_SIZE as HAND_SIZE, BASE_JOKER_SLOTS as JOKER_SLOTS, PLAYS_PER_BLIND, STARTING_MONEY};
 
 // ============================================================================
 // Deck 定義系統
@@ -34,9 +34,8 @@ pub struct DeckDef {
 }
 
 /// Deck 定義表（順序與 DeckType 枚舉一致）
-pub static DECK_DEFS: [DeckDef; 16] = [
-    // 0: Standard
-    DeckDef { name: "Standard Deck", starting_money_mod: 0, plays_mod: 0, discards_mod: 0, joker_slots_mod: 0, hand_size_mod: 0, consumable_slots_mod: 0, disables_interest: false, money_per_remaining_hand: 1, uses_plasma_scoring: false, spectral_rate_mult: 1.0, gives_double_tag_after_boss: false },
+pub static DECK_DEFS: [DeckDef; 15] = [
+    // （0.3 版移除自創的 Standard Deck：遊戲的預設是 Red Deck）
     // 1: Red - +1 discard
     DeckDef { name: "Red Deck", starting_money_mod: 0, plays_mod: 0, discards_mod: 1, joker_slots_mod: 0, hand_size_mod: 0, consumable_slots_mod: 0, disables_interest: false, money_per_remaining_hand: 1, uses_plasma_scoring: false, spectral_rate_mult: 1.0, gives_double_tag_after_boss: false },
     // 2: Blue - +1 play
@@ -125,7 +124,6 @@ impl DeckType {
     /// 所有牌組類型
     pub fn all() -> &'static [DeckType] {
         &[
-            DeckType::Standard,
             DeckType::Red,
             DeckType::Blue,
             DeckType::Yellow,
@@ -271,7 +269,7 @@ impl DeckConfig {
 
 impl Default for DeckConfig {
     fn default() -> Self {
-        Self::from_deck_type(DeckType::Standard)
+        Self::from_deck_type(DeckType::Red)
     }
 }
 
@@ -328,10 +326,11 @@ mod tests {
 
     #[test]
     fn test_standard_deck_config() {
-        let config = DeckConfig::from_deck_type(DeckType::Standard);
+        // 遊戲的預設牌組是 Red Deck：+1 棄牌
+        let config = DeckConfig::from_deck_type(DeckType::Red);
         assert_eq!(config.starting_money, STARTING_MONEY);
         assert_eq!(config.plays_per_blind, PLAYS_PER_BLIND);
-        assert_eq!(config.discards_per_blind, DISCARDS_PER_BLIND);
+        assert_eq!(config.discards_per_blind, DISCARDS_PER_BLIND + 1);
     }
 
     #[test]

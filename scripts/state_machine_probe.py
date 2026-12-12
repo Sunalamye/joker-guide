@@ -27,19 +27,20 @@ import numpy as np
 from joker_env.client import JokerEnvClient
 from joker_env.env import (
     ACTION_TYPE_COUNT,
-    BOSS_BLIND_COUNT,
-    CARD_FEATURES,
-    CONSUMABLE_FEATURES,
-    CONSUMABLE_SLOT_COUNT,
     HAND_SIZE,
     JOKER_SLOTS,
+    SHOP_JOKER_COUNT,
     _split_observation,
     _tensor_to_numpy,
 )
+from joker_env.obs_layout import MASK_OFFSETS
 
 T_SELECT, T_PLAY, T_DISCARD, T_SELECT_BLIND, T_CASH_OUT, T_BUY_JOKER, T_NEXT_ROUND = range(7)
 T_REROLL, T_SELL, T_SKIP, T_USE, T_VOUCHER, T_PACK = range(7, 13)
-SHOP_START = ACTION_TYPE_COUNT + HAND_SIZE * 2 + 3
+T_PICK, T_SKIP_PACK = 13, 14
+SHOP_START = MASK_OFFSETS["buy"]
+SELL_START = MASK_OFFSETS["sell"]
+PICK_START = MASK_OFFSETS["pick"]
 
 
 def legal_types(mask):
@@ -85,19 +86,24 @@ def choose(policy, rng, mask, obs, state):
             n = len(hand_cards(obs))
             return t, int(rng.integers(1, 1 << max(1, n)))
         if t == T_BUY_JOKER:
-            opts = [i for i in range(2) if mask[SHOP_START + i] > 0.5]
+            opts = [i for i in range(SHOP_JOKER_COUNT) if mask[SHOP_START + i] > 0.5]
             return t, int(rng.choice(opts)) if opts else 0
         if t == T_SELL:
-            opts = [i for i in range(JOKER_SLOTS) if mask[SHOP_START + 2 + i] > 0.5]
+            opts = [i for i in range(JOKER_SLOTS) if mask[SELL_START + i] > 0.5]
             return t, int(rng.choice(opts)) if opts else 0
         return t, 0
     # greedy
+    if T_PICK in types:
+        opts = [i for i in range(5) if mask[PICK_START + i] > 0.5]
+        return T_PICK, opts[0]
+    if T_SKIP_PACK in types:
+        return T_SKIP_PACK, 0
     if T_SELECT_BLIND in types:
         return T_SELECT_BLIND, 0
     if T_CASH_OUT in types:
         return T_CASH_OUT, 0
     if T_BUY_JOKER in types:
-        opts = [i for i in range(2) if mask[SHOP_START + i] > 0.5]
+        opts = [i for i in range(SHOP_JOKER_COUNT) if mask[SHOP_START + i] > 0.5]
         return T_BUY_JOKER, opts[0]
     if T_NEXT_ROUND in types:
         return T_NEXT_ROUND, 0
@@ -128,7 +134,7 @@ def run(port, episodes, policy, seed):
             if info.stage == 1 and not legal_types(mask):
                 c["deadlock_steps"] += 1
             if info.stage == 0 and info.blind_type == 1:  # PreBlind, upcoming is Boss
-                if obs["boss_blind"].sum() == 0:
+                if obs["boss"].sum() == 0:
                     c["boss_hidden_preblind"] += 1
                 c["boss_preblind_total"] += 1
             t, aid = choose(policy, rng, mask, obs, state)
@@ -146,7 +152,7 @@ def run(port, episodes, policy, seed):
             if _tensor_to_numpy(resp.observation.features)[13] > 1.0 + 1e-6:
                 c["consumable_overflow"] += 1
             if t == T_SELECT and info.last_action_type == T_SELECT:
-                sel = _split_observation(_tensor_to_numpy(resp.observation.features))["selection_mask"]
+                sel = _split_observation(_tensor_to_numpy(resp.observation.features))["selection"]
                 if sel.sum() == 0:
                     c["noop_select"] += 1
                 c["select_total"] += 1

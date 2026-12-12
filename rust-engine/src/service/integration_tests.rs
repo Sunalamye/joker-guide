@@ -68,7 +68,7 @@ mod tests {
         state.refresh_shop();
 
         // ChaosTheClown 的遊戲效果是每家商店 1 次免費 Reroll（不是只顯示 1 個 Joker）
-        assert_eq!(state.shop.items.len(), crate::game::SHOP_JOKER_COUNT);
+        assert_eq!(state.shop.items.len(), state.shop_slot_count()); // 2 base slots (Overstock adds more)
         assert_eq!(state.current_reroll_cost(), 0);
         assert_eq!(state.shop_packs.len(), 2);
     }
@@ -83,14 +83,16 @@ mod tests {
         state.shop.items.clear();
         state.shop.items.push(crate::game::shop::ShopItem::new(JokerId::Joker, 6));
         state.shop.items.push(crate::game::shop::ShopItem::new(JokerId::JollyJoker, 7));
-        state.shop_voucher = Some(VoucherId::Grabber);
+        state.shop_vouchers = vec![VoucherId::Grabber];
         state.shop_packs = vec![
             BoosterPack {
+                pack_size: crate::service::state::PackSize::Normal,
                 couponed: false,
                 pack_type: BoosterPackType::Arcana,
                 cost: 4,
             },
             BoosterPack {
+                pack_size: crate::service::state::PackSize::Normal,
                 couponed: false,
                 pack_type: BoosterPackType::Celestial,
                 cost: 4,
@@ -109,7 +111,7 @@ mod tests {
         assert_eq!(state.jokers.len(), 1);
 
         // Buy a voucher
-        let voucher = state.shop_voucher.take().expect("voucher");
+        let voucher = state.shop_vouchers.first().copied().take().expect("voucher");
         let cost = voucher.cost();
         state.money -= cost;
         assert!(state.voucher_effects.buy(voucher));
@@ -244,9 +246,9 @@ mod tests {
 
         let state = EnvState::new_with_config(3, DeckType::Magic, Stake::White);
         assert!(state.voucher_effects.has(VoucherId::CrystalBall));
-        assert!(state.consumables.items.len() >= 2);
+        assert!(state.consumables.items().len() >= 2);
 
-        let mut state = EnvState::new_with_config(4, DeckType::Standard, Stake::Gold);
+        let mut state = EnvState::new_with_config(4, DeckType::Red, Stake::Gold);
         state.stage = Stage::Shop;
         state.refresh_shop();
         assert!(state.shop.items.len() > 0);
@@ -379,12 +381,12 @@ mod tests {
         let mut s_skip = EnvState::new(101);
         s_skip.stage = Stage::PreBlind;
         s_skip.blind_type = None;
-        s_skip.consumables.items.clear();
+        s_skip.consumables.clear();
         s_skip.jokers.push(JokerSlot::new(JokerId::Cartomancer));
         let _ = execute_step_logic(&mut s_skip, ACTION_TYPE_SKIP_BLIND, 0, &[]);
-        assert!(s_skip.consumables.items.is_empty());
+        assert!(s_skip.consumables.items().is_empty());
         let _ = execute_step_logic(&mut s_skip, ACTION_TYPE_SELECT_BLIND, 0, &[]);
-        assert_eq!(s_skip.consumables.items.len(), 1);
+        assert_eq!(s_skip.consumables.items().len(), 1);
 
         // 2) BlindSelected rng_value + is_boss_blind + is_small_or_big_blind
         let mut s_boss = EnvState::new(102);

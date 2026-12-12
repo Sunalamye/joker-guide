@@ -26,7 +26,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 ## 目前狀態
 
 - 訓練速度：**Colab T4 上端到端每秒 18.9 萬環境步**，是同一台機器上 SB3 + gRPC 基準的 107.8 倍（細節見下方）。
-- 學習效果（JG-Eval v1，Red Deck / White 難度，單一 seed，1 億步）：依設定不同，勝率 0.6–1.9%、平均 ante 1.5–1.85；大多數牌局仍輸在第 1 個 Ante，模型還不會挑出好的牌型組合。降低熵係數的效果比任何獎勵設定都大。這些數字是在目前的引擎上量的，而引擎仍與真實遊戲有差異（見下方）。
+- 學習效果（JG-Eval v1，Red Deck / White 難度，單一 seed，1 億步）：依設定不同，勝率 0.6–1.9%、平均 ante 1.5–1.85；大多數牌局仍輸在第 1 個 Ante，模型還不會挑出好的牌型組合。降低熵係數的效果比任何獎勵設定都大。這些數字是引擎 0.2 以前（稽核之前）量的，與引擎 0.3（新的規則、觀測與動作）不可比較。
 - 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。
 
 ## 快速開始
@@ -65,7 +65,7 @@ import joker_env  # 註冊 JokerGuide/Balatro-v0
 
 env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # 可選：reward_config="configs/reward/minimal.json"
 obs, info = env.reset(seed=0)
-mask = info["action_mask"]           # 46 個布林值：17 個動作頭的遮罩串接；也可用 env.action_masks()
+mask = info["action_mask"]           # 76 個布林值：23 個動作頭的遮罩串接；也可用 env.action_masks()
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 
@@ -102,7 +102,7 @@ cd python-env && pip install -e . && cd ..
 
 剩餘時間分佈（每輪 16k 樣本，約 86 ms）：PPO 更新 53 ms（GPU 運算瓶頸：24 個 minibatch × 約 2.05 ms kernel；GEMM 約 45%、fused Adam 約 10% 已達記憶體頻寬上限），rollout 32 ms（16 步 × 2 個半批次 GPU 推論，與 Rust 環境重疊）。rollout 與更新若要重疊，PPO 就會變成 off-policy，因此不做。
 
-高速路徑做了什麼：Rust 引擎與 Rust 獎勵在同一個行程內執行（rayon、釋放 GIL）→ zero-copy pinned buffer 與無損的 232 維緊湊觀測 → `fast_ppo.py`：17 個動作頭融合成一個遮罩分佈、rollout 推論 / GAE / 更新都錄成 CUDA Graph、FP16 矩陣乘法、Inductor 融合 loss 與推論、CPU/GPU 雙緩衝 rollout。
+高速路徑做了什麼：Rust 引擎與 Rust 獎勵在同一個行程內執行（rayon、釋放 GIL）→ zero-copy pinned buffer 與無損的緊湊觀測（當時 232 維，引擎 0.3 為 520 維） → `fast_ppo.py`：所有動作頭（當時 17 個，引擎 0.3 為 23 個）融合成一個遮罩分佈、rollout 推論 / GAE / 更新都錄成 CUDA Graph、FP16 矩陣乘法、Inductor 融合 loss 與推論、CPU/GPU 雙緩衝 rollout。
 
 ### 學習效率對齊
 
@@ -117,53 +117,56 @@ cd python-env && pip install -e . && cd ..
 
 ## 正確性與驗證
 
-- **與真實遊戲的一致性**（[docs/FIDELITY_AUDIT.md](docs/FIDELITY_AUDIT.md)、`scripts/fidelity_audit.py`）：**引擎目前玩的還不是真正的 Balatro。**商店只會出現 150 張 Joker 中的 110 張，外加 6 張自創牌（有些借用真牌名稱、效果卻不同）；至少 7 個 Boss 效果錯誤、缺 2 個 Boss；部分 Voucher、一個 Tag、一副牌組是自創的。在修正並與真實遊戲對照之前，這裡量到的勝率只代表這個模擬器。
+- **與真實遊戲的一致性**（[docs/AUDIT_FULL.md](docs/AUDIT_FULL.md)）：引擎 0.3.0 已對照 Balatro 1.0.1o 的遊戲程式逐項稽核（牌組、難度、Blind、全部 28 個 Boss、牌、牌型、計分、全部 150 張 Joker、消耗品、商店、Voucher、卡包、Tag、機率、狀態機、觀測），共 393 項、沒有未修的；計分用遊戲自己的程式（`scripts/oracle`）產生的 golden 結果對拍。舊引擎版本的結果不可比較。
 - **狀態機審查**（`docs/STATE_MACHINE_AUDIT.md`）：HSM-9..17 —— Ante 開始即揭示 Boss、可觀測容量上限、死鎖偵測、SELECT 鎖定（不再無限 SELECT）、MAX_STEPS（1,500）視為時間截斷、商店 shaping 改為一次性結算、resume 時保存 VecNormalize / entropy 排程。
 - **遊戲規則修正**：Five of a Kind / Flush House / Flush Five 原本無法達成；The Serpent 讓手牌超過上限；不合法的 USE_CONSUMABLE 會清除選牌；SELECT/DISCARD 牌型口徑不一致，棄一張爛牌就能拿正獎勵。
+- **異變測試**（[docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md)）：0.3 的改動做過異變測試（cargo-mutants、mutmut）。每個沒被抓到的異變，不是補了測試抓到，就是被重構掉，或者記錄為等價異變。所有狀態機另有階段轉移表與隱藏狀態生命週期檢查（`state_machine_audit.rs`）。
 - **驗證**：20 個引擎不變式（I1–I20，涵蓋所有牌組/難度的隨機對局）、Kani 形式證明 K1–K5、歷史 bug 性質測試（Rust B1–B12、Python P1–P10 同時驗證 Python 與 Rust 獎勵）、對拍測試（gRPC↔PyO3、Python↔Rust 獎勵在每份隨附的獎勵設定下逐位元相同、SB3↔fast_ppo 分佈/編碼器/正規化、CUDA Graph↔eager、緊湊↔完整觀測無損）。
 - 計分引擎零配置（位元遮罩牌型判定）；Rust 單步 22.2 µs → 1.59 µs（最佳牌型判定 2.9 µs → 0.33 µs）。
 
 ## 環境
 
-### 觀測向量（1,654 維；緊湊版 232 維）
+### 觀測向量（引擎 0.3：4,247 維；緊湊版 520 維）
 
-| 區塊 | 維度 | 說明 |
-|------|------|------|
-| 標量 | 32 | 遊戲狀態（分數進度、ante、階段、出牌/棄牌次數、金錢、牌型等級等） |
-| 選牌 | 8 | 手牌選取遮罩 |
-| 手牌 | 168 | 8 張牌 × 21 特徵（13 點數 + 4 花色 + 強化、封蠟、版本、背面朝上） |
-| 牌型 | 13 | 最佳牌型 one-hot（含 Five of a Kind、Flush House、Flush Five） |
-| 牌組 | 52 | 剩餘卡牌計數 |
-| Joker | 835 | 5 槽位 × 167 特徵（164 ID one-hot + 3 旗標） |
-| 商店 | 330 | 2 個商店 Joker × 165 特徵（164 ID one-hot + 價格） |
-| Boss Blind | 27 | Boss 類型 one-hot |
-| 牌組類型 | 16 | 起始牌組 |
-| 難度 | 8 | Stake 等級 |
-| Voucher | 36 | 已擁有 Voucher 旗標 |
-| 消耗品 | 104 | 2 槽位 × 52 種 |
-| Tag | 25 | Tag 計數 |
+版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（140 個欄位，每個是 dense 或 id）。Python 讀產生出來的 `python-env/src/joker_env/obs_schema.py`（CI 檢查），由 `joker_env.encoder.SchemaEncoder` 編碼：Joker、消耗品、Voucher 的 id 查共用 embedding，小詞彙展開成 one-hot。
 
-緊湊版（`--compact-obs`，僅高速路徑）把 one-hot 區塊改成整數 ID（0 = 空），在 GPU 上還原成完全相同的特徵；有性質測試確認無損。
+| 組 | 形狀 | 說明 |
+|----|------|------|
+| 標量 | 34 | 分數進度、Ante、階段、出牌 / 棄牌、錢、牌型等級、Reroll 價、卡包還能選幾張、能否重抽 Boss… |
+| 選牌 | 12 | 已選的手牌 |
+| 手牌 | 12 × 23 | 點數、花色、強化、封印、版本、面朝下、debuff、forced |
+| 牌型、牌組 | 12、52 | 最佳牌型、剩餘的牌 |
+| Joker | 8 × 159 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Polychrome |
+| 商店 | 4 × 233 | 每格是 Joker、消耗品或撲克牌，含旗標與價格 |
+| Boss、牌組、難度、Voucher | 28、15、8、32 | |
+| 商店 Voucher | 3 × 33 | Voucher 與價格 |
+| 消耗品 | 4 × 54 | id、Negative、售價 |
+| Tag、提供的 Tag | 24、2 × 24 | 持有的 Tag、這個 Ante 的 Small / Big Blind 提供的 Tag |
+| 商店卡包、打開的卡包 | 2 × 9、9 + 5 × 232 | 卡包種類 / 大小 / 價格，以及正在打開的卡包裡的牌 |
+
+緊湊版（`--compact-obs`，僅快速路徑）把每個 id 欄位存成一個整數（0 = 空），解碼後特徵完全相同，有測試驗證無損。
 
 ### 動作
 
-`MultiDiscrete`，17 個動作頭（動作類型、8 個選牌位元、Blind、商店 Joker、賣出槽位、Reroll、Skip、消耗品槽位、Voucher、卡包），搭配 **46 維 action mask**：
+`MultiDiscrete`，23 個動作頭（動作類型、12 個選牌位元、Blind、商店格、賣 Joker、Reroll、Skip、用消耗品、Voucher 格、卡包格、卡包裡的牌、賣消耗品），搭配 **76 維 action mask**：
 
 | ID | 動作 | ID | 動作 |
 |----|------|----|------|
-| 0 | SELECT | 7 | REROLL |
-| 1 | PLAY | 8 | SELL_JOKER |
-| 2 | DISCARD | 9 | SKIP_BLIND |
-| 3 | SELECT_BLIND | 10 | USE_CONSUMABLE |
-| 4 | CASH_OUT | 11 | BUY_VOUCHER |
-| 5 | BUY_JOKER | 12 | BUY_PACK |
-| 6 | NEXT_ROUND | | |
+| 0 | SELECT | 9 | SKIP_BLIND |
+| 1 | PLAY | 10 | USE_CONSUMABLE |
+| 2 | DISCARD | 11 | BUY_VOUCHER |
+| 3 | SELECT_BLIND | 12 | BUY_PACK（買了就打開） |
+| 4 | CASH_OUT | 13 | PICK_PACK_CARD |
+| 5 | BUY_JOKER（任何商店格） | 14 | SKIP_PACK |
+| 6 | NEXT_ROUND | 15 | REROLL_BOSS |
+| 7 | REROLL | 16 | SELL_CONSUMABLE |
+| 8 | SELL_JOKER | | |
 
 PLAY 和 DISCARD 作用在先用 SELECT 選好的牌上。打贏 Ante 8 的 Boss 即獲勝（有 Hieroglyph/Petroglyph Voucher 時更早）；每局最多 1,500 步，超過即截斷。
 
 ### 遊戲內容
 
-164 張 Joker（宣告式效果系統，`rust-engine/src/game/joker_def.rs`）、27 種 Boss Blind、16 種牌組、8 種難度、36 種 Voucher、25 種 Tag、塔羅/星球/幻靈消耗品與卡包。
+Balatro 1.0.1o 的 150 張 Joker、28 個 Boss Blind、15 種牌組、8 種難度、32 張 Voucher、24 種 Tag、全部塔羅 / 星球 / 幻靈牌與卡包。
 
 ## 獎勵系統（v10.1）
 
@@ -275,7 +278,7 @@ joker-guide/
 │   ├── src/
 │   │   ├── main.rs              # gRPC 伺服器（joker_env 執行檔）
 │   │   ├── reward.rs            # reward.py 的 Rust 版（joker_core 使用）
-│   │   ├── game/                # 規則：卡牌、計分、Joker（joker_def.rs）、Blind、商店、卡包等
+│   │   ├── game/                # 規則：卡牌、牌型、Joker、Blind、商店、卡包、obs_schema.rs 等
 │   │   └── service/             # 狀態、step、觀測（完整 + 緊湊）、action mask、info、
 │   │                            #   不變式 / 回歸 / 整合測試
 │   ├── py/                      # joker_core：PyO3 擴充模組（同行程批次引擎）
@@ -286,11 +289,13 @@ joker-guide/
 │   │   ├── reward.py            # 獎勵（v10.1）+ RewardConfig
 │   │   ├── core_env.py          # 同行程引擎的 Gymnasium 環境（JokerGuide/Balatro-v0）
 │   │   ├── env.py               # Gymnasium 包裝（gRPC）
+│   │   ├── obs_schema.py        # 觀測版面，由 Rust 產生（scripts/gen_obs_schema.py）
+│   │   ├── obs_layout.py        # 由它推出偏移、Dict 分組、動作頭
+│   │   ├── encoder.py           # SchemaEncoder（完整與緊湊觀測）
 │   │   ├── batch_vec_env.py     # 給 SB3 用的批次 gRPC VecEnv
 │   │   ├── client.py            # gRPC 客戶端
 │   │   ├── train_sb3.py         # SB3 MaskablePPO 訓練
 │   │   ├── callbacks.py         # SB3 callbacks（指標、entropy 排程）
-│   │   ├── train.py             # 基本 REINFORCE 基準
 │   │   └── proto/               # 生成的 gRPC 程式碼
 │   └── tests/                   # 獎勵、Rust 獎勵對拍、回歸性質、狀態機、fast_ppo 對拍等
 ├── configs/reward/              # Rust 與 Python 共用的獎勵設定
@@ -298,7 +303,7 @@ joker-guide/
 ├── scripts/                     # 安裝、proto 生成、eval_compare、evaluate、基準測試、對拍檢查、效能分析
 ├── notebooks/                   # Colab notebook（+ 生成腳本）
 ├── docs/                        # EVALUATION（評估規範）、FIDELITY_AUDIT（引擎與真實遊戲的差異）、
-│                                #   STATE_MACHINE_AUDIT（HSM-*）、history/（早期設計筆記）
+│                                #   AUDIT_FULL（對照遊戲 1.0.1o 的規則稽核）、STATE_MACHINE_AUDIT、history/
 ├── data/                        # 遊戲參考資料（JSON）
 └── train.sh                     # gRPC + SB3 訓練啟動腳本
 ```

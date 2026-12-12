@@ -12,7 +12,7 @@ use rand::prelude::*;
 use rand::rngs::StdRng;
 
 /// Voucher 數量
-pub const VOUCHER_COUNT: usize = 36;
+pub const VOUCHER_COUNT: usize = 32;
 
 // ============================================================================
 // Voucher 定義系統
@@ -84,8 +84,6 @@ pub static VOUCHER_DEFS: [VoucherDef; VOUCHER_COUNT] = [
     VoucherDef { id: VoucherId::RerollGlut, name: "Reroll Glut", cost: 10, prerequisite: Some(VoucherId::RerollSurplus), upgrade: None },
     // 20
     VoucherDef { id: VoucherId::OmenGlobe, name: "Omen Globe", cost: 10, prerequisite: Some(VoucherId::CrystalBall), upgrade: None },
-    // 21
-    VoucherDef { id: VoucherId::Nadir, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創，遊戲沒有：保留位
     // 22
     VoucherDef { id: VoucherId::GrabberPlus, name: "Nacho Tong", cost: 10, prerequisite: Some(VoucherId::Grabber), upgrade: None },
     // 23
@@ -100,17 +98,11 @@ pub static VOUCHER_DEFS: [VoucherDef; VOUCHER_COUNT] = [
     VoucherDef { id: VoucherId::Planet_Tycoon, name: "Planet Tycoon", cost: 10, prerequisite: Some(VoucherId::Planet_Merchant), upgrade: None },
     // 28
     VoucherDef { id: VoucherId::Illusion, name: "Illusion", cost: 10, prerequisite: Some(VoucherId::Magic_Trick), upgrade: None },
-    // 29
-    VoucherDef { id: VoucherId::Antimatter_Plus, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創：保留位
     // 30
     VoucherDef { id: VoucherId::Petroglyph, name: "Petroglyph", cost: 10, prerequisite: Some(VoucherId::Hieroglyph), upgrade: None },
-    // 31
-    VoucherDef { id: VoucherId::BlankPlus, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創：保留位
     // ========== 後期新增 Voucher (32-35) ==========
     // 32
     VoucherDef { id: VoucherId::Observatory, name: "Observatory", cost: 10, prerequisite: Some(VoucherId::Telescope), upgrade: None },
-    // 33
-    VoucherDef { id: VoucherId::ObservatoryPlus, name: "(unused)", cost: 10, prerequisite: None, upgrade: None }, // 自創：保留位
     // 34
     VoucherDef { id: VoucherId::DirectorsCut, name: "Director's Cut", cost: 10, prerequisite: None, upgrade: Some(VoucherId::Retcon) },
     // 35
@@ -171,7 +163,6 @@ pub enum VoucherId {
     /// 消耗品槽 +1（需要 CrystalBall）
     OmenGlobe,
     /// 商店總有 Planet（需要 Telescope）
-    Nadir,
     /// 再 +1 hand（需要 Grabber）
     GrabberPlus,
     /// 再 +1 discard（需要 Wasteful）
@@ -187,13 +178,10 @@ pub enum VoucherId {
     /// 商店多 2 個卡槽（需要 Magic_Trick）
     Illusion,
     /// 所有 Joker 可以是負面（需要 Antimatter）
-    Antimatter_Plus,
     /// -1 Ante 需求, -1 discard per round（需要 Hieroglyph）
     Petroglyph,
     /// 空白升級（需要 Blank）
-    BlankPlus,
     /// 計分牌符合 Planet 時 X2 Mult (升級版)
-    ObservatoryPlus,
     /// 無限免費 Boss Blind reroll（需要 DirectorsCut）
     Retcon,
 }
@@ -221,15 +209,9 @@ impl VoucherId {
         ]
     }
 
-    /// 遊戲的 32 張 Voucher（16 組基礎 / 升級）；Nadir、Blank Plus、Antimatter Plus、Observatory Plus 是自創的保留位
+    /// 遊戲的 32 張 Voucher（0.3 版移除了 4 個自創的保留位，全部都是官方的）
     pub fn is_official(&self) -> bool {
-        !matches!(
-            self,
-            VoucherId::Nadir
-                | VoucherId::BlankPlus
-                | VoucherId::Antimatter_Plus
-                | VoucherId::ObservatoryPlus
-        )
+        true
     }
 
     /// 獲取此 Voucher 的前置需求（使用 VOUCHER_DEFS 表查詢）
@@ -254,44 +236,7 @@ impl VoucherId {
 
     /// 轉換為索引
     pub fn to_index(&self) -> usize {
-        match self {
-            VoucherId::Overstock => 0,
-            VoucherId::ClearanceSale => 1,
-            VoucherId::Hone => 2,
-            VoucherId::RerollSurplus => 3,
-            VoucherId::CrystalBall => 4,
-            VoucherId::Telescope => 5,
-            VoucherId::Grabber => 6,
-            VoucherId::Wasteful => 7,
-            VoucherId::SeedMoney => 8,
-            VoucherId::Blank => 9,
-            VoucherId::PaintBrush => 10,
-            VoucherId::Tarot_Merchant => 11,
-            VoucherId::Planet_Merchant => 12,
-            VoucherId::Magic_Trick => 13,
-            VoucherId::Antimatter => 14,
-            VoucherId::Hieroglyph => 15,
-            VoucherId::OverstockPlus => 16,
-            VoucherId::Liquidation => 17,
-            VoucherId::GlowUp => 18,
-            VoucherId::RerollGlut => 19,
-            VoucherId::OmenGlobe => 20,
-            VoucherId::Nadir => 21,
-            VoucherId::GrabberPlus => 22,
-            VoucherId::WastefulPlus => 23,
-            VoucherId::MoneyTree => 24,
-            VoucherId::Palette => 25,
-            VoucherId::Tarot_Tycoon => 26,
-            VoucherId::Planet_Tycoon => 27,
-            VoucherId::Illusion => 28,
-            VoucherId::Antimatter_Plus => 29,
-            VoucherId::Petroglyph => 30,
-            VoucherId::BlankPlus => 31,
-            VoucherId::Observatory => 32,
-            VoucherId::ObservatoryPlus => 33,
-            VoucherId::DirectorsCut => 34,
-            VoucherId::Retcon => 35,
-        }
+        VOUCHER_DEFS.iter().position(|d| d.id == *self).unwrap_or(0)
     }
 
     /// 從索引創建（使用 VOUCHER_DEFS 表查詢）
@@ -301,6 +246,11 @@ impl VoucherId {
 
     /// 隨機選擇一個可用的 Voucher（考慮已購買的 Voucher）
     pub fn random_available(rng: &mut StdRng, owned: &[VoucherId]) -> Option<VoucherId> {
+        Self::random_available_excluding(rng, owned, &[])
+    }
+
+    /// 遊戲 get_current_pool('Voucher')：沒買過的、前置已買過的，且不是商店裡已經有的那幾張
+    pub fn random_available_excluding(rng: &mut StdRng, owned: &[VoucherId], exclude: &[VoucherId]) -> Option<VoucherId> {
         let mut available = Vec::new();
 
         // 檢查基礎 Voucher
@@ -321,6 +271,7 @@ impl VoucherId {
             }
         }
 
+        available.retain(|v| !exclude.contains(v));
         available.choose(rng).copied()
     }
 }

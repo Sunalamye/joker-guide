@@ -88,8 +88,10 @@ def enum_variants(path: Path, enum: str) -> list:
 
 def joker_table() -> list:
     src = (GAME / "joker.rs").read_text(encoding="utf-8")
-    m = re.search(r"const TABLE: \[JokerId; JOKER_COUNT\] = \[(.*?)\];", src, re.S)
-    return re.findall(r"JokerId::(\w+)", m.group(1))
+    # 0.3: Option<JokerId> per engine id; removed (invented) ids are None
+    m = re.search(r"const TABLE: \[Option<JokerId>; JOKER_COUNT\] = \[(.*?)\];", src, re.S)
+    body = re.sub(r"//[^\n]*", "", m.group(1))
+    return [re.search(r"JokerId::(\w+)", t).group(1) for t in body.split(",") if t.strip() and t.strip() != "None"]
 
 
 def names(items, key="name_en"):

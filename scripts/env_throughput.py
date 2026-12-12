@@ -19,7 +19,7 @@ rng = np.random.default_rng(0)
 aid = np.zeros(N, np.int64)
 times = []
 for it in range(400):
-    legal = mask[:, :13] * rng.random((N, 13))
+    legal = mask[:, : jc.ACTION_TYPE_COUNT] * rng.random((N, jc.ACTION_TYPE_COUNT))
     at = legal.argmax(1).astype(np.int64)
     aid[:] = np.where(at == 0, rng.integers(1, 256, N), rng.integers(0, 2, N))
     t = time.perf_counter()
