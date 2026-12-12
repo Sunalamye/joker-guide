@@ -225,7 +225,7 @@ def test_engine_version_without_joker_core(monkeypatch):
 
 @pytest.mark.parametrize("shared", [False, True])
 def test_policy_only_and_value_only_paths_equal_the_full_forward(shared):
-    """rollout 只算 policy、value 在 rollout 後另外算：兩條路徑必須與完整 forward 逐位元相同"""
+    """只算 policy、只算 value 的兩條路徑必須與完整 forward 逐位元相同"""
     torch.manual_seed(1)
     model = ActorCritic([64, 32], shared_trunk=shared)
     obs = (torch.rand(16, TOTAL_OBS_SIZE) > 0.97).float()
@@ -243,7 +243,7 @@ import sys  # noqa: E402
 
 @pytest.mark.parametrize("double_buffer,shared", [(False, False), (True, False), (True, True)])
 def test_fast_ppo_trains_on_cpu(tmp_path, double_buffer, shared):
-    """整個訓練迴圈（rollout → rollout 後補 value → GAE → 更新 → 存檔）在 CPU 上跑得完"""
+    """整個訓練迴圈（rollout → GAE → 更新 → 存檔）在 CPU 上跑得完"""
     pytest.importorskip("joker_core")
     cmd = [sys.executable, "-m", "joker_env.fast_ppo", "--backend", "pyo3", "--n-envs", "8", "--n-steps", "4",
            "--batch-size", "16", "--n-epochs", "2", "--net-arch", "32", "32", "--timesteps", "64",
