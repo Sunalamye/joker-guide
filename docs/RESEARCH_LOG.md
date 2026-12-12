@@ -136,6 +136,8 @@ All rows: fast_ppo, Red Deck, White Stake, JG-Eval v1. Per-run numbers are in [r
 
 This round ran on a commit that computed values after the rollout, about 5% slower than main for every config.
 
+![Mean ante during training, 50M-step ablation](figures/ablation_50M_mean_ante.png)
+
 ### Engine 0.3.1, 100M-step ablation, evaluated every 25M steps
 
 [results/2026-12-12_ablation_100M.json](../results/2026-12-12_ablation_100M.json). The two options that looked best at 50M, combined, against the base. Mean ante over seeds; training time excludes compilation. Base seed 0 is the 100M run above (only its 100M checkpoint was kept), so base has 2 seeds before 100M.
@@ -146,6 +148,8 @@ This round ran on a commit that computed values after the rollout, about 5% slow
 | shared trunk + relevant heads | **169,324 (+30%)** | 1.060 | 1.118 | 1.170 | 1.289 (1.264–1.302) | 9.8 |
 
 By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base 1.31 at 9.6 min); after that the base leads.
+
+![Mean ante by steps and by training time, 100M-step ablation](figures/ablation_100M_mean_ante.png)
 
 ### Where the 0.3.1 agent loses
 
@@ -159,7 +163,15 @@ By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base
 | ante 4 small / big / boss | 152 / 138 / 112 | 9% / 19% / 41% |
 | ante 5 small / big / boss | 66 / 59 / 34 | 11% / 42% / 65% |
 
+![Hazard rate by blind](figures/hazard_by_blind.png)
+
 659 of 1,000 games end in ante 1, on average with 68% of the target score, no plays left and 0.65 jokers held. The first small blind (300 chips, before any shop) already ends 34% of games.
+
+### Training curves
+
+[results/curves/2026-12-12_ablation_curves.csv](../results/curves/2026-12-12_ablation_curves.csv) holds the TensorBoard scalars of every run above (and of the four 12M-step speed A/B runs), sampled every 1M steps, in long format (`experiment, config, seed, step, wall_seconds, metric, value`). Metrics: mean ante and win rate of games finished during training, episode return, entropy and its coefficient, value and policy loss, approx KL, clip fraction, SPS. Base seed 0 of the 100M round is the earlier run, whose log is not in these archives.
+
+They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose sha256 match the results files. All 32 JG-Eval files in those archives were checked against the results files: no difference. The figures are drawn by [scripts/plot_curves.py](../scripts/plot_curves.py).
 
 ## 5. Findings so far
 
@@ -181,6 +193,8 @@ By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base
 | `2026-12-12_v031_red_white_s0.json` | saved (sha256 in the file); held by the owner, not yet public |
 | `2026-12-12_ablation_50M.json` | saved (sha256 in the file); held by the owner, not yet public |
 | `2026-12-12_ablation_100M.json` | saved (sha256 in the file); held by the owner, not yet public |
+
+The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 
 For others to use these runs as data points, the checkpoints should be published, for example on the Hugging Face Hub or as a GitHub release archived on Zenodo (which gives a DOI).
 
