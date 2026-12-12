@@ -1,0 +1,377 @@
+{
+ "experiment": "ablation_100M",
+ "date": "2026-12-12",
+ "engine_version": "0.3.1",
+ "git_commit": "cbc58d3 (branch perf/deferred-value)",
+ "hardware": "Colab T4 High-RAM",
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 1024 --n-steps 16 --n-epochs 3 --batch-size 2048 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --timesteps 100000000 --save-interval 25000000",
+ "configs": {
+  "base": "(none)",
+  "sharedrel": "--shared-trunk --relevant-heads"
+ },
+ "eval": "JG-Eval v1 (1,000 games) at 25/50/75/100M; train_seconds = steps / cumulative SPS at that point (compile time excluded)",
+ "base_seed0_note": "base seed 0 is the earlier 0.3.1 run (commit ecc411e, same algorithm); only its 100M checkpoint was kept",
+ "sps": {
+  "base": 129806,
+  "sharedrel": 169324
+ },
+ "aggregate": {
+  "base@25M": {
+   "seeds": [
+    1,
+    2
+   ],
+   "mean_ante": 1.065,
+   "min": 1.061,
+   "max": 1.069,
+   "train_minutes": 3.2
+  },
+  "base@50M": {
+   "seeds": [
+    1,
+    2
+   ],
+   "mean_ante": 1.126,
+   "min": 1.126,
+   "max": 1.126,
+   "train_minutes": 6.4
+  },
+  "base@75M": {
+   "seeds": [
+    1,
+    2
+   ],
+   "mean_ante": 1.312,
+   "min": 1.239,
+   "max": 1.385,
+   "train_minutes": 9.6
+  },
+  "base@100M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.728,
+   "min": 1.633,
+   "max": 1.809,
+   "train_minutes": 12.9
+  },
+  "sharedrel@25M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.06,
+   "min": 1.05,
+   "max": 1.066,
+   "train_minutes": 2.5
+  },
+  "sharedrel@50M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.118,
+   "min": 1.098,
+   "max": 1.136,
+   "train_minutes": 4.9
+  },
+  "sharedrel@75M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.17,
+   "min": 1.133,
+   "max": 1.224,
+   "train_minutes": 7.4
+  },
+  "sharedrel@100M": {
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "mean_ante": 1.289,
+   "min": 1.264,
+   "max": 1.302,
+   "train_minutes": 9.8
+  }
+ },
+ "points": [
+  {
+   "cfg": "base",
+   "seed": 1,
+   "steps": 25001984,
+   "train_seconds": 193.0,
+   "win_rate": 0.0,
+   "mean_ante": 1.069,
+   "ante>=2": 0.037,
+   "ante>=3": 0.017,
+   "mean_return": -1.434036674675882
+  },
+  {
+   "cfg": "base",
+   "seed": 1,
+   "steps": 50003968,
+   "train_seconds": 386.7,
+   "win_rate": 0.0,
+   "mean_ante": 1.126,
+   "ante>=2": 0.065,
+   "ante>=3": 0.039,
+   "mean_return": -1.1442279874986203
+  },
+  {
+   "cfg": "base",
+   "seed": 1,
+   "steps": 75005952,
+   "train_seconds": 580.9,
+   "win_rate": 0.0,
+   "mean_ante": 1.385,
+   "ante>=2": 0.176,
+   "ante>=3": 0.117,
+   "mean_return": 0.3575874647665405
+  },
+  {
+   "cfg": "base",
+   "seed": 1,
+   "steps": 100007936,
+   "train_seconds": 774.3,
+   "win_rate": 0.001,
+   "mean_ante": 1.809,
+   "ante>=2": 0.327,
+   "ante>=3": 0.232,
+   "mean_return": 2.821894636303361
+  },
+  {
+   "cfg": "base",
+   "seed": 2,
+   "steps": 25001984,
+   "train_seconds": 191.2,
+   "win_rate": 0.0,
+   "mean_ante": 1.061,
+   "ante>=2": 0.031,
+   "ante>=3": 0.016,
+   "mean_return": -1.4549594721753902
+  },
+  {
+   "cfg": "base",
+   "seed": 2,
+   "steps": 50003968,
+   "train_seconds": 382.6,
+   "win_rate": 0.0,
+   "mean_ante": 1.126,
+   "ante>=2": 0.055,
+   "ante>=3": 0.039,
+   "mean_return": -1.1204266728234216
+  },
+  {
+   "cfg": "base",
+   "seed": 2,
+   "steps": 75005952,
+   "train_seconds": 574.6,
+   "win_rate": 0.0,
+   "mean_ante": 1.239,
+   "ante>=2": 0.114,
+   "ante>=3": 0.069,
+   "mean_return": -0.4369257358371906
+  },
+  {
+   "cfg": "base",
+   "seed": 2,
+   "steps": 100007936,
+   "train_seconds": 766.6,
+   "win_rate": 0.0,
+   "mean_ante": 1.633,
+   "ante>=2": 0.254,
+   "ante>=3": 0.177,
+   "mean_return": 1.721907755427706
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 0,
+   "steps": 25001984,
+   "train_seconds": 147.5,
+   "win_rate": 0.0,
+   "mean_ante": 1.05,
+   "ante>=2": 0.026,
+   "ante>=3": 0.014,
+   "mean_return": -1.5434039604327532
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 0,
+   "steps": 50003968,
+   "train_seconds": 295.7,
+   "win_rate": 0.0,
+   "mean_ante": 1.136,
+   "ante>=2": 0.064,
+   "ante>=3": 0.038,
+   "mean_return": -1.0745171188019385
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 0,
+   "steps": 75005952,
+   "train_seconds": 444.1,
+   "win_rate": 0.0,
+   "mean_ante": 1.133,
+   "ante>=2": 0.067,
+   "ante>=3": 0.035,
+   "mean_return": -1.073621640425507
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 592.6,
+   "win_rate": 0.0,
+   "mean_ante": 1.301,
+   "ante>=2": 0.115,
+   "ante>=3": 0.08,
+   "mean_return": -0.23626696331367975
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 1,
+   "steps": 25001984,
+   "train_seconds": 146.8,
+   "win_rate": 0.0,
+   "mean_ante": 1.063,
+   "ante>=2": 0.037,
+   "ante>=3": 0.017,
+   "mean_return": -1.476327989553302
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 1,
+   "steps": 50003968,
+   "train_seconds": 294.1,
+   "win_rate": 0.0,
+   "mean_ante": 1.098,
+   "ante>=2": 0.058,
+   "ante>=3": 0.03,
+   "mean_return": -1.2799013324865631
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 1,
+   "steps": 75005952,
+   "train_seconds": 441.1,
+   "win_rate": 0.0,
+   "mean_ante": 1.154,
+   "ante>=2": 0.078,
+   "ante>=3": 0.038,
+   "mean_return": -0.9601404092846496
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 1,
+   "steps": 100007936,
+   "train_seconds": 588.9,
+   "win_rate": 0.0,
+   "mean_ante": 1.302,
+   "ante>=2": 0.128,
+   "ante>=3": 0.082,
+   "mean_return": -0.18536224504304938
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 2,
+   "steps": 25001984,
+   "train_seconds": 147.7,
+   "win_rate": 0.0,
+   "mean_ante": 1.066,
+   "ante>=2": 0.029,
+   "ante>=3": 0.018,
+   "mean_return": -1.4550583130178065
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 2,
+   "steps": 50003968,
+   "train_seconds": 295.4,
+   "win_rate": 0.0,
+   "mean_ante": 1.121,
+   "ante>=2": 0.058,
+   "ante>=3": 0.035,
+   "mean_return": -1.13957181896532
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 2,
+   "steps": 75005952,
+   "train_seconds": 442.8,
+   "win_rate": 0.0,
+   "mean_ante": 1.224,
+   "ante>=2": 0.087,
+   "ante>=3": 0.058,
+   "mean_return": -0.6320561096103274
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 2,
+   "steps": 100007936,
+   "train_seconds": 590.4,
+   "win_rate": 0.0,
+   "mean_ante": 1.264,
+   "ante>=2": 0.103,
+   "ante>=3": 0.069,
+   "mean_return": -0.41362084663677934
+  },
+  {
+   "cfg": "base",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 786.7,
+   "win_rate": 0.001,
+   "mean_ante": 1.742,
+   "ante>=2": 0.323,
+   "ante>=3": 0.211,
+   "mean_return": 2.394332370421182
+  }
+ ],
+ "runs": [
+  {
+   "cfg": "base",
+   "seed": 1,
+   "final_sps": 129151,
+   "update_ms": 85.6,
+   "rollout_ms": 41.1
+  },
+  {
+   "cfg": "base",
+   "seed": 2,
+   "final_sps": 130461,
+   "update_ms": 83.3,
+   "rollout_ms": 47.4
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 0,
+   "final_sps": 168756,
+   "update_ms": 56.8,
+   "rollout_ms": 36.7
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 1,
+   "final_sps": 169825,
+   "update_ms": 56.4,
+   "rollout_ms": 45.3
+  },
+  {
+   "cfg": "sharedrel",
+   "seed": 2,
+   "final_sps": 169391,
+   "update_ms": 56.9,
+   "rollout_ms": 38.5
+  }
+ ],
+ "artifacts": "exp_round2_ckpts.tar (sha256 c9758621...e6e6), exp_round2_logs.tgz (sha256 89d6e881...ce35); copied off the VM",
+ "reading": "shared trunk + relevant heads is 31% faster per step (169k vs 129k SPS) but learns more slowly after 50M steps: at 100M it reaches mean ante 1.29 vs 1.73 for the baseline. By wall clock it matches the baseline at ~10 min (1.29 vs 1.31 at 75M) and then falls behind. At 50M the two were indistinguishable (1.118 vs 1.126), so 50M-step comparisons were misleading."
+}
