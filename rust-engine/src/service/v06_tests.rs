@@ -204,3 +204,20 @@ fn power_ratio_and_odd_values() {
     s.jokers[0].ab.x_mult = -1.0;
     assert_eq!(compact_field(&s, "joker0.value")[2], -4.0);
 }
+
+#[test]
+fn power_targets_follow_the_plasma_deck() {
+    let mut s = EnvState::new(12);
+    s.deck_type = crate::game::DeckType::Plasma;
+    s.stage = Stage::Shop;
+    s.blind_type = Some(BlindType::Small);
+    let base = crate::game::blinds::ante_base_chips(s.ante_num(), s.stake.ante_scaling());
+    let boss_mult = s.visible_boss().map(|b| b.score_multiplier() as f64).unwrap_or(2.0);
+    assert_eq!(s.power_targets(), ((base * 1.5 * 2.0).floor(), (base * boss_mult * 2.0).floor()));
+    // Blind 裡就是現在這關的目標（required_score 也乘 2）
+    execute_step_logic(&mut s, ACTION_TYPE_NEXT_ROUND, 0, &[]);
+    execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
+    assert_eq!(s.stage, Stage::Blind);
+    assert_eq!(s.power_targets().0, s.required_score());
+    assert_eq!(s.required_score(), (base * 1.5 * 2.0).floor());
+}
