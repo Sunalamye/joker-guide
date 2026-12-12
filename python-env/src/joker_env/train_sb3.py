@@ -163,7 +163,8 @@ def train(
     # 創建並行環境
     if n_envs > 1:
         base_port = int(os.environ.get("JOKER_BASE_PORT", "50051"))
-        n_engines = int(os.environ.get("JOKER_N_ENGINES", str(n_envs)))
+        # batch env 只接一個引擎；沒設 JOKER_N_ENGINES 時就用 1（README 的手動指令不必另外設）
+        n_engines = int(os.environ.get("JOKER_N_ENGINES", "1" if batch_env else str(n_envs)))
 
         if batch_env:
             if n_engines != 1:

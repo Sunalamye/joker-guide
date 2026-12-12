@@ -4,25 +4,25 @@ def md(src): cells.append({"cell_type":"markdown","metadata":{},"source":src.str
 def code(src): cells.append({"cell_type":"code","metadata":{},"execution_count":None,"outputs":[],"source":src.strip("\n").splitlines(True)})
 
 md("""
-# Joker Guide — Colab 高速訓練（fix/state-machines，fast_ppo）
+# Joker Guide — Colab 高速訓練（fast_ppo）
 
 這本 notebook 會：
-1. 從 GitHub clone `Sunalamye/joker-guide` 的 `fix/state-machines` 分支
+1. 從 GitHub clone `Sunalamye/joker-guide`（預設 `main` 分支）
 2. 安裝 Rust、編譯遊戲引擎 + 同行程 Python 擴充 `joker_core`（PyO3），並跑全部測試
-3. 用 `fast_ppo` 在背景訓練（T4 上約 **18–19 萬步/秒**，含 PPO 更新；SB3 版本約 1,756 步/秒）。
+3. 用 `fast_ppo` 在背景訓練（引擎 0.3 在 T4 High-RAM 上約 **13 萬步/秒**，含 PPO 更新；數字見 README「訓練速度」）。
    checkpoint（含獎勵正規化統計量）存到 Google Drive，斷線後重跑「背景啟動訓練」會自動續訓
 4. 監看訓練進度、TensorBoard、評估最新 checkpoint
 
 **執行階段**：變更執行階段類型 → **T4 GPU**。
 
 > 預設設定與 SB3 基準相同的更新比例（每輪 16k 樣本、`n_epochs=3`、`batch_size=2048`、網路 512-512-256），
-> 學習效率已在相同牌局上對拍過（見 README「Fast training path」）。
+> 學習效率已在相同牌局上對拍過（見 README「學習效率對齊」）。牌組與難度預設 Red / White，與 JG-Eval v1 相同。
 """)
 
 code("""
 #@title ⚙️ 設定
 REPO = "https://github.com/Sunalamye/joker-guide.git"
-BRANCH = "fix/state-machines"      #@param {type:"string"}
+BRANCH = "main"                    #@param {type:"string"}
 USE_DRIVE = True                   #@param {type:"boolean"}
 RUN_NAME = "fast_v1"                 #@param {type:"string"}
 TIMESTEPS = 500_000_000            #@param {type:"integer"}
@@ -36,6 +36,8 @@ ENT_COEF = 0.06                    #@param {type:"number"}
 ENT_FINAL = 0.025                  #@param {type:"number"}
 LEARNING_RATE = 3e-4               #@param {type:"number"}
 NET_ARCH = "512 512 256"           #@param {type:"string"}
+DECK = "red"                       #@param {type:"string"}
+STAKE = "white"                    #@param {type:"string"}
 SAVE_EVERY = 10_485_760            #@param {type:"integer"}
 
 import os, pathlib
@@ -75,7 +77,7 @@ os.environ["PROTOC"] = "/content/bin/protoc"
 """)
 
 code("""
-#@title 🦀 編譯引擎 + joker_core，跑全部測試（Rust 240 個、Python 160 個、GPU 對拍）
+#@title 🦀 編譯引擎 + joker_core，跑全部測試（Rust、Python、GPU 對拍）
 %cd /content/joker-guide/rust-engine
 !cargo test --release --lib -q 2>&1 | grep -E "test result|FAILED|panicked"
 %cd /content/joker-guide/rust-engine/py
@@ -100,7 +102,7 @@ if p is not None and p.poll() is None:  # 先停掉本 notebook 之前啟動的�
 latest = OUT / "ckpt_latest.pt"
 done_steps = torch.load(latest, map_location="cpu", weights_only=False)["num_timesteps"] if latest.exists() else 0
 remaining = max(0, TIMESTEPS - done_steps)
-cmd = ["python", "-m", "joker_env.fast_ppo", "--backend", "pyo3", "--out", str(OUT),
+cmd = ["python", "-m", "joker_env.fast_ppo", "--backend", "pyo3", "--out", str(OUT), "--deck", DECK, "--stake", STAKE,
        "--n-envs", str(N_ENVS), "--n-steps", str(N_STEPS), "--batch-size", str(BATCH_SIZE),
        "--n-epochs", str(N_EPOCHS), "--gamma", str(GAMMA), "--gae-lambda", str(GAE_LAMBDA),
        "--ent-coef", str(ENT_COEF), "--ent-final", str(ENT_FINAL), "--learning-rate", str(LEARNING_RATE),

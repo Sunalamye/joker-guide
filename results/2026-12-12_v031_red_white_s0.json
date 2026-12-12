@@ -1,0 +1,65 @@
+{
+  "run": "v031_red_white_s0",
+  "date": "2026-12-12",
+  "engine_version": "0.3.1",
+  "git_commit": "ecc411e747cd52e182ee5129d2db5652a690ed3f",
+  "setup": {
+    "trainer": "fast_ppo",
+    "backend": "pyo3",
+    "deck": "red",
+    "stake": "white",
+    "seed": 0,
+    "timesteps": 100007936,
+    "n_envs": 1024,
+    "n_steps": 16,
+    "batch_size": 2048,
+    "n_epochs": 3,
+    "net_arch": [
+      512,
+      512,
+      256
+    ],
+    "reward_config": "default (none)",
+    "flags": [
+      "--cuda-graph",
+      "--amp",
+      "--compile-update",
+      "--compile-policy",
+      "--double-buffer",
+      "--compact-obs",
+      "--zero-copy"
+    ],
+    "hardware": "Colab T4 High-RAM (4C/8T Xeon 2.0 GHz)",
+    "end_to_end_sps": 127128
+  },
+  "command": "PYTHONPATH=python-env/src python -m joker_env.fast_ppo --backend pyo3 --deck red --stake white --seed 0 --n-envs 1024 --n-steps 16 --batch-size 2048 --n-epochs 3 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --timesteps 100000000 --save-interval 25000000 --out /content/runs/v031_red_white_s0",
+  "eval": {
+    "protocol": "JG-Eval v1 (scripts/eval_compare.py, seed 20261211, 1,000 games, stochastic policy)",
+    "deck": "red",
+    "stake": "white",
+    "episodes": 1000,
+    "mean_return": 2.394332370421182,
+    "mean_ante": 1.742,
+    "ante>=2": 0.323,
+    "ante>=3": 0.211,
+    "win_rate": 0.001,
+    "win_rate_ci95": [
+      0.0001765418290572713,
+      0.0056427029601604705
+    ],
+    "mean_len": 54.061
+  },
+  "artifacts": {
+    "checkpoint": {
+      "file": "v031_red_white_s0_ckpt_100M.pt (ckpt_latest.pt)",
+      "sha256": "c2897d080d9abb8e032f3f93653c2e6b562404cb7d60b6c96b14cb16a0ddf945",
+      "bytes": 30708107
+    },
+    "logs": {
+      "file": "v031_red_white_s0_logs.tgz (train.log, tb/, command.txt, git_commit.txt, eval JSON)",
+      "sha256": "d54268b9eb47a5f46c45ddaf64e4edd53f0e09221c2aee50f05fe0b52ed4158b"
+    },
+    "where": "copied off the Colab VM and checksummed; sent to the repository owner as files (not on GitHub or the Hub yet)"
+  },
+  "notes": "First training run on the audited engine. Not comparable with engine 0.2 results (different rules, observation and actions)."
+}

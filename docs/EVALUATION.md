@@ -38,4 +38,4 @@ A single training run is not enough: runs with different seeds can differ a lot.
 
 ## Simulator vs. real game
 
-All numbers from this protocol are **simulator** numbers. The engine is a re-implementation and has not yet been checked against the real game (see `docs/FIDELITY_AUDIT.md`). Report real-game results separately and label them as such.
+All numbers from this protocol are **simulator** numbers. From engine 0.3.0 the rules were audited item by item against the game's 1.0.1o code ([AUDIT_FULL.md](AUDIT_FULL.md)), but games have not yet been replayed in the live game. Report real-game results separately and label them as such. Results are only comparable within one engine release (major.minor); every results file records the engine version.

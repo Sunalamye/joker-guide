@@ -236,8 +236,12 @@ class ActorCritic(nn.Module):
         f = self.encoder(obs)
         w, b = self._padded_head()
         with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and obs.is_cuda):
-            logits = nn.functional.linear(self.pi_net(f), w, b)
-            value = self.value_head(self.vf_net(f))
+            # pi / vf 的第一層吃同一個 f：拼成一個 (2·h, in) 的 GEMM（參數不變，數學上相同），少讀一次 f、少一次 kernel
+            p0, v0 = self.pi_net[0], self.vf_net[0]
+            h = nn.functional.linear(f, torch.cat([p0.weight, v0.weight]), torch.cat([p0.bias, v0.bias]))
+            hp, hv = h.split([p0.out_features, v0.out_features], 1)
+            logits = nn.functional.linear(self.pi_net[1:](hp), w, b)
+            value = self.value_head(self.vf_net[1:](hv))
         return logits.float().view(obs.shape[0], N_HEADS, MAX_HEAD), value.float().squeeze(-1)
 
     def forward(self, obs: torch.Tensor, mask: torch.Tensor):
@@ -934,8 +938,9 @@ def train(a: argparse.Namespace) -> None:
 
     def policy_half(o: torch.Tensor, m: torch.Tensor):
         if use_graph:
+            # 不複製：呼叫端在下一次 replay 之前就把這些靜態輸出寫進 rollout buffer、並把 packed 搬回 CPU（同一個 stream）
             act_, lp_, v_ = gpolicy(o, m)
-            return act_.clone(), lp_.clone(), v_.clone(), gpolicy.packed.clone()
+            return act_, lp_, v_, gpolicy.packed
         with torch.no_grad():
             dist_, v_ = policy_step(o, m)
             act_ = dist_.sample()

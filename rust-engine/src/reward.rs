@@ -826,10 +826,11 @@ impl RewardCalculator {
             if let Some(p) = prev {
                 // 0.3.1：用 shop_item_bought 判斷買到了沒有（免費的 Joker / 卡包也算買到）；
                 // -1 是沒有這個欄位的舊引擎，沿用「錢變少」的舊判斷
+                // （Joker 數增加在下面另外檢查）
                 let joker_bought = if info.shop_item_bought >= 0 {
                     info.shop_item_bought == 1
                 } else {
-                    info.joker_count > p.joker_count && info.money_delta < 0
+                    info.money_delta < 0
                 };
                 if info.shop_item_bought == 2 || info.shop_item_bought == 3 {
                     // 消耗品 / 撲克牌：買到了就不算失敗（不加購買獎勵）

@@ -2102,10 +2102,11 @@ class RewardCalculator:
             if prev is not None:
                 # 0.3.1：用 shop_item_bought 判斷買到了沒有（免費的 Joker / 卡包也算買到）；
                 # -1 是沒有這個欄位的舊引擎，沿用「錢變少」的舊判斷
+                # （Joker 數增加在下面另外檢查）
                 if info.shop_item_bought >= 0:
                     joker_bought = info.shop_item_bought == 1
                 else:
-                    joker_bought = info.joker_count > prev.joker_count and info.money_delta < 0
+                    joker_bought = info.money_delta < 0
                 if info.shop_item_bought in (2, 3):
                     pass  # 消耗品 / 撲克牌：買到了就不算失敗（不加購買獎勵）
                 elif joker_bought and info.joker_count > prev.joker_count:
