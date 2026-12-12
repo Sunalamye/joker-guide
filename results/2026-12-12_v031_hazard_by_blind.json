@@ -1,0 +1,157 @@
+{
+  "checkpoint": "/home/claude/runs/v031_red_white_s0/ckpt_latest.pt",
+  "deck": "red",
+  "stake": "white",
+  "games": 1000,
+  "wins": 0,
+  "losses_by_ante_blind": {
+    "ante 1 small": 339,
+    "ante 1 big": 218,
+    "ante 1 boss": 102,
+    "ante 2 small": 27,
+    "ante 2 big": 28,
+    "ante 2 boss": 53,
+    "ante 3 small": 15,
+    "ante 3 big": 16,
+    "ante 3 boss": 50,
+    "ante 4 small": 14,
+    "ante 4 big": 26,
+    "ante 4 boss": 46,
+    "ante 5 small": 7,
+    "ante 5 big": 25,
+    "ante 5 boss": 22,
+    "ante 6 small": 2,
+    "ante 6 big": 2,
+    "ante 6 boss": 5,
+    "ante 7 big": 1,
+    "ante 7 boss": 2
+  },
+  "hazard_by_ante_blind": {
+    "ante 1 small": {
+      "reached": 1000,
+      "died": 339,
+      "hazard": 0.339
+    },
+    "ante 1 big": {
+      "reached": 661,
+      "died": 218,
+      "hazard": 0.3298
+    },
+    "ante 1 boss": {
+      "reached": 443,
+      "died": 102,
+      "hazard": 0.2302
+    },
+    "ante 2 small": {
+      "reached": 341,
+      "died": 27,
+      "hazard": 0.0792
+    },
+    "ante 2 big": {
+      "reached": 314,
+      "died": 28,
+      "hazard": 0.0892
+    },
+    "ante 2 boss": {
+      "reached": 286,
+      "died": 53,
+      "hazard": 0.1853
+    },
+    "ante 3 small": {
+      "reached": 233,
+      "died": 15,
+      "hazard": 0.0644
+    },
+    "ante 3 big": {
+      "reached": 218,
+      "died": 16,
+      "hazard": 0.0734
+    },
+    "ante 3 boss": {
+      "reached": 202,
+      "died": 50,
+      "hazard": 0.2475
+    },
+    "ante 4 small": {
+      "reached": 152,
+      "died": 14,
+      "hazard": 0.0921
+    },
+    "ante 4 big": {
+      "reached": 138,
+      "died": 26,
+      "hazard": 0.1884
+    },
+    "ante 4 boss": {
+      "reached": 112,
+      "died": 46,
+      "hazard": 0.4107
+    },
+    "ante 5 small": {
+      "reached": 66,
+      "died": 7,
+      "hazard": 0.1061
+    },
+    "ante 5 big": {
+      "reached": 59,
+      "died": 25,
+      "hazard": 0.4237
+    },
+    "ante 5 boss": {
+      "reached": 34,
+      "died": 22,
+      "hazard": 0.6471
+    },
+    "ante 6 small": {
+      "reached": 12,
+      "died": 2,
+      "hazard": 0.1667
+    },
+    "ante 6 big": {
+      "reached": 10,
+      "died": 2,
+      "hazard": 0.2
+    },
+    "ante 6 boss": {
+      "reached": 8,
+      "died": 5,
+      "hazard": 0.625
+    },
+    "ante 7 big": {
+      "reached": 3,
+      "died": 1,
+      "hazard": 0.3333
+    },
+    "ante 7 boss": {
+      "reached": 2,
+      "died": 2,
+      "hazard": 1.0
+    }
+  },
+  "ante1_losses": {
+    "count": 659,
+    "score_fraction_of_target": 0.683427752486933,
+    "plays_left": 0.0,
+    "discards_left": 0.21396054628224584,
+    "jokers": 0.6464339908952959,
+    "money": 2.915022761760243,
+    "steps": 27.711684370257966,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+      "SELECT": 11.5,
+      "PLAY": 6.0,
+      "DISCARD": 5.5,
+      "SELECT_BLIND": 1.6,
+      "CASH_OUT": 0.6,
+      "NEXT_ROUND": 0.6,
+      "BUY_PACK": 0.5,
+      "PICK_PACK_CARD": 0.5,
+      "BUY_JOKER": 0.4,
+      "USE_CONSUMABLE": 0.1,
+      "SELL_CONSUMABLE": 0.1,
+      "REROLL": 0.1,
+      "SKIP_PACK": 0.0,
+      "SELL_JOKER": 0.0
+    }
+  }
+}

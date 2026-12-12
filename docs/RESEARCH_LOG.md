@@ -9,6 +9,8 @@ Rules for using these numbers:
 - **Evaluation is JG-Eval v1** ([EVALUATION.md](EVALUATION.md)) unless a row says otherwise: Red Deck, White Stake, 1,000 games, seed 20261211, stochastic policy, win rate with a Wilson 95% CI.
 - **Negative results are kept.** A configuration that did not help is a data point too.
 
+The detailed write-up of the 2026-12-12 speed and ablation experiments (in Chinese, with the profiler breakdown, every optimization tried and the list of untested methods with references) is [EXPERIMENTS_2026-12.md](EXPERIMENTS_2026-12.md). This log is the index across all dates.
+
 How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repository" button). Give the engine version and the results file you use.
 
 ## 1. Timeline
@@ -22,7 +24,8 @@ How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repo
 | 2026-12-11 17:11–20:59 | 0.2.0-audit.1 → .8 | full rule audit, areas A–O, against the game's 1.0.1o source | #6–#27 |
 | 2026-12-11 21:29 → 12-12 10:13 | 0.3.0 | invented ids removed, packs as a stage, typed shop, new actions and observation; mutation testing and state-machine audit | #28–#32 |
 | 2026-12-12 12:00–12:38 | 0.3.1 | free purchases count as purchases (reward fix); first 100M run on the audited engine; release workflow | #33, #34 |
-| 2026-12-12 14:40 | 0.3.1 | 50M-step network ablation, 4 configs × 3 seeds | branch `perf/deferred-value` |
+| 2026-12-12 14:40 | 0.3.1 | 50M-step network ablation, 4 configs × 3 seeds | #36 |
+| 2026-12-12 15:48 | 0.3.1 | 100M-step ablation (shared trunk + relevant heads vs base, 3 seeds, evaluated every 25M); per-blind hazard rates | #36 |
 
 ## 2. Simulator fidelity
 
@@ -131,16 +134,44 @@ All rows: fast_ppo, Red Deck, White Stake, JG-Eval v1. Per-run numbers are in [r
 | bs4096 | batch 4096 | 138,303 (+14.2%) | 1.171 ± 0.005 | 7.7% |
 | relheads | loss only on the action heads that the chosen action type uses | 123,065 | 1.316 ± 0.229 | 14.4% |
 
+This round ran on a commit that computed values after the rollout, about 5% slower than main for every config.
+
+### Engine 0.3.1, 100M-step ablation, evaluated every 25M steps
+
+[results/2026-12-12_ablation_100M.json](../results/2026-12-12_ablation_100M.json). The two options that looked best at 50M, combined, against the base. Mean ante over seeds; training time excludes compilation. Base seed 0 is the 100M run above (only its 100M checkpoint was kept), so base has 2 seeds before 100M.
+
+| config | SPS | 25M | 50M | 75M | 100M | minutes to 100M |
+|---|---|---|---|---|---|---|
+| base | 129,806 | 1.065 | 1.126 | 1.312 | **1.728** (1.633–1.809) | 12.9 |
+| shared trunk + relevant heads | **169,324 (+30%)** | 1.060 | 1.118 | 1.170 | 1.289 (1.264–1.302) | 9.8 |
+
+By wall clock the two tie only at about 10 minutes (shared 1.29 at 9.8 min, base 1.31 at 9.6 min); after that the base leads.
+
+### Where the 0.3.1 agent loses
+
+[results/2026-12-12_v031_hazard_by_blind.json](../results/2026-12-12_v031_hazard_by_blind.json): the 100M seed-0 checkpoint, 1,000 games. Hazard = games lost at this blind / games that reached it.
+
+| blind | reached | hazard |
+|---|---|---|
+| ante 1 small / big / boss | 1000 / 661 / 443 | 34% / 33% / 23% |
+| ante 2 small / big / boss | 341 / 314 / 286 | 8% / 9% / 19% |
+| ante 3 small / big / boss | 233 / 218 / 202 | 6% / 7% / 25% |
+| ante 4 small / big / boss | 152 / 138 / 112 | 9% / 19% / 41% |
+| ante 5 small / big / boss | 66 / 59 / 34 | 11% / 42% / 65% |
+
+659 of 1,000 games end in ante 1, on average with 68% of the target score, no plays left and 0.65 jokers held. The first small blind (300 chips, before any shop) already ends 34% of games.
+
 ## 5. Findings so far
 
 1. **The audited game is much harder for the agent.** Same trainer and budget: the pre-audit engine reached up to 1.9% wins; 0.3.1 reached 0.1%. The trainer did not change. The engine did: its rules (section 2), and also its observation and actions, so this comparison cannot tell how much each part contributed.
-2. **Most games are lost in ante 1.** The agent does not reliably pick a strong 5 out of 8 cards. Card selection is 8 (now 12) independent binary heads, and this is the main suspected bottleneck.
+2. **Most games are lost in ante 1, by not scoring enough.** 34% die at the first small blind, before any shop decision. The observation gives each card's rank and suit but not which cards form the best hand, and card selection is 12 independent binary heads. This is the main bottleneck.
 3. **Lower entropy helped more than reward shaping** on the pre-audit engine (one seed each, so a lead, not a result).
-4. **A shared trunk is free speed:** +28.7% SPS with the same learning at 50M steps.
+4. **Faster is not better.** Shared trunk + relevant heads is 30% faster, but at 100M steps it reaches mean ante 1.29 against 1.73 for the base, and it ties the base by wall clock only around 10 minutes. At 50M the shared trunk alone looked like free speed (+28.7% SPS, same learning); that reading was wrong. The two options have not been tested separately at 100M.
 5. **A larger batch (4096) does not help:** +14% SPS, slightly lower mean ante.
-6. **relheads is undecided:** one seed was the best run of the ablation (1.58), the other two were ordinary. 3 seeds are not enough to tell. This is why every comparison uses at least 3 seeds.
+6. **Short comparisons mislead.** On engine 0.3.1 the learning curves separate only after 50M steps: every config was within noise at 50M (relheads had one lucky seed). Compare at 100M steps or more, at least 3 seeds, by time to reach a target.
 7. **Tried and not kept** (slower or no change end to end): values computed after the rollout instead of during it (about 5% slower on T4); one GEMM for the first layers of policy and value; `--epoch-graph`.
-8. **50M steps is early:** the seed-0 baseline was at mean ante 1.74 after 100M. The next round runs 100M.
+8. **One T4 is at its limit.** Six optimizations that do not change the math gave no end-to-end gain; under full load the GPU runs at about 1,125 MHz (thermal and power limited). More speed now needs a smaller input (for example Deep Sets over the shop and pack slots) or a faster GPU.
+9. **Entropy is untested on 0.3.1.** The fast_ppo default is 0.06 → 0.025. On the pre-audit engine 0.01 → 0.001 gave the best run (finding 3).
 
 ## 6. Artifacts
 
@@ -149,6 +180,7 @@ All rows: fast_ppo, Red Deck, White Stake, JG-Eval v1. Per-run numbers are in [r
 | `2026-12-11_preaudit_100M.json` | lost |
 | `2026-12-12_v031_red_white_s0.json` | saved (sha256 in the file); held by the owner, not yet public |
 | `2026-12-12_ablation_50M.json` | saved (sha256 in the file); held by the owner, not yet public |
+| `2026-12-12_ablation_100M.json` | saved (sha256 in the file); held by the owner, not yet public |
 
 For others to use these runs as data points, the checkpoints should be published, for example on the Hugging Face Hub or as a GitHub release archived on Zenodo (which gives a DOI).
 
@@ -156,7 +188,7 @@ For others to use these runs as data points, the checkpoints should be published
 
 Every experiment, including failed ones:
 
-1. Write `results/<date>_<name>.json` in one of the two shapes that [scripts/build_results_index.py](../scripts/build_results_index.py) reads: a single run (`run`, `setup`, `eval`, `artifacts`) or an experiment (`experiment`, `common`, `configs`, `seeds`, `runs`, `artifacts`, `reading`).
+1. Write `results/<date>_<name>.json` in one of the shapes that [scripts/build_results_index.py](../scripts/build_results_index.py) reads: a single run (`run`, `setup`, `eval`, `artifacts`), an experiment (`experiment`, `common`, `configs`, `seeds`, `runs`, `artifacts`, `reading`), or an experiment with learning curves (the same plus `points`: one entry per config, seed and evaluation step). Diagnostics (hazard tables and the like) can sit next to them; the index skips them.
 2. Include the engine version, the git commit, the full command, the hardware, the JG-Eval metrics and the checksums of the saved checkpoint and logs.
 3. Run `python scripts/build_results_index.py`. CI fails if `results/index.csv` is out of date.
 4. Add a line to the timeline and a table to section 4 here, and any new finding to section 5.
