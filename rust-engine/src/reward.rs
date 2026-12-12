@@ -70,6 +70,8 @@ pub struct StepInfo {
     pub reroll_count_this_shop: i64,
     /// 0.3：買到的商店格（0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌；-1 = 舊引擎沒有這個欄位）
     pub shop_item_bought: i64,
+    /// 0.6：買到的 Joker（JokerId 編號；-1 = 沒買到 Joker 或舊引擎）
+    pub joker_bought_id: i64,
 }
 
 // ============================================================================
@@ -90,11 +92,14 @@ pub struct RewardConfig {
     pub lose_progress: f64,
     /// 各獎勵頻道的倍率，順序同 REWARD_SCALE_KEYS
     pub scale: [f64; 11],
+    /// 0.6 商店獎勵修正（預設關，關著時與舊版逐位元相同）：
+    /// 買到 xMult Joker 價值 ×2（XMULT_JOKER_IDS_06）、Ante ≥ 3 滿槽賣 Joker 不扣分、錢 > $25 時 Reroll 不扣基礎與飽和懲罰
+    pub shop_fix: bool,
 }
 
 impl Default for RewardConfig {
     fn default() -> Self {
-        Self { win_reward: 5.0, lose_base: -2.0, lose_progress: 1.5, scale: [1.0; 11] }
+        Self { win_reward: 5.0, lose_base: -2.0, lose_progress: 1.5, scale: [1.0; 11], shop_fix: false }
     }
 }
 
@@ -111,6 +116,12 @@ impl RewardConfig {
                 "lose_base" => c.lose_base = num(val)?,
                 "lose_progress" => c.lose_progress = num(val)?,
                 "name" | "description" => {}
+                "shop_fix" => {
+                    c.shop_fix = val
+                        .as_bool()
+                        .or_else(|| val.as_f64().map(|x| x != 0.0))
+                        .ok_or("reward config: 'shop_fix' must be a bool")?
+                }
                 "scale" => {
                     let so = val.as_object().ok_or("reward config: 'scale' must be an object")?;
                     for (sk, sv) in so {
@@ -416,11 +427,26 @@ fn estimate_joker_value(cost: i64) -> f64 {
     base_value + cost_bonus
 }
 
-pub fn joker_buy_reward(cost: i64, money_before: i64, ante: i64, before: i64, after: i64, slot_limit: i64) -> f64 {
+/// 0.6 shop_fix 用的 xMult Joker（JokerId 編號）：效果是乘算 Mult 的 Joker（固定、條件或累積型）
+pub const XMULT_JOKER_IDS_06: [i64; 35] = [
+    21, 22, 23, 27, 54, 64, 68, 69, 74, 77, 83, 93, 97, 99, 100, 101, 109, 110, 111, 112, 113, 114, 115, 116, 118,
+    120, 121, 122, 125, 129, 130, 142, 143, 152, 159,
+];
+
+pub fn is_xmult_joker_06(id: i64) -> bool {
+    XMULT_JOKER_IDS_06.contains(&id)
+}
+
+/// xmult：買到的是 xMult Joker（只有 shop_fix 打開時會是 true），價值 ×2
+#[allow(clippy::too_many_arguments)]
+pub fn joker_buy_reward(cost: i64, money_before: i64, ante: i64, before: i64, after: i64, slot_limit: i64, xmult: bool) -> f64 {
     if after <= before {
         return 0.0;
     }
     let mut joker_value = estimate_joker_value(cost);
+    if xmult {
+        joker_value *= 2.0;
+    }
     if ante <= 3 && after == 1 {
         joker_value *= 1.5;
     } else if ante <= 3 && after == 2 {
@@ -493,6 +519,7 @@ pub fn skip_blind_reward_v2(blind_type: i64, ante: i64, tag_id: i64, shop_qualit
     clamp(reward, -0.25, 0.30)
 }
 
+/// rich_fix：shop_fix 打開時傳 true；錢 > $25（已超過利息上限）時不扣基礎懲罰與飽和懲罰
 #[allow(clippy::too_many_arguments)]
 pub fn reroll_reward_v2(
     reroll_cost: i64,
@@ -502,6 +529,7 @@ pub fn reroll_reward_v2(
     joker_count: i64,
     joker_slot_limit: i64,
     reroll_count: i64,
+    rich_fix: bool,
 ) -> f64 {
     if money_before <= 0 {
         return -0.1;
@@ -512,15 +540,18 @@ pub fn reroll_reward_v2(
     let ia = floordiv(money_after, 5).min(5);
     let interest_loss_penalty = if ia < ib { 0.03 * (ib - ia) as f64 } else { 0.0 };
     let exploration = ante <= 3 && joker_count <= 2;
+    let rich = rich_fix && money_before > 25;
     let mut base_reward = if exploration {
         let quality_factor = (0.5 - shop_quality) * 0.08;
         0.01 + quality_factor
+    } else if rich {
+        (shop_quality - 0.5) * 0.04
     } else {
         let quality_penalty = (shop_quality - 0.5) * 0.04;
         -0.02 - cost_ratio * 0.03 + quality_penalty
     };
     let saturation = joker_count as f64 / joker_slot_limit.max(1) as f64;
-    if saturation >= 0.8 {
+    if saturation >= 0.8 && !rich {
         base_reward -= 0.02;
     }
     if reroll_count >= 3 {
@@ -842,6 +873,7 @@ impl RewardCalculator {
                         p.joker_count,
                         info.joker_count,
                         info.joker_slot_limit,
+                        c.shop_fix && is_xmult_joker_06(info.joker_bought_id),
                     );
                 } else if info.joker_count <= p.joker_count {
                     reward -= c.s(S_SHOP) * 0.05;
@@ -849,7 +881,12 @@ impl RewardCalculator {
             }
         } else if at == ACTION_SELL_JOKER {
             if let Some(p) = prev {
-                reward += c.s(S_SHOP) * sell_joker_reward(info.money_delta, info.ante, p.joker_count, info.joker_slot_limit, info.joker_sold_id);
+                let mut r = sell_joker_reward(info.money_delta, info.ante, p.joker_count, info.joker_slot_limit, info.joker_sold_id);
+                // 0.6 shop_fix：Ante ≥ 3 滿槽時換卡不扣分
+                if c.shop_fix && info.ante >= 3 && p.joker_count >= info.joker_slot_limit {
+                    r = r.max(0.0);
+                }
+                reward += c.s(S_SHOP) * r;
             }
         } else if at == ACTION_REROLL {
             let money_before = prev.map(|p| p.money).unwrap_or(info.money);
@@ -861,6 +898,7 @@ impl RewardCalculator {
                 info.joker_count,
                 info.joker_slot_limit,
                 info.reroll_count_this_shop,
+                c.shop_fix,
             );
         } else if at == ACTION_SKIP_BLIND {
             reward += c.s(S_SKIP) * skip_blind_reward_v2(

@@ -1,4 +1,4 @@
-//! Observation 構建（0.5 版：0.3 版 + 每張手牌的輔助特徵 handN.aux（0.4）+ Boss 對牌型的限制 boss_block / ox_hand（0.5））
+//! Observation 構建（0.6 版：0.3 版 + 每張手牌的輔助特徵 handN.aux（0.4）+ Boss 對牌型的限制 boss_block / ox_hand（0.5）+ power 與 jokerN.value（0.6））
 //!
 //! 版面在 `game::obs_schema::SCHEMA`（單一來源）。這裡只照表的順序寫出每個欄位：
 //! `write_compact_observation` 寫緊湊觀測（Id 欄位寫 id+1），`observation_from_state` 再把 Id 展開成 one-hot。
@@ -111,6 +111,31 @@ fn joker_marks(j: &JokerSlot) -> [f32; 7] {
         if j.is_perishable { j.perishable_rounds.max(0) as f32 / 5.0 } else { 0.0 },
         b(j.is_rental),
     ]
+}
+
+/// 0.6 jokerN.value：成長型 Joker 目前累積的數值（遊戲 ability 的 chips / mult / x_mult / 計數器），各自縮放後夾在 ±4
+fn joker_value(j: &JokerSlot) -> [f32; 4] {
+    let c = |v: f64| (v as f32).clamp(-4.0, 4.0);
+    let a = &j.ab;
+    [
+        c(a.chips / 100.0),
+        c(a.mult / 20.0),
+        c(if a.x_mult > 0.0 { a.x_mult.log2() / 2.0 } else { -4.0 }),
+        c(a.n as f64 / 25.0),
+    ]
+}
+
+/// 0.6 power：近期最佳單手分數（這個 Blind 與上一個有出牌的 Blind 取大）對目標分數的比例。
+/// [log10(最佳 / 這一關目標) / 3, log10(最佳 / Boss 目標) / 3, log10(最佳 + 1) / 10, 有沒有資料]；
+/// 還沒出過牌、或目標不是有限正數時比例給 0
+pub(crate) fn power_features(state: &EnvState) -> [f32; 4] {
+    let best = state.best_hand_score_blind.max(state.best_hand_score_prev);
+    if !(best.is_finite() && best > 0.0) {
+        return [0.0; 4];
+    }
+    let (next, boss) = state.power_targets();
+    let ratio = |t: f64| if t.is_finite() && t > 0.0 { ((best / t).log10() / 3.0).clamp(-1.0, 1.0) as f32 } else { 0.0 };
+    [ratio(next), ratio(boss), ((best + 1.0).log10() / 10.0).min(4.0) as f32, 1.0]
 }
 
 /// 牌型 → 觀測編號（跳過第 9 格 Royal Flush）
@@ -274,6 +299,7 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     let (block, ox) = boss_hand_rules(state);
     w.dense(&block);
     w.id(ox);
+    w.dense(&power_features(state)); // 0.6
 
     let mut deck = [0f32; 52];
     for c in &state.deck {
@@ -287,15 +313,18 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
             Some(j) if j.face_down => {
                 w.id(None);
                 w.dense(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+                w.dense(&[0.0; 4]);
             }
             Some(j) => {
                 w.id(Some(j.id.obs_index()));
                 let m = joker_marks(j);
                 w.dense(&[0.0, b(!j.is_active()), m[4], m[5], m[6], m[3], m[0], m[1], m[2]]);
+                w.dense(&joker_value(j));
             }
             None => {
                 w.id(None);
                 w.dense(&[0.0; 9]);
+                w.dense(&[0.0; 4]);
             }
         }
     }

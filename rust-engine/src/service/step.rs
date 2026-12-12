@@ -206,7 +206,31 @@ pub fn execute_step_logic(
 }
 
 /// 一般階段（沒有打開的卡包）的動作
+/// 0.6 PLAY_BEST 要打出的牌：看得到的牌中最佳牌型的計分牌（0 = 沒有可打的牌）。Cerulean Bell 強制的牌一定在裡面
+pub fn play_best_mask(state: &EnvState) -> u32 {
+    if state.hand.is_empty() {
+        return 0;
+    }
+    let rules = crate::game::JokerRules::from_jokers(&state.jokers);
+    let m = crate::game::scoring::best_hand_scoring_mask(&state.hand, &rules) as u32;
+    if m == 0 {
+        return 0;
+    }
+    state.apply_forced_selection(m)
+}
+
 fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
+    if action_type == crate::game::ACTION_TYPE_PLAY_BEST {
+        // 巨集：先選好最佳牌型的計分牌，再照一般 PLAY 處理（不合法時什麼都不做）
+        if state.stage == Stage::Blind && state.open_pack.is_none() && state.plays_left > 0 {
+            let m = play_best_mask(state);
+            if m != 0 {
+                state.selected_mask = m;
+                execute_stage_logic(state, ACTION_TYPE_PLAY, 0, result);
+            }
+        }
+        return;
+    }
     match state.stage {
         Stage::PreBlind => match action_type {
             ACTION_TYPE_SELECT_BLIND => {
@@ -324,6 +348,11 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     state.score = 0.0;
     state.played_hand_types.clear();
     state.first_hand_type = None;
+    // 0.6 power：上一個 Blind 有出牌才接過來（跳過的 Blind / 沒出牌就輸的不蓋掉）
+    if state.best_hand_score_blind > 0.0 {
+        state.best_hand_score_prev = state.best_hand_score_blind;
+    }
+    state.best_hand_score_blind = 0.0;
     state.discards_used_this_blind = 0;
     state.hands_played_this_blind = 0;
     state.boss_disabled = false;
@@ -559,6 +588,9 @@ fn execute_blind_stage_logic(
                     result.joker_xmult_contrib = (out.joker_x.ln() / 4f64.ln()).min(1.0) as f32;
                 }
                 state.score += out.score;
+                if out.score.is_finite() && out.score > state.best_hand_score_blind {
+                    state.best_hand_score_blind = out.score;
+                }
                 state.hands_played_this_blind += 1;
                 state.hands_played_run += 1;
                 // 打出的牌：被摧毀的消失，其餘進棄牌堆
@@ -1358,6 +1390,7 @@ fn execute_shop_action(
                         use crate::game::shop::{BoughtKind, ShopCard};
                         state.last_bought = match bought.other {
                             None => {
+                                state.last_bought_joker_id = bought.joker.id.to_index() as i32;
                                 state.add_joker(bought.joker);
                                 BoughtKind::Joker
                             }

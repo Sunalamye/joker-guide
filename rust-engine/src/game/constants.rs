@@ -68,8 +68,11 @@ pub const ACTION_TYPE_SKIP_PACK: i32 = 14;
 pub const ACTION_TYPE_REROLL_BOSS: i32 = 15;
 /// 0.3：賣消耗品（參數：消耗品格）
 pub const ACTION_TYPE_SELL_CONSUMABLE: i32 = 16;
+/// 0.6：巨集動作「打出最佳牌型」——選好看得到的牌中最佳牌型的計分牌（scoring::best_hand_scoring_mask）並出牌，
+/// 一步完成 SELECT + PLAY。EnvInfo 回報成 PLAY，獎勵與一般出牌相同
+pub const ACTION_TYPE_PLAY_BEST: i32 = 17;
 
-pub const ACTION_TYPE_COUNT: i32 = 17;
+pub const ACTION_TYPE_COUNT: i32 = 18;
 
 /// 0.3：卡包最多幾張（Jumbo / Mega 5 張）
 pub const PACK_SLOTS: usize = 5;
@@ -82,7 +85,7 @@ pub const SHOP_VOUCHER_COUNT: usize = 3;
 pub const SHOP_PACK_COUNT: usize = 2; // 商店卡包槽位
 
 // Action mask layout（0.3）:
-// [0..17]: action types
+// [0..18]: action types（0.6 起多了 PLAY_BEST）
 // 選牌 HAND_SIZE × 2、選 Blind 3、買商店卡片 SHOP_JOKER_COUNT、賣 Joker JOKER_SLOTS、Reroll 1、跳過 Blind 1、
 // 用消耗品 CONSUMABLE_SLOT_COUNT、買 Voucher SHOP_VOUCHER_COUNT、買卡包 SHOP_PACK_COUNT、拿卡包的牌 PACK_SLOTS、
 // 賣消耗品 CONSUMABLE_SLOT_COUNT

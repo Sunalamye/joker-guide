@@ -422,6 +422,12 @@ JOKER_SYNERGY_GROUPS = {
 # xMult Joker 提供乘法加成，是突破 Ante 3+ Boss 的數學必要條件
 # 5 個 additive Joker 最多 ~3,500 分，但 Ante 3 Boss 需要 4,000+
 # 加入 1 個 X2 xMult Joker 就能翻倍到 ~7,000 分
+# 0.6 shop_fix 用的 xMult Joker（JokerId 編號；與 Rust reward::XMULT_JOKER_IDS_06 相同）
+XMULT_JOKER_IDS_06 = frozenset({
+    21, 22, 23, 27, 54, 64, 68, 69, 74, 77, 83, 93, 97, 99, 100, 101, 109, 110, 111, 112, 113, 114, 115, 116, 118,
+    120, 121, 122, 125, 129, 130, 142, 143, 152, 159,
+})
+
 XMULT_JOKER_IDS = {
     # 條件性 xMult（打特定牌型時觸發）
     111,  # The_Duo: X2 Mult if contains Pair
@@ -718,6 +724,7 @@ class StepInfo:
     shop_quality_score: float = 0.5   # 商店品質分數 [0, 1]
     reroll_count_this_shop: int = 0   # 本次商店訪問的 Reroll 次數
     shop_item_bought: int = -1        # 0.3：買到的商店格（0 沒買到、1 Joker、2 消耗品、3 撲克牌、4 卡包；-1 = 舊引擎）
+    joker_bought_id: int = -1         # 0.6：買到的 Joker（JokerId 編號；-1 = 沒買到或舊引擎）
 
 
 def parse_env_info(info: dict) -> StepInfo:
@@ -762,6 +769,7 @@ def parse_env_info(info: dict) -> StepInfo:
         shop_quality_score=info.get("shop_quality_score", 0.5),
         reroll_count_this_shop=info.get("reroll_count_this_shop", 0),
         shop_item_bought=info.get("shop_item_bought", -1),
+        joker_bought_id=info.get("joker_bought_id", -1),
     )
 
 
@@ -1003,6 +1011,8 @@ class RewardConfig:
     joker_shortage: float = 1.0
     idle_penalty: float = 1.0
     boss_tiebreak: float = 1.0
+    # 0.6 商店獎勵修正（預設關）：xMult Joker 購買 ×2、Ante ≥ 3 滿槽賣不扣分、錢 > $25 Reroll 不扣基礎 / 飽和懲罰
+    shop_fix: bool = False
 
     @classmethod
     def from_json(cls, text: str) -> "RewardConfig":
@@ -1018,6 +1028,10 @@ class RewardConfig:
                 continue
             if k in ("win_reward", "lose_base", "lose_progress"):
                 kw[k] = float(v)
+            elif k == "shop_fix":
+                if not isinstance(v, (bool, int, float)):
+                    raise ValueError("reward config: 'shop_fix' must be a bool")
+                kw[k] = bool(v)
             elif k == "scale":
                 for sk, sv in v.items():
                     if sk not in REWARD_SCALE_KEYS:
@@ -1110,7 +1124,8 @@ def joker_buy_reward(
     joker_count_before: int,
     joker_count_after: int,
     joker_slot_limit: int,
-    joker_id: Optional[int] = None
+    joker_id: Optional[int] = None,
+    xmult: bool = False,
 ) -> float:
     """
     購買 Joker 獎勵（-0.3~0.5）（v6.0 - 提高早期購買價值）
@@ -1132,7 +1147,9 @@ def joker_buy_reward(
     # v10.1: xMult Joker 購買加倍獎勵
     # xMult Joker 是突破 Ante 3+ Boss 的數學必要條件
     # 沒有 xMult，即使 5 個 additive Joker 也無法穩定過 Boss
-    if joker_id is not None and joker_id in XMULT_JOKER_IDS:
+    # 0.6：XMULT_JOKER_IDS 從來沒被傳過 joker_id（死碼），而且 120 / 93 是 Canio / Madness 不是 Hologram / Campfire；
+    # 新的 shop_fix 用 XMULT_JOKER_IDS_06 判斷後以 xmult 傳進來
+    if xmult or (joker_id is not None and joker_id in XMULT_JOKER_IDS):
         joker_value *= 2.0  # xMult Joker 購買價值翻倍
 
     # v6.7: 調整購買階梯 — 強調第 2-3 個 Joker 的重要性
@@ -1354,6 +1371,7 @@ def reroll_reward_v2(
     joker_count: int,
     joker_slot_limit: int,
     reroll_count_this_shop: int,
+    rich_fix: bool = False,
 ) -> float:
     """
     商店品質感知的 Reroll 獎勵（v10.0）
@@ -1395,12 +1413,16 @@ def reroll_reward_v2(
 
     # 1. 早期 + 低 Joker 數 = 探索模式
     is_exploration_phase = ante <= 3 and joker_count <= 2
+    # 0.6 shop_fix：錢 > $25（超過利息上限）時不扣基礎懲罰與飽和懲罰
+    rich = rich_fix and money_before > 25
 
     if is_exploration_phase:
         # 低品質商店 = 強烈鼓勵 Reroll
         # 高品質商店 = 輕微懲罰（已經夠好了）
         quality_factor = (0.5 - shop_quality) * 0.08  # [-0.04, +0.04]
         base_reward = 0.01 + quality_factor  # [-0.03, +0.05]
+    elif rich:
+        base_reward = (shop_quality - 0.5) * 0.04
     else:
         # 後期：回歸原始邏輯，但考慮商店品質
         # 低品質商店 = 懲罰減少
@@ -1410,7 +1432,7 @@ def reroll_reward_v2(
 
     # 2. Joker 飽和度調整
     saturation = joker_count / max(joker_slot_limit, 1)
-    if saturation >= 0.8:
+    if saturation >= 0.8 and not rich:
         # 快滿了，Reroll 價值降低
         base_reward -= 0.02
 
@@ -2116,7 +2138,8 @@ class RewardCalculator:
                         info.ante,
                         prev.joker_count,
                         info.joker_count,
-                        info.joker_slot_limit
+                        info.joker_slot_limit,
+                        xmult=c.shop_fix and info.joker_bought_id in XMULT_JOKER_IDS_06,
                     )
                 elif info.joker_count <= prev.joker_count:
                     # 購買失敗：懲罰無效動作
@@ -2125,13 +2148,17 @@ class RewardCalculator:
         elif action_type == ACTION_TYPE_SELL_JOKER:
             if prev is not None:
                 # 直接使用 money_delta（Rust 端已計算）和 joker_sold_id
-                reward += c.shop * sell_joker_reward(
+                r = sell_joker_reward(
                     info.money_delta,
                     info.ante,
                     prev.joker_count,
                     info.joker_slot_limit,
                     info.joker_sold_id
                 )
+                # 0.6 shop_fix：Ante ≥ 3 滿槽時換卡不扣分
+                if c.shop_fix and info.ante >= 3 and prev.joker_count >= info.joker_slot_limit:
+                    r = max(r, 0.0)
+                reward += c.shop * r
 
         elif action_type == ACTION_TYPE_REROLL:
             # v10.0: 使用商店品質感知的 Reroll 獎勵
@@ -2142,7 +2169,8 @@ class RewardCalculator:
                 info.shop_quality_score,
                 info.joker_count,
                 info.joker_slot_limit,
-                info.reroll_count_this_shop
+                info.reroll_count_this_shop,
+                rich_fix=c.shop_fix,
             )
 
         elif action_type == ACTION_TYPE_SKIP_BLIND:

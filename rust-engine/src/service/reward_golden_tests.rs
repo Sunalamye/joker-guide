@@ -44,16 +44,28 @@ fn info(v: &Value) -> StepInfo {
         shop_quality_score: f("shop_quality_score"),
         reroll_count_this_shop: i("reroll_count_this_shop"),
         shop_item_bought: i("shop_item_bought"),
+        joker_bought_id: v.get("joker_bought_id").and_then(|x| x.as_i64()).unwrap_or(-1),
     }
 }
 
 #[test]
 fn reward_matches_python_golden() {
-    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/golden/reward.json")).unwrap();
+    check_golden("reward.json", RewardConfig::default());
+}
+
+/// 0.6：shop_fix 設定（xMult 購買、滿槽換卡、錢多 Reroll）
+#[test]
+fn reward_shop_fix_matches_python_golden() {
+    check_golden("reward_shop_fix.json", RewardConfig { shop_fix: true, ..RewardConfig::default() });
+}
+
+fn check_golden(name: &str, cfg: RewardConfig) {
+    let path = format!("{}/golden/{name}", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(path).unwrap();
     let cases: Vec<Vec<Value>> = serde_json::from_str(&text).unwrap();
     let mut n = 0;
     for (c, steps) in cases.iter().enumerate() {
-        let mut calc = RewardCalculator::with_config(RewardConfig::default());
+        let mut calc = RewardCalculator::with_config(cfg);
         for (k, s) in steps.iter().enumerate() {
             let got = calc.calculate(&info(&s["info"]));
             let want = s["reward"].as_f64().unwrap();

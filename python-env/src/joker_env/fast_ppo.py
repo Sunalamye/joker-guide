@@ -259,7 +259,7 @@ class ActorCritic(nn.Module):
         self.register_buffer("gather", torch.as_tensor(_gather))
         self.register_buffer("real", torch.as_tensor(_real))
         self.register_buffer("head_owner", torch.as_tensor(_HEAD_OWNER))
-        # 對齊時輸出頭補成 8 的倍數列（23×17 = 391 → 392），多的那列權重恆為 0、算完就切掉
+        # 對齊時輸出頭補成 8 的倍數列（0.5：23×17 = 391 → 392；0.6：23×18 = 414 → 416），多的列權重恆為 0、算完就切掉
         self.head_pad = ((-(N_HEADS * MAX_HEAD)) % 8) if align else 0
         self.register_load_state_dict_pre_hook(self._match_first_layer)
 
