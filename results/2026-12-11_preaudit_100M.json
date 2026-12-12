@@ -1,0 +1,22 @@
+{
+  "experiment": "preaudit_100M",
+  "date": "2026-12-11",
+  "engine_version": "pre-audit (before PR #4; the README of that time called it engine 0.2)",
+  "git_commit": "main after PR #1 (dfad8a6)",
+  "hardware": "Colab T4",
+  "common": "fast_ppo --backend pyo3 --deck red --stake white --seed 1 --timesteps 100000000 (fast-path flags of that README)",
+  "configs": {
+    "default": "reward config default",
+    "minimal": "reward config configs/reward/minimal.json",
+    "lowent": "reward config default, --ent-coef 0.01 --ent-final 0.001"
+  },
+  "seeds": [1],
+  "eval": "JG-Eval v1 (1,000 games)",
+  "runs": [
+    {"cfg": "default", "seed": 1, "win_rate": 0.006, "mean_ante": 1.54},
+    {"cfg": "minimal", "seed": 1, "win_rate": 0.011, "mean_ante": 1.60},
+    {"cfg": "lowent", "seed": 1, "win_rate": 0.019, "mean_ante": 1.85}
+  ],
+  "artifacts": "none: the Colab runtime was deleted before the checkpoints were copied off. Numbers are from the session report at the time; the other metrics were not recorded.",
+  "reading": "On the pre-audit engine, a lower entropy coefficient helped more than either reward config. Most games were lost in ante 1. These numbers are not comparable with engine 0.3 (the audit changed 257 rules, the observation and the actions), and the engine of that time was easier than the real game in several places (see docs/AUDIT_FULL.md)."
+}

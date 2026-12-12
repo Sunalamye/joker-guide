@@ -27,7 +27,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
 - 學習效果（JG-Eval v1，Red Deck / White 難度，1 億步，引擎 0.3.1，預設設定，3 個 seed）：平均 ante 1.63–1.81、勝率 0–0.1%；seed 0 有 32% 的牌局到得了 Ante 2、21% 到得了 Ante 3（[results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)）。34% 的牌局死在第一個 Small Blind：瓶頸是出牌選牌，不是商店。所有速度與消融實驗見 [docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md)。大多數牌局仍輸在第 1 個 Ante。引擎 0.2（稽核之前）的 run 是勝率 0.6–1.9%、平均 ante 1.5–1.85；兩者不可比較（0.3 的規則、觀測與動作都不同）。
-- 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。
+- 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。每一次訓練的設定與評估都記錄在 [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) 和 [results/index.csv](results/index.csv)；引用方式見 [CITATION.cff](CITATION.cff)。
 
 ## 快速開始
 
