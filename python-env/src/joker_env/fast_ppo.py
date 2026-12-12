@@ -1036,6 +1036,9 @@ def train(a: argparse.Namespace) -> None:
     start_steps = num_steps
     policy_step = torch.compile(model) if a.compile else model
     use_graph = a.cuda_graph and dev.type == "cuda"
+    if (a.stratify or a.diverse_minibatch or a.is_subsample > 0) and (not use_graph or a.epoch_graph):
+        # 只有逐 minibatch 的 CUDA Graph 路徑（GraphedUpdate）用 make_perm 與權重；別的路徑會默默用一般的隨機順序
+        raise SystemExit("--stratify / --diverse-minibatch / --is-subsample 需要 CUDA 上的 --cuda-graph（不能加 --epoch-graph）")
 
     writer = None
     if a.tensorboard:

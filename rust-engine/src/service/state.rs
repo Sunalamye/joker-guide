@@ -743,11 +743,17 @@ impl EnvState {
         Some(tag)
     }
 
-    /// 0.6 觀測 power 用：（這一關的目標分數——Blind 中就是現在這關、其他時候是下一關，這個 Ante 的 Boss 目標分數）。
-    /// Boss 倍數用看得到的 Boss（還沒出現就照一般 Boss 的 2 倍）
+    /// 0.6 觀測 power 用：（這一關的目標分數——Blind 中就是現在這關、其他時候是下一關，那個 Ante 的 Boss 目標分數）。
+    /// Boss 倍數用看得到的 Boss（還沒出現就照一般 Boss 的 2 倍）。打過 Boss 之後的結算與商店（blind_type 還是 Boss，
+    /// Ante 要到 NEXT_ROUND 才前進）：下一關是下一個 Ante 的 Small Blind；advance_ante 的每條路都讓 ante_num 加 1，
+    /// 下一個 Boss 還沒抽，照 2 倍
     pub fn power_targets(&self) -> (f64, f64) {
-        let base = crate::game::blinds::ante_base_chips(self.ante_num(), self.stake.ante_scaling());
         let deck_mult = if self.deck_type.uses_plasma_scoring() { 2.0 } else { 1.0 };
+        if self.stage != Stage::Blind && self.blind_type == Some(BlindType::Boss) {
+            let base = crate::game::blinds::ante_base_chips(self.ante_num() + 1, self.stake.ante_scaling());
+            return ((base * deck_mult).floor(), (base * 2.0 * deck_mult).floor());
+        }
+        let base = crate::game::blinds::ante_base_chips(self.ante_num(), self.stake.ante_scaling());
         let boss_mult = self.visible_boss().map(|b| b.score_multiplier()).unwrap_or(2.0) as f64;
         let boss = (base * boss_mult * deck_mult).floor();
         let next = if self.stage == Stage::Blind {

@@ -83,7 +83,10 @@ def stratified_perm(key: torch.Tensor) -> torch.Tensor:
     contiguous minibatch holds every group (here: game stage) in proportion (stratified sampling)."""
     n = key.numel()
     rnd = torch.rand(n, device=key.device)
-    order = torch.argsort(key * 2.0 + rnd)  # grouped by key, random inside a group
+    # integer group ids 0, 1, 2, ... (keys such as the stage column step by 0.25): spacing 2 > the noise range 1,
+    # so the sort keeps every group contiguous and random inside
+    _, gid = torch.unique(key, return_inverse=True)
+    order = torch.argsort(gid.float() * 2.0 + rnd)
     k_sorted = key[order]
     _, counts = torch.unique_consecutive(k_sorted, return_counts=True)
     starts = torch.repeat_interleave(torch.cumsum(counts, 0) - counts, counts)

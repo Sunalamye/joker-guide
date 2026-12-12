@@ -221,3 +221,27 @@ fn power_targets_follow_the_plasma_deck() {
     assert_eq!(s.power_targets().0, s.required_score());
     assert_eq!(s.required_score(), (base * 1.5 * 2.0).floor());
 }
+
+/// Codex #48：打過 Boss 之後的結算與商店，下一關是下一個 Ante 的 Small Blind
+#[test]
+fn power_target_after_a_boss_is_the_next_antes_small_blind() {
+    let mut s = EnvState::new(13);
+    s.stage = Stage::Shop;
+    s.blind_type = Some(BlindType::Boss);
+    s.boss_blind = Some(crate::game::BossBlind::TheWall);
+    let a = s.ante_num();
+    let next = crate::game::blinds::ante_base_chips(a + 1, s.stake.ante_scaling());
+    assert_eq!(s.power_targets(), (next.floor(), (next * 2.0).floor())); // 不是打過的 The Wall ×4
+    s.stage = Stage::PostBlind;
+    assert_eq!(s.power_targets(), (next.floor(), (next * 2.0).floor()));
+    s.deck_type = crate::game::DeckType::Plasma;
+    assert_eq!(s.power_targets(), ((next * 2.0).floor(), (next * 4.0).floor()));
+    // 走一次 NEXT_ROUND：真的變成下一個 Ante，選 Blind 畫面的下一關目標跟商店裡算的一樣
+    s.deck_type = crate::game::DeckType::Red;
+    s.stage = Stage::Shop;
+    let before = s.power_targets().0;
+    execute_step_logic(&mut s, ACTION_TYPE_NEXT_ROUND, 0, &[]);
+    assert_eq!(s.stage, Stage::PreBlind);
+    assert_eq!(s.ante_num(), a + 1);
+    assert_eq!(s.power_targets().0, before);
+}

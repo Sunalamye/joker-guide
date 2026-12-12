@@ -104,15 +104,20 @@ class Layout:
             o += w
 
     def ids(self, row: np.ndarray, prefix: str, n: int) -> list[int]:
+        """id per slot; -1 = empty, -2 = a joker turned face down (Amber Acorn: the observation hides its id)."""
         out = []
         for i in range(n):
             o, _kind, width = self.pos[f"{prefix}{i}.id"]
             if self.compact:
                 v = int(round(float(row[o])))
-                out.append(v - 1 if v > 0 else -1)
+                j = v - 1 if v > 0 else -1
             else:
                 seg = row[o:o + width]
-                out.append(int(np.argmax(seg)) if seg.max() > 0.5 else -1)
+                j = int(np.argmax(seg)) if seg.max() > 0.5 else -1
+            flags = self.pos.get(f"{prefix}{i}.flags")
+            if j < 0 and flags is not None and row[flags[0]] > 0.5:  # first joker flag = face down
+                j = -2
+            out.append(j)
         return out
 
     def dense(self, row: np.ndarray, name: str) -> np.ndarray:
@@ -205,6 +210,8 @@ def main():
                 r["used"].append(nm)
             if not done[i]:
                 now = lay.ids(obs[i], "joker", n_j)
+                if -2 in now:  # some jokers are face down: keep the last known inventory until they show again
+                    now = held[i]
                 before, after = collections.Counter(held[i]), collections.Counter(now)
                 for j in (after - before):
                     if j >= 0:
@@ -261,7 +268,7 @@ def main():
                     story = {"env": i, "game_in_env": per_env[i], "blinds": r["blinds"], "vouchers": r["vouchers"],
                              "consumables_used": r["used"]}
                 rec[i] = fresh()
-                held[i] = lay.ids(obs[i], "joker", n_j)
+                held[i] = [j for j in lay.ids(obs[i], "joker", n_j)]
                 vown[i] = lay.dense(obs[i], "vouchers").copy()
 
     n = len(games)
