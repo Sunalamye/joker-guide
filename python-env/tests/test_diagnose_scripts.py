@@ -1,6 +1,8 @@
 """scripts/diagnose_*.py 的小工具"""
 import collections
 import importlib.util
+
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,3 +37,32 @@ def test_diagnose_scripts_name_every_action_type():
 
     for name in ("diagnose_losses", "diagnose_policy"):
         assert len(_load(name).ACTION_NAMES) == ACTION_TYPE_COUNT
+
+
+def test_diagnose_losses_reports_boss_hazard(tmp_path):
+    """整支腳本用一個未訓練的小模型跑 20 局：每個 Boss 的陣亡數不超過遇到數，Boss 名稱照 Rust 的順序"""
+    pytest.importorskip("joker_core")
+    import json
+    import subprocess
+    import sys
+
+    import torch
+
+    from joker_env.fast_ppo import ActorCritic
+
+    torch.manual_seed(0)
+    m = ActorCritic([16], compact=True)
+    ck = tmp_path / "ck.pt"
+    torch.save({"model": m.state_dict(), "args": {"net_arch": [16], "compact_obs": True}}, ck)
+    root = Path(__file__).resolve().parents[2]
+    r = subprocess.run([sys.executable, str(root / "scripts/diagnose_losses.py"), "--fast", str(ck), "--episodes", "20",
+                        "--n-envs", "10"], capture_output=True, text=True, cwd=root,
+                       env={**__import__("os").environ, "PYTHONPATH": str(root / "python-env/src")}, timeout=600)
+    assert r.returncode == 0, r.stderr[-2000:]
+    out = json.loads(r.stdout)
+    assert out["games"] == 20
+    for name, h in out["boss_hazard"].items():
+        assert 0 <= h["died"] <= h["reached"], name
+    diagnose_losses = _load("diagnose_losses")
+    assert diagnose_losses.BOSS_NAMES[0] == "The Hook" and diagnose_losses.BOSS_NAMES[27] == "The Tooth"
+    assert len(diagnose_losses.BOSS_NAMES) == 28
