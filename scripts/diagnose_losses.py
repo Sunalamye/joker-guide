@@ -107,7 +107,8 @@ def main():
             in_boss[i] = bool(now)
         for i in np.flatnonzero(done):
             row = ints[i]
-            encounters, seen_boss[i], in_boss[i] = seen_boss[i], [], False
+            # was_in：結束前那一步還在 Boss Blind 裡（打過 Boss 後在商店撞到步數上限時 blind_type 仍是 Boss，但不算死在 Boss）
+            encounters, was_in, seen_boss[i], in_boss[i] = seen_boss[i], in_boss[i], [], False
             if per_env[i] >= quota:  # 這個環境的局數已滿：繼續玩但不記錄
                 counts[i] = collections.Counter()
                 continue
@@ -115,7 +116,7 @@ def main():
             for b in encounters:
                 boss_reached[b] += 1
             # 輸在 Boss Blind：一定是最後一次遭遇（進 Boss Blind 的那一步不會同時結束遊戲）
-            if row[F["game_end"]] != 1 and row[F["blind_type"]] == 2 and encounters:
+            if row[F["game_end"]] != 1 and was_in and encounters:
                 boss_died[encounters[-1]] += 1
             if row[F["game_end"]] == 1:
                 wins += 1
