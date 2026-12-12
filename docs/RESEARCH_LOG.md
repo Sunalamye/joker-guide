@@ -29,6 +29,7 @@ How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repo
 | 2026-12-12 16:30 | 0.3.1 | checkpoints and logs published on the Hugging Face Hub | #39 |
 | 2026-12-12 16:16–16:58 | 0.3.1 | entropy retune: 0.01 → 0.001, 3 seeds × 100M, evaluated every 25M | #40 |
 | 2026-12-12 17:10–17:58 | 0.4.0 | per-card hand helper features in the observation; 3 seeds × 100M, evaluated every 25M | #41 |
+| 2026-12-12 17:53–18:07 | 0.3.1 | training speed on Colab L4 and A100 (H100 and G4 not available) | this PR |
 
 ## 2. Simulator fidelity
 
@@ -92,6 +93,18 @@ Colab T4 High-RAM (4C/8T Xeon 2.0 GHz), end-to-end env-steps per second includin
 | network input width | 690 | 1,701 |
 
 0.3 is slower because the observation is 2.5× wider and the rules do more per step.
+
+### Engine 0.3.1 on other Colab GPUs
+
+[results/2026-12-12_gpu_speed.json](../results/2026-12-12_gpu_speed.json). Same code (`31fc29e`), 12M-step runs, end-to-end SPS. *Standard* is the configuration of every training run in section 4 (1024 envs × 16 steps, batch 2048); *big* doubles the envs and the batch, which halves the gradient steps per env step and has not been validated for learning. The CPU comes with the GPU on Colab and cannot be chosen.
+
+| GPU | host CPU | Rust env alone (1024 envs) | standard | rollout / update per iteration | big | 100M steps, standard |
+|---|---|---|---|---|---|---|
+| T4 (High-RAM) | 4 cores / 8 threads, 2.0 GHz | 0.78M | 128k–132k (1×) | 40–42 / 82–87 ms | — | ~13 min |
+| L4 | 12 vCPU, 2.2 GHz | 1.06M | 211k (1.65×) | 32.9 / 44.6 ms | 288k (2.25×) | ~8 min |
+| A100 40 GB | 12 vCPU, 2.2 GHz | 1.13M | 256k (2.0×) | 31.5 / 31.9 ms | 359k (2.8×) | ~6.5 min |
+
+The faster GPUs are busy only 57–59% of the time with the standard configuration. On the A100 the rollout (16 environment steps with policy inference, overlapped with the Rust env) takes as long as the PPO update, so more GPU alone stops helping; a bigger batch of environments fills it. H100 and G4 were listed but could not be assigned (no capacity at the time). Both runs together cost about 3.7 Colab compute units.
 
 ### Does the speed cost learning?
 
@@ -235,6 +248,7 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | `2026-12-12_ablation_100M.json` | public: `ablation_100M/`, `logs/ablation_100M_logs.tgz` |
 | `2026-12-12_entropy_100M.json` | public: `entropy_100M/`, `logs/entropy_100M_logs.tgz` |
 | `2026-12-12_v040_hand_100M.json` | public: `v040_hand_100M/`, `logs/v040_hand_100M_logs.tgz` |
+| `2026-12-12_gpu_speed.json` | none: speed only, the runtimes were deleted after reading the trainer's final log lines |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 
