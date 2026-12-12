@@ -59,6 +59,18 @@
 | HSM-23 | 遮罩的動作類型位元與它的參數段可能不一致（例如商店外 `BUY` 類型位元 vs 參數格）；以前沒有檢查 | MultiDiscrete 取到「類型合法但沒有合法參數」的動作 | `mask_consistency_violations()`：類型位元 = 參數段裡有沒有任何一格，選牌段只標得到真的手牌；Reroll 的參數頭改用類型的條件 |
 | HSM-24 | 卡包裡用掉的消耗品靠「閂鎖 last_consumable_id」判斷有沒有用成 | 隱藏狀態被當成回傳值，ID 0（The Fool）會被誤判 | `use_consumable_inner` 回傳 bool；卡包裡的 Black Hole 也走同一條使用流程 |
 
+## 0.5（2026-12，引擎 0.5.0）
+
+0.5 把三個原本只在規則裡用的隱藏狀態放進觀測：`played_hand_types`、`first_hand_type`（The Eye / The Mouth）與 `ox_hand`（The Ox）。只有 Boss 生效時（`active_boss`）才輸出限制，所以 Blind 結束後留著的舊值不會漏出去；The Ox 的目標牌型在選 Blind 畫面就看得到，和遊戲一樣。
+- 新的生命週期檢查（`lifecycle_violations`）：
+  - 進 Blind 時兩個紀錄都是空的；
+  - Blind 裡 `played_hand_types` 的長度等於這個 Blind 打出的手數（被擋掉的也記）；
+  - The Mouth 下打過牌就一定有 `first_hand_type`；
+  - 沒打過牌時一定沒有。
+
+  被 The Psychic 擋掉的第一手不會設定 `first_hand_type`，所以「打過牌就有」只對 The Mouth 成立。
+- `phase_machine_and_hidden_state_lifecycles`（1,500 局）與 `invariant_hunt_report`（3,000 局、93,421 步）都沒有違規。
+
 ## 0.4（2026-12，引擎 0.4.0）
 
 0.4 只改觀測：每張手牌多 3 個輔助特徵（`handN.aux`）。這些特徵每一步都由當下的手牌與 Joker 重新算出，不存任何狀態，所以沒有新的隱藏狀態、也沒有新的轉移。

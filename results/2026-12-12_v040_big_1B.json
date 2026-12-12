@@ -1,0 +1,453 @@
+{
+ "experiment": "v040_big_1B",
+ "date": "2026-12-12",
+ "engine_version": "0.4.0",
+ "git_commit": "564f3169ed901cb3b2a8f03411c9286f0fcb9edc (main)",
+ "hardware": "Colab L4 (12 vCPU)",
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --seed 0 --timesteps 1000000000 --save-interval 100000000",
+ "configs": {
+  "big_1B": "2048 envs, batch 4096, default reward; the entropy schedule (0.06 -> 0.025) runs over the whole 1B steps"
+ },
+ "eval": "JG-Eval v1 (1,000 games) every 100M; train_seconds = steps / cumulative SPS at that point",
+ "runs": [
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "final_sps": 265481,
+   "rollout_ms": 64.6,
+   "update_ms": 64.4,
+   "final_entropy": 2.32,
+   "kl_early_stop_share": 0.032
+  }
+ ],
+ "points": [
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 378.3,
+   "win_rate": 0.007,
+   "win_rate_ci95": [
+    0.0033948250792319975,
+    0.01437849692694906
+   ],
+   "mean_ante": 3.068,
+   "ante>=2": 0.706,
+   "ante>=3": 0.529,
+   "mean_return": 9.580411082542629
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 200015872,
+   "train_seconds": 755.2,
+   "win_rate": 0.011,
+   "win_rate_ci95": [
+    0.006153110089114165,
+    0.01958959672837577
+   ],
+   "mean_ante": 3.714,
+   "ante>=2": 0.802,
+   "ante>=3": 0.664,
+   "mean_return": 13.525486479521431
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 300023808,
+   "train_seconds": 1130.9,
+   "win_rate": 0.021,
+   "win_rate_ci95": [
+    0.013775634089646441,
+    0.03189053475611568
+   ],
+   "mean_ante": 3.914,
+   "ante>=2": 0.82,
+   "ante>=3": 0.688,
+   "mean_return": 15.068270423802145
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 400031744,
+   "train_seconds": 1506.5,
+   "win_rate": 0.022,
+   "win_rate_ci95": [
+    0.014572598673771597,
+    0.03308591637481774
+   ],
+   "mean_ante": 4.274,
+   "ante>=2": 0.841,
+   "ante>=3": 0.747,
+   "mean_return": 17.64459777333003
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 500006912,
+   "train_seconds": 1882.7,
+   "win_rate": 0.035,
+   "win_rate_ci95": [
+    0.025272112485012703,
+    0.0482869032003305
+   ],
+   "mean_ante": 4.354,
+   "ante>=2": 0.858,
+   "ante>=3": 0.764,
+   "mean_return": 18.39467994663724
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 600014848,
+   "train_seconds": 2261.1,
+   "win_rate": 0.043,
+   "win_rate_ci95": [
+    0.03207848108830104,
+    0.057419304219659906
+   ],
+   "mean_ante": 4.619,
+   "ante>=2": 0.88,
+   "ante>=3": 0.795,
+   "mean_return": 20.3283266895002
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 700022784,
+   "train_seconds": 2637.5,
+   "win_rate": 0.042,
+   "win_rate_ci95": [
+    0.031220715828023885,
+    0.05628472327710986
+   ],
+   "mean_ante": 4.622,
+   "ante>=2": 0.879,
+   "ante>=3": 0.794,
+   "mean_return": 20.87024734957691
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 800030720,
+   "train_seconds": 3013.6,
+   "win_rate": 0.055,
+   "win_rate_ci95": [
+    0.04249722594783333,
+    0.07090871379405425
+   ],
+   "mean_ante": 4.87,
+   "ante>=2": 0.888,
+   "ante>=3": 0.837,
+   "mean_return": 22.529786980551386
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 900005888,
+   "train_seconds": 3391.3,
+   "win_rate": 0.049,
+   "win_rate_ci95": [
+    0.03726084730617148,
+    0.06419101521875278
+   ],
+   "mean_ante": 4.92,
+   "ante>=2": 0.9,
+   "ante>=3": 0.836,
+   "mean_return": 22.871930628275653
+  },
+  {
+   "cfg": "big_1B",
+   "seed": 0,
+   "steps": 1000013824,
+   "train_seconds": 3766.8,
+   "win_rate": 0.058,
+   "win_rate_ci95": [
+    0.045133070071593756,
+    0.07424990827877548
+   ],
+   "mean_ante": 5.01,
+   "ante>=2": 0.896,
+   "ante>=3": 0.84,
+   "mean_return": 23.809247776883137
+  }
+ ],
+ "hazard_1B": {
+  "hazard_by_ante_blind": {
+   "ante 1 small": {
+    "reached": 1000,
+    "died": 19,
+    "hazard": 0.019
+   },
+   "ante 1 big": {
+    "reached": 981,
+    "died": 36,
+    "hazard": 0.0367
+   },
+   "ante 1 boss": {
+    "reached": 945,
+    "died": 47,
+    "hazard": 0.0497
+   },
+   "ante 2 small": {
+    "reached": 898,
+    "died": 6,
+    "hazard": 0.0067
+   },
+   "ante 2 big": {
+    "reached": 892,
+    "died": 12,
+    "hazard": 0.0135
+   },
+   "ante 2 boss": {
+    "reached": 880,
+    "died": 38,
+    "hazard": 0.0432
+   },
+   "ante 3 small": {
+    "reached": 842,
+    "died": 2,
+    "hazard": 0.0024
+   },
+   "ante 3 big": {
+    "reached": 840,
+    "died": 12,
+    "hazard": 0.0143
+   },
+   "ante 3 boss": {
+    "reached": 828,
+    "died": 46,
+    "hazard": 0.0556
+   },
+   "ante 4 small": {
+    "reached": 782,
+    "died": 11,
+    "hazard": 0.0141
+   },
+   "ante 4 big": {
+    "reached": 771,
+    "died": 16,
+    "hazard": 0.0208
+   },
+   "ante 4 boss": {
+    "reached": 755,
+    "died": 88,
+    "hazard": 0.1166
+   },
+   "ante 5 small": {
+    "reached": 667,
+    "died": 19,
+    "hazard": 0.0285
+   },
+   "ante 5 big": {
+    "reached": 648,
+    "died": 49,
+    "hazard": 0.0756
+   },
+   "ante 5 boss": {
+    "reached": 599,
+    "died": 147,
+    "hazard": 0.2454
+   },
+   "ante 6 small": {
+    "reached": 452,
+    "died": 12,
+    "hazard": 0.0265
+   },
+   "ante 6 big": {
+    "reached": 440,
+    "died": 59,
+    "hazard": 0.1341
+   },
+   "ante 6 boss": {
+    "reached": 381,
+    "died": 119,
+    "hazard": 0.3123
+   },
+   "ante 7 small": {
+    "reached": 262,
+    "died": 8,
+    "hazard": 0.0305
+   },
+   "ante 7 big": {
+    "reached": 254,
+    "died": 38,
+    "hazard": 0.1496
+   },
+   "ante 7 boss": {
+    "reached": 216,
+    "died": 93,
+    "hazard": 0.4306
+   },
+   "ante 8 small": {
+    "reached": 123,
+    "died": 3,
+    "hazard": 0.0244
+   },
+   "ante 8 big": {
+    "reached": 120,
+    "died": 14,
+    "hazard": 0.1167
+   },
+   "ante 8 boss": {
+    "reached": 106,
+    "died": 46,
+    "hazard": 0.434
+   }
+  },
+  "wins": 58,
+  "per_boss_and_late_losses": {
+   "boss_hazard": {
+    "Violet Vessel": {
+     "reached": 18,
+     "died": 15,
+     "hazard": 0.8333
+    },
+    "Crimson Heart": {
+     "reached": 24,
+     "died": 15,
+     "hazard": 0.625
+    },
+    "Verdant Leaf": {
+     "reached": 15,
+     "died": 7,
+     "hazard": 0.4667
+    },
+    "Amber Acorn": {
+     "reached": 18,
+     "died": 7,
+     "hazard": 0.3889
+    },
+    "The Mouth": {
+     "reached": 201,
+     "died": 70,
+     "hazard": 0.3483
+    },
+    "The Needle": {
+     "reached": 216,
+     "died": 69,
+     "hazard": 0.3194
+    },
+    "Cerulean Bell": {
+     "reached": 24,
+     "died": 7,
+     "hazard": 0.2917
+    },
+    "The Eye": {
+     "reached": 145,
+     "died": 42,
+     "hazard": 0.2897
+    },
+    "The Ox": {
+     "reached": 38,
+     "died": 11,
+     "hazard": 0.2895
+    },
+    "The Wall": {
+     "reached": 200,
+     "died": 55,
+     "hazard": 0.275
+    },
+    "The Plant": {
+     "reached": 89,
+     "died": 22,
+     "hazard": 0.2472
+    },
+    "The Water": {
+     "reached": 218,
+     "died": 42,
+     "hazard": 0.1927
+    },
+    "The Serpent": {
+     "reached": 68,
+     "died": 12,
+     "hazard": 0.1765
+    },
+    "The Wheel": {
+     "reached": 203,
+     "died": 22,
+     "hazard": 0.1084
+    },
+    "The Arm": {
+     "reached": 188,
+     "died": 18,
+     "hazard": 0.0957
+    },
+    "The Flint": {
+     "reached": 192,
+     "died": 18,
+     "hazard": 0.0938
+    },
+    "The Pillar": {
+     "reached": 271,
+     "died": 25,
+     "hazard": 0.0923
+    },
+    "The Psychic": {
+     "reached": 301,
+     "died": 27,
+     "hazard": 0.0897
+    },
+    "The Fish": {
+     "reached": 191,
+     "died": 17,
+     "hazard": 0.089
+    },
+    "The Head": {
+     "reached": 295,
+     "died": 24,
+     "hazard": 0.0814
+    },
+    "The Tooth": {
+     "reached": 146,
+     "died": 11,
+     "hazard": 0.0753
+    },
+    "The Window": {
+     "reached": 294,
+     "died": 20,
+     "hazard": 0.068
+    },
+    "The Club": {
+     "reached": 297,
+     "died": 19,
+     "hazard": 0.064
+    },
+    "The Manacle": {
+     "reached": 298,
+     "died": 18,
+     "hazard": 0.0604
+    },
+    "The Goad": {
+     "reached": 298,
+     "died": 18,
+     "hazard": 0.0604
+    },
+    "The Hook": {
+     "reached": 294,
+     "died": 17,
+     "hazard": 0.0578
+    },
+    "The House": {
+     "reached": 181,
+     "died": 10,
+     "hazard": 0.0552
+    },
+    "The Mark": {
+     "reached": 194,
+     "died": 7,
+     "hazard": 0.0361
+    }
+   },
+   "late_losses": {
+    "count": 732,
+    "at_boss": 507,
+    "score_fraction_of_target": 0.7507275170765026,
+    "jokers": 4.952185792349726,
+    "money": 49.021857923497265
+   }
+  }
+ },
+ "artifacts": "long_ckpts.tar (sha256 09ffb0a363177319066121477140a6625676a75c32ce2daf4986f5b676e84950), long_logs.tgz (dd8e94f2931fbea7f9e0abe4474800af153ccca0d223138d1d266bd81e4c831a); copied off the VM and checked, then the runtime was deleted. Public: https://huggingface.co/Soane/joker-guide-checkpoints v040_big_1B/, logs/v040_big_1B_logs.tgz",
+ "reading": "Mean ante rises from 3.07 at 100M to 5.01 at 1B and the win rate from 0.7% to 5.8% (95% CI 4.5-7.4%); the curve is still rising at 1B. One seed. Boss hazard at 1B: ante 4 12%, ante 5 25%, ante 6 31%, ante 7 43%, ante 8 43%. The agent still dies holding about $49 with 5 jokers."
+}

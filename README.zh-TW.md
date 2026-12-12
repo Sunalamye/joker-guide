@@ -26,6 +26,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 ## 目前狀態
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
+- 目前最強的模型：引擎 0.4.0 訓練 10 億步（2048 環境、batch 4096、1 個 seed，Colab L4 約 63 分鐘）：**平均 ante 5.01、勝率 5.8%（95% 信賴區間 4.5–7.4%），90% 的牌局到得了 Ante 2**；到 10 億步還在進步（[results/2026-12-12_v040_big_1B.json](results/2026-12-12_v040_big_1B.json)）。引擎 0.5 再加上 Boss 對牌型的限制（The Eye、The Mouth、The Ox），死在 The Mouth 的比例從 50% 降到 36%，但 1 億步的平均 ante 沒有變（[results/2026-12-12_v050_boss_100M.json](results/2026-12-12_v050_boss_100M.json)）。
 - 學習效果，引擎 0.4.0（JG-Eval v1，Red Deck / White 難度，1 億步，預設設定，3 個 seed）：**平均 ante 3.96–3.99、勝率 0.9–1.0%，87% 的牌局到得了 Ante 2**（[results/2026-12-12_v040_hand_100M.json](results/2026-12-12_v040_hand_100M.json)）。和 0.3.1 唯一的差別是每張手牌多 3 個輔助特徵（同點數張數、同花色張數、是否屬於最佳牌型）；死在第一個 Blind 的比例從 34% 降到 2% 以下，現在主要輸在 Ante 4 以後的 Boss Blind。在一張 T4 上訓練約 13 分鐘。
 - 學習效果，引擎 0.3.1（同一規範）：平均 ante 1.63–1.81、勝率 0–0.1%；seed 0 有 32% 的牌局到得了 Ante 2、21% 到得了 Ante 3（[results/2026-12-12_v031_red_white_s0.json](results/2026-12-12_v031_red_white_s0.json)）。34% 的牌局死在第一個 Small Blind：瓶頸是出牌選牌，不是商店。所有速度與消融實驗見 [docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md)。引擎 0.2（稽核之前）的 run 是勝率 0.6–1.9%、平均 ante 1.5–1.85；兩者不可比較（0.3 的規則、觀測與動作都不同）。
 - 遊戲引擎做過狀態機審查與規則修正（見[正確性與驗證](#正確性與驗證)）。勝率一律用 [docs/EVALUATION.md](docs/EVALUATION.md) 的固定評估規範回報（Red Deck、White 難度、1,000 局保留牌局、95% 信賴區間）。每一次訓練的設定與評估都記錄在 [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) 和 [results/index.csv](results/index.csv)；引用方式見 [CITATION.cff](CITATION.cff)。這些訓練的 checkpoint 與訓練 log 放在 Hugging Face Hub：[Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints)（附 `SHA256SUMS`）。
@@ -145,16 +146,17 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 
 ## 環境
 
-### 觀測向量（引擎 0.4：4,283 維；緊湊版 560 維，其中 556 維有用）
+### 觀測向量（引擎 0.5：4,307 維；緊湊版 576 維，其中 569 維有用）
 
-版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（152 個欄位，每個是 dense 或 id）。Python 讀產生出來的 `python-env/src/joker_env/obs_schema.py`（CI 檢查），由 `joker_env.encoder.SchemaEncoder` 編碼：Joker、消耗品、Voucher 的 id 查共用 embedding，小詞彙展開成 one-hot。
+版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（154 個欄位，每個是 dense 或 id）。Python 讀產生出來的 `python-env/src/joker_env/obs_schema.py`（CI 檢查），由 `joker_env.encoder.SchemaEncoder` 編碼：Joker、消耗品、Voucher 的 id 查共用 embedding，小詞彙展開成 one-hot。
 
 | 組 | 形狀 | 說明 |
 |----|------|------|
 | 標量 | 34 | 分數進度、Ante、階段、出牌 / 棄牌、錢、牌型等級、Reroll 價、卡包還能選幾張、能否重抽 Boss… |
 | 選牌 | 12 | 已選的手牌 |
 | 手牌 | 12 × 26 | 點數、花色、強化、封印、版本、面朝下、debuff、forced；引擎 0.4 另加 3 個輔助特徵：同點數張數 / 4、同花色張數 / 5（照同花判定）、是否為看得到的牌中最佳牌型的計分牌（面朝下與 Stone 是 0） |
-| 牌型、牌組 | 12、52 | 最佳牌型、剩餘的牌 |
+| 牌型、牌組 | 12、52 | 選中的牌的牌型、剩餘的牌 |
+| Boss 牌型限制 | 12、12 | 引擎 0.5：現在打出各牌型會不會被 Boss 擋掉（The Eye：打過的；The Mouth：第一手以外的），以及 The Ox 的目標牌型 |
 | Joker | 8 × 159 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Polychrome |
 | 商店 | 4 × 233 | 每格是 Joker、消耗品或撲克牌，含旗標與價格 |
 | Boss、牌組、難度、Voucher | 28、15、8、32 | |

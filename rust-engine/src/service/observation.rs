@@ -1,4 +1,4 @@
-//! Observation 構建（0.4 版：0.3 版加上每張手牌的輔助特徵 handN.aux）
+//! Observation 構建（0.5 版：0.3 版 + 每張手牌的輔助特徵 handN.aux（0.4）+ Boss 對牌型的限制 boss_block / ox_hand（0.5））
 //!
 //! 版面在 `game::obs_schema::SCHEMA`（單一來源）。這裡只照表的順序寫出每個欄位：
 //! `write_compact_observation` 寫緊湊觀測（Id 欄位寫 id+1），`observation_from_state` 再把 Id 展開成 one-hot。
@@ -10,6 +10,7 @@ use super::scoring::build_selected_hand;
 use crate::game::poker::is_suit_for_flush;
 use crate::game::scoring::best_hand_scoring_mask;
 use crate::game::JokerRules;
+use crate::game::BossBlind;
 use super::state::{EnvState, PackCard};
 use crate::game::obs_schema::{Kind, COMPACT_RAW, COMPACT_SIZE, FULL_SIZE, SCHEMA};
 use crate::game::shop::ShopCard;
@@ -208,6 +209,40 @@ pub(crate) fn hand_aux(hand: &[Card], rules: &JokerRules) -> [[f32; 3]; HAND_SIZ
     out
 }
 
+/// HandId::to_index 的編號 → 觀測編號（同 obs_hand_type：跳過 Royal Flush）
+fn obs_hand_index(i: usize) -> usize {
+    if i >= 9 {
+        (i - 1).max(8)
+    } else {
+        i
+    }
+}
+
+/// Boss 對牌型的限制（0.5），都是遊戲畫面上看得到的資訊：
+/// - boss_block[t] = 1：現在打出牌型 t 不會計分（The Eye：這個 Blind 打過；The Mouth：和這個 Blind 第一手的牌型不同）
+/// - ox_hand：The Ox 的目標牌型（打出它錢會歸 0）；Boss 不是 The Ox 或已停用時沒有
+pub(crate) fn boss_hand_rules(state: &EnvState) -> ([f32; 12], Option<usize>) {
+    let mut block = [0f32; 12];
+    match state.active_boss() {
+        Some(BossBlind::TheEye) => {
+            for &h in &state.played_hand_types {
+                block[obs_hand_index(h)] = 1.0;
+            }
+        }
+        Some(BossBlind::TheMouth) => {
+            if let Some(first) = state.first_hand_type {
+                let keep = obs_hand_index(first);
+                for (t, v) in block.iter_mut().enumerate() {
+                    *v = b(t != keep);
+                }
+            }
+        }
+        _ => {}
+    }
+    let ox = (state.visible_boss() == Some(BossBlind::TheOx) && !state.boss_disabled).then(|| obs_hand_index(state.ox_hand));
+    (block, ox)
+}
+
 /// 直接從狀態寫出緊湊觀測（PyO3 熱路徑用）
 pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
     debug_assert_eq!(out.len(), COMPACT_OBS_SIZE);
@@ -236,6 +271,9 @@ pub fn write_compact_observation(state: &EnvState, out: &mut [f32]) {
         score_hand(&selected).id
     };
     w.id(Some(obs_hand_type(hand_id)));
+    let (block, ox) = boss_hand_rules(state);
+    w.dense(&block);
+    w.id(ox);
 
     let mut deck = [0f32; 52];
     for c in &state.deck {
@@ -515,6 +553,62 @@ mod tests {
             }
             o += if f.kind == Kind::Dense { f.width } else { 1 };
         }
+    }
+
+    fn boss_state(boss: BossBlind) -> EnvState {
+        let mut s = EnvState::new(5);
+        s.stage = Stage::Blind;
+        s.blind_type = Some(crate::game::BlindType::Boss);
+        s.boss_blind = Some(boss);
+        s
+    }
+
+    #[test]
+    fn boss_block_marks_the_eye_played_hands() {
+        let mut s = boss_state(BossBlind::TheEye);
+        assert_eq!(boss_hand_rules(&s), ([0.0; 12], None));
+        s.played_hand_types = vec![HandId::Pair.to_index(), HandId::FlushFive.to_index()];
+        let (block, ox) = boss_hand_rules(&s);
+        assert_eq!(ox, None);
+        let marked: Vec<usize> = (0..12).filter(|&t| block[t] == 1.0).collect();
+        assert_eq!(marked, vec![obs_hand_type(HandId::Pair), obs_hand_type(HandId::FlushFive)]);
+        // 停用的 Boss（Chicot 等）不限制
+        s.boss_disabled = true;
+        assert_eq!(boss_hand_rules(&s).0, [0.0; 12]);
+    }
+
+    #[test]
+    fn boss_block_keeps_only_the_mouth_first_hand() {
+        let mut s = boss_state(BossBlind::TheMouth);
+        assert_eq!(boss_hand_rules(&s).0, [0.0; 12]); // 還沒出過牌：都可以
+        s.first_hand_type = Some(HandId::StraightFlush.to_index());
+        let (block, _) = boss_hand_rules(&s);
+        let open: Vec<usize> = (0..12).filter(|&t| block[t] == 0.0).collect();
+        assert_eq!(open, vec![obs_hand_type(HandId::StraightFlush)]);
+        // 別的 Boss、或不在 Blind 裡：first_hand_type 照樣有值，但不是限制
+        let mut t = boss_state(BossBlind::TheHook);
+        t.first_hand_type = Some(HandId::Pair.to_index());
+        assert_eq!(boss_hand_rules(&t).0, [0.0; 12]);
+        s.stage = Stage::Shop;
+        assert_eq!(boss_hand_rules(&s).0, [0.0; 12]);
+    }
+
+    #[test]
+    fn ox_hand_is_shown_while_the_ox_is_the_visible_boss() {
+        let mut s = boss_state(BossBlind::TheOx);
+        s.ox_hand = HandId::Flush.to_index();
+        assert_eq!(boss_hand_rules(&s).1, Some(obs_hand_type(HandId::Flush)));
+        // 選 Blind 畫面看得到下一個 Boss
+        s.stage = Stage::PreBlind;
+        s.blind_type = Some(crate::game::BlindType::Small);
+        s.boss_blind = None;
+        s.upcoming_boss = Some(BossBlind::TheOx);
+        assert_eq!(boss_hand_rules(&s).1, Some(obs_hand_type(HandId::Flush)));
+        s.upcoming_boss = Some(BossBlind::TheWall);
+        assert_eq!(boss_hand_rules(&s).1, None);
+        // Royal Flush 併入 Straight Flush 的觀測編號
+        assert_eq!(obs_hand_index(HandId::RoyalFlush.to_index()), obs_hand_type(HandId::StraightFlush));
+        assert_eq!(obs_hand_index(HandId::FlushFive.to_index()), 11);
     }
 
     #[test]

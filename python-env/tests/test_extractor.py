@@ -30,8 +30,8 @@ from joker_env.train_sb3 import JokerFeaturesExtractor
 
 
 def test_sizes_match_the_engine_release():
-    assert TOTAL_OBS_SIZE == FULL_SIZE == 4283
-    assert COMPACT_SIZE == 560
+    assert TOTAL_OBS_SIZE == FULL_SIZE == 4307
+    assert COMPACT_SIZE == 576
     assert ACTION_MASK_SIZE == 76
     assert ACTION_PARAM_SIZES == [17, *([2] * 12), 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]
     assert (HAND_SIZE, JOKER_SLOTS) == (12, 8)

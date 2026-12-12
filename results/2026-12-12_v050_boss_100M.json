@@ -1,0 +1,1237 @@
+{
+ "experiment": "v050_boss_100M",
+ "date": "2026-12-12",
+ "engine_version": "0.5.0",
+ "git_commit": "caf805a603246fbae3953558d5605db7761bdc37 (branch feat/boss-hand-state)",
+ "hardware": "Colab T4 High-RAM",
+ "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 --net-arch 512 512 256 --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --timesteps 100000000 --save-interval 25000000",
+ "configs": {
+  "boss": "engine 0.5.0 (boss_block + ox_hand in the observation), 2048 envs, default reward"
+ },
+ "eval": "JG-Eval v1 (1,000 games) at 25/50/75/100M; per-boss hazard from scripts/diagnose_losses.py (1,000 games, seed 20261211, stochastic policy)",
+ "runs": [
+  {
+   "cfg": "boss",
+   "seed": 0,
+   "final_sps": 146507,
+   "final_entropy": 2.25
+  },
+  {
+   "cfg": "boss",
+   "seed": 1,
+   "final_sps": 146863,
+   "final_entropy": 2.2
+  },
+  {
+   "cfg": "boss",
+   "seed": 2,
+   "final_sps": 147118,
+   "final_entropy": 2.25
+  }
+ ],
+ "points": [
+  {
+   "cfg": "boss",
+   "seed": 0,
+   "steps": 25001984,
+   "train_seconds": 169.1,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 2.65,
+   "ante>=2": 0.653,
+   "ante>=3": 0.471,
+   "mean_return": 6.306391193689222
+  },
+  {
+   "cfg": "boss",
+   "seed": 0,
+   "steps": 50003968,
+   "train_seconds": 339.6,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 3.066,
+   "ante>=2": 0.729,
+   "ante>=3": 0.578,
+   "mean_return": 9.131340439788847
+  },
+  {
+   "cfg": "boss",
+   "seed": 0,
+   "steps": 75005952,
+   "train_seconds": 510.6,
+   "win_rate": 0.005,
+   "win_rate_ci95": [
+    0.0021375039957652504,
+    0.011651125604761368
+   ],
+   "mean_ante": 3.865,
+   "ante>=2": 0.838,
+   "ante>=3": 0.732,
+   "mean_return": 14.459901612826554
+  },
+  {
+   "cfg": "boss",
+   "seed": 0,
+   "steps": 100007936,
+   "train_seconds": 682.6,
+   "win_rate": 0.013,
+   "win_rate_ci95": [
+    0.0076127471221297755,
+    0.022114652101014598
+   ],
+   "mean_ante": 4.214,
+   "ante>=2": 0.862,
+   "ante>=3": 0.781,
+   "mean_return": 17.223991526455336
+  },
+  {
+   "cfg": "boss",
+   "seed": 1,
+   "steps": 25001984,
+   "train_seconds": 168.7,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 2.604,
+   "ante>=2": 0.669,
+   "ante>=3": 0.456,
+   "mean_return": 6.262365572204794
+  },
+  {
+   "cfg": "boss",
+   "seed": 1,
+   "steps": 50003968,
+   "train_seconds": 338.6,
+   "win_rate": 0.003,
+   "win_rate_ci95": [
+    0.0010207654054443255,
+    0.008783171789427854
+   ],
+   "mean_ante": 3.253,
+   "ante>=2": 0.752,
+   "ante>=3": 0.597,
+   "mean_return": 10.285565014998964
+  },
+  {
+   "cfg": "boss",
+   "seed": 1,
+   "steps": 75005952,
+   "train_seconds": 509.2,
+   "win_rate": 0.011,
+   "win_rate_ci95": [
+    0.006153110089114165,
+    0.01958959672837577
+   ],
+   "mean_ante": 3.867,
+   "ante>=2": 0.831,
+   "ante>=3": 0.701,
+   "mean_return": 14.828363283122755
+  },
+  {
+   "cfg": "boss",
+   "seed": 1,
+   "steps": 100007936,
+   "train_seconds": 681.0,
+   "win_rate": 0.02,
+   "win_rate_ci95": [
+    0.012983581129037627,
+    0.03069024151389728
+   ],
+   "mean_ante": 4.247,
+   "ante>=2": 0.866,
+   "ante>=3": 0.775,
+   "mean_return": 17.38486259912372
+  },
+  {
+   "cfg": "boss",
+   "seed": 2,
+   "steps": 25001984,
+   "train_seconds": 169.4,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 2.364,
+   "ante>=2": 0.589,
+   "ante>=3": 0.375,
+   "mean_return": 5.0173311195072126
+  },
+  {
+   "cfg": "boss",
+   "seed": 2,
+   "steps": 50003968,
+   "train_seconds": 338.7,
+   "win_rate": 0.0,
+   "win_rate_ci95": [
+    0.0,
+    0.003826898586390522
+   ],
+   "mean_ante": 2.933,
+   "ante>=2": 0.705,
+   "ante>=3": 0.531,
+   "mean_return": 8.569814373921892
+  },
+  {
+   "cfg": "boss",
+   "seed": 2,
+   "steps": 75005952,
+   "train_seconds": 509.1,
+   "win_rate": 0.004,
+   "win_rate_ci95": [
+    0.0015565629678934295,
+    0.010239720429805971
+   ],
+   "mean_ante": 3.7,
+   "ante>=2": 0.83,
+   "ante>=3": 0.685,
+   "mean_return": 13.485337181670745
+  },
+  {
+   "cfg": "boss",
+   "seed": 2,
+   "steps": 100007936,
+   "train_seconds": 679.8,
+   "win_rate": 0.02,
+   "win_rate_ci95": [
+    0.012983581129037627,
+    0.03069024151389728
+   ],
+   "mean_ante": 4.187,
+   "ante>=2": 0.85,
+   "ante>=3": 0.764,
+   "mean_return": 17.043634994127995
+  }
+ ],
+ "hazard_100M": {
+  "seed0": {
+   "wins": 13,
+   "boss_hazard": {
+    "Violet Vessel": {
+     "reached": 7,
+     "died": 7,
+     "hazard": 1.0
+    },
+    "Crimson Heart": {
+     "reached": 7,
+     "died": 5,
+     "hazard": 0.7143
+    },
+    "Amber Acorn": {
+     "reached": 4,
+     "died": 2,
+     "hazard": 0.5
+    },
+    "The Mouth": {
+     "reached": 148,
+     "died": 60,
+     "hazard": 0.4054
+    },
+    "The Wall": {
+     "reached": 145,
+     "died": 57,
+     "hazard": 0.3931
+    },
+    "The Ox": {
+     "reached": 13,
+     "died": 5,
+     "hazard": 0.3846
+    },
+    "The Plant": {
+     "reached": 63,
+     "died": 22,
+     "hazard": 0.3492
+    },
+    "The Eye": {
+     "reached": 110,
+     "died": 34,
+     "hazard": 0.3091
+    },
+    "The Serpent": {
+     "reached": 39,
+     "died": 12,
+     "hazard": 0.3077
+    },
+    "Verdant Leaf": {
+     "reached": 7,
+     "died": 2,
+     "hazard": 0.2857
+    },
+    "The Needle": {
+     "reached": 169,
+     "died": 40,
+     "hazard": 0.2367
+    },
+    "Cerulean Bell": {
+     "reached": 5,
+     "died": 1,
+     "hazard": 0.2
+    },
+    "The Tooth": {
+     "reached": 119,
+     "died": 20,
+     "hazard": 0.1681
+    },
+    "The Flint": {
+     "reached": 153,
+     "died": 25,
+     "hazard": 0.1634
+    },
+    "The Mark": {
+     "reached": 155,
+     "died": 25,
+     "hazard": 0.1613
+    },
+    "The Wheel": {
+     "reached": 155,
+     "died": 25,
+     "hazard": 0.1613
+    },
+    "The Water": {
+     "reached": 178,
+     "died": 28,
+     "hazard": 0.1573
+    },
+    "The Fish": {
+     "reached": 155,
+     "died": 23,
+     "hazard": 0.1484
+    },
+    "The Psychic": {
+     "reached": 253,
+     "died": 31,
+     "hazard": 0.1225
+    },
+    "The Window": {
+     "reached": 262,
+     "died": 22,
+     "hazard": 0.084
+    },
+    "The Pillar": {
+     "reached": 278,
+     "died": 23,
+     "hazard": 0.0827
+    },
+    "The Club": {
+     "reached": 266,
+     "died": 22,
+     "hazard": 0.0827
+    },
+    "The Goad": {
+     "reached": 270,
+     "died": 22,
+     "hazard": 0.0815
+    },
+    "The Manacle": {
+     "reached": 271,
+     "died": 22,
+     "hazard": 0.0812
+    },
+    "The Arm": {
+     "reached": 166,
+     "died": 12,
+     "hazard": 0.0723
+    },
+    "The Hook": {
+     "reached": 240,
+     "died": 16,
+     "hazard": 0.0667
+    },
+    "The House": {
+     "reached": 152,
+     "died": 9,
+     "hazard": 0.0592
+    },
+    "The Head": {
+     "reached": 239,
+     "died": 12,
+     "hazard": 0.0502
+    }
+   },
+   "late_losses": {
+    "count": 677,
+    "at_boss": 415,
+    "score_fraction_of_target": 0.7373343678182969,
+    "jokers": 4.887740029542098,
+    "money": 56.023633677991135
+   },
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 28,
+     "hazard": 0.028
+    },
+    "ante 1 big": {
+     "reached": 972,
+     "died": 55,
+     "hazard": 0.0566
+    },
+    "ante 1 boss": {
+     "reached": 917,
+     "died": 55,
+     "hazard": 0.06
+    },
+    "ante 2 small": {
+     "reached": 862,
+     "died": 14,
+     "hazard": 0.0162
+    },
+    "ante 2 big": {
+     "reached": 848,
+     "died": 16,
+     "hazard": 0.0189
+    },
+    "ante 2 boss": {
+     "reached": 832,
+     "died": 51,
+     "hazard": 0.0613
+    },
+    "ante 3 small": {
+     "reached": 781,
+     "died": 13,
+     "hazard": 0.0166
+    },
+    "ante 3 big": {
+     "reached": 768,
+     "died": 15,
+     "hazard": 0.0195
+    },
+    "ante 3 boss": {
+     "reached": 753,
+     "died": 63,
+     "hazard": 0.0837
+    },
+    "ante 4 small": {
+     "reached": 690,
+     "died": 19,
+     "hazard": 0.0275
+    },
+    "ante 4 big": {
+     "reached": 671,
+     "died": 34,
+     "hazard": 0.0507
+    },
+    "ante 4 boss": {
+     "reached": 637,
+     "died": 126,
+     "hazard": 0.1978
+    },
+    "ante 5 small": {
+     "reached": 511,
+     "died": 30,
+     "hazard": 0.0587
+    },
+    "ante 5 big": {
+     "reached": 481,
+     "died": 79,
+     "hazard": 0.1642
+    },
+    "ante 5 boss": {
+     "reached": 402,
+     "died": 161,
+     "hazard": 0.4005
+    },
+    "ante 6 small": {
+     "reached": 241,
+     "died": 16,
+     "hazard": 0.0664
+    },
+    "ante 6 big": {
+     "reached": 225,
+     "died": 58,
+     "hazard": 0.2578
+    },
+    "ante 6 boss": {
+     "reached": 167,
+     "died": 72,
+     "hazard": 0.4311
+    },
+    "ante 7 small": {
+     "reached": 95,
+     "died": 3,
+     "hazard": 0.0316
+    },
+    "ante 7 big": {
+     "reached": 92,
+     "died": 19,
+     "hazard": 0.2065
+    },
+    "ante 7 boss": {
+     "reached": 73,
+     "died": 39,
+     "hazard": 0.5342
+    },
+    "ante 8 small": {
+     "reached": 34,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 big": {
+     "reached": 34,
+     "died": 4,
+     "hazard": 0.1176
+    },
+    "ante 8 boss": {
+     "reached": 30,
+     "died": 17,
+     "hazard": 0.5667
+    }
+   }
+  },
+  "seed1": {
+   "wins": 20,
+   "boss_hazard": {
+    "Crimson Heart": {
+     "reached": 5,
+     "died": 5,
+     "hazard": 1.0
+    },
+    "Violet Vessel": {
+     "reached": 7,
+     "died": 6,
+     "hazard": 0.8571
+    },
+    "Amber Acorn": {
+     "reached": 4,
+     "died": 3,
+     "hazard": 0.75
+    },
+    "The Ox": {
+     "reached": 17,
+     "died": 9,
+     "hazard": 0.5294
+    },
+    "The Mouth": {
+     "reached": 152,
+     "died": 55,
+     "hazard": 0.3618
+    },
+    "The Wall": {
+     "reached": 161,
+     "died": 58,
+     "hazard": 0.3602
+    },
+    "The Needle": {
+     "reached": 160,
+     "died": 54,
+     "hazard": 0.3375
+    },
+    "The Plant": {
+     "reached": 65,
+     "died": 18,
+     "hazard": 0.2769
+    },
+    "The Eye": {
+     "reached": 117,
+     "died": 28,
+     "hazard": 0.2393
+    },
+    "The Serpent": {
+     "reached": 51,
+     "died": 12,
+     "hazard": 0.2353
+    },
+    "Cerulean Bell": {
+     "reached": 15,
+     "died": 3,
+     "hazard": 0.2
+    },
+    "The Psychic": {
+     "reached": 284,
+     "died": 51,
+     "hazard": 0.1796
+    },
+    "The Water": {
+     "reached": 166,
+     "died": 27,
+     "hazard": 0.1627
+    },
+    "The Flint": {
+     "reached": 142,
+     "died": 23,
+     "hazard": 0.162
+    },
+    "The Tooth": {
+     "reached": 110,
+     "died": 17,
+     "hazard": 0.1545
+    },
+    "The Wheel": {
+     "reached": 154,
+     "died": 21,
+     "hazard": 0.1364
+    },
+    "Verdant Leaf": {
+     "reached": 8,
+     "died": 1,
+     "hazard": 0.125
+    },
+    "The Fish": {
+     "reached": 175,
+     "died": 21,
+     "hazard": 0.12
+    },
+    "The Arm": {
+     "reached": 162,
+     "died": 18,
+     "hazard": 0.1111
+    },
+    "The Club": {
+     "reached": 275,
+     "died": 28,
+     "hazard": 0.1018
+    },
+    "The Pillar": {
+     "reached": 267,
+     "died": 25,
+     "hazard": 0.0936
+    },
+    "The Goad": {
+     "reached": 260,
+     "died": 23,
+     "hazard": 0.0885
+    },
+    "The Mark": {
+     "reached": 180,
+     "died": 15,
+     "hazard": 0.0833
+    },
+    "The Head": {
+     "reached": 226,
+     "died": 17,
+     "hazard": 0.0752
+    },
+    "The Manacle": {
+     "reached": 247,
+     "died": 18,
+     "hazard": 0.0729
+    },
+    "The Window": {
+     "reached": 272,
+     "died": 19,
+     "hazard": 0.0699
+    },
+    "The House": {
+     "reached": 172,
+     "died": 12,
+     "hazard": 0.0698
+    },
+    "The Hook": {
+     "reached": 247,
+     "died": 11,
+     "hazard": 0.0445
+    }
+   },
+   "late_losses": {
+    "count": 672,
+    "at_boss": 426,
+    "score_fraction_of_target": 0.7457253845051278,
+    "jokers": 4.809523809523809,
+    "money": 63.770833333333336
+   },
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 11,
+     "hazard": 0.011
+    },
+    "ante 1 big": {
+     "reached": 989,
+     "died": 59,
+     "hazard": 0.0597
+    },
+    "ante 1 boss": {
+     "reached": 930,
+     "died": 64,
+     "hazard": 0.0688
+    },
+    "ante 2 small": {
+     "reached": 866,
+     "died": 12,
+     "hazard": 0.0139
+    },
+    "ante 2 big": {
+     "reached": 854,
+     "died": 28,
+     "hazard": 0.0328
+    },
+    "ante 2 boss": {
+     "reached": 826,
+     "died": 51,
+     "hazard": 0.0617
+    },
+    "ante 3 small": {
+     "reached": 775,
+     "died": 8,
+     "hazard": 0.0103
+    },
+    "ante 3 big": {
+     "reached": 767,
+     "died": 18,
+     "hazard": 0.0235
+    },
+    "ante 3 boss": {
+     "reached": 749,
+     "died": 57,
+     "hazard": 0.0761
+    },
+    "ante 4 small": {
+     "reached": 692,
+     "died": 19,
+     "hazard": 0.0275
+    },
+    "ante 4 big": {
+     "reached": 673,
+     "died": 43,
+     "hazard": 0.0639
+    },
+    "ante 4 boss": {
+     "reached": 630,
+     "died": 129,
+     "hazard": 0.2048
+    },
+    "ante 5 small": {
+     "reached": 501,
+     "died": 26,
+     "hazard": 0.0519
+    },
+    "ante 5 big": {
+     "reached": 475,
+     "died": 63,
+     "hazard": 0.1326
+    },
+    "ante 5 boss": {
+     "reached": 412,
+     "died": 152,
+     "hazard": 0.3689
+    },
+    "ante 6 small": {
+     "reached": 260,
+     "died": 14,
+     "hazard": 0.0538
+    },
+    "ante 6 big": {
+     "reached": 246,
+     "died": 43,
+     "hazard": 0.1748
+    },
+    "ante 6 boss": {
+     "reached": 203,
+     "died": 93,
+     "hazard": 0.4581
+    },
+    "ante 7 small": {
+     "reached": 110,
+     "died": 5,
+     "hazard": 0.0455
+    },
+    "ante 7 big": {
+     "reached": 105,
+     "died": 28,
+     "hazard": 0.2667
+    },
+    "ante 7 boss": {
+     "reached": 77,
+     "died": 34,
+     "hazard": 0.4416
+    },
+    "ante 8 small": {
+     "reached": 43,
+     "died": 1,
+     "hazard": 0.0233
+    },
+    "ante 8 big": {
+     "reached": 42,
+     "died": 4,
+     "hazard": 0.0952
+    },
+    "ante 8 boss": {
+     "reached": 38,
+     "died": 18,
+     "hazard": 0.4737
+    }
+   }
+  },
+  "seed2": {
+   "wins": 20,
+   "boss_hazard": {
+    "Crimson Heart": {
+     "reached": 8,
+     "died": 6,
+     "hazard": 0.75
+    },
+    "Violet Vessel": {
+     "reached": 9,
+     "died": 6,
+     "hazard": 0.6667
+    },
+    "The Ox": {
+     "reached": 15,
+     "died": 7,
+     "hazard": 0.4667
+    },
+    "The Serpent": {
+     "reached": 39,
+     "died": 14,
+     "hazard": 0.359
+    },
+    "The Wall": {
+     "reached": 162,
+     "died": 52,
+     "hazard": 0.321
+    },
+    "The Needle": {
+     "reached": 129,
+     "died": 41,
+     "hazard": 0.3178
+    },
+    "The Mouth": {
+     "reached": 170,
+     "died": 54,
+     "hazard": 0.3176
+    },
+    "The Eye": {
+     "reached": 93,
+     "died": 26,
+     "hazard": 0.2796
+    },
+    "Cerulean Bell": {
+     "reached": 8,
+     "died": 2,
+     "hazard": 0.25
+    },
+    "The Plant": {
+     "reached": 64,
+     "died": 14,
+     "hazard": 0.2188
+    },
+    "Verdant Leaf": {
+     "reached": 10,
+     "died": 2,
+     "hazard": 0.2
+    },
+    "The Fish": {
+     "reached": 161,
+     "died": 29,
+     "hazard": 0.1801
+    },
+    "The Flint": {
+     "reached": 175,
+     "died": 26,
+     "hazard": 0.1486
+    },
+    "The Water": {
+     "reached": 149,
+     "died": 21,
+     "hazard": 0.1409
+    },
+    "The House": {
+     "reached": 147,
+     "died": 20,
+     "hazard": 0.1361
+    },
+    "The Mark": {
+     "reached": 157,
+     "died": 20,
+     "hazard": 0.1274
+    },
+    "The Wheel": {
+     "reached": 151,
+     "died": 18,
+     "hazard": 0.1192
+    },
+    "The Arm": {
+     "reached": 154,
+     "died": 18,
+     "hazard": 0.1169
+    },
+    "The Psychic": {
+     "reached": 240,
+     "died": 28,
+     "hazard": 0.1167
+    },
+    "The Club": {
+     "reached": 262,
+     "died": 29,
+     "hazard": 0.1107
+    },
+    "The Tooth": {
+     "reached": 135,
+     "died": 12,
+     "hazard": 0.0889
+    },
+    "The Pillar": {
+     "reached": 260,
+     "died": 23,
+     "hazard": 0.0885
+    },
+    "The Head": {
+     "reached": 264,
+     "died": 23,
+     "hazard": 0.0871
+    },
+    "The Manacle": {
+     "reached": 237,
+     "died": 20,
+     "hazard": 0.0844
+    },
+    "The Window": {
+     "reached": 253,
+     "died": 20,
+     "hazard": 0.0791
+    },
+    "The Goad": {
+     "reached": 269,
+     "died": 21,
+     "hazard": 0.0781
+    },
+    "The Hook": {
+     "reached": 265,
+     "died": 19,
+     "hazard": 0.0717
+    },
+    "Amber Acorn": {
+     "reached": 4,
+     "died": 0,
+     "hazard": 0.0
+    }
+   },
+   "late_losses": {
+    "count": 641,
+    "at_boss": 382,
+    "score_fraction_of_target": 0.743226291778944,
+    "jokers": 4.840873634945398,
+    "money": 56.188767550702025
+   },
+   "hazard_by_ante_blind": {
+    "ante 1 small": {
+     "reached": 1000,
+     "died": 23,
+     "hazard": 0.023
+    },
+    "ante 1 big": {
+     "reached": 977,
+     "died": 57,
+     "hazard": 0.0583
+    },
+    "ante 1 boss": {
+     "reached": 920,
+     "died": 70,
+     "hazard": 0.0761
+    },
+    "ante 2 small": {
+     "reached": 850,
+     "died": 13,
+     "hazard": 0.0153
+    },
+    "ante 2 big": {
+     "reached": 837,
+     "died": 24,
+     "hazard": 0.0287
+    },
+    "ante 2 boss": {
+     "reached": 813,
+     "died": 49,
+     "hazard": 0.0603
+    },
+    "ante 3 small": {
+     "reached": 764,
+     "died": 5,
+     "hazard": 0.0065
+    },
+    "ante 3 big": {
+     "reached": 759,
+     "died": 28,
+     "hazard": 0.0369
+    },
+    "ante 3 boss": {
+     "reached": 731,
+     "died": 70,
+     "hazard": 0.0958
+    },
+    "ante 4 small": {
+     "reached": 661,
+     "died": 12,
+     "hazard": 0.0182
+    },
+    "ante 4 big": {
+     "reached": 649,
+     "died": 41,
+     "hazard": 0.0632
+    },
+    "ante 4 boss": {
+     "reached": 608,
+     "died": 109,
+     "hazard": 0.1793
+    },
+    "ante 5 small": {
+     "reached": 499,
+     "died": 32,
+     "hazard": 0.0641
+    },
+    "ante 5 big": {
+     "reached": 467,
+     "died": 79,
+     "hazard": 0.1692
+    },
+    "ante 5 boss": {
+     "reached": 388,
+     "died": 126,
+     "hazard": 0.3247
+    },
+    "ante 6 small": {
+     "reached": 262,
+     "died": 14,
+     "hazard": 0.0534
+    },
+    "ante 6 big": {
+     "reached": 248,
+     "died": 46,
+     "hazard": 0.1855
+    },
+    "ante 6 boss": {
+     "reached": 202,
+     "died": 90,
+     "hazard": 0.4455
+    },
+    "ante 7 small": {
+     "reached": 112,
+     "died": 9,
+     "hazard": 0.0804
+    },
+    "ante 7 big": {
+     "reached": 103,
+     "died": 23,
+     "hazard": 0.2233
+    },
+    "ante 7 boss": {
+     "reached": 80,
+     "died": 41,
+     "hazard": 0.5125
+    },
+    "ante 8 small": {
+     "reached": 39,
+     "died": 0,
+     "hazard": 0.0
+    },
+    "ante 8 big": {
+     "reached": 39,
+     "died": 3,
+     "hazard": 0.0769
+    },
+    "ante 8 boss": {
+     "reached": 36,
+     "died": 16,
+     "hazard": 0.4444
+    }
+   }
+  }
+ },
+ "comparison": {
+  "v040_2048env_3seeds_L4": {
+   "mean_ante_100M": [
+    4.373,
+    4.067,
+    4.362
+   ],
+   "source": "results/2026-12-12_v040_gpu.json",
+   "boss": [
+    {
+     "The Mouth": {
+      "reached": 174,
+      "died": 90,
+      "hazard": 0.5172
+     },
+     "The Eye": {
+      "reached": 110,
+      "died": 33,
+      "hazard": 0.3
+     },
+     "The Ox": {
+      "reached": 18,
+      "died": 10,
+      "hazard": 0.5556
+     },
+     "The Needle": {
+      "reached": 149,
+      "died": 50,
+      "hazard": 0.3356
+     },
+     "The Wall": {
+      "reached": 155,
+      "died": 49,
+      "hazard": 0.3161
+     }
+    },
+    {
+     "The Mouth": {
+      "reached": 167,
+      "died": 85,
+      "hazard": 0.509
+     },
+     "The Eye": {
+      "reached": 108,
+      "died": 38,
+      "hazard": 0.3519
+     },
+     "The Ox": {
+      "reached": 15,
+      "died": 4,
+      "hazard": 0.2667
+     },
+     "The Needle": {
+      "reached": 157,
+      "died": 41,
+      "hazard": 0.2611
+     },
+     "The Wall": {
+      "reached": 151,
+      "died": 55,
+      "hazard": 0.3642
+     }
+    },
+    {
+     "The Mouth": {
+      "reached": 172,
+      "died": 83,
+      "hazard": 0.4826
+     },
+     "The Eye": {
+      "reached": 114,
+      "died": 35,
+      "hazard": 0.307
+     },
+     "The Ox": {
+      "reached": 19,
+      "died": 14,
+      "hazard": 0.7368
+     },
+     "The Needle": {
+      "reached": 161,
+      "died": 57,
+      "hazard": 0.354
+     },
+     "The Wall": {
+      "reached": 154,
+      "died": 50,
+      "hazard": 0.3247
+     }
+    }
+   ],
+   "mouth_hazard_mean": 0.5029,
+   "eye_hazard_mean": 0.3196,
+   "late_loss_money": [
+    60.2,
+    60.9,
+    65.1
+   ]
+  },
+  "v050_3seeds_T4": {
+   "mean_ante_100M": [
+    4.214,
+    4.247,
+    4.187
+   ],
+   "boss": [
+    {
+     "The Mouth": {
+      "reached": 148,
+      "died": 60,
+      "hazard": 0.4054
+     },
+     "The Eye": {
+      "reached": 110,
+      "died": 34,
+      "hazard": 0.3091
+     },
+     "The Ox": {
+      "reached": 13,
+      "died": 5,
+      "hazard": 0.3846
+     },
+     "The Needle": {
+      "reached": 169,
+      "died": 40,
+      "hazard": 0.2367
+     },
+     "The Wall": {
+      "reached": 145,
+      "died": 57,
+      "hazard": 0.3931
+     }
+    },
+    {
+     "The Mouth": {
+      "reached": 152,
+      "died": 55,
+      "hazard": 0.3618
+     },
+     "The Eye": {
+      "reached": 117,
+      "died": 28,
+      "hazard": 0.2393
+     },
+     "The Ox": {
+      "reached": 17,
+      "died": 9,
+      "hazard": 0.5294
+     },
+     "The Needle": {
+      "reached": 160,
+      "died": 54,
+      "hazard": 0.3375
+     },
+     "The Wall": {
+      "reached": 161,
+      "died": 58,
+      "hazard": 0.3602
+     }
+    },
+    {
+     "The Mouth": {
+      "reached": 170,
+      "died": 54,
+      "hazard": 0.3176
+     },
+     "The Eye": {
+      "reached": 93,
+      "died": 26,
+      "hazard": 0.2796
+     },
+     "The Ox": {
+      "reached": 15,
+      "died": 7,
+      "hazard": 0.4667
+     },
+     "The Needle": {
+      "reached": 129,
+      "died": 41,
+      "hazard": 0.3178
+     },
+     "The Wall": {
+      "reached": 162,
+      "died": 52,
+      "hazard": 0.321
+     }
+    }
+   ],
+   "mouth_hazard_mean": 0.3616,
+   "eye_hazard_mean": 0.276,
+   "late_loss_money": [
+    56.0,
+    63.8,
+    56.2
+   ]
+  }
+ },
+ "artifacts": "v05_ckpts.tar (sha256 8d19c8c437637a8f1f9b2641e975ab49fb0339f48cbde9e39d9e016f38d951de), v05_logs.tgz (85e3a23578c71aa9adcd60a4d66419f5467868dad2aa306962df8b3d369dd823); copied off the VM and checked, then the runtime was deleted. Public: https://huggingface.co/Soane/joker-guide-checkpoints v050_boss_100M/, logs/v050_boss_100M_logs.tgz",
+ "reading": "Showing the boss hand rules cuts deaths at The Mouth from 50% to 36% (3 seeds each) and at The Eye from 32% to 28%, but mean ante at 100M does not change (4.216 vs 4.267, within the seed spread). Those two bosses are only about 7% of boss encounters, and most late losses come from the score target, not from these rules."
+}
