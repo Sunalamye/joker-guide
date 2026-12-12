@@ -2,7 +2,7 @@
  "experiment": "behavior_1B",
  "date": "2026-12-12",
  "engine_version": "0.4.0",
- "git_commit": "engine and python-env at f14c2da3 (last 0.4.0 commit on main); scripts/behavior_report.py from 608f3437c938 (branch exp/engine-06, with this file)",
+ "git_commit": "engine and python-env at f14c2da3 (last 0.4.0 commit on main); scripts/behavior_report.py from a49c226a5283 (branch exp/engine-06; includes the Amber Acorn fix from the #48 review)",
  "command": "PYTHONPATH=<0.4 wheel>:<f14c2da>/python-env/src python scripts/behavior_report.py --fast v040_big_1B/big1b_s0/ckpt_1000013824.pt --episodes 1000 --n-envs 100 --out results/2026-12-12_behavior_1B.json --story docs/BEHAVIOR_1B.md",
  "hardware": "cloud workspace CPU (2 cores), about 5 minutes",
  "checkpoint": {
@@ -112,27 +112,27 @@
  "top_jokers_acquired_any_way": [
   [
    "Banner",
-   301
+   295
   ],
   [
    "Green Joker",
-   289
+   282
   ],
   [
    "Abstract Joker",
-   280
+   278
   ],
   [
    "Blue Joker",
-   266
+   262
   ],
   [
    "Misprint",
-   254
+   252
   ],
   [
    "Swashbuckler",
-   238
+   235
   ],
   [
    "Raised Fist",
@@ -140,11 +140,11 @@
   ],
   [
    "Gros Michel",
-   221
+   218
   ],
   [
    "Supernova",
-   219
+   218
   ],
   [
    "Ice Cream",
@@ -238,15 +238,15 @@
  "top_jokers_held_at_end_of_losses": [
   [
    "Banner",
-   247
-  ],
-  [
-   "Green Joker",
-   236
+   251
   ],
   [
    "Abstract Joker",
-   235
+   239
+  ],
+  [
+   "Green Joker",
+   238
   ],
   [
    "Blue Joker",
@@ -254,19 +254,19 @@
   ],
   [
    "Swashbuckler",
-   192
+   193
   ],
   [
    "Misprint",
-   189
+   191
   ],
   [
    "Supernova",
-   174
+   177
   ],
   [
    "Raised Fist",
-   161
+   162
   ],
   [
    "Sly Joker",
@@ -274,7 +274,7 @@
   ],
   [
    "Bull",
-   84
+   86
   ]
  ],
  "consumables_used": [
