@@ -31,6 +31,7 @@ import torch
 import torch.nn as nn
 
 from joker_env.client import JokerEnvClient
+from joker_env import methods as M
 from joker_env.encoder import SchemaEncoder
 from joker_env.env import (
     ACTION_MASK_SIZE,
@@ -210,7 +211,7 @@ class CompactEncoder(SchemaEncoder):
         super().__init__(compact=True, align=align)
 
 
-def _mlp(inp: int, arch: List[int], pad: int = 0) -> Tuple[nn.Sequential, int]:
+def _mlp(inp: int, arch: List[int], pad: int = 0, act: str = "tanh") -> Tuple[nn.Sequential, int]:
     """pad > 0：第一層的輸入多 pad 欄恆為 0 的特徵（對齊用）。先照原寬度建立與初始化（亂數消耗與不對齊時完全相同），
     再補 pad 個 0 欄：補的欄乘到的輸入恆為 0，梯度恆為 0，Adam 也不會動它們，所以網路的函數與學習都不變。"""
     layers: List[nn.Module] = []
@@ -221,25 +222,33 @@ def _mlp(inp: int, arch: List[int], pad: int = 0) -> Tuple[nn.Sequential, int]:
         if i == 0 and pad:
             lin.weight = nn.Parameter(torch.cat([lin.weight.data, lin.weight.data.new_zeros(h, pad)], 1))
             lin.in_features = inp + pad
-        layers += [lin, nn.Tanh()]
+        layers += [lin, M.activation(act)]
         inp = h
     return nn.Sequential(*layers), inp
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False, align: int = 0):
+    def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False, align: int = 0,
+                 activation: str = "tanh", value_mode: str = "mse"):
         super().__init__()
+        self.value_mode = value_mode
         self.compact = compact
         self.shared_trunk = shared_trunk
         self.align = align
         self.obs_dim = COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE
         self.encoder = CompactEncoder(align) if compact else Encoder(align)
         real, pad = self.encoder.out_dim - self.encoder.pad, self.encoder.pad
-        self.pi_net, d = _mlp(real, net_arch, pad)
+        self.pi_net, d = _mlp(real, net_arch, pad, activation)
         # shared_trunk：policy 與 value 共用同一個 MLP（實驗選項，預設關；SB3 預設是兩個獨立的 MLP）
-        self.vf_net, d2 = (self.pi_net, d) if shared_trunk else _mlp(real, net_arch, pad)
+        self.vf_net, d2 = (self.pi_net, d) if shared_trunk else _mlp(real, net_arch, pad, activation)
         self.action_head = nn.Linear(d, ACTION_MASK_SIZE)
-        self.value_head = nn.Linear(d2, 1)
+        # value_mode（方法篩選，預設 mse）：huber / symlog / hlgauss（分類式 value）/ popart；value() 一律回傳原尺度
+        self.hl = M.HLGauss() if value_mode == "hlgauss" else None
+        self.value_head = nn.Linear(d2, self.hl.n_bins if self.hl else 1)
+        if self.hl is not None:
+            self.register_buffer("hl_edges", self.hl.edges.clone(), persistent=False)
+            self.register_buffer("hl_centers", self.hl.centers.clone(), persistent=False)
+        self.popart = M.PopArt() if value_mode == "popart" else None
         nn.init.orthogonal_(self.action_head.weight, 0.01)
         nn.init.zeros_(self.action_head.bias)
         nn.init.orthogonal_(self.value_head.weight, 1.0)
@@ -283,7 +292,8 @@ class ActorCritic(nn.Module):
     @classmethod
     def from_checkpoint_args(cls, args: Dict[str, Any], compact: bool) -> "ActorCritic":
         return cls(args["net_arch"], compact=compact, shared_trunk=bool(args.get("shared_trunk", False)),
-                   align=int(args.get("align_dims", 0) or 0))
+                   align=int(args.get("align_dims", 0) or 0), activation=args.get("activation", "tanh") or "tanh",
+                   value_mode=args.get("value_mode", "mse") or "mse")
 
     def _autocast(self, on_cuda: bool):
         return torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and on_cuda)
@@ -297,9 +307,44 @@ class ActorCritic(nn.Module):
         return logits.float().reshape(h.shape[0], N_HEADS, MAX_HEAD)
 
     def _value_from(self, h: torch.Tensor, on_cuda: bool) -> torch.Tensor:
+        return self.value_of_raw(self._value_raw_from(h, on_cuda))
+
+    def _value_raw_from(self, h: torch.Tensor, on_cuda: bool) -> torch.Tensor:
         with self._autocast(on_cuda):
-            value = self.value_head(h)
-        return value.float().squeeze(-1)
+            raw = self.value_head(h)
+        raw = raw.float()
+        return raw if self.hl is not None else raw.squeeze(-1)
+
+    def value_of_raw(self, raw: torch.Tensor) -> torch.Tensor:
+        """value head 的原始輸出 → 原尺度的 value（GAE、bootstrap 用）"""
+        if self.value_mode == "symlog":
+            return M.symexp(raw)
+        if self.hl is not None:
+            return M.symexp((torch.softmax(raw, -1) * self.hl_centers).sum(-1))
+        if self.popart is not None:
+            return raw * self.popart.sigma + self.popart.mu
+        return raw
+
+    def value_loss(self, raw: torch.Tensor, ret: torch.Tensor, old_v: torch.Tensor, clip_vf: float) -> torch.Tensor:
+        """各 value_mode 的損失（每筆一個數，呼叫端取平均 / 加權）"""
+        if self.hl is not None:
+            z = M.symlog(ret).clamp(self.hl.lo + 1e-4, self.hl.hi - 1e-4).unsqueeze(-1)
+            cdf = torch.special.erf((self.hl_edges - z) / (math.sqrt(2.0) * self.hl.sigma))
+            tgt = (cdf[..., 1:] - cdf[..., :-1])
+            tgt = tgt / tgt.sum(-1, keepdim=True).clamp_min(1e-8)
+            return -(tgt * torch.log_softmax(raw, -1)).sum(-1)
+        if self.value_mode == "symlog":
+            pred, target, old = raw, M.symlog(ret), M.symlog(old_v)
+        elif self.popart is not None:
+            sig, mu = self.popart.sigma, self.popart.mu
+            pred, target, old = raw, (ret - mu) / sig, (old_v - mu) / sig
+        else:
+            pred, target, old = self.value_of_raw(raw), ret, old_v
+        if clip_vf > 0:
+            pred = old + (pred - old).clamp(-clip_vf, clip_vf)
+        if self.value_mode == "huber":
+            return nn.functional.smooth_l1_loss(pred, target, reduction="none", beta=1.0)
+        return (target - pred) ** 2
 
     def _hidden(self, net: nn.Module, f: torch.Tensor, on_cuda: bool) -> torch.Tensor:
         with self._autocast(on_cuda):
@@ -325,6 +370,18 @@ class ActorCritic(nn.Module):
         logits, value = self._trunk(obs)
         return MaskedMultiCategorical(logits, mask, self.gather, self.real), value
 
+    def forward_raw(self, obs: torch.Tensor, mask: torch.Tensor):
+        """與 forward 相同，但 value 回傳 value head 的原始輸出（給 value_loss）"""
+        f = self.encoder(obs)
+        on_cuda = obs.is_cuda
+        if self.shared_trunk:
+            h = self._hidden(self.pi_net, f, on_cuda)
+            logits, raw = self._logits_from(h, on_cuda), self._value_raw_from(h, on_cuda)
+        else:
+            logits = self._logits(f, on_cuda)
+            raw = self._value_raw_from(self._hidden(self.vf_net, f, on_cuda), on_cuda)
+        return MaskedMultiCategorical(logits, mask, self.gather, self.real), raw
+
     def policy(self, obs: torch.Tensor, mask: torch.Tensor) -> MaskedMultiCategorical:
         """只算動作分佈（不跑 value 的 MLP；評估與診斷用）"""
         return MaskedMultiCategorical(self._logits(self.encoder(obs), obs.is_cuda), mask, self.gather, self.real)
@@ -347,7 +404,8 @@ class ActorCritic(nn.Module):
 class GraphedPolicy:
     """rollout 推論（固定 batch = n_envs）錄成 CUDA Graph：一次 replay 完成 encoder→MLP→遮罩→Gumbel-max 取樣"""
 
-    def __init__(self, model: "ActorCritic", n: int, relevant: bool, dev: torch.device, compile_fn: bool = False):
+    def __init__(self, model: "ActorCritic", n: int, relevant: bool, dev: torch.device, compile_fn: bool = False,
+                 qmc: bool = False):
         # compile_fn：用 Inductor 融合「encoder→MLP→遮罩 log-softmax」與「取樣後的 log-prob／動作打包」兩段確定性計算；
         # Gumbel 雜訊（torch.rand_like）留在 eager，讓 CUDA Graph 每次 replay 都推進 philox 狀態
         self._pre = self._pre_impl
@@ -359,6 +417,8 @@ class GraphedPolicy:
         self.mask = torch.ones((n, ACTION_MASK_SIZE), dtype=torch.bool, device=dev)
         self.bits = torch.as_tensor(_BITS, device=dev)
         self.col_table = torch.as_tensor(_PARAM_COL, device=dev)
+        # --qmc-sampling：Gumbel 雜訊用 scrambled Sobol 點 + 每步一個隨機平移（Cranley-Patterson），環境之間分層而非獨立
+        self.sobol = M.sobol_table(n, N_HEADS * MAX_HEAD, dev).view(n, N_HEADS, MAX_HEAD) if qmc else None
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(side), torch.no_grad():
@@ -386,7 +446,10 @@ class GraphedPolicy:
 
     def _body(self, model, relevant):
         log_p, active, v = self._pre(model, self.obs, self.mask)
-        u = torch.rand_like(log_p).clamp_(1e-10, 1.0)
+        if self.sobol is not None:
+            u = torch.remainder(self.sobol + torch.rand_like(log_p[:1]), 1.0).clamp_(1e-10, 1.0)
+        else:
+            u = torch.rand_like(log_p).clamp_(1e-10, 1.0)
         act, logp, packed = self._post(model, log_p, active, u, relevant, self.bits, self.col_table)
         return act, logp, v, packed
 
@@ -410,7 +473,8 @@ class GraphedUpdate:
         # Inductor 融合 loss 區塊（encoder→MLP→遮罩分佈→PPO loss）；profiler：elementwise 佔 GPU 時間 43.6%
         self._loss = (torch.compile(self._loss_impl, dynamic=False, mode="max-autotune-no-cudagraphs")
                       if compile_loss else self._loss_impl)
-        self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs
+        self.f_obs, self.f_mask, self.f_act, self.f_logp, self.f_adv, self.f_ret, self.f_val = bufs[:7]
+        self.f_w = bufs[7] if len(bufs) > 7 else None  # --is-subsample 的每筆權重
         self.idx = torch.zeros(a.batch_size, dtype=torch.long, device=dev)
         self.ent_coef = torch.zeros((), device=dev)
         self.inv_scale = torch.ones((), device=dev)
@@ -451,7 +515,11 @@ class GraphedUpdate:
 
     def _loss_impl(self, mb: torch.Tensor, ent_coef: torch.Tensor):
         a, m = self.a, self.model
-        dist, v = m(self.f_obs[mb], self.f_mask[mb])
+        plain_value = m.value_mode == "mse"
+        if plain_value:
+            dist, v = m(self.f_obs[mb], self.f_mask[mb])
+        else:
+            dist, raw = m.forward_raw(self.f_obs[mb], self.f_mask[mb])
         act = self.f_act[mb]
         w = m.head_weights(act, a.relevant_heads)
         new_logp = (dist.log_prob_heads(act) * w).sum(-1)
@@ -461,15 +529,23 @@ class GraphedUpdate:
         madv = self.f_adv[mb]
         if a.normalize_advantage:
             madv = (madv - madv.mean()) / (madv.std() + 1e-8)
-        pg = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip_range, 1 + a.clip_range)).mean()
+        pg_each = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip_range, 1 + a.clip_range))
         old_v = self.f_val[mb]
-        if a.clip_range_vf > 0:
-            v = old_v + (v - old_v).clamp(-a.clip_range_vf, a.clip_range_vf)
-        vf = ((self.f_ret[mb] - v) ** 2).mean()
+        if plain_value:
+            if a.clip_range_vf > 0:
+                v = old_v + (v - old_v).clamp(-a.clip_range_vf, a.clip_range_vf)
+            vf_each = (self.f_ret[mb] - v) ** 2
+        else:
+            vf_each = m.value_loss(raw, self.f_ret[mb], old_v, a.clip_range_vf)
+        if self.f_w is not None:  # --is-subsample：反機率權重
+            wmb = self.f_w[mb]
+            pg, vf = (pg_each * wmb).mean(), (vf_each * wmb).mean()
+        else:
+            pg, vf = pg_each.mean(), vf_each.mean()
         loss = pg + a.vf_coef * vf - ent_coef * ent
         kl = ((ratio.detach() - 1) - log_ratio.detach()).mean()
         clipfrac = ((ratio.detach() - 1).abs() > a.clip_range).float().mean()
-        return loss, torch.stack([kl, pg.detach(), vf.detach(), ent.detach(), clipfrac])
+        return loss, torch.stack([kl, pg.detach(), vf.detach(), ent.detach(), clipfrac, M.ess_fraction(log_ratio)])
 
     def _body(self) -> torch.Tensor:
         loss, st = self._loss(self.idx, self.ent_coef)
@@ -492,7 +568,9 @@ class GraphedUpdate:
         out = self.out.tolist()  # 每個 minibatch 唯一的同步點
         if self.a.target_kl > 0 and out[0] > 1.5 * self.a.target_kl:
             return "early", out
-        if out[5] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生）
+        if getattr(self.a, "ess_stop", 0.0) > 0 and out[5] < self.a.ess_stop:  # Kish ESS 太低就停（取代 / 搭配 KL）
+            return "early", out
+        if out[6] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生）
             self.scale_value = max(1.0, self.scale_value / 2) if not self.dynamic else self.scale_value / 2
             self.inv_scale.fill_(1.0 / self.scale_value)
             self.good_steps = 0
@@ -527,7 +605,7 @@ class GraphedEpoch(GraphedUpdate):
         self.perm = torch.zeros(n_minibatches * a.batch_size, dtype=torch.long, device=dev)
         self.stop = torch.zeros((), device=dev)
         self.skip = torch.zeros((), device=dev)
-        self.acc = torch.zeros(5, device=dev)
+        self.acc = torch.zeros(6, device=dev)
         self.n_ok = torch.zeros((), device=dev)
         self.kl_limit = 1.5 * a.target_kl if a.target_kl > 0 else float("inf")
         opt.found_inf = self.skip  # fused Adam 讀這個 tensor：1 ⇒ 跳過更新、回滾 step
@@ -565,7 +643,7 @@ class GraphedEpoch(GraphedUpdate):
         self.perm.copy_(perm)
         self.graph.replay()
         vals = torch.cat([self.acc, self.n_ok.unsqueeze(0), self.stop.unsqueeze(0)]).tolist()  # 每個 epoch 唯一同步
-        return vals[6] > 0.5, vals[:5], vals[5]
+        return vals[7] > 0.5, vals[:5], vals[6]
 
     def reset_stats(self) -> None:
         self.acc.zero_()
@@ -843,10 +921,12 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact:
 # Reward 正規化（等同 VecNormalize(norm_obs=False, norm_reward=True)）
 # ============================================================================
 class RewardNormalizer:
-    def __init__(self, n: int, gamma: float, clip: float = 10.0, eps: float = 1e-8):
+    def __init__(self, n: int, gamma: float, clip: float = 10.0, eps: float = 1e-8, mode: str = "welford", q: float = 0.95):
         self.gamma, self.clip, self.eps = gamma, clip, eps
         self.ret = np.zeros(n)
         self.mean, self.var, self.count = 0.0, 1.0, 1e-4
+        # mode "quantile"（方法篩選）：以折扣回報絕對值的移動分位數縮放，取代 Welford 標準差（不受極端贏局影響）
+        self.mode, self.q, self.qscale = mode, q, None
 
     def _update(self, x: np.ndarray) -> None:
         bm, bv, bc = x.mean(), x.var(), x.size
@@ -859,15 +939,22 @@ class RewardNormalizer:
     def __call__(self, r: np.ndarray, dones: np.ndarray) -> np.ndarray:
         self.ret = self.ret * self.gamma + r
         self._update(self.ret)
+        if self.mode == "quantile":
+            qv = max(float(np.quantile(np.abs(self.ret), self.q)), 1e-3)
+            self.qscale = qv if self.qscale is None else 0.99 * self.qscale + 0.01 * qv
+            out = np.clip(r / self.qscale, -self.clip, self.clip)
+            self.ret[dones] = 0.0
+            return out.astype(np.float32)
         out = np.clip(r / np.sqrt(self.var + self.eps), -self.clip, self.clip)
         self.ret[dones] = 0.0
         return out.astype(np.float32)
 
     def state_dict(self) -> Dict[str, float]:
-        return {"mean": self.mean, "var": self.var, "count": self.count}
+        return {"mean": self.mean, "var": self.var, "count": self.count, "qscale": self.qscale}
 
     def load_state_dict(self, d: Dict[str, float]) -> None:
         self.mean, self.var, self.count = d["mean"], d["var"], d["count"]
+        self.qscale = d.get("qscale")
 
 
 # ============================================================================
@@ -897,15 +984,25 @@ def train(a: argparse.Namespace) -> None:
                                    reward_config=reward_text, deck=a.deck, stake=a.stake)
                       for k in range(2)]
         env = None
+        if a.start_mode != "fresh":
+            if not zc:
+                raise SystemExit("--start-mode 需要 --zero-copy（只在 step_fast_into 路徑實作）")
+            for k, e in enumerate(env_halves):
+                e.core.set_start_mode(a.start_mode, store_p=a.archive_store_p, restart_p=a.archive_restart_p,
+                                      min_ante=a.archive_min_ante, by_level=a.archive_by_level, rho=a.plr_rho,
+                                      reuse=a.seed_reuse, seed=(a.seed or 0) * 2 + k + 1)
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
                        reward_config=reward_text, deck=a.deck, stake=a.stake)
-    model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk, align=a.align_dims).to(dev)
+        if a.start_mode != "fresh":
+            raise SystemExit("--start-mode 目前需要 --double-buffer --zero-copy")
+    model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk, align=a.align_dims,
+                        activation=a.activation, value_mode=a.value_mode).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
                            capturable=bool(a.epoch_graph and dev.type == "cuda"))
     scaler = torch.amp.GradScaler("cuda", enabled=model.amp)
-    rnorm = RewardNormalizer(a.n_envs, a.gamma)
+    rnorm = RewardNormalizer(a.n_envs, a.gamma, mode=a.reward_norm)
     num_steps = 0
     ckpt_path = Path(a.resume) if a.resume else (out_dir / "ckpt_latest.pt")
     if ckpt_path.exists():
@@ -939,7 +1036,8 @@ def train(a: argparse.Namespace) -> None:
                None, None, val_b.view(T * N))
     adv_store = torch.zeros((T * N,), device=dev)
     ret_store = torch.zeros((T * N,), device=dev)
-    gpolicy = (GraphedPolicy(model, N // 2 if a.double_buffer else N, a.relevant_heads, dev, compile_fn=a.compile_policy)
+    gpolicy = (GraphedPolicy(model, N // 2 if a.double_buffer else N, a.relevant_heads, dev, compile_fn=a.compile_policy,
+                             qmc=a.qmc_sampling)
                if use_graph else None)
     def gae(last_obs: torch.Tensor, last_done: torch.Tensor):
         with torch.no_grad():
@@ -982,6 +1080,10 @@ def train(a: argparse.Namespace) -> None:
     if use_graph:
         assert (T * N) % a.batch_size == 0, "CUDA graph 需要 n_steps*n_envs 為 batch_size 的倍數"
         bufs_ = (f_views[0], f_views[1], f_views[2], f_views[3], adv_store, ret_store, f_views[6])
+        w_store = None
+        if a.is_subsample > 0:
+            w_store = torch.ones(T * N, device=dev)
+            bufs_ = bufs_ + (w_store,)
         if a.epoch_graph:
             gupdate = GraphedEpoch(model, opt, bufs_, a, dev, n_minibatches=(T * N) // a.batch_size,
                                    compile_loss=a.compile_update)
@@ -1118,6 +1220,78 @@ def train(a: argparse.Namespace) -> None:
         mask = torch.cat([h[1] for h in halves_state])
         return waited
 
+    # ---------------------------------------------------------------- 方法篩選（預設都關）
+    stage_col = 3  # scalars[3] = 遊戲階段（完整與緊湊觀測都在第 3 格）
+    sil = (M.SILBuffer(a.sil_buffer, model.obs_dim, ACTION_MASK_SIZE, N_HEADS, dev) if a.sil_coef > 0 else None)
+    vf_params = list(model.vf_net.parameters()) + list(model.value_head.parameters())
+    aux_opt = (torch.optim.Adam(vf_params, lr=a.learning_rate, eps=1e-5) if a.ppg_aux_epochs > 0 and not a.shared_trunk
+               else None)
+
+    def make_perm(f_obs_, f_adv_, n_: int) -> torch.Tensor:
+        """一個 epoch 的樣本順序：預設隨機；--stratify 依遊戲階段分層；--is-subsample 依 |advantage| 抽一部分並給權重；
+        --diverse-minibatch 讓每個 minibatch 的樣本在特徵空間分散（DPP 的便宜替代）"""
+        if a.is_subsample > 0:
+            idx, w = M.importance_subsample(f_adv_, a.is_subsample)
+            w_store.fill_(1.0)
+            w_store[idx] = w
+            return idx[torch.randperm(idx.numel(), device=dev)]
+        if a.stratify:
+            return M.stratified_perm(f_obs_[:, stage_col])
+        if a.diverse_minibatch:
+            return M.diverse_minibatch_perm(f_obs_, a.batch_size)
+        return torch.randperm(n_, device=dev)
+
+    def _zero_grads() -> None:
+        # CUDA Graph 讀寫的是固定的 .grad 張量：只能就地歸零，不能設成 None
+        for p_ in model.parameters():
+            if p_.grad is not None:
+                p_.grad.zero_()
+
+    def _policy_logp(o, m_, act_):
+        dist_, raw_ = model.forward_raw(o, m_)
+        w_ = model.head_weights(act_, a.relevant_heads)
+        return (dist_.log_prob_heads(act_) * w_).sum(-1), raw_
+
+    def extra_updates(f_obs_, f_mask_, f_act_, f_adv_, f_ret_, f_val_) -> None:
+        """PPO 更新之後的額外步驟：Self-Imitation、CEM 菁英複製、PPG 的 value 輔助階段（eager、不錄 graph）"""
+        if sil is not None:
+            sil.add(f_obs_, f_mask_, f_act_, f_ret_, f_ret_ - f_val_, a.sil_max_add)
+            if sil.n >= a.batch_size:
+                for _ in range(a.sil_updates):
+                    o, m_, act_, r_ = sil.sample(a.batch_size)
+                    logp_, raw_ = _policy_logp(o, m_, act_)
+                    v_ = model.value_of_raw(raw_)
+                    gap = (r_ - v_).clamp_min(0.0)
+                    loss = a.sil_coef * (-(logp_ * gap.detach()).mean() + 0.5 * a.sil_vf_coef * (gap ** 2).mean())
+                    _zero_grads()
+                    loss.backward()
+                    nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
+                    opt.step()
+        if a.cem_coef > 0:
+            k = max(1, int(a.cem_elite * f_ret_.numel()))
+            elite = torch.topk(f_ret_, k).indices
+            for s0 in range(0, k - a.batch_size + 1, a.batch_size) if k >= a.batch_size else [0]:
+                e = elite[s0 : s0 + a.batch_size]
+                logp_, _ = _policy_logp(f_obs_[e], f_mask_[e], f_act_[e])
+                loss = -a.cem_coef * logp_.mean()
+                _zero_grads()
+                loss.backward()
+                nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
+                opt.step()
+        if aux_opt is not None:
+            for _ in range(a.ppg_aux_epochs):
+                perm_ = torch.randperm(f_obs_.shape[0], device=dev)
+                for s0 in range(0, len(perm_) - a.batch_size + 1, a.batch_size):
+                    mb_ = perm_[s0 : s0 + a.batch_size]
+                    with torch.no_grad():
+                        f_ = model.encoder(f_obs_[mb_])  # 輔助階段只訓練 value 網路，encoder 不動
+                    raw_ = model._value_raw_from(model._hidden(model.vf_net, f_, f_.is_cuda), f_.is_cuda)
+                    loss = model.value_loss(raw_, f_ret_[mb_], f_val_[mb_], 0.0).mean()
+                    _zero_grads()
+                    loss.backward()
+                    nn.utils.clip_grad_norm_(vf_params, a.max_grad_norm)
+                    aux_opt.step()
+
     next_save = (num_steps // a.save_interval + 1) * a.save_interval
     t_start = time.time()
     total = a.timesteps
@@ -1188,7 +1362,10 @@ def train(a: argparse.Namespace) -> None:
                 perm = torch.randperm(B, device=dev)
                 for s in range(0, B, a.batch_size):
                     mb = perm[s : s + a.batch_size]
-                    dist, v = model(f_obs[mb], f_mask[mb])
+                    if model.value_mode == "mse":
+                        dist, v = model(f_obs[mb], f_mask[mb])
+                    else:
+                        dist, raw_v = model.forward_raw(f_obs[mb], f_mask[mb])
                     w = model.head_weights(f_act[mb], a.relevant_heads)
                     new_logp = (dist.log_prob_heads(f_act[mb]) * w).sum(-1)
                     ent = (dist.entropy_heads() * w).sum(-1).mean()
@@ -1198,9 +1375,12 @@ def train(a: argparse.Namespace) -> None:
                     if a.normalize_advantage and len(mb) > 1:
                         madv = (madv - madv.mean()) / (madv.std() + 1e-8)
                     pg = torch.max(-madv * ratio, -madv * ratio.clamp(1 - a.clip_range, 1 + a.clip_range)).mean()
-                    if a.clip_range_vf > 0:
-                        v = f_val[mb] + (v - f_val[mb]).clamp(-a.clip_range_vf, a.clip_range_vf)
-                    vf = ((f_ret[mb] - v) ** 2).mean()
+                    if model.value_mode == "mse":
+                        if a.clip_range_vf > 0:
+                            v = f_val[mb] + (v - f_val[mb]).clamp(-a.clip_range_vf, a.clip_range_vf)
+                        vf = ((f_ret[mb] - v) ** 2).mean()
+                    else:
+                        vf = model.value_loss(raw_v, f_ret[mb], f_val[mb], a.clip_range_vf).mean()
                     loss = pg + a.vf_coef * vf - ent_coef * ent
                     kl_t = ((ratio.detach() - 1) - log_ratio.detach()).mean()
                     # SB3 語義：approx_kl > 1.5·target_kl 時，在 backward 之前停止
@@ -1224,6 +1404,8 @@ def train(a: argparse.Namespace) -> None:
             stats["early"] = nonlocal_early[0]
             return stats
 
+        if model.popart is not None:  # PopArt：先更新 return 的均值 / 標準差，並同步縮放 value head（輸出不變）
+            model.popart.update(f_ret, model.value_head)
         if gupdate is not None:
             adv_store.copy_(f_adv)
             ret_store.copy_(f_ret)
@@ -1243,8 +1425,8 @@ def train(a: argparse.Namespace) -> None:
                 sums = np.array([vals[1], vals[2], vals[3], vals[0], vals[4]])
                 n_mb = int(round(n_ok))
             for _epoch in range(0 if isinstance(gupdate, GraphedEpoch) else a.n_epochs):
-                perm = torch.randperm(B, device=dev)
-                for s_ in range(0, B, a.batch_size):
+                perm = make_perm(f_obs, f_adv, B)
+                for s_ in range(0, len(perm) - a.batch_size + 1, a.batch_size):
                     status, mb_out = gupdate.step(perm[s_ : s_ + a.batch_size])
                     if status == "early":
                         early = True
@@ -1259,6 +1441,7 @@ def train(a: argparse.Namespace) -> None:
         else:
             stats = eager_update()
             early = stats.pop("early")
+        extra_updates(f_obs, f_mask, f_act, f_adv, f_ret, f_val)
         t2 = time.time()
         n = max(1, stats["n"])
         fps = int((num_steps - start_steps) / (time.time() - t_start))
@@ -1381,6 +1564,31 @@ def main() -> None:
                    help="rollout 的 reward / done 經由預先配置的 pinned buffer 非同步上傳（只影響 --double-buffer）")
     # 試過 --cache-static（每輪一次算好 dense + one-hot、minibatch 只查 embedding，輸出逐位元相同）：
     # T4 上 12M 步 121.2k SPS，對照 122.5–124.5k，沒有更快，已移除（docs/RESEARCH_LOG.md 第 3 節）
+    # ---- 方法篩選（docs/RESEARCH_LOG.md）：全部預設關閉，關閉時與原本完全相同
+    p.add_argument("--activation", choices=["tanh", "relu", "silu"], default="tanh")
+    p.add_argument("--value-mode", choices=["mse", "huber", "symlog", "hlgauss", "popart"], default="mse")
+    p.add_argument("--reward-norm", choices=["welford", "quantile"], default="welford")
+    p.add_argument("--ess-stop", type=float, default=0.0, help="minibatch 的 Kish ESS 比例低於此值就停止本輪更新")
+    p.add_argument("--stratify", action="store_true", help="minibatch 依遊戲階段分層抽樣")
+    p.add_argument("--diverse-minibatch", action="store_true", help="minibatch 在特徵空間分散（DPP 的便宜替代）")
+    p.add_argument("--is-subsample", type=float, default=0.0, help="每個 epoch 依 |advantage| 抽這個比例並加反機率權重")
+    p.add_argument("--qmc-sampling", action="store_true", help="rollout 的 Gumbel 雜訊用 Sobol 點")
+    p.add_argument("--sil-coef", type=float, default=0.0, help="Self-Imitation Learning 的係數（0 = 關）")
+    p.add_argument("--sil-vf-coef", type=float, default=0.01)
+    p.add_argument("--sil-buffer", type=int, default=131072)
+    p.add_argument("--sil-max-add", type=int, default=4096)
+    p.add_argument("--sil-updates", type=int, default=2)
+    p.add_argument("--cem-coef", type=float, default=0.0, help="CEM 式菁英複製：對 return 最高的樣本做行為複製（0 = 關）")
+    p.add_argument("--cem-elite", type=float, default=0.1)
+    p.add_argument("--ppg-aux-epochs", type=int, default=0, help="PPG：每輪多做幾個只訓練 value 的 epoch")
+    p.add_argument("--start-mode", choices=["fresh", "archive", "plr", "reuse"], default="fresh",
+                   help="新局起點：archive = Go-Explore 存檔重開、plr = 優先重玩開局種子、reuse = 每個種子用多次（CRN）")
+    p.add_argument("--archive-store-p", type=float, default=0.05)
+    p.add_argument("--archive-restart-p", type=float, default=0.5)
+    p.add_argument("--archive-min-ante", type=int, default=3)
+    p.add_argument("--archive-by-level", action="store_true", help="依 Ante 分桶、均勻挑一層再重開（多層分裂）")
+    p.add_argument("--plr-rho", type=float, default=0.5)
+    p.add_argument("--seed-reuse", type=int, default=2)
     p.add_argument("--epoch-graph", action="store_true",
                    help="整個 epoch（含 optimizer step）錄成一個 CUDA Graph，每 epoch 只同步一次（需 --cuda-graph）")
     p.add_argument("--compile-update", action="store_true",

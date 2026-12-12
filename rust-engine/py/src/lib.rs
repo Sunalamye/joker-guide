@@ -137,6 +137,35 @@ struct BatchEnv {
     width: usize, // 觀測寬度：OBS（完整 one-hot）或 COMPACT_OBS_SIZE
     reward_cfg: RewardConfig,
     setup: Setup,
+    start: StartControl,
+}
+
+/// 新局從哪裡開始（方法篩選用；預設 Fresh = 與原本完全相同）。只影響訓練用的 step_fast_into 自動重開；
+/// 評估（JG-Eval）照常從 Ante 1 開局。
+/// - archive（Go-Explore）：環境進入 Ante ≥ min_ante 的 Blind 時，以 store_p 的機率把狀態存檔；新局以 restart_p
+///   的機率改從存檔接著玩（重設 RNG，未來不同）。by_level 時依 Ante 分桶、先均勻挑一個 Ante 再挑存檔（多層分裂）。
+/// - plr（Prioritized Level Replay）：以 rho 的機率重玩分數高的開局種子（分數 = 該種子最近一局回報與平均的差距）。
+/// - reuse（共同隨機數 CRN）：每個開局種子連續用 reuse 次。
+#[derive(Default)]
+struct StartControl {
+    mode: String,
+    store_p: f64,
+    restart_p: f64,
+    min_ante: i32,
+    capacity: usize,
+    by_level: bool,
+    archive: Vec<Vec<EnvState>>, // 依 Ante 分桶（by_level 關閉時只用第 0 桶）
+    last_key: Vec<(i32, i32)>,   // 每個環境上次看到的 (Ante, Blind 類型)，用來偵測「剛進入」
+    rho: f64,
+    plr_seeds: Vec<(u64, f64)>, // (種子, 分數)
+    plr_cap: usize,
+    ep_seed: Vec<u64>,
+    mean_ret: f64,
+    reuse: u32,
+    reuse_seed: u64,
+    reuse_left: u32,
+    rng: Option<StdRng>,
+    restarts: u64,
 }
 
 /// 每局的牌組與難度；預設（Standard + White）走 EnvState::new，與舊版逐位元相同
@@ -244,6 +273,109 @@ fn step_one(
 }
 
 impl BatchEnv {
+    /// step 之後（序列執行）：更新存檔 / PLR 分數，並替剛結束的環境決定新局的起點；換掉起點時重寫該列觀測與遮罩
+    fn apply_start_control(&mut self, done_rows: &[(usize, f64)], seeds: &[u64], obs: &mut [f32], mask: &mut [bool]) {
+        let w = self.width;
+        let n = self.states.len();
+        let setup = self.setup;
+        let sc = &mut self.start;
+        let rng = sc.rng.as_mut().expect("start rng");
+        let is_done = {
+            let mut d = vec![false; n];
+            for &(i, _) in done_rows {
+                d[i] = true;
+            }
+            d
+        };
+        // 存檔：剛進入某個 Blind（Ante ≥ min_ante）時，以 store_p 的機率存
+        if sc.mode == "archive" {
+            for i in 0..n {
+                let st = &self.states[i];
+                let key = (st.ante_num() as i32, st.blind_type.map(|b| b.to_int() as i32).unwrap_or(-1));
+                let entered = !is_done[i] && key != sc.last_key[i] && st.stage == joker_env::game::Stage::Blind;
+                sc.last_key[i] = key;
+                if entered && key.0 >= sc.min_ante && rng.gen::<f64>() < sc.store_p {
+                    let bucket = if sc.by_level { (key.0 as usize).min(9) } else { 0 };
+                    let arch = &mut sc.archive[bucket];
+                    if arch.len() < sc.capacity {
+                        arch.push(st.clone());
+                    } else {
+                        let j = rng.gen_range(0..arch.len());
+                        arch[j] = st.clone();
+                    }
+                }
+            }
+        }
+        for &(i, ret) in done_rows {
+            sc.mean_ret = 0.99 * sc.mean_ret + 0.01 * ret;
+            let mut replace: Option<EnvState> = None;
+            match sc.mode.as_str() {
+                "archive" => {
+                    let nonempty: Vec<usize> = (0..sc.archive.len()).filter(|&b| !sc.archive[b].is_empty()).collect();
+                    if !nonempty.is_empty() && rng.gen::<f64>() < sc.restart_p {
+                        let b = nonempty[rng.gen_range(0..nonempty.len())];
+                        let mut st = sc.archive[b][rng.gen_range(0..sc.archive[b].len())].clone();
+                        st.rng = StdRng::seed_from_u64(rng.gen_range(1..u64::MAX)); // 同一個存檔，之後的隨機事件不同
+                        replace = Some(st);
+                        sc.restarts += 1;
+                    }
+                }
+                "plr" => {
+                    // 剛結束那一局的種子：分數 = |回報 - 平均回報|
+                    let s_old = sc.ep_seed[i];
+                    if s_old != 0 {
+                        let score = (ret - sc.mean_ret).abs();
+                        if let Some(e) = sc.plr_seeds.iter_mut().find(|e| e.0 == s_old) {
+                            e.1 = score;
+                        } else if sc.plr_seeds.len() < sc.plr_cap {
+                            sc.plr_seeds.push((s_old, score));
+                        } else if let Some((j, _)) = sc.plr_seeds.iter().enumerate().min_by(|a, b| a.1 .1.total_cmp(&b.1 .1)) {
+                            if sc.plr_seeds[j].1 < score {
+                                sc.plr_seeds[j] = (s_old, score);
+                            }
+                        }
+                    }
+                    let mut seed = seeds[i];
+                    if !sc.plr_seeds.is_empty() && rng.gen::<f64>() < sc.rho {
+                        // 依名次給權重（h(rank) = 1/rank^(1/0.3)），偏向分數高的種子
+                        let mut order: Vec<usize> = (0..sc.plr_seeds.len()).collect();
+                        order.sort_by(|&a, &b| sc.plr_seeds[b].1.total_cmp(&sc.plr_seeds[a].1));
+                        let wts: Vec<f64> = (1..=order.len()).map(|r| (r as f64).powf(-1.0 / 0.3)).collect();
+                        let tot: f64 = wts.iter().sum();
+                        let mut u = rng.gen::<f64>() * tot;
+                        let mut pick = order[0];
+                        for (k, &o) in order.iter().enumerate() {
+                            u -= wts[k];
+                            if u <= 0.0 {
+                                pick = o;
+                                break;
+                            }
+                        }
+                        seed = sc.plr_seeds[pick].0;
+                        replace = Some(setup.new_state(seed));
+                    }
+                    sc.ep_seed[i] = seed;
+                }
+                "reuse" => {
+                    if sc.reuse_left == 0 {
+                        sc.reuse_seed = seeds[i];
+                        sc.reuse_left = sc.reuse;
+                    }
+                    sc.reuse_left -= 1;
+                    replace = Some(setup.new_state(sc.reuse_seed));
+                }
+                _ => {}
+            }
+            if let Some(st) = replace {
+                self.states[i] = st;
+                write_obs(&self.states[i], false, &mut obs[i * w..(i + 1) * w], &mut mask[i * MASK..(i + 1) * MASK]);
+                if sc.mode == "archive" {
+                    sc.last_key[i] = (self.states[i].ante_num() as i32, self.states[i].blind_type.map(|b| b.to_int() as i32).unwrap_or(-1));
+                }
+            }
+        }
+    }
+
     fn next_seed(&mut self) -> u64 {
         match &mut self.rng {
             Some(r) => r.gen_range(1..u64::MAX),
@@ -281,7 +413,39 @@ impl BatchEnv {
             })
             .collect();
         let width = if compact { COMPACT_OBS_SIZE } else { OBS };
-        Ok(Self { states, tracks: vec![Track::with_config(reward_cfg); n_envs], rng, width, reward_cfg, setup })
+        Ok(Self {
+            states,
+            tracks: vec![Track::with_config(reward_cfg); n_envs],
+            rng,
+            width,
+            reward_cfg,
+            setup,
+            start: StartControl { mode: "fresh".into(), ..Default::default() },
+        })
+    }
+
+    /// 方法篩選：設定新局的起點（見 StartControl）。mode = "fresh" | "archive" | "plr" | "reuse"
+    #[pyo3(signature = (mode, store_p=0.05, restart_p=0.5, min_ante=3, capacity=4096, by_level=false, rho=0.5, plr_cap=2048, reuse=2, seed=0))]
+    #[allow(clippy::too_many_arguments)]
+    fn set_start_mode(&mut self, mode: &str, store_p: f64, restart_p: f64, min_ante: i32, capacity: usize, by_level: bool,
+                      rho: f64, plr_cap: usize, reuse: u32, seed: u64) -> PyResult<()> {
+        if !["fresh", "archive", "plr", "reuse"].contains(&mode) {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!("unknown start mode {mode:?}")));
+        }
+        let n = self.states.len();
+        self.start = StartControl {
+            mode: mode.into(), store_p, restart_p, min_ante, capacity, by_level,
+            archive: vec![Vec::new(); 10], last_key: vec![(0, -1); n], rho, plr_cap,
+            ep_seed: vec![0; n], reuse: reuse.max(1),
+            rng: Some(StdRng::seed_from_u64(seed ^ 0x5eed_5eed)), ..Default::default()
+        };
+        Ok(())
+    }
+
+    /// (存檔數, 從存檔重開的次數, PLR 種子數)
+    #[getter]
+    fn start_stats(&self) -> (usize, u64, usize) {
+        (self.start.archive.iter().map(Vec::len).sum(), self.start.restarts, self.start.plr_seeds.len())
     }
 
     #[getter]
@@ -453,6 +617,10 @@ impl BatchEnv {
                 .collect();
             fin_rows = results.into_iter().flatten().collect();
         });
+        if self.start.mode != "fresh" {
+            let done_rows: Vec<(usize, f64)> = fin_rows.iter().map(|(i, f, _)| (*i, f[0])).collect();
+            self.apply_start_control(&done_rows, &seeds, obs, mask);
+        }
         let k = fin_rows.len();
         let mut fin = Vec::with_capacity(k * 4);
         term.reserve(k * w);
