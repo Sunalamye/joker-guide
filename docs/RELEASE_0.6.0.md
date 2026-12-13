@@ -86,39 +86,39 @@ python -c "import joker_core; print(joker_core.ENGINE_VERSION)"
 
 ### 3.2 Load the Strongest Inference Policy (Safetensors, No Pickle)
 
-The [Hub recovery snapshot](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B) stores all 18 tensors in SHA-256-verified fragments. `scripts/recover_v060_policy.py` downloads, verifies every fragment hash, and writes a single `safetensors` file locally. No pickle is loaded.
-
-```bash
-python scripts/recover_v060_policy.py --output v060.safetensors
-```
+The single-file `safetensors` weights (`v060_silu_2x256_1B/model.safetensors`, SHA-256 `7309d8850da3db59fb9e6367c11aa9f6d24fb142013b0261db02430d17b983d2`) are published directly on [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints). No pickle is loaded for inference:
 
 ```python
+from huggingface_hub import hf_hub_download
 from safetensors.torch import load_file
 from joker_env.fast_ppo import ActorCritic
 
+weights = hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/model.safetensors")
 model = ActorCritic.from_checkpoint_args(
     {"net_arch": [256, 256], "activation": "silu", "shared_trunk": False},
     compact=True,
 )
-model.load_state_dict(load_file("v060.safetensors"), strict=True)
+model.load_state_dict(load_file(weights), strict=True)
 model.eval()
 # dist, value = model(obs, mask)  # obs: (N, 608) compact, mask: (N, 77) bool
 ```
 
+*(The sharded fragment recovery script `python scripts/recover_v060_policy.py --output v060.safetensors` also remains available under `recovery/v060_silu_2x256_1B/`.)*
+
 *Note: the Hub root `config.json` still defaults to the legacy 0.4.0 checkpoint for backwards compatibility and includes a `latest_policy` pointer to 0.6.0.*
 
-### 3.3 Reconstruct the Full Checkpoint & Reproduce JG-Eval v1
+### 3.3 Download the Full Checkpoint & Reproduce JG-Eval v1
 
-To run `eval_compare.py`, `behavior_report.py`, `diagnose_losses.py`, or resume training with optimizer state, reconstruct the complete `.pt` checkpoint and verify its SHA-256 before loading the PyTorch pickle:
+To run `eval_compare.py`, `behavior_report.py`, `diagnose_losses.py`, or resume training with optimizer state, download the `.pt` checkpoint directly from the Hub and verify its SHA-256 against `SHA256SUMS` before loading the PyTorch pickle:
 
 ```bash
-python scripts/recover_v060_checkpoint.py --output ckpt_1000013824.pt
-sha256sum ckpt_1000013824.pt
+CKPT=$(python -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/ckpt_1000013824.pt"))')
+sha256sum "$CKPT"
 # expected: 79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed
 
 # Reproduce JG-Eval v1 (1,000 games, Red Deck / White Stake, seed 20261211)
 PYTHONPATH=python-env/src python scripts/eval_compare.py \
-  --fast ckpt_1000013824.pt --episodes 1000 --deck red --stake white --seed 20261211
+  --fast "$CKPT" --episodes 1000 --deck red --stake white --seed 20261211
 ```
 
 *Note: stochastic action sampling on CPU vs GPU uses different RNG implementations even with the same seed, so CPU evaluation draws a slightly different 1,000-game sample within the Wilson 95% CI (17.35–22.28%).*
@@ -230,5 +230,10 @@ Full structured data: [results/2026-12-13_v060_100M.json](../results/2026-12-13_
 ## 5. Publication Status & Limits
 
 - **GitHub release tag:** `main` is on `ENGINE_VERSION = "0.6.0"`. A GitHub Release tag (`v0.6.0`) can be created manually by the repository owner via **Actions → Release → Run workflow** (`.github/workflows/release.yml`, input `tag: v0.6.0`, `target: main`).
-- **Hugging Face Hub status:** `v060_silu_2x256_1B` weights and full checkpoint are published via verified fragments under [recovery/v060_silu_2x256_1B](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B). Single-file Hub uploads and full remote archival of the remaining Colab screening tarballs (`v060_L4_*`, `v060_T4_*`, `v060_silu_1B_*`) remain pending; keep the Colab archives until verified upload completes.
+- **Hugging Face Hub status:** **Complete and SHA-256 verified** on [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints) (all 214 entries recorded in `SHA256SUMS`):
+  - `v060_silu_2x256_1B/`: single-file `model.safetensors` + all 10 checkpoints (100M–1B) + `config.json`
+  - `v060_silu_1B/`: single-file `model.safetensors` + all 10 checkpoints (100M–1B)
+  - `screening_v060/`: all 18 100M screening checkpoints (`v060_base` through `v060_ds_silu_net2x256`)
+  - `logs/`: `v060_silu_2x256_1B_logs.tgz`, `v060_silu_1B_logs.tgz`, `v060_L4_logs.tgz`, `v060_T4_logs.tgz`, `tb_L4.tgz`
+  - `behavior/`: `BEHAVIOR_V060_1B.md`, `behavior_v060_1B.json`, `hazard_v060_1B.json`
 - **Scientific limits:** Simulator-only evaluation (no live Balatro client validation); single training seed for both 1B runs; cross-engine comparisons are descriptive, not controlled ablations.

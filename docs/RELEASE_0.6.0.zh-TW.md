@@ -86,39 +86,39 @@ python -c "import joker_core; print(joker_core.ENGINE_VERSION)"
 
 ### 3.2 載入最強推論權重（Safetensors，不載入 Pickle）
 
-Hugging Face 的 [recovery/v060_silu_2x256_1B](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B) 以分片形式存放全部 18 個張量並附帶每片 SHA-256。執行 `scripts/recover_v060_policy.py` 會下載、逐片驗證雜湊並在本地組裝出單一 `safetensors` 檔案，推論過程完全不載入 pickle：
-
-```bash
-python scripts/recover_v060_policy.py --output v060.safetensors
-```
+單一 `safetensors` 推論權重檔（`v060_silu_2x256_1B/model.safetensors`，SHA-256 `7309d8850da3db59fb9e6367c11aa9f6d24fb142013b0261db02430d17b983d2`）已直接上傳至 [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints)，推論過程完全不載入 pickle：
 
 ```python
+from huggingface_hub import hf_hub_download
 from safetensors.torch import load_file
 from joker_env.fast_ppo import ActorCritic
 
+weights = hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/model.safetensors")
 model = ActorCritic.from_checkpoint_args(
     {"net_arch": [256, 256], "activation": "silu", "shared_trunk": False},
     compact=True,
 )
-model.load_state_dict(load_file("v060.safetensors"), strict=True)
+model.load_state_dict(load_file(weights), strict=True)
 model.eval()
 # dist, value = model(obs, mask)  # obs: (N, 608) 緊湊觀測, mask: (N, 77) bool
 ```
 
+*（分片驗證還原腳本 `python scripts/recover_v060_policy.py --output v060.safetensors` 亦保留於 `recovery/v060_silu_2x256_1B/`。）*
+
 *說明：Hub 根目錄的 `config.json` 為了舊版載入相容性仍指向 0.4.0 權重，並已新增 `latest_policy` 欄位指向 0.6.0。*
 
-### 3.3 還原完整 Checkpoint 並重現 JG-Eval v1 評估
+### 3.3 下載完整 Checkpoint 並重現 JG-Eval v1 評估
 
-若要執行 `eval_compare.py`、`behavior_report.py`、`diagnose_losses.py` 或從 1B 接著續訓（含 optimizer 狀態），請先還原 `.pt` 檔並驗證 SHA-256 後再載入：
+若要執行 `eval_compare.py`、`behavior_report.py`、`diagnose_losses.py` 或從 1B 接著續訓（含 optimizer 狀態），可直接從 Hub 下載 `.pt` 檔並對照 `SHA256SUMS` 驗證雜湊後載入：
 
 ```bash
-python scripts/recover_v060_checkpoint.py --output ckpt_1000013824.pt
-sha256sum ckpt_1000013824.pt
+CKPT=$(python -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/ckpt_1000013824.pt"))')
+sha256sum "$CKPT"
 # 預期雜湊：79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed
 
 # 重現 JG-Eval v1（1,000 局、紅牌組／白籌碼、seed 20261211）
 PYTHONPATH=python-env/src python scripts/eval_compare.py \
-  --fast ckpt_1000013824.pt --episodes 1000 --deck red --stake white --seed 20261211
+  --fast "$CKPT" --episodes 1000 --deck red --stake white --seed 20261211
 ```
 
 *注意：隨機抽樣動作在 CPU 與 GPU 上使用的亂數實作不同，即使相同 seed 也會抽到略有差異的 1,000 局結果，預期落在 Wilson 95% 信賴區間（17.35–22.28%）內。*
@@ -230,5 +230,10 @@ PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
 ## 5. 發布狀態與限制
 
 - **GitHub Release 標籤：** `main` 的 `ENGINE_VERSION` 已為 `"0.6.0"`。倉庫擁有者可在 GitHub **Actions → Release → Run workflow**（`.github/workflows/release.yml`，填入 `tag: v0.6.0`、`target: main`）手動建立正式 `v0.6.0` Release。
-- **Hugging Face 封存狀態：** `v060_silu_2x256_1B` 的推論張量與完整 checkpoint 已透過驗證分片發布於 [recovery/v060_silu_2x256_1B](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B)。單檔直接上傳與其餘 Colab 0.6 篩選封存檔（`v060_L4_*`、`v060_T4_*`、`v060_silu_1B_*`）仍待完成遠端封存；確認上傳驗過雜湊前，請保留 Colab 上的原始封存。
+- **Hugging Face 封存狀態：** **已完整上傳並通過 SHA-256 驗證**，公開於 [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints)（共 214 筆雜湊全部列於 `SHA256SUMS`）：
+  - `v060_silu_2x256_1B/`：單檔 `model.safetensors`＋100M–1B 全部 10 個 checkpoint＋`config.json`
+  - `v060_silu_1B/`：單檔 `model.safetensors`＋100M–1B 全部 10 個 checkpoint
+  - `screening_v060/`：全部 18 組 100M 篩選模型的 checkpoint
+  - `logs/`：`v060_silu_2x256_1B_logs.tgz`、`v060_silu_1B_logs.tgz`、`v060_L4_logs.tgz`、`v060_T4_logs.tgz`、`tb_L4.tgz`
+  - `behavior/`：`BEHAVIOR_V060_1B.md`、`behavior_v060_1B.json`、`hazard_v060_1B.json`
 - **科學限制：** 僅於 Rust 模擬器內評估（未於真實 Balatro 遊戲客戶端驗證）；兩組 1B 皆為單一訓練 seed；跨引擎數據為描述性比較，非嚴格控制變因實驗。

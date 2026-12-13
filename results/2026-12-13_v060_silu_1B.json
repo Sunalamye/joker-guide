@@ -199,6 +199,6 @@
       "mean_len": 143.765
     }
   ],
-  "artifacts": "Original Colab L4 archives (hashes in results/2026-12-13_colab_recovery.json): v060_silu_1B_ckpts.tar, v060_silu_1B_logs.tgz; full remote upload to Hugging Face Hub pending.",
+  "artifacts": "Public and SHA-256 verified on Hugging Face Hub (https://huggingface.co/Soane/joker-guide-checkpoints): v060_silu_1B/ (model.safetensors + all 10 checkpoints 100M-1B), logs/v060_silu_1B_logs.tgz (checksums in Hub SHA256SUMS).",
   "reading": "First Engine 0.6.0 1B-step run (3-layer 256-256-256 + SiLU, seed 0, Colab L4, 3,889s wall time). Climbs from 3.7% wins / mean ante 4.583 at 100M to 16.3% wins (CI 14.1\u201318.7%) / mean ante 5.720 at 1B steps. Subsequently outperformed by the shallower 2-layer 256-256 + SiLU 1B run (19.7% wins / mean ante 6.069)."
 }

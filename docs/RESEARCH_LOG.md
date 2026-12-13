@@ -405,9 +405,9 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | `2026-12-12_v050_boss_100M.json` | public: `v050_boss_100M/`, `logs/v050_boss_100M_logs.tgz` |
 | `2026-12-12_phase_a_speed.json` | public: `logs/phase_a_t4_logs.tgz` (12M-step speed runs, checkpoints not kept) |
 | `2026-12-12_methods_screening_v050.json` | public: `screening_v050/`, `logs/screening_v050_*_logs.tgz` |
-| `2026-12-13_v060_100M.json` | Colab archives recorded in `2026-12-13_colab_recovery.json` (remote upload pending) |
-| `2026-12-13_v060_silu_1B.json` | Colab archives recorded in `2026-12-13_colab_recovery.json` (remote upload pending) |
-| `2026-12-13_v060_silu_2x256_1B.json` | public verified recovery: `recovery/v060_silu_2x256_1B/` (full single-file/archive upload pending) |
+| `2026-12-13_v060_100M.json` | public: `screening_v060/`, `logs/v060_L4_logs.tgz`, `logs/v060_T4_logs.tgz`, `logs/tb_L4.tgz` |
+| `2026-12-13_v060_silu_1B.json` | public: `v060_silu_1B/` (`model.safetensors` + 10 checkpoints), `logs/v060_silu_1B_logs.tgz` |
+| `2026-12-13_v060_silu_2x256_1B.json` | public: `v060_silu_2x256_1B/` (`model.safetensors` + 10 checkpoints), `logs/v060_silu_2x256_1B_logs.tgz`, `recovery/v060_silu_2x256_1B/` |
 | `2026-12-13_behavior_v060_1B.json`, `2026-12-13_hazard_v060_1B.json` | public on GitHub (`results/`) and Hub (`behavior/`) |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
@@ -429,9 +429,9 @@ Every experiment, including failed ones:
 The engine audit, the speed work and the experiments were carried out with AI coding agents (Claude, in two parallel sessions), directed and reviewed by the repository owner. Every change went through a pull request with CI. Rules were checked against the game's own source, read locally and never committed.
 
 
-## 2026-12-13 — Engine 0.6 merge, recovery & remaining archival
+## 2026-12-13 — Engine 0.6 merge & complete Hub publication
 
-- [Raw recovery record](../results/2026-12-13_colab_recovery.json): 51 runs, original evaluation JSON, flags, wall time and locally measured artifact hashes. L4 (`687f4976`) and T4 (`cc776b91`) checkouts differ; keep their provenance distinct. Archive hashes are not proof that the full archive has been uploaded.
+- [Raw recovery record](../results/2026-12-13_colab_recovery.json): 51 runs, original evaluation JSON, flags, wall time and locally measured artifact hashes. L4 (`687f4976`) and T4 (`cc776b91`) checkouts differ; keep their provenance distinct.
 - [Structured 0.6 results](../results/2026-12-13_v060_100M.json), [SiLU 256×3 1B](../results/2026-12-13_v060_silu_1B.json) (163/1,000 wins, mean ante 5.720), and [SiLU 256×2 1B](../results/2026-12-13_v060_silu_2x256_1B.json) (197/1,000 wins, mean ante 6.069): all indexed in `results/index.csv`. Single training seed for both 1B runs; historical recorded evaluations, not reruns or controlled cross-engine comparisons.
-- [Verified Hub recovery](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B): inference state dict and final optimizer checkpoint reconstructed and compared to the source; all fragments verified after download. The final checkpoint SHA-256 is `79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed`.
-- PR #48 is merged into `main` (`44afc2db947e86861e979d3d0714a3bf5259768b`). Full intermediate checkpoint/log archives remain on Colab until verified remote upload; GitHub Release tag `v0.6.0` is ready for owner trigger via `.github/workflows/release.yml`. Legacy 0.4 Hub default retained for compatibility.
+- [Complete Hub publication](https://huggingface.co/Soane/joker-guide-checkpoints): all 46 Engine 0.6.0 artifacts — single-file `model.safetensors` and all 10 checkpoints (100M–1B) for both `v060_silu_2x256_1B/` and `v060_silu_1B/`, all 18 screening checkpoints under `screening_v060/`, all log/TensorBoard archives (`logs/v060_*_logs.tgz`, `logs/tb_L4.tgz`), and `behavior/` files — are uploaded and SHA-256 verified against `SHA256SUMS` (214 total entries).
+- PR #48 is merged into `main` (`44afc2db947e86861e979d3d0714a3bf5259768b`). GitHub Release tag `v0.6.0` is ready for owner trigger via `.github/workflows/release.yml`. Legacy 0.4 Hub default retained for compatibility.

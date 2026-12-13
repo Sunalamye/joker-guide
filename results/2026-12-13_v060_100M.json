@@ -1379,6 +1379,6 @@
       "mean_len": 123.797
     }
   ],
-  "artifacts": "Original screening archives recorded on Colab runtimes (hashes in results/2026-12-13_colab_recovery.json): v060_L4_ckpts.tar, v060_L4_logs.tgz, v060_T4_ckpts.tar, v060_T4_logs.tgz; full remote upload to Hugging Face Hub pending.",
+  "artifacts": "Public and SHA-256 verified on Hugging Face Hub (https://huggingface.co/Soane/joker-guide-checkpoints): screening_v060/ (all 18 100M checkpoints), logs/v060_L4_logs.tgz, logs/v060_T4_logs.tgz, logs/tb_L4.tgz (checksums in Hub SHA256SUMS).",
   "reading": "18 runs (17 configs, 2 seeds for v060_minimal_arch30) at 100M steps on engine 0.6.0. Network changes dominate: shallower 2x256 (4.91 / 5.0%), SiLU (5.00 / 4.7%), 2x256 + SiLU (5.13 / 7.9%), and Deep Sets (5.17 / 7.7%; + shop_fix 5.20 / 6.8%; + SiLU + 2x256 5.25 / 7.9%) all beat the 3x256 tanh base (4.57 / 3.9%). Sparse reward alone failed on 0.4 (1.05), but paired with Ante>=4 archive restarts (v060_minimal_arch30) it learns cleanly on both seeds (4.58 / 2.9% and 4.64 / 4.5%), matching the shaped-reward base. PBRS fails alone (1.38) and stays weak with archive restarts (3.21); shop_fix (4.49), archive restarts on shaped reward (4.32), and SIL (4.02\u20134.20) do not improve over base. Disabling PLAY_BEST (v060_nomacro: 4.67 / 2.3%) matches mean ante at 100M but has lower win rate and slower early learning. Note: L4 and T4 ran slightly different PR #48 commits; single seed for most configs."
 }

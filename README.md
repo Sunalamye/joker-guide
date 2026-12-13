@@ -9,7 +9,7 @@
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
 
-**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 274k steps per second in the recorded 0.6 run. Published checkpoints and evaluations are available on the Hub; full 0.6 archives are still pending.
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 274k steps per second in the recorded 0.6 run. All Engine 0.6.0 checkpoints, single-file `safetensors` weights, screening runs, logs, and evaluations are published and SHA-256 verified on the Hub.
 
 ![Engine 0.6.0 learning curve, 1B steps](docs/figures/progress_v060_1B.svg)
 
@@ -32,7 +32,7 @@ The recorded evaluation was 197/1,000 wins, Red Deck / White Stake, seed 0. See 
 ## Highlights
 
 - **Biggest single gain:** telling the agent which cards form the best hand (engine 0.4) took mean ante at 100M steps from 1.73 to 3.98 and first-blind deaths from 34% to under 2%.
-- **Which engine:** the best recorded 1B policy uses engine 0.6.0 (L4 recovery checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`). Its inference and optimizer checkpoint are available through the [verified recovery scripts](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B). The Hub root configuration still selects the legacy 0.4.0 policy for compatibility. Engine 0.6 is merged into main; full archive publication remains pending.
+- **Which engine:** the best recorded 1B policy uses engine 0.6.0 (L4 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`, merged into `main`). Its single-file `model.safetensors`, all 10 checkpoints (100M–1B), the 3-layer 1B run (`v060_silu_1B/`), all 18 screening checkpoints (`screening_v060/`), and complete logs/TensorBoard archives (`logs/`) are published and SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints). The Hub root `config.json` still selects the legacy 0.4.0 policy for backwards compatibility and includes a `latest_policy` pointer to 0.6.0.
 
 ## What the engine 0.6 agent does
 
