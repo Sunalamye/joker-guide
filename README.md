@@ -9,21 +9,29 @@
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
 
-**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 281k steps per second on a Colab L4. All Engine 0.6.0 & 0.7.0 checkpoints, single-file `safetensors` weights, screening/ablation runs, logs, and evaluations are published and SHA-256 verified on the Hub.
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to **281k steps per second** on a Colab L4. All Engine 0.6.0, 0.7.0 & 0.8.0 checkpoints, single-file `safetensors` weights, screening/ablation runs, Endless Mode benchmarks, logs, and evaluations are published and SHA-256 verified on the Hub.
 
-![Joker Guide RL progression: 19.7% → 37.2% → 47.9% → 63.6% → 69.7%](docs/figures/progress_v070_hero.svg)
+![Joker Guide RL v0.8.0: 69.65% 4-Seed Mean · 47.9% in 100M From Scratch · 4.43M Endless Hand](docs/figures/progress_v080_hero.svg)
 
-[Cross-engine progression (0.3.1 → 0.7.0)](docs/figures/progress_all_engines.png) · [Stage-2/3 & γ ablation curves](docs/figures/progress_v070_curves.png) · [Boss hazard reduction (0.6 → 0.7)](docs/figures/boss_hazard_v070_champion.png) · [Hazard by blind](docs/figures/hazard_by_blind_v070_champion.png)
+[Cross-engine progression (0.3.1 → 0.8.0)](docs/figures/progress_all_engines.png) · [40× From-Scratch Speedrun](docs/figures/v080_speedrun_vs_1B.png) · [Endless Mode (Ante 11 / 4.43M)](docs/figures/v080_endless_mode.png) · [Boss hazard reduction](docs/figures/boss_hazard_v070_champion.png)
 
-| Best agent | Speed | Fidelity | Reproducible |
+| Best agent | Speed & Sample Efficiency | Fidelity | Reproducible |
 |---|---|---|---|
-| **69.7% wins** on Engine 0.7.0 (`mean_ante 7.373`, **68.2% mean across 4,000 unseen games**); **37.2% wins** on unchanged Engine 0.6.0 (`mean_ante 6.571`) | **127k–281k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers; **413/413** Rust tests | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), 4-seed unseen generalization audit, every run in [RESEARCH_LOG.md](docs/RESEARCH_LOG.md), all weights on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| **69.65% 4-seed mean** (peak **70.1%**, stoch **67.0%**) on Engine 0.8.0; **Endless Mode median Ante 10 / max Ante 11 / 4.43M single hand** (0 Endless training!) | **40× faster from scratch**: **20.5%** in 25M steps (2.5 min) & **47.9%** in 100M (10 min); **272k FPS** end-to-end on L4 | **393** rules audited against 1.0.1o; all 150 jokers; **414/414** Rust tests | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), 4-seed 4,000-game unseen audit, [RESEARCH_LOG.md](docs/RESEARCH_LOG.md), **367** SHA-256 files on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 Try it: the **Open in Colab** badge builds the engine and trains on a Colab GPU; the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints) loads the strongest agent in a few lines.
 
 A reinforcement-learning project for Balatro. The game runs in a Rust engine; training runs in Python. They connect in-process (the `joker_core` PyO3 extension, used by `fast_ppo.py`) or over gRPC (Stable-Baselines3); see [docs/REFERENCE.md](docs/REFERENCE.md#architecture).
 
 Rules are re-implemented from the game's 1.0.1o code and audited item by item; every training run, including failed ones, is recorded with its command, commit, hardware, hashes and a fixed evaluation (JG-Eval v1).
+
+## Engine 0.8.0 Release: 40× Faster From-Scratch, 69.65% 4-Seed Record & Endless Mode (Ante 11 / 4.43M Hand)
+
+- **40× faster from scratch (`v080_scratch_macro_100M`)**: starting from random weights (0 pretraining) with `PLAY_BEST` + `DISCARD_BEST` (`--disable-action-types 0 1 2 --relevant-heads`), `terminal_focus.json`, `γ=0.995`, Cosine LR, and PPG=2 reached **20.5%** in 25M steps (2.5 min — beating 1B 0.6.0's 19.7% in 40× fewer steps!), **41.0%** at 50M, and **47.9%** at 100M (10 min).
+- **New 4-seed unseen generalization record (`v080_boss_arch6_200M`)**: **69.65% deterministic mean** across 4,000 disjoint games (`seed=20261211`: 69.4% det / **67.0% stoch**, `seed=42`: 69.4%, `seed=999999`: 69.7%, `seed=7777777`: **70.1%**), at **272.3k FPS** (+27% faster than 0.7.0 via pruned `smart_play_best_mask`).
+- **Endless Mode (`BatchEnv(endless=True)`, zero Endless training)**: **median Ante 10** (`53.4%` reach Ante 10+, `8.7%` reach **Ante 11**), **max single-hand score `4,427,691` chips** (run total `28.3M`). Even the 10-min 100M scratch model reaches **Ante 11 / `1,170,058` chips**!
+
+**[Engine 0.8.0 Release, Speedrun & Endless Mode Guide](docs/RELEASE_0.8.0.md)** ([繁體中文](docs/RELEASE_0.8.0.zh-TW.md)) · [results/2026-12-14_v080_release.json](results/2026-12-14_v080_release.json) · [results/2026-12-14_endless_v080.json](results/2026-12-14_endless_v080.json)
 
 ## Engine 0.7.0 Release & Stage-2/3 Breakthrough (19.7% → 69.7%)
 
@@ -124,6 +132,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | every experiment (including failures), findings, how to add a record |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | historical engine 0.4 behavior report |
 | [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior & boss-hazard analysis, with one won game ([繁體中文](docs/BEHAVIOR_V060_1B.zh-TW.md)) |
+| [docs/RELEASE_0.8.0.md](docs/RELEASE_0.8.0.md) | engine 0.8 release, 40× from-scratch speedrun, 69.65% 4-seed champion & Endless Mode ([繁體中文](docs/RELEASE_0.8.0.zh-TW.md)) |
 | [docs/RELEASE_0.7.0.md](docs/RELEASE_0.7.0.md) | engine 0.7 release, 69.7% champion reproduction, multi-seed audit & behavior analysis ([繁體中文](docs/RELEASE_0.7.0.zh-TW.md)) |
 | [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | engine 0.6 release & reproduction guide, all 20 runs, archival status ([繁體中文](docs/RELEASE_0.6.0.zh-TW.md)) |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | JG-Eval v1, the fixed evaluation protocol |

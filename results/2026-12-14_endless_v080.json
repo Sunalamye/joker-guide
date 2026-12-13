@@ -1,0 +1,206 @@
+{
+  "v080_champion": {
+    "checkpoint": "/content/v080/v080_boss_arch6_200M/ckpt_200015872.pt",
+    "engine_version": "0.8.0",
+    "deck": "red",
+    "stake": "white",
+    "endless": true,
+    "episodes": 1024,
+    "seed": 20261211,
+    "deterministic": true,
+    "mean_ante": 8.6494140625,
+    "median_ante": 10.0,
+    "max_ante": 11,
+    "max_single_hand_score": 4427691,
+    "p95_single_hand_score": 437128.3499999999,
+    "median_single_hand_score": 79732.5,
+    "mean_single_hand_score": 147996.2314453125,
+    "reach_rates": {
+      "ante>=8": 0.794921875,
+      "ante>=9": 0.681640625,
+      "ante>=10": 0.5341796875,
+      "ante>=11": 0.0869140625,
+      "ante>=12": 0.0,
+      "ante>=13": 0.0,
+      "ante>=14": 0.0,
+      "ante>=15": 0.0
+    },
+    "ante_hist": {
+      "1": 29,
+      "2": 12,
+      "3": 15,
+      "4": 17,
+      "5": 32,
+      "6": 50,
+      "7": 55,
+      "8": 116,
+      "9": 151,
+      "10": 458,
+      "11": 89
+    },
+    "top10_runs": [
+      {
+        "ante": 11,
+        "best_hand_score": 4427691,
+        "total_score": 28304433,
+        "steps": 179
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 3080451,
+        "total_score": 11876338,
+        "steps": 196
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 2555640,
+        "total_score": 9892562,
+        "steps": 168
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 2492876,
+        "total_score": 20493139,
+        "steps": 182
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 2440692,
+        "total_score": 11165236,
+        "steps": 206
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 2399787,
+        "total_score": 7630411,
+        "steps": 231
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 2140425,
+        "total_score": 7554910,
+        "steps": 134
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 2043590,
+        "total_score": 11854197,
+        "steps": 175
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 1617183,
+        "total_score": 8784756,
+        "steps": 221
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 1447344,
+        "total_score": 8734985,
+        "steps": 297
+      }
+    ]
+  },
+  "v080_scratch_100M": {
+    "checkpoint": "/content/v080/v080_scratch_macro_100M/ckpt_100007936.pt",
+    "engine_version": "0.8.0",
+    "deck": "red",
+    "stake": "white",
+    "endless": true,
+    "episodes": 1024,
+    "seed": 20261211,
+    "deterministic": true,
+    "mean_ante": 7.5849609375,
+    "median_ante": 8.0,
+    "max_ante": 11,
+    "max_single_hand_score": 1170058,
+    "p95_single_hand_score": 225710.1999999999,
+    "median_single_hand_score": 47090.0,
+    "mean_single_hand_score": 72060.31640625,
+    "reach_rates": {
+      "ante>=8": 0.623046875,
+      "ante>=9": 0.46875,
+      "ante>=10": 0.2763671875,
+      "ante>=11": 0.0166015625,
+      "ante>=12": 0.0,
+      "ante>=13": 0.0,
+      "ante>=14": 0.0,
+      "ante>=15": 0.0
+    },
+    "ante_hist": {
+      "1": 46,
+      "2": 36,
+      "3": 25,
+      "4": 32,
+      "5": 41,
+      "6": 85,
+      "7": 121,
+      "8": 158,
+      "9": 197,
+      "10": 266,
+      "11": 17
+    },
+    "top10_runs": [
+      {
+        "ante": 11,
+        "best_hand_score": 1170058,
+        "total_score": 5726141,
+        "steps": 249
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 924743,
+        "total_score": 6339971,
+        "steps": 108
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 873828,
+        "total_score": 4650819,
+        "steps": 207
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 771655,
+        "total_score": 4676937,
+        "steps": 164
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 647534,
+        "total_score": 4793868,
+        "steps": 206
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 549871,
+        "total_score": 7261684,
+        "steps": 212
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 532311,
+        "total_score": 5256213,
+        "steps": 227
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 431801,
+        "total_score": 4171640,
+        "steps": 124
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 426424,
+        "total_score": 3409778,
+        "steps": 162
+      },
+      {
+        "ante": 11,
+        "best_hand_score": 366912,
+        "total_score": 3250161,
+        "steps": 191
+      }
+    ]
+  }
+}
