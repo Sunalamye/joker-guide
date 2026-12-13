@@ -9,13 +9,13 @@
 
 > **非官方粉絲專案。** 與 LocalThunk、Playstack 無關，也未經其認可。Balatro 是他們的遊戲；本 repo 為研究目的重新實作遊戲規則，不含任何遊戲程式碼或素材。請支持正版。
 
-**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，最快每秒 26.5 萬步。每一次訓練、每個 checkpoint 和 log 都公開。
+**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，0.6 實驗紀錄最快每秒約 27.4 萬步。已發布的 checkpoint 與評估可在 Hub 取得；0.6 完整實驗封存仍待上傳。
 
-![各引擎版本隨訓練步數的平均 ante 與勝率](docs/figures/progress_mean_ante_win_rate.png)
+![截至引擎 0.5 的歷史平均 ante 與勝率](docs/figures/progress_mean_ante_win_rate.png)
 
 | 最強 AI | 速度 | 正確性 | 可重現 |
 |---|---|---|---|
-| 10 億步後 **勝率 5.8%**、平均 ante **5.01**：在一張 Colab L4 上 63 分鐘 | Colab T4 / L4 上端到端每秒 **12.7–26.5 萬步**；同一張 T4 上是 SB3 + gRPC 的 178 倍 | 對照遊戲 1.0.1o 原始碼逐項檢查了 **393** 項規則、數值與效果；150 張 Joker 全部實作 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、每次訓練都在[研究紀錄](docs/RESEARCH_LOG.md)、checkpoint 與 log 都在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| 10 億步後 **勝率 19.7%**、平均 ante **6.069**：在一張 Colab L4 上約 62 分鐘（引擎 0.6） | Colab T4 / L4 上端到端每秒 **12.7–27.4 萬步**；同一張 T4 上是 SB3 + gRPC 的 178 倍 | 對照遊戲 1.0.1o 原始碼逐項檢查了 **393** 項規則、數值與效果；150 張 Joker 全部實作 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、每次訓練都在[研究紀錄](docs/RESEARCH_LOG.md)、checkpoint 與 log 都在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 馬上試試：點 **Open in Colab** 徽章會在 Colab GPU 上編譯引擎並開始訓練；[Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)有幾行就能載入最強 AI 的範例。
 
@@ -23,12 +23,16 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 規則照遊戲 1.0.1o 的程式重新實作並逐項稽核；每次訓練（包括失敗的）都記錄了指令、commit、硬體、雜湊與固定的評估（JG-Eval v1）。
 
+## 引擎 0.6 恢復成果
+
+原始評估為紅牌組／白籌碼、seed 0、1,000 局中勝利 197 局。參見 [1B 學習曲線](results/2026-12-13_v060_silu_2x256_1B.json)及 [51 組實驗恢復紀錄](results/2026-12-13_colab_recovery.json)。兩個還原工具均實際驗證通過：續訓檔逐位元組一致，18 個 state-dict 張量完全一致。跨引擎比較僅為描述性比較，非單一變因實驗。
+
 ## 亮點
 
 - **單一改動中進步最多的：** 告訴模型哪幾張牌組成最佳牌型（引擎 0.4），1 億步的平均 ante 從 1.73 到 3.98，第一個 Blind 就輸的比例從 34% 降到 2% 以下。
-- **哪個引擎：** 最強的 checkpoint（10 億步）要用引擎 0.4.0（commit `f14c2da`）；main 已經是較新的引擎，請從那個 commit 載入（見 [Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)）。
+- **哪個引擎：** 最強的 1B 模型使用引擎 0.6.0（L4 恢復時 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`）。推論權重及含 optimizer 的 checkpoint 已透過[驗證完成的還原工具](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B)公開。Hub 根目錄仍維持 0.4.0 預設相容性；0.6 PR 合併及完整封存仍待完成。
 
-## 最強的模型實際怎麼打
+## 歷史行為分析：引擎 0.4.0（10 億步）
 
 1B 模型的 1,000 局（[docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md)，含一局逐 Ante 的勝利戰報；數據在 [results/2026-12-12_behavior_1B.json](results/2026-12-12_behavior_1B.json)）：
 
