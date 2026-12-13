@@ -1,0 +1,87 @@
+{
+  "experiment": "v070_zeroshot",
+  "date": "2026-12-13",
+  "engine_version": "0.7.0",
+  "git_commit": "4ab4487 (exp/engine-07)",
+  "hardware": "Colab L4 (jg-stage2-l4)",
+  "description": "Zero-shot evaluation of Engine 0.6.0 checkpoints on Engine 0.7.0 (Boss-legal & Joker/hand-level-aware PLAY_BEST + Amber-Acorn-safe automatic Joker ordering). No Engine 0.7.0 training steps.",
+  "eval": "JG-Eval v1 (1,000 games, Red Deck / White Stake, seed 20261211, deterministic)",
+  "results": {
+    "s2_terminal_arch5_150M": {
+      "fast": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1024,
+        "mean_return": 37.49108640717285,
+        "mean_ante": 6.9619140625,
+        "ante>=2": 0.966796875,
+        "ante>=3": 0.9453125,
+        "win_rate": 0.466796875,
+        "win_rate_ci95": [
+          0.43642047831763625,
+          0.4974214677565448
+        ],
+        "mean_len": 188.732421875
+      },
+      "engine_version": "0.7.0",
+      "checkpoint_engine_version": "0.6.0"
+    },
+    "s2_terminal_fresh_150M": {
+      "fast": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1024,
+        "mean_return": 39.336843436737276,
+        "mean_ante": 7.01171875,
+        "ante>=2": 0.966796875,
+        "ante>=3": 0.9453125,
+        "win_rate": 0.4794921875,
+        "win_rate_ci95": [
+          0.4490267473525352,
+          0.5101109252226943
+        ],
+        "mean_len": 176.0224609375
+      },
+      "engine_version": "0.7.0",
+      "checkpoint_engine_version": "0.6.0"
+    },
+    "s2_terminal_fresh_200M": {
+      "fast": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1024,
+        "mean_return": 38.18358072540685,
+        "mean_ante": 6.93359375,
+        "ante>=2": 0.9677734375,
+        "ante>=3": 0.9326171875,
+        "win_rate": 0.458984375,
+        "win_rate_ci95": [
+          0.4286725921595475,
+          0.48960275299091144
+        ],
+        "mean_len": 174.0185546875
+      },
+      "engine_version": "0.7.0",
+      "checkpoint_engine_version": "0.6.0"
+    },
+    "v060_1B_baseline": {
+      "fast": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1024,
+        "mean_return": 37.870527791764175,
+        "mean_ante": 6.453125,
+        "ante>=2": 0.9501953125,
+        "ante>=3": 0.91796875,
+        "win_rate": 0.2919921875,
+        "win_rate_ci95": [
+          0.26496177534211307,
+          0.3205774750637861
+        ],
+        "mean_len": 159.07421875
+      },
+      "engine_version": "0.7.0",
+      "checkpoint_engine_version": "0.6.0"
+    }
+  }
+}

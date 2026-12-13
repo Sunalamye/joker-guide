@@ -17,13 +17,18 @@
 
 | 最強 AI | 速度 | 正確性 | 可重現 |
 |---|---|---|---|
-| 10 億步後 **勝率 19.7%**、平均 ante **6.069**：在一張 Colab L4 上約 62 分鐘（引擎 0.6） | Colab T4 / L4 上端到端每秒 **12.7–27.4 萬步**；同一張 T4 上是 SB3 + gRPC 的 178 倍 | 對照遊戲 1.0.1o 原始碼逐項檢查了 **393** 項規則、數值與效果；150 張 Joker 全部實作 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、每次訓練都在[研究紀錄](docs/RESEARCH_LOG.md)、checkpoint 與 log 都在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| 引擎 0.6.0 Stage-2 微調達 **勝率 37.2%**、平均 ante **6.571**（由 19.7% 1B 模型在 L4 上微調 9 分鐘）；引擎 0.7.0 zero-shot 達 **47.9%**（平均 ante **7.012**） | Colab T4 / L4 上端到端每秒 **12.7–28.1 萬步**；同一張 T4 上是 SB3 + gRPC 的 178 倍 | 對照遊戲 1.0.1o 原始碼逐項檢查了 **393** 項規則、數值與效果；150 張 Joker 全部實作 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、每次訓練都在[研究紀錄](docs/RESEARCH_LOG.md)、checkpoint 與 log 都在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 馬上試試：點 **Open in Colab** 徽章會在 Colab GPU 上編譯引擎並開始訓練；[Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)有幾行就能載入最強 AI 的範例。
 
 Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端進行。兩邊可以在同一個行程裡接（PyO3 擴充 `joker_core`，`fast_ppo.py` 用的）或透過 gRPC 接（Stable-Baselines3）；見 [docs/REFERENCE.zh-TW.md](docs/REFERENCE.zh-TW.md#架構)。
 
 規則照遊戲 1.0.1o 的程式重新實作並逐項稽核；每次訓練（包括失敗的）都記錄了指令、commit、硬體、雜湊與固定的評估（JG-Eval v1）。
+
+## 引擎 0.6.0 Stage-2 終局微調與引擎 0.7.0 預覽
+
+- **引擎 0.6.0 Stage-2（`s2_terminal_fresh`，規則完全不變）：** 從 19.7% 1B 模型出發，改用 `configs/reward/terminal_focus.json`（移除商店／Reroll／賣牌 shaping 懲罰）與 60 輪 critic warmup，在 Colab L4 上僅微調 150M 步（約 9 分鐘），JG-Eval v1（1,000 局、紅牌組／白籌碼、確定性評估）即跳升至 **37.2% 勝率**（`mean_ante 6.571`，同設定預設獎勵控制組僅 25.0%）。4 組消融共 43 檔已於 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) `v060_stage2/` 完成封存與 SHA-256 驗證；詳見 [results/2026-12-13_stage2_v060.json](results/2026-12-13_stage2_v060.json)。
+- **引擎 0.7.0 Zero-Shot（`exp/engine-07`）：** 加入 Boss 規則合法且感知牌型等級／Joker 協同的 `PLAY_BEST` 與 Amber Acorn 安全 Joker 自動最佳排序後，同一組 0.6.0 權重零訓練直接升至 **47.9% 勝率**（`mean_ante 7.012`）；詳見 [results/2026-12-13_v070_zeroshot.json](results/2026-12-13_v070_zeroshot.json)。跨引擎數據屬描述性比較，非單一引擎控制實驗。
 
 ## 引擎 0.6 發布成果
 

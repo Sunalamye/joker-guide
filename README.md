@@ -17,13 +17,18 @@
 
 | Best agent | Speed | Fidelity | Reproducible |
 |---|---|---|---|
-| **19.7% wins**, mean ante **6.069** after 1B steps: about 62 minutes on one Colab L4 (engine 0.6) | **127k–274k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), every run in the [research log](docs/RESEARCH_LOG.md), checkpoints and logs on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| **37.2% wins** on Engine 0.6.0 (Stage-2 fine-tune, mean ante **6.571**, +17.5% over 19.7% 1B baseline in 9 min on L4); **47.9% zero-shot** on Engine 0.7.0 (mean ante **7.012**) | **127k–281k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), every run in the [research log](docs/RESEARCH_LOG.md), checkpoints and logs on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 Try it: the **Open in Colab** badge builds the engine and trains on a Colab GPU; the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints) loads the strongest agent in a few lines.
 
 A reinforcement-learning project for Balatro. The game runs in a Rust engine; training runs in Python. They connect in-process (the `joker_core` PyO3 extension, used by `fast_ppo.py`) or over gRPC (Stable-Baselines3); see [docs/REFERENCE.md](docs/REFERENCE.md#architecture).
 
 Rules are re-implemented from the game's 1.0.1o code and audited item by item; every training run, including failed ones, is recorded with its command, commit, hardware, hashes and a fixed evaluation (JG-Eval v1).
+
+## Engine 0.6.0 Stage-2 Fine-Tuning & Engine 0.7.0 Preview
+
+- **Engine 0.6.0 Stage-2 (`s2_terminal_fresh`, unchanged rules):** fine-tuning the 19.7% 1B checkpoint for 150M steps (~9 min on Colab L4) with `configs/reward/terminal_focus.json` (zero shop/reroll/sell penalties) + 60-iter critic warmup raised JG-Eval v1 (1,000 games, Red Deck / White Stake, deterministic) to **37.2% wins** (`mean_ante 6.571`, vs 25.0% for the matched default-reward control). All 4 runs (43 files, SHA-256 verified) are archived under `v060_stage2/` on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints); see [results/2026-12-13_stage2_v060.json](results/2026-12-13_stage2_v060.json).
+- **Engine 0.7.0 zero-shot (`exp/engine-07`):** adding Boss-legal, Joker/hand-level-aware `PLAY_BEST` and Amber-Acorn-safe automatic Joker optimal ordering lifted the same 0.6.0 checkpoint zero-shot to **47.9% wins** (`mean_ante 7.012`); see [results/2026-12-13_v070_zeroshot.json](results/2026-12-13_v070_zeroshot.json). Cross-engine scores are descriptive, not a controlled single-engine ablation.
 
 ## Engine 0.6 release
 
