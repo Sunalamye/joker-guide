@@ -1,0 +1,205 @@
+{
+  "experiment": "v060_silu_2x256_1B",
+  "date": "2026-12-13",
+  "engine_version": "0.6.0",
+  "git_commit": "687f4976e334a84903ba15accb86bf2dbcdb8907 (L4 checkout verified at recovery)",
+  "hardware": "Colab L4",
+  "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 --net-arch 256 256 --activation silu --cuda-graph --compact-obs --seed 0 --timesteps 1000000000",
+  "configs": {
+    "silu_2x256_1B": "Default reward; SiLU 256-256; single seed; training args captured in checkpoint. See raw recovery JSON for complete recorded evaluations."
+  },
+  "eval": "JG-Eval v1 (1,000 games); historical recorded evaluations, not rerun on merged code.",
+  "runs": [
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "final_sps": 274482,
+      "wall_seconds": 3706,
+      "checkpoint_sha256": "79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed"
+    }
+  ],
+  "points": [
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 100007936,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 20.951938450907537,
+      "mean_ante": 4.634,
+      "ante>=2": 0.875,
+      "ante>=3": 0.804,
+      "win_rate": 0.039,
+      "win_rate_ci95": [
+        0.028658799196088068,
+        0.052869601300564
+      ],
+      "mean_len": 117.181
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 200015872,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 25.3368932536228,
+      "mean_ante": 5.111,
+      "ante>=2": 0.891,
+      "ante>=3": 0.835,
+      "win_rate": 0.075,
+      "win_rate_ci95": [
+        0.0602515618187045,
+        0.09300130197972745
+      ],
+      "mean_len": 127.304
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 300023808,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 27.423021931647277,
+      "mean_ante": 5.335,
+      "ante>=2": 0.894,
+      "ante>=3": 0.843,
+      "win_rate": 0.099,
+      "win_rate_ci95": [
+        0.08199515586127223,
+        0.119074016805013
+      ],
+      "mean_len": 134.71
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 400031744,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 29.563133941628173,
+      "mean_ante": 5.57,
+      "ante>=2": 0.905,
+      "ante>=3": 0.858,
+      "win_rate": 0.145,
+      "win_rate_ci95": [
+        0.12453458493047026,
+        0.168182513065867
+      ],
+      "mean_len": 142.173
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 500006912,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 29.941076323197326,
+      "mean_ante": 5.641,
+      "ante>=2": 0.926,
+      "ante>=3": 0.875,
+      "win_rate": 0.117,
+      "win_rate_ci95": [
+        0.09852807434893382,
+        0.13840332996824137
+      ],
+      "mean_len": 143.391
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 600014848,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 31.95668453792293,
+      "mean_ante": 5.832,
+      "ante>=2": 0.932,
+      "ante>=3": 0.894,
+      "win_rate": 0.152,
+      "win_rate_ci95": [
+        0.1310821425815671,
+        0.17558137883456074
+      ],
+      "mean_len": 147.718
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 700022784,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 33.77945307614851,
+      "mean_ante": 6.08,
+      "ante>=2": 0.95,
+      "ante>=3": 0.918,
+      "win_rate": 0.19,
+      "win_rate_ci95": [
+        0.16688886767222819,
+        0.21548380945133397
+      ],
+      "mean_len": 151.308
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 800030720,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 33.76373510556562,
+      "mean_ante": 5.994,
+      "ante>=2": 0.939,
+      "ante>=3": 0.895,
+      "win_rate": 0.172,
+      "win_rate_ci95": [
+        0.14987601887484397,
+        0.1966344265978282
+      ],
+      "mean_len": 150.572
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 900005888,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 34.1722420300903,
+      "mean_ante": 6.072,
+      "ante>=2": 0.943,
+      "ante>=3": 0.903,
+      "win_rate": 0.198,
+      "win_rate_ci95": [
+        0.17447715201169275,
+        0.2238342947344872
+      ],
+      "mean_len": 151.95
+    },
+    {
+      "cfg": "silu_2x256_1B",
+      "seed": 0,
+      "steps": 1000013824,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 34.31228480938594,
+      "mean_ante": 6.069,
+      "ante>=2": 0.94,
+      "ante>=3": 0.896,
+      "win_rate": 0.197,
+      "win_rate_ci95": [
+        0.173527752304166,
+        0.22279134823918673
+      ],
+      "mean_len": 150.551
+    }
+  ],
+  "artifacts": "Final inference weights and full optimizer checkpoint verified by exact readback: https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B . Intermediate checkpoints and full logs still reside on Colab; not yet archived remotely.",
+  "reading": "1,000,013,824 steps, 197/1000 wins, mean ante 6.069, seed 0. Cross-engine comparisons are descriptive, not controlled ablations."
+}

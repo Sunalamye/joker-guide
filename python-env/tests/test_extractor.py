@@ -16,6 +16,7 @@ from joker_env.obs_layout import (
     split_observation,
 )
 from joker_env.obs_schema import (
+    ACTION_TYPE_COUNT,
     ACTION_TYPE_BUY_VOUCHER,
     ACTION_TYPE_PICK_PACK_CARD,
     ACTION_TYPE_SELECT,
@@ -30,15 +31,15 @@ from joker_env.train_sb3 import JokerFeaturesExtractor
 
 
 def test_sizes_match_the_engine_release():
-    assert TOTAL_OBS_SIZE == FULL_SIZE == 4307
-    assert COMPACT_SIZE == 576
-    assert ACTION_MASK_SIZE == 76
-    assert ACTION_PARAM_SIZES == [17, *([2] * 12), 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]
+    assert TOTAL_OBS_SIZE == FULL_SIZE == 4343
+    assert COMPACT_SIZE == 608
+    assert ACTION_MASK_SIZE == 77
+    assert ACTION_PARAM_SIZES == [18, *([2] * 12), 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]
     assert (HAND_SIZE, JOKER_SLOTS) == (12, 8)
     # 與 Rust mask_offsets 相同
     assert MASK_OFFSETS == {
-        "types": 0, "select": 17, "blind": 41, "buy": 44, "sell": 48, "reroll": 56, "skip": 57,
-        "use": 58, "voucher": 62, "pack": 65, "pick": 67, "sell_c": 72,
+        "types": 0, "select": 18, "blind": 42, "buy": 45, "sell": 49, "reroll": 57, "skip": 58,
+        "use": 59, "voucher": 63, "pack": 66, "pick": 68, "sell_c": 73,
     }
 
 
@@ -46,7 +47,7 @@ def test_split_and_join_round_trip():
     x = np.arange(FULL_SIZE, dtype=np.float32)
     d = split_observation(x)
     assert list(d) == list(GROUPS)
-    assert d["hand"].shape == (HAND_SIZE, 26) and d["joker"].shape == (JOKER_SLOTS, 159)
+    assert d["hand"].shape == (HAND_SIZE, 26) and d["joker"].shape == (JOKER_SLOTS, 163)
     np.testing.assert_array_equal(join_observation(d), x)
     space = dict_observation_space()
     assert all(space[g].shape == d[g].shape for g in GROUPS)
@@ -178,8 +179,10 @@ def test_parse_action_edge_cases():
     assert parse_action(np.array([], dtype=int)) == (0, 0)
     assert parse_action([3]) == (3, 0)  # 參數欄不在時當 0
     a = np.zeros(len(ACTION_PARAM_SIZES), dtype=int)
-    a[0] = 17  # 不存在的類型 → SELECT（沒選牌）
+    a[0] = ACTION_TYPE_COUNT  # 不存在的類型 → SELECT（沒選牌）
     assert parse_action(a) == (0, 0)
+    a[0] = ACTION_TYPE_COUNT - 1  # 0.6 的 PLAY_BEST 是合法類型，沒有參數
+    assert parse_action(a) == (ACTION_TYPE_COUNT - 1, 0)
     a[0], a[1] = -1, 1
     assert parse_action(a) == (0, 1)
     short = np.zeros(14, dtype=int)  # BUY_JOKER 的參數在第 14 欄，剛好不在

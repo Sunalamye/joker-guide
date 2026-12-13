@@ -78,7 +78,7 @@ pub fn action_name(t: i32) -> &'static str {
     [
         "SELECT", "PLAY", "DISCARD", "SELECT_BLIND", "CASH_OUT", "BUY_JOKER", "NEXT_ROUND", "REROLL",
         "SELL_JOKER", "SKIP_BLIND", "USE_CONSUMABLE", "BUY_VOUCHER", "BUY_PACK", "PICK_PACK_CARD",
-        "SKIP_PACK", "REROLL_BOSS", "SELL_CONSUMABLE",
+        "SKIP_PACK", "REROLL_BOSS", "SELL_CONSUMABLE", "PLAY_BEST",
     ][t as usize]
 }
 
@@ -101,6 +101,8 @@ pub fn expected_edges() -> (Edges, Edges) {
     }
     // Blind：出牌結束 Blind 或整局；Luchador / Verdant Leaf 賣掉後停用 Boss 可能直接過關
     add(&mut required, Blind, ACTION_TYPE_PLAY, &[Blind, PostBlind, End]);
+    // 0.6 巨集：和 PLAY 一樣的轉移
+    add(&mut required, Blind, crate::game::ACTION_TYPE_PLAY_BEST, &[Blind, PostBlind, End]);
     for t in [ACTION_TYPE_SELECT, ACTION_TYPE_DISCARD, ACTION_TYPE_SELL_JOKER, ACTION_TYPE_USE_CONSUMABLE, ACTION_TYPE_SELL_CONSUMABLE] {
         add(&mut required, Blind, t, &[Blind]);
         add(&mut rare, Blind, t, &[End]); // 沒牌可出（HSM-11）
@@ -150,6 +152,11 @@ pub fn lifecycle_violations(before: &EnvState, t: i32, after: &EnvState) -> Vec<
         "bought latch",
     );
     fail(after.last_sold_joker_id == -1 || t == ACTION_TYPE_SELL_JOKER, "sold latch");
+    // 0.6：買到 Joker 的閂鎖只在買到 Joker 的那一步有值，而且就是新加進來的那張
+    fail(
+        (after.last_bought_joker_id == -1) == (after.last_bought != crate::game::shop::BoughtKind::Joker),
+        "bought joker latch",
+    );
     fail(after.last_tag_id == -1 || t == ACTION_TYPE_SKIP_BLIND, "tag latch");
     fail(
         after.last_consumable_id == -1
@@ -179,6 +186,22 @@ pub fn lifecycle_violations(before: &EnvState, t: i32, after: &EnvState) -> Vec<
         fail(after.score == 0.0, "score reset");
         // 0.5 起觀測看得到（boss_block）：The Eye / The Mouth 用的牌型紀錄每個 Blind 從空的開始
         fail(after.played_hand_types.is_empty() && after.first_hand_type.is_none(), "blind hand-type record reset");
+        // 0.6 power：這個 Blind 的最佳單手歸零；上一個有出牌的 Blind 的值接到 prev（沒出牌就保留更早的）
+        fail(after.best_hand_score_blind == 0.0, "best hand score reset");
+        let carried = if before.best_hand_score_blind > 0.0 { before.best_hand_score_blind } else { before.best_hand_score_prev };
+        fail(after.best_hand_score_prev == carried, "best hand score carried to prev");
+    }
+    // 0.6：出牌（PLAY 或巨集 PLAY_BEST）後，這個 Blind 的最佳單手 = max(之前, 這一手的分數)；其他動作不動它與 prev
+    if pb == Phase::Blind && (t == ACTION_TYPE_PLAY || t == ACTION_TYPE_PLAY_BEST) {
+        let gained = after.score - before.score;
+        let want = if gained.is_finite() && gained > before.best_hand_score_blind { gained } else { before.best_hand_score_blind };
+        fail(after.best_hand_score_blind == want, "best hand score is the best single play");
+        fail(after.best_hand_score_prev == before.best_hand_score_prev, "prev untouched by a play");
+    } else if !(pb != Phase::Blind && pa == Phase::Blind) {
+        fail(
+            after.best_hand_score_blind == before.best_hand_score_blind && after.best_hand_score_prev == before.best_hand_score_prev,
+            "best hand score only changes on a play or a blind entry",
+        );
     }
     // Blind 裡：牌型紀錄與這個 Blind 打出的手數一致（每手都記，包括被 Boss 擋掉的）
     if pa == Phase::Blind {

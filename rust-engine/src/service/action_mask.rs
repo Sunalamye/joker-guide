@@ -172,6 +172,7 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     data[14] = if in_pack { 1.0 } else { 0.0 }; // SKIP_PACK
     data[15] = if !in_pack && super::step::can_reroll_boss(state) { 1.0 } else { 0.0 }; // REROLL_BOSS
     data[16] = if (0..CONSUMABLE_SLOT_COUNT).any(sell_c_ok) { 1.0 } else { 0.0 }; // SELL_CONSUMABLE
+    data[17] = if in_blind && state.plays_left > 0 && super::step::play_best_mask(state) != 0 { 1.0 } else { 0.0 }; // PLAY_BEST（0.6）
     let mut offset = ACTION_TYPE_COUNT as usize;
 
     // ---- 選牌（HAND_SIZE × 2）----

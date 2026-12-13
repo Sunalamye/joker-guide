@@ -1,0 +1,5 @@
+{
+  "name": "shop_fix",
+  "description": "engine 0.6: default shaping plus the shop fixes (xMult joker buys count double, no penalty for selling at a full joker row from ante 3, no base/saturation reroll penalty above $25)",
+  "shop_fix": true
+}

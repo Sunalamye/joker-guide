@@ -74,7 +74,7 @@ rust-engine/
 │   ├── lib.rs          # Proto module inclusion
 │   ├── main.rs         # gRPC 服務實現 (EnvService)
 │   ├── game/           # 核心遊戲邏輯 (13 模組)
-│   │   ├── constants.rs    # 槽位上限、動作類型（OBS_SIZE 4307、ACTION_MASK_SIZE 76）
+│   │   ├── constants.rs    # 槽位上限、動作類型（OBS_SIZE 4343、ACTION_MASK_SIZE 77）
 │   │   ├── obs_schema.rs   # 0.3 觀測版面（唯一來源，Python 由 scripts/gen_obs_schema.py 產生）
 │   │   ├── cards.rs        # Card, Enhancement, Seal, Edition
 │   │   ├── blinds.rs       # Stage, BlindType, BossBlind (28 types, game 1.0.1o)
@@ -168,6 +168,9 @@ message EnvInfo {
 
   // 0.3 / 0.3.1: 這步買到的商店格（獎勵用它判斷購買成功，免費的也算）
   int32 shop_item_bought = 36;     // 0 沒買到、1 Joker、2 消耗品、3 撲克牌、4 卡包
+
+  // 0.6: 買到的 Joker（JokerId 編號，-1 = 沒買到 Joker；獎勵的 shop_fix 用）
+  int32 joker_bought_id = 37;
 }
 ```
 
@@ -285,6 +288,16 @@ Boss Blind 難度係數（用於 `boss_clear_difficulty_bonus()`）：
 
 持有同群組 >= 2 個 Joker 時，每個額外匹配 +0.02 獎勵（在 CASH_OUT 時評估）。
 
+### 獎勵設定（`configs/reward/*.json`，Rust 與 Python 讀同一份、逐位元相同）
+
+| 設定 | 內容 |
+|------|------|
+| `default.json` | 預設（上面的所有 shaping） |
+| `e4_cap2.json` | 勝利終局 2.0 |
+| `minimal.json` | 稀疏：終局 + 過關 + Ante 進度（100M 步只到 mean ante 1.05，見 RESEARCH_LOG） |
+| `shop_fix.json` | 0.6：預設 + 商店修正（xMult Joker 購買 ×2、Ante ≥ 3 滿槽賣不扣分、錢 > $25 Reroll 不扣基礎/飽和懲罰） |
+| `pbrs.json` | 0.6：只有終局 + 位勢塑形 γΦ(s′) − Φ(s)（Φ = 過掉或跳過的 Blind 數 + Blind 中分數進度，終局 Φ = 0；不改變最佳策略） |
+
 ### RewardCalculator 使用
 ```python
 from joker_env.reward import RewardCalculator
@@ -300,7 +313,7 @@ reward = calculator.calculate(info_dict)
 
 ## 強化學習設計
 
-### 觀測空間（引擎 0.5：完整 4,307 維 / 緊湊 576 維，其中 569 維有用）
+### 觀測空間（引擎 0.6：完整 4,343 維 / 緊湊 608 維，其中 605 維有用）
 
 版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（154 個欄位，每個是 dense 或 id）。
 Python 端的 `joker_env/obs_schema.py` 由 `scripts/gen_obs_schema.py` 產生（CI 以 `--check` 檢查），
@@ -314,7 +327,8 @@ Joker / 消耗品 / Voucher 的 id 查共用 embedding，小詞彙（點數、�
 | `hand` | 12 × 26 | 點數、花色（id）＋ 強化 / 封印 / 版本 / 面朝下 / debuff / forced ＋ 輔助特徵 `aux`（0.4）：同點數張數 / 4、同花色張數 / 5（照同花判定）、是否為整手最佳牌型的計分牌；面朝下與 Stone 是 0 |
 | `hand_type`, `deck` | 12, 52 | 選中的牌的牌型、牌組剩餘 |
 | `boss_block`, `ox_hand` | 12, 12 | 0.5：現在打出各牌型會不會被 Boss 擋掉（The Eye 打過的、The Mouth 第一手以外的）；The Ox 的目標牌型 |
-| `joker` | 8 × 159 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Poly |
+| `power` | 4 | 0.6：這個 / 上一個有出牌的 Blind 的最高單手分數對下一關目標、對 Boss 目標的 log10 比例 / 3（夾 ±1）、log10(最高分+1)/10、有沒有資料（隱藏狀態 `best_hand_score_blind` / `_prev`） |
+| `joker` | 8 × 163 | id（150）＋ 面朝下、debuff、Eternal、Perishable、Rental、Negative、Foil、Holo、Poly ＋ 0.6 的 `value`（ability 的 chips/100、mult/20、log2(x_mult)/2、n/25，夾 ±4） |
 | `shop` | 4 × 233 | 每格是 Joker、消耗品或撲克牌其中之一，加 8 個旗標（含價格） |
 | `boss`, `deck_type`, `stake`, `vouchers` | 28, 15, 8, 32 | |
 | `shop_voucher` | 3 × 33 | 商店的 Voucher 與價格 |
@@ -326,15 +340,15 @@ Joker / 消耗品 / Voucher 的 id 查共用 embedding，小詞彙（點數、�
 
 ### 動作空間（MultiDiscrete，23 個頭）
 
-`ACTION_PARAM_SIZES = [17, 2×12, 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]`：action_type、每張手牌選或不選、Blind、
+`ACTION_PARAM_SIZES = [18, 2×12, 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]`：action_type、每張手牌選或不選、Blind、
 買商店格、賣 Joker、Reroll、Skip、用消耗品、買 Voucher、買卡包、拿卡包裡的牌、賣消耗品。
 
-### Action Mask（76 維度）
+### Action Mask（77 維度）
 
-偏移與 Rust `action_mask::mask_offsets()` 相同：types 0、select 17、blind 41、buy 44、sell 48、reroll 56、
-skip 57、use 58、voucher 62、pack 65、pick 67、sell_c 72。卡包打開時只有卡包動作（選手牌、拿、跳過、賣、用）合法。
+偏移與 Rust `action_mask::mask_offsets()` 相同：types 0、select 18、blind 42、buy 45、sell 49、reroll 57、
+skip 58、use 59、voucher 63、pack 66、pick 68、sell_c 73。卡包打開時只有卡包動作（選手牌、拿、跳過、賣、用）合法。
 
-**重要**：PLAY/DISCARD 需要 `selected_mask > 0`（必須先用 SELECT 選卡）。
+**重要**：PLAY/DISCARD 需要 `selected_mask > 0`（必須先用 SELECT 選卡）。0.6 的 PLAY_BEST 一步完成「選最佳牌型的計分牌 + 出牌」，EnvInfo 回報成 PLAY。
 
 ### 訓練配置（PPO）
 
@@ -382,6 +396,7 @@ service JokerEnv {
 | 14 | SKIP_PACK | 跳過卡包 |
 | 15 | REROLL_BOSS | 重抽 Boss（Director's Cut / Retcon） |
 | 16 | SELL_CONSUMABLE | 賣消耗品 |
+| 17 | PLAY_BEST | 0.6 巨集：選好看得到的牌中最佳牌型的計分牌並出牌 |
 
 ---
 

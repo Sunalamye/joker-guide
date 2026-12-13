@@ -832,3 +832,113 @@ class TestJokerHoldingBonus:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestShopFix06:
+    """0.6 shop_fix（configs/reward/shop_fix.json）：預設關著時與舊版相同"""
+
+    def _calc(self, fix):
+        from joker_env.reward import RewardCalculator, RewardConfig
+
+        return RewardCalculator(RewardConfig(shop_fix=fix))
+
+    def _pair(self, fix, first, second):
+        c = self._calc(fix)
+        c.calculate(dict(first))
+        return c.calculate(dict(second))
+
+    def _base(self, **kw):
+        d = dict(stage=3, ante=5, money=40, money_delta=0, joker_count=5, joker_slot_limit=5, last_action_type=-1,
+                 game_end=0, blind_cleared=False, shop_quality_score=0.5, reroll_count_this_shop=0)
+        d.update(kw)
+        return d
+
+    def test_old_xmult_ids_were_dead_and_wrong(self):
+        from joker_env.reward import XMULT_JOKER_IDS, XMULT_JOKER_IDS_06
+
+        # Hologram 是 23、Campfire 是 74（舊表寫成 120 / 93，那是 Canio / Madness）
+        assert {23, 74} <= XMULT_JOKER_IDS_06 and not {23, 74} & XMULT_JOKER_IDS
+        assert {111, 112, 113, 114, 115, 100, 27, 97, 64} <= XMULT_JOKER_IDS_06
+
+    def test_xmult_buy_counts_double_only_with_shop_fix(self):
+        first = self._base(ante=2, joker_count=1, money=30)
+        buy = lambda jid: dict(first, joker_count=2, money=25, money_delta=-5, last_action_type=5,  # noqa: E731
+                               shop_item_bought=1, last_action_cost=5, joker_bought_id=jid)
+        plain_old, xm_old = self._pair(False, first, buy(0)), self._pair(False, first, buy(111))
+        plain_new, xm_new = self._pair(True, first, buy(0)), self._pair(True, first, buy(111))
+        assert plain_old == xm_old == plain_new  # 關著：id 不影響；非 xMult 不變
+        assert xm_new > plain_new
+
+    def test_full_row_sell_is_not_penalised_from_ante_3(self):
+        first = self._base(ante=5, joker_count=5)
+        sell = dict(first, joker_count=4, money=43, money_delta=3, last_action_type=8, joker_sold_id=3)
+        assert self._pair(False, first, sell) < 0
+        assert self._pair(True, first, sell) >= 0
+        # Ante 2、或還沒滿槽：照舊
+        early = self._base(ante=2, joker_count=5)
+        sell2 = dict(early, joker_count=4, money=43, money_delta=3, last_action_type=8, joker_sold_id=3)
+        assert self._pair(True, early, sell2) == self._pair(False, early, sell2)
+        part = self._base(ante=5, joker_count=4)
+        sell3 = dict(part, joker_count=3, money=43, money_delta=3, last_action_type=8, joker_sold_id=3)
+        assert self._pair(True, part, sell3) == self._pair(False, part, sell3)
+
+    def test_rich_reroll_drops_base_and_saturation_penalty(self):
+        from joker_env.reward import reroll_reward_v2
+
+        old = reroll_reward_v2(5, 40, 5, 0.5, 5, 5, 0)
+        new = reroll_reward_v2(5, 40, 5, 0.5, 5, 5, 0, rich_fix=True)
+        assert old < 0 and new == 0.0
+        # $25 以下照舊；Reroll 成癮懲罰保留
+        assert reroll_reward_v2(5, 25, 5, 0.5, 5, 5, 0, rich_fix=True) == reroll_reward_v2(5, 25, 5, 0.5, 5, 5, 0)
+        assert reroll_reward_v2(5, 40, 5, 0.5, 5, 5, 4, rich_fix=True) < 0
+
+
+class TestPotentialShaping06:
+    """0.6 位勢塑形（configs/reward/pbrs.json）"""
+
+    def _cfg(self, gamma=1.0, potential=1.0):
+        import dataclasses
+
+        from joker_env.reward import RewardConfig
+
+        zero = {k: 0.0 for k in ("blind_clear", "play", "discard", "shop", "skip_blind", "consumable", "cash_out",
+                                 "ante_progress", "joker_shortage", "idle_penalty", "boss_tiebreak")}
+        return dataclasses.replace(RewardConfig(), potential=potential, potential_gamma=gamma, **zero)
+
+    def _episode(self, end):
+        base = dict(stage=1, ante=1, blind_type=0, chips=0, blind_target=300, game_end=0, blind_cleared=False,
+                    last_action_type=1, money=4, joker_count=0, joker_slot_limit=5)
+        return [
+            dict(base, chips=150),
+            dict(base, chips=300, stage=2, blind_cleared=True),
+            dict(base, stage=0, last_action_type=9, tag_id=3),  # 跳過 Big
+            dict(base, stage=1, blind_type=2, chips=200, blind_target=600),
+            dict(base, stage=1, blind_type=2, chips=400, blind_target=600, game_end=end),
+        ]
+
+    def test_shaping_telescopes_to_zero_with_gamma_one(self):
+        from joker_env.reward import RewardCalculator, game_end_reward
+
+        for end in (1, 2):
+            calc = RewardCalculator(self._cfg(gamma=1.0))
+            total = sum(calc.calculate(dict(i)) for i in self._episode(end))
+            assert abs(total - game_end_reward(end, 1, calc.config)) < 1e-12
+
+    def test_each_step_gets_the_potential_difference(self):
+        from joker_env.reward import RewardCalculator
+
+        calc = RewardCalculator(self._cfg(gamma=1.0, potential=2.0))
+        r = [calc.calculate(dict(i)) for i in self._episode(2)[:4]]
+        # Φ：0.5 → 1（過關）→ 2（跳過）→ 2 + 1/3
+        assert r[0] == 2.0 * 0.5 and r[1] == 2.0 * 0.5 and r[2] == 2.0 * 1.0
+        assert abs(r[3] - 2.0 / 3.0) < 1e-12
+
+    def test_off_by_default_and_reset_clears_progress(self):
+        from joker_env.reward import RewardCalculator, RewardConfig
+
+        assert RewardConfig().potential == 0.0
+        calc = RewardCalculator(self._cfg())
+        for i in self._episode(2)[:3]:
+            calc.calculate(dict(i))
+        calc.reset()
+        assert calc.calculate(dict(self._episode(2)[0])) == 0.5

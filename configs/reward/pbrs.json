@@ -1,0 +1,10 @@
+{
+  "name": "pbrs",
+  "description": "engine 0.6: potential-based shaping only (Ng et al. 1999). Terminal reward + gamma*Phi(s') - Phi(s) with Phi = blinds cleared or skipped + in-blind score progress (capped at 1), Phi = 0 at game end; every hand-written shaping channel off",
+  "potential": 1.0,
+  "potential_gamma": 0.99,
+  "scale": {
+    "blind_clear": 0.0, "play": 0.0, "discard": 0.0, "shop": 0.0, "skip_blind": 0.0, "consumable": 0.0,
+    "cash_out": 0.0, "ante_progress": 0.0, "joker_shortage": 0.0, "idle_penalty": 0.0, "boss_tiebreak": 0.0
+  }
+}

@@ -30,6 +30,7 @@ from joker_env.obs_schema import (  # noqa: E402
     ACTION_TYPE_NEXT_ROUND,
     ACTION_TYPE_PICK_PACK_CARD,
     ACTION_TYPE_PLAY,
+    ACTION_TYPE_PLAY_BEST,
     ACTION_TYPE_REROLL,
     ACTION_TYPE_REROLL_BOSS,
     ACTION_TYPE_SELECT,
@@ -228,7 +229,9 @@ class EpisodeMetrics:
         # Joker 追蹤
         self.max_jokers = max(self.max_jokers, joker_count)
 
-        # 動作特定統計
+        # 動作特定統計（0.6 的 PLAY_BEST 巨集就是一次出牌）
+        if action_type == ACTION_TYPE_PLAY_BEST:
+            action_type = ACTION_TYPE_PLAY
         if action_type == ACTION_TYPE_PLAY:
             self.plays_made += 1
             cards_played = int(info.get("cards_played", 0))
@@ -879,4 +882,5 @@ def _info_to_dict(info) -> Dict[str, Any]:
 
         # 0.3: 買到的商店格（0 = 沒買到、1 = Joker、2 = 消耗品、3 = 撲克牌）
         "shop_item_bought": info.shop_item_bought,
+        "joker_bought_id": info.joker_bought_id,
     }

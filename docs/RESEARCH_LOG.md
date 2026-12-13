@@ -268,6 +268,48 @@ The targeted deaths fall (The Mouth by 14 points), but these bosses are only abo
 
 [results/2026-12-12_reward_minimal_v040.json](../results/2026-12-12_reward_minimal_v040.json). With only terminal, blind-clear and ante-progress reward (shop, money and other shaping off), seed 0 reaches mean ante 1.047 at 100M (entropy rises to 5.76); stopped after one seed. On the pre-audit engine this config had been better than the default (finding 3); on 0.4 the shaping is needed.
 
+### Method screening on engine 0.5.0, 100M steps
+
+[results/2026-12-12_methods_screening_v050.json](../results/2026-12-12_methods_screening_v050.json). The training methods suggested in the 2026-12 analyses, each switched on alone in the 2048-env configuration of 0.5 (512-512-256 tanh), seed 0, evaluated every 25M. The three that beat the reference got two more seeds. Reference on the same engine: base 4.264 (this round, T4) and 4.214 / 4.247 / 4.187 (3 seeds, `v050_boss_100M`). The L4 runs are about twice as fast as the T4 runs, so SPS compares only within one GPU (L4 reference: 266k).
+
+| method | change | mean ante at 100M | wins / 1,000 | SPS |
+|---|---|---|---|---|
+| base (T4) | none | 4.264 | 17 | 138k (T4) |
+| **net256** | 256-256-256 instead of 512-512-256 | **4.620 / 4.581 / 4.662** | 35 / 22 / 24 | 309k (L4, +16%) |
+| **silu** | SiLU instead of tanh | **4.653 / 4.590 / 4.628** | 30 / 35 / 32 | 142k (T4) |
+| hlgauss | HL-Gauss classification value head | 4.419 / 4.304 / 4.423 | 20 / 15 / 15 | 137k (T4) |
+| qmc | quasi-Monte Carlo (Sobol) action noise | 4.377 / 4.173 / 4.333 | 22 / 11 / 18 | 266k (L4) |
+| ppg | Phasic Policy Gradient aux value epoch | 4.336 | 14 | 205k (L4) |
+| archive | Go-Explore restarts from ante ≥ 3 blinds (p 0.5) | 4.274 | 32 | 258k (L4) |
+| plr | Prioritized Level Replay over seeds | 4.260 | 19 | 266k (L4) |
+| cem | elite cloning (top 10% returns) | 4.242 | 33 | 251k (L4) |
+| levels | archive, ante buckets picked uniformly | 4.241 | 26 | 258k (L4) |
+| diverse | minibatches spread by a random projection (DPP stand-in) | 4.239 | 16 | 265k (L4) |
+| stratify | minibatches stratified by stage (as run: grouping bug, partly stratified) | 4.221 | 20 | 265k (L4) |
+| popart | PopArt value normalisation | 4.208 | 21 | 139k (T4) |
+| crn | common random numbers (each seed twice) | 4.185 | 23 | 266k (L4) |
+| relu | ReLU instead of tanh | 4.183 | 24 | 143k (T4) |
+| huber | Huber value loss | 4.177 | 22 | 140k (T4) |
+| ess | ESS early stop instead of KL | 4.156 | 15 | 270k (L4) |
+| epochs2 | 2 epochs | 4.099 | 15 | 181k (T4) |
+| quantile | reward scaled by a quantile of \|return\| | 4.081 | 11 | 138k (T4) |
+| symlog | value in symlog space | 4.010 | 8 | 140k (T4) |
+| sil | Self-Imitation Learning (coef 0.1) | 3.979 | 9 | 235k (L4) |
+| epochs4 | 4 epochs | 3.781 | 12 | 228k (L4) |
+| issub | keep 50% of samples by \|advantage\| | 3.120 | 1 | 367k (L4) |
+
+Only the network changes beat the reference on all three seeds: a smaller network and SiLU. Most of the sampling and estimator methods land within about 0.1 of the base. Importance subsampling, 4 epochs, SIL and a symlog value hurt.
+
+### Methods suggested but not run
+
+- **tiny-cuda-nn fully fused MLPs**: these support widths up to 128 neurons, and the network here is 256–512 wide. The 128-wide two-layer network on engine 0.6 (below) is the first configuration it could apply to. Not tried yet.
+- **APPO / IMPALA with V-trace**: V-trace corrects for actors that lag behind the learner. Here the rollout and the update are synchronous on one GPU (the double buffer only overlaps the two env halves), so the importance ratios are 1 and V-trace reduces to the GAE already used.
+- **Doubly robust off-policy evaluation**: JG-Eval plays 1,000 real games in about 15 seconds on the GPU, so there is no logged data to reuse and no need to estimate a policy's value off-policy.
+
+### What the 1B agent does
+
+[results/2026-12-12_behavior_1B.json](../results/2026-12-12_behavior_1B.json), [BEHAVIOR_1B.md](BEHAVIOR_1B.md), from [scripts/behavior_report.py](../scripts/behavior_report.py) on the 1B-step 0.4.0 checkpoint (1,000 games on the CPU): 45 wins, mean ante 4.97. In won games 43% of the hands played are High Card and 39% Pair. The jokers bought most add flat mult or chips (Banner, Abstract, Blue, Green, Misprint, Swashbuckler). Won games end with $150 on average. Mercury (Pair) is the planet used most, and Hieroglyph the voucher bought most.
+
 ### Where the 0.3.1 agent loses
 
 [results/2026-12-12_v031_hazard_by_blind.json](../results/2026-12-12_v031_hazard_by_blind.json): the 100M seed-0 checkpoint, 1,000 games. Hazard = games lost at this blind / games that reached it.
@@ -339,3 +381,11 @@ Every experiment, including failed ones:
 ## 8. How the work was done
 
 The engine audit, the speed work and the experiments were carried out with AI coding agents (Claude, in two parallel sessions), directed and reviewed by the repository owner. Every change went through a pull request with CI. Rules were checked against the game's own source, read locally and never committed.
+
+
+## 2026-12-13 — Engine 0.6 Colab recovery
+
+- [Raw recovery record](../results/2026-12-13_colab_recovery.json): 51 runs, original evaluation JSON, flags, wall time and locally measured artifact hashes. L4 and T4 checkouts differ; keep their provenance distinct. Archive hashes are not proof that the full archive has been uploaded.
+- [SiLU 256x2 1B learning curve](../results/2026-12-13_v060_silu_2x256_1B.json): 1,000,013,824 steps; 197/1,000 wins, mean ante 6.069; single training seed. Historical recorded evaluations, not a rerun or a controlled cross-engine comparison.
+- [Verified Hub recovery](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B): inference state dict and final optimizer checkpoint reconstructed and compared to the source; all fragments verified after download. The final checkpoint SHA-256 is `79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed`.
+- Full intermediate checkpoint/log archives remain on Colab. PR #48 review and final release remain pending. Legacy 0.4 Hub default retained for compatibility.

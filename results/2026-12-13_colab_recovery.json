@@ -1,0 +1,4601 @@
+{
+  "schema": "jg-colab-recovery-v1",
+  "date": "2026-12-13",
+  "note": "Raw evaluation JSON and local checkpoint/archives SHA-256 from completed Colab runs. Archive hashes do not imply remote upload. Different engine revisions are recorded separately; this is a recovery snapshot, not a new independent benchmark.",
+  "runtimes": {
+    "jg-scr-l4": {
+      "runs": {
+        "scr/archive": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.372232196401256,
+                "mean_ante": 2.568,
+                "ante>=2": 0.663,
+                "ante>=3": 0.447,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 87.898
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.95487343988239,
+                "mean_ante": 3.31,
+                "ante>=2": 0.801,
+                "ante>=3": 0.613,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 105.82
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.069314664139888,
+                "mean_ante": 3.957,
+                "ante>=2": 0.841,
+                "ante>=3": 0.725,
+                "win_rate": 0.018,
+                "win_rate_ci95": [
+                  0.011415645858738454,
+                  0.02827348437854201
+                ],
+                "mean_len": 118.899
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.270406773904945,
+                "mean_ante": 4.274,
+                "ante>=2": 0.855,
+                "ante>=3": 0.77,
+                "win_rate": 0.032,
+                "win_rate_ci95": [
+                  0.02275696612786701,
+                  0.04482501094899452
+                ],
+                "mean_len": 128.971
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797086320 1797086727",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "747c131ac99ae686075f4ca11974fd8217b92809e81706aa31f7281057bba6c1",
+          "done": true
+        },
+        "scr/cem": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 4.274958221054053,
+                "mean_ante": 2.265,
+                "ante>=2": 0.557,
+                "ante>=3": 0.359,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 65.737
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.016841849214252,
+                "mean_ante": 3.005,
+                "ante>=2": 0.695,
+                "ante>=3": 0.544,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 94.491
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.790390866660626,
+                "mean_ante": 3.579,
+                "ante>=2": 0.798,
+                "ante>=3": 0.66,
+                "win_rate": 0.009,
+                "win_rate_ci95": [
+                  0.004742006589011481,
+                  0.017016007822824013
+                ],
+                "mean_len": 111.884
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.870474340655743,
+                "mean_ante": 4.242,
+                "ante>=2": 0.869,
+                "ante>=3": 0.769,
+                "win_rate": 0.033,
+                "win_rate_ci95": [
+                  0.023592783250793958,
+                  0.045981540028894805
+                ],
+                "mean_len": 126.111
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797085245 1797085662",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "aa7091ead2382a99a598106039704dc70193701b274aa6b0a48e9545a88d5ef9",
+          "done": true
+        },
+        "scr/crn": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 4.882358183626133,
+                "mean_ante": 2.382,
+                "ante>=2": 0.584,
+                "ante>=3": 0.387,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 73.31
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.031647391574886,
+                "mean_ante": 3.106,
+                "ante>=2": 0.746,
+                "ante>=3": 0.574,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 95.685
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.414258882278187,
+                "mean_ante": 3.86,
+                "ante>=2": 0.849,
+                "ante>=3": 0.706,
+                "win_rate": 0.008,
+                "win_rate_ci95": [
+                  0.004059147003819634,
+                  0.01570652120518864
+                ],
+                "mean_len": 116.512
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.460251969912736,
+                "mean_ante": 4.185,
+                "ante>=2": 0.835,
+                "ante>=3": 0.743,
+                "win_rate": 0.023,
+                "win_rate_ci95": [
+                  0.015374164302931469,
+                  0.0342766969484851
+                ],
+                "mean_len": 123.356
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797087758 1797088152",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "3ba94f1010d5637899f259605d4c17ea7ee282e22a246fb9c5728353f02e2164",
+          "done": true
+        },
+        "scr/diverse": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.181841557413722,
+                "mean_ante": 2.42,
+                "ante>=2": 0.582,
+                "ante>=3": 0.399,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 71.262
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.450553121445916,
+                "mean_ante": 3.131,
+                "ante>=2": 0.736,
+                "ante>=3": 0.567,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 98.134
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.817542463093684,
+                "mean_ante": 3.81,
+                "ante>=2": 0.836,
+                "ante>=3": 0.7,
+                "win_rate": 0.007,
+                "win_rate_ci95": [
+                  0.0033948250792319975,
+                  0.01437849692694906
+                ],
+                "mean_len": 114.077
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.16216836947027,
+                "mean_ante": 4.239,
+                "ante>=2": 0.881,
+                "ante>=3": 0.77,
+                "win_rate": 0.016,
+                "win_rate_ci95": [
+                  0.009872155867426248,
+                  0.02583228196419978
+                ],
+                "mean_len": 121.74
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797083381 1797083778",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "f40b70d154d07c75dd30f21befcb94804d7a4f03ef204ee6ac09a153760d5b04",
+          "done": true
+        },
+        "scr/epochs4": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 3.47314760414584,
+                "mean_ante": 2.141,
+                "ante>=2": 0.53,
+                "ante>=3": 0.315,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 66.831
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.661791958006557,
+                "mean_ante": 2.671,
+                "ante>=2": 0.676,
+                "ante>=3": 0.472,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 83.128
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.202963478310593,
+                "mean_ante": 3.514,
+                "ante>=2": 0.831,
+                "ante>=3": 0.679,
+                "win_rate": 0.005,
+                "win_rate_ci95": [
+                  0.0021375039957652504,
+                  0.011651125604761368
+                ],
+                "mean_len": 112.621
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.513658514922081,
+                "mean_ante": 3.781,
+                "ante>=2": 0.827,
+                "ante>=3": 0.695,
+                "win_rate": 0.012,
+                "win_rate_ci95": [
+                  0.006877579092159561,
+                  0.020857473928157594
+                ],
+                "mean_len": 118.264
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797088721 1797089179",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "f2b2adf304c35d180b8ce4170d8afd59c717294ec534dd0efc5bbfecde210a54",
+          "done": true
+        },
+        "scr/ess": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.562758511855829,
+                "mean_ante": 2.46,
+                "ante>=2": 0.626,
+                "ante>=3": 0.414,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 80.217
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 8.963883241614305,
+                "mean_ante": 3.031,
+                "ante>=2": 0.718,
+                "ante>=3": 0.545,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 92.838
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.10502741812291,
+                "mean_ante": 3.947,
+                "ante>=2": 0.846,
+                "ante>=3": 0.733,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 119.836
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.76238032533765,
+                "mean_ante": 4.156,
+                "ante>=2": 0.855,
+                "ante>=3": 0.764,
+                "win_rate": 0.015,
+                "win_rate_ci95": [
+                  0.00911089683719635,
+                  0.02460119479160246
+                ],
+                "mean_len": 126.475
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797082256 1797082838",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "e3d284977206246e746c46fbb7f3c912f36be48607d75e12835fda9d4622460f",
+          "done": true
+        },
+        "scr/issub": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": -1.741571614709559,
+                "mean_ante": 1.022,
+                "ante>=2": 0.019,
+                "ante>=3": 0.002,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 21.194
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": -1.2936259228539275,
+                "mean_ante": 1.102,
+                "ante>=2": 0.075,
+                "ante>=3": 0.02,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 25.622
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 1.0687297064188865,
+                "mean_ante": 1.542,
+                "ante>=2": 0.253,
+                "ante>=3": 0.142,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 43.274
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.371661134235525,
+                "mean_ante": 3.12,
+                "ante>=2": 0.75,
+                "ante>=3": 0.593,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 102.13
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797083853 1797084189",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "1fc5ee98269719e1d81c61f74860e6b2a5b3175e80b2cfd025dbb84de34a6634",
+          "done": true
+        },
+        "scr/levels": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.451123180383264,
+                "mean_ante": 2.414,
+                "ante>=2": 0.631,
+                "ante>=3": 0.401,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 81.365
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 11.01379061120619,
+                "mean_ante": 3.297,
+                "ante>=2": 0.792,
+                "ante>=3": 0.606,
+                "win_rate": 0.006,
+                "win_rate_ci95": [
+                  0.0027526315709082315,
+                  0.013028344232445605
+                ],
+                "mean_len": 107.319
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.718619299047473,
+                "mean_ante": 3.888,
+                "ante>=2": 0.849,
+                "ante>=3": 0.731,
+                "win_rate": 0.009,
+                "win_rate_ci95": [
+                  0.004742006589011481,
+                  0.017016007822824013
+                ],
+                "mean_len": 117.086
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.849171196175533,
+                "mean_ante": 4.241,
+                "ante>=2": 0.874,
+                "ante>=3": 0.769,
+                "win_rate": 0.026,
+                "win_rate_ci95": [
+                  0.01780381535792082,
+                  0.0378240845019774
+                ],
+                "mean_len": 130.536
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797086804 1797087211",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "3fb53bc9aecf97af94604f2bfac17bc8bb1f8b1deb1268d6fe660b87b3d74407",
+          "done": true
+        },
+        "scr/net256": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 7.5187402740126785,
+                "mean_ante": 2.824,
+                "ante>=2": 0.718,
+                "ante>=3": 0.517,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 89.161
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 11.841253026132577,
+                "mean_ante": 3.514,
+                "ante>=2": 0.816,
+                "ante>=3": 0.679,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 106.803
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.72763509605379,
+                "mean_ante": 4.065,
+                "ante>=2": 0.855,
+                "ante>=3": 0.737,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 121.628
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 19.863732833503267,
+                "mean_ante": 4.62,
+                "ante>=2": 0.897,
+                "ante>=3": 0.818,
+                "win_rate": 0.035,
+                "win_rate_ci95": [
+                  0.025272112485012703,
+                  0.0482869032003305
+                ],
+                "mean_len": 135.473
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797088229 1797088643",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "669059ee55638896579f70aaea47361133c12b6c970a1291a5f0ce0cfede1779",
+          "done": true
+        },
+        "scr/net256_s1": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 7.7425347976370285,
+                "mean_ante": 2.88,
+                "ante>=2": 0.719,
+                "ante>=3": 0.535,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 88.878
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.54711284759016,
+                "mean_ante": 3.625,
+                "ante>=2": 0.841,
+                "ante>=3": 0.689,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 111.891
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.822352593024792,
+                "mean_ante": 4.204,
+                "ante>=2": 0.868,
+                "ante>=3": 0.769,
+                "win_rate": 0.012,
+                "win_rate_ci95": [
+                  0.006877579092159561,
+                  0.020857473928157594
+                ],
+                "mean_len": 125.087
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 19.814018933849226,
+                "mean_ante": 4.581,
+                "ante>=2": 0.881,
+                "ante>=3": 0.803,
+                "win_rate": 0.022,
+                "win_rate_ci95": [
+                  0.014572598673771597,
+                  0.03308591637481774
+                ],
+                "mean_len": 130.144
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797090191 1797090548",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "b42e9b8e0e76a829bba7186611bec8645fb64a07adebe4e4175798ea06928b6e",
+          "done": true
+        },
+        "scr/net256_s2": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 8.156498376221437,
+                "mean_ante": 2.961,
+                "ante>=2": 0.759,
+                "ante>=3": 0.556,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 89.701
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.360548020284432,
+                "mean_ante": 3.54,
+                "ante>=2": 0.82,
+                "ante>=3": 0.68,
+                "win_rate": 0.007,
+                "win_rate_ci95": [
+                  0.0033948250792319975,
+                  0.01437849692694906
+                ],
+                "mean_len": 108.994
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.77245412164736,
+                "mean_ante": 4.232,
+                "ante>=2": 0.879,
+                "ante>=3": 0.792,
+                "win_rate": 0.005,
+                "win_rate_ci95": [
+                  0.0021375039957652504,
+                  0.011651125604761368
+                ],
+                "mean_len": 124.123
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.169660853340314,
+                "mean_ante": 4.662,
+                "ante>=2": 0.898,
+                "ante>=3": 0.835,
+                "win_rate": 0.024,
+                "win_rate_ci95": [
+                  0.016180052367186296,
+                  0.03546315508705749
+                ],
+                "mean_len": 138.127
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797090623 1797090980",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "582116feb9e1d419e01a161adbfcc33c39b9e24b240262ccf1f55e02f70d027c",
+          "done": true
+        },
+        "scr/plr": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.0515004023845895,
+                "mean_ante": 2.59,
+                "ante>=2": 0.636,
+                "ante>=3": 0.46,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 80.645
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.659928664362466,
+                "mean_ante": 3.29,
+                "ante>=2": 0.779,
+                "ante>=3": 0.623,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 106.09
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.494886556213205,
+                "mean_ante": 3.98,
+                "ante>=2": 0.861,
+                "ante>=3": 0.746,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 122.059
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.653433683328505,
+                "mean_ante": 4.26,
+                "ante>=2": 0.873,
+                "ante>=3": 0.777,
+                "win_rate": 0.019,
+                "win_rate_ci95": [
+                  0.012196787737404147,
+                  0.029484688702703543
+                ],
+                "mean_len": 123.302
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797087289 1797087684",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "7027c4f916bcf19f2f247919c0f5f13891cfc7faa578ba62ffac7bb515008cf7",
+          "done": true
+        },
+        "scr/ppg": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.878648810593543,
+                "mean_ante": 2.517,
+                "ante>=2": 0.639,
+                "ante>=3": 0.438,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 79.715
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 8.941901923594404,
+                "mean_ante": 3.06,
+                "ante>=2": 0.695,
+                "ante>=3": 0.558,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 92.537
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.062126892569108,
+                "mean_ante": 3.98,
+                "ante>=2": 0.854,
+                "ante>=3": 0.734,
+                "win_rate": 0.013,
+                "win_rate_ci95": [
+                  0.0076127471221297755,
+                  0.022114652101014598
+                ],
+                "mean_len": 122.643
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.020825407366257,
+                "mean_ante": 4.336,
+                "ante>=2": 0.875,
+                "ante>=3": 0.78,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 130.614
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797085735 1797086242",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "462a276de84ef7e8ae68e610258d8a89a3707442c99608154b9ec0e50cf79b74",
+          "done": true
+        },
+        "scr/qmc": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 4.761208805900655,
+                "mean_ante": 2.293,
+                "ante>=2": 0.567,
+                "ante>=3": 0.36,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 75.553
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.052592814923534,
+                "mean_ante": 3.063,
+                "ante>=2": 0.715,
+                "ante>=3": 0.557,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 96.069
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.052943718614122,
+                "mean_ante": 3.787,
+                "ante>=2": 0.833,
+                "ante>=3": 0.708,
+                "win_rate": 0.01,
+                "win_rate_ci95": [
+                  0.005440695309270557,
+                  0.01830966530539216
+                ],
+                "mean_len": 117
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.22169246785861,
+                "mean_ante": 4.377,
+                "ante>=2": 0.872,
+                "ante>=3": 0.792,
+                "win_rate": 0.022,
+                "win_rate_ci95": [
+                  0.014572598673771597,
+                  0.03308591637481774
+                ],
+                "mean_len": 128.222
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797084253 1797084648",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "1607556c32f26522fda445188b7e89027ea2905ffacc873ee96c0147191a6a44",
+          "done": true
+        },
+        "scr/qmc_s1": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.3525166065146985,
+                "mean_ante": 2.444,
+                "ante>=2": 0.584,
+                "ante>=3": 0.388,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 73.697
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.889473887001616,
+                "mean_ante": 3.149,
+                "ante>=2": 0.746,
+                "ante>=3": 0.579,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 101.806
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.936123659270299,
+                "mean_ante": 3.926,
+                "ante>=2": 0.859,
+                "ante>=3": 0.723,
+                "win_rate": 0.01,
+                "win_rate_ci95": [
+                  0.005440695309270557,
+                  0.01830966530539216
+                ],
+                "mean_len": 117.203
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.907125344222507,
+                "mean_ante": 4.173,
+                "ante>=2": 0.86,
+                "ante>=3": 0.761,
+                "win_rate": 0.011,
+                "win_rate_ci95": [
+                  0.006153110089114165,
+                  0.01958959672837577
+                ],
+                "mean_len": 120.672
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797089253 1797089646",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "09df59acde0e2e6d79006ad9b1af116f2e08e8a6e5c4e74e10d9fbd2309148bb",
+          "done": true
+        },
+        "scr/qmc_s2": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.3198433081492915,
+                "mean_ante": 2.44,
+                "ante>=2": 0.585,
+                "ante>=3": 0.402,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 76.095
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.260111719829176,
+                "mean_ante": 3.274,
+                "ante>=2": 0.771,
+                "ante>=3": 0.619,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 98.693
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.107631241973639,
+                "mean_ante": 3.949,
+                "ante>=2": 0.853,
+                "ante>=3": 0.722,
+                "win_rate": 0.012,
+                "win_rate_ci95": [
+                  0.006877579092159561,
+                  0.020857473928157594
+                ],
+                "mean_len": 120.04
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.270643064925718,
+                "mean_ante": 4.333,
+                "ante>=2": 0.883,
+                "ante>=3": 0.795,
+                "win_rate": 0.018,
+                "win_rate_ci95": [
+                  0.011415645858738454,
+                  0.02827348437854201
+                ],
+                "mean_len": 129.401
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797089720 1797090114",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "323d6d063d12d81c44ae7212c8ad5fc05f5c37ad833c527d6cc6faf324fedd88",
+          "done": true
+        },
+        "scr/sil": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.939415593300295,
+                "mean_ante": 2.544,
+                "ante>=2": 0.649,
+                "ante>=3": 0.421,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 79.909
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.9501438122932155,
+                "mean_ante": 2.682,
+                "ante>=2": 0.6,
+                "ante>=3": 0.45,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 85.257
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 11.390940344641894,
+                "mean_ante": 3.356,
+                "ante>=2": 0.755,
+                "ante>=3": 0.601,
+                "win_rate": 0.003,
+                "win_rate_ci95": [
+                  0.0010207654054443255,
+                  0.008783171789427854
+                ],
+                "mean_len": 104.736
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.472851938908663,
+                "mean_ante": 3.979,
+                "ante>=2": 0.852,
+                "ante>=3": 0.738,
+                "win_rate": 0.009,
+                "win_rate_ci95": [
+                  0.004742006589011481,
+                  0.017016007822824013
+                ],
+                "mean_len": 125.443
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797084724 1797085170",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "b9343a2c629031d23185f30dce90d052a78d2b3170ce68c61a35cce3a40ba465",
+          "done": true
+        },
+        "scr/stratify": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.521533260804711,
+                "mean_ante": 2.485,
+                "ante>=2": 0.599,
+                "ante>=3": 0.428,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 75.832
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.002781951663357,
+                "mean_ante": 3.201,
+                "ante>=2": 0.759,
+                "ante>=3": 0.6,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 100.898
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.011302480343543,
+                "mean_ante": 3.799,
+                "ante>=2": 0.829,
+                "ante>=3": 0.717,
+                "win_rate": 0.008,
+                "win_rate_ci95": [
+                  0.004059147003819634,
+                  0.01570652120518864
+                ],
+                "mean_len": 107.774
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.450560487437723,
+                "mean_ante": 4.221,
+                "ante>=2": 0.874,
+                "ante>=3": 0.769,
+                "win_rate": 0.02,
+                "win_rate_ci95": [
+                  0.012983581129037627,
+                  0.03069024151389728
+                ],
+                "mean_len": 123.52
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797082912 1797083308",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "f2f1a081ed0c5b8d83150dc4c7b2e5237b19726cdee2fe88b83b4399bda396a2",
+          "done": true
+        },
+        "scr6/v060_base": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.159494853936456,
+                "mean_ante": 3.466,
+                "ante>=2": 0.797,
+                "ante>=3": 0.666,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 76.686
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.558119521347296,
+                "mean_ante": 3.906,
+                "ante>=2": 0.833,
+                "ante>=3": 0.712,
+                "win_rate": 0.012,
+                "win_rate_ci95": [
+                  0.006877579092159561,
+                  0.020857473928157594
+                ],
+                "mean_len": 89.117
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.95380257787252,
+                "mean_ante": 4.312,
+                "ante>=2": 0.872,
+                "ante>=3": 0.776,
+                "win_rate": 0.021,
+                "win_rate_ci95": [
+                  0.013775634089646441,
+                  0.03189053475611568
+                ],
+                "mean_len": 98.592
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.841022056599236,
+                "mean_ante": 4.568,
+                "ante>=2": 0.863,
+                "ante>=3": 0.785,
+                "win_rate": 0.039,
+                "win_rate_ci95": [
+                  0.028658799196088068,
+                  0.052869601300564
+                ],
+                "mean_len": 103.11
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797091107 1797091613",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "1f789c03489e464882b16eb98c21b13c265bb3be9d6d26e0a2a3c4c9e8bc335b",
+          "done": true
+        },
+        "scr6/v060_fix": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.312929992000777,
+                "mean_ante": 3.484,
+                "ante>=2": 0.81,
+                "ante>=3": 0.664,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 77.783
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.620838674166436,
+                "mean_ante": 4.036,
+                "ante>=2": 0.837,
+                "ante>=3": 0.731,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 92.366
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.122022509042687,
+                "mean_ante": 4.208,
+                "ante>=2": 0.831,
+                "ante>=3": 0.734,
+                "win_rate": 0.017,
+                "win_rate_ci95": [
+                  0.010640599663218203,
+                  0.027056184371235047
+                ],
+                "mean_len": 95.656
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.195061464700085,
+                "mean_ante": 4.489,
+                "ante>=2": 0.861,
+                "ante>=3": 0.778,
+                "win_rate": 0.03,
+                "win_rate_ci95": [
+                  0.021093603189697094,
+                  0.04250368148151
+                ],
+                "mean_len": 103.208
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797091683 1797092083",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "873465206e0ba01107010807d8afc48f32ef4b343b68e33780461dc9650d1c55",
+          "done": true
+        },
+        "scr6/v060_fix_arch30": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.239053858113587,
+                "mean_ante": 3.407,
+                "ante>=2": 0.788,
+                "ante>=3": 0.625,
+                "win_rate": 0.006,
+                "win_rate_ci95": [
+                  0.0027526315709082315,
+                  0.013028344232445605
+                ],
+                "mean_len": 77.407
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.341687341425349,
+                "mean_ante": 3.812,
+                "ante>=2": 0.81,
+                "ante>=3": 0.673,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 84.775
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.358793956247812,
+                "mean_ante": 4.212,
+                "ante>=2": 0.84,
+                "ante>=3": 0.747,
+                "win_rate": 0.022,
+                "win_rate_ci95": [
+                  0.014572598673771597,
+                  0.03308591637481774
+                ],
+                "mean_len": 99.692
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 19.13471979652504,
+                "mean_ante": 4.324,
+                "ante>=2": 0.845,
+                "ante>=3": 0.746,
+                "win_rate": 0.021,
+                "win_rate_ci95": [
+                  0.013775634089646441,
+                  0.03189053475611568
+                ],
+                "mean_len": 102.638
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797092782 1797093195",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "8313d569736313c220b8a6729cc640d77deb35912b140e174948897768bac0d4",
+          "done": true
+        },
+        "scr6/v060_fix_arch30_sil": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.049290693825881,
+                "mean_ante": 3.394,
+                "ante>=2": 0.788,
+                "ante>=3": 0.636,
+                "win_rate": 0.009,
+                "win_rate_ci95": [
+                  0.004742006589011481,
+                  0.017016007822824013
+                ],
+                "mean_len": 73.961
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.927012456078012,
+                "mean_ante": 3.604,
+                "ante>=2": 0.781,
+                "ante>=3": 0.634,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 75.533
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.827594874808558,
+                "mean_ante": 3.731,
+                "ante>=2": 0.789,
+                "ante>=3": 0.661,
+                "win_rate": 0.012,
+                "win_rate_ci95": [
+                  0.006877579092159561,
+                  0.020857473928157594
+                ],
+                "mean_len": 78.31
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.776071357736384,
+                "mean_ante": 4.017,
+                "ante>=2": 0.831,
+                "ante>=3": 0.708,
+                "win_rate": 0.028,
+                "win_rate_ci95": [
+                  0.019442147463132154,
+                  0.040170444802420505
+                ],
+                "mean_len": 85.476
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797093266 1797093739",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "9d6a2d6ddbc063df2a4bcd203fc118f2b8ef1cee0ed1cbb13919da9732480631",
+          "done": true
+        },
+        "scr6/v060_net2x128": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.728151783945966,
+                "mean_ante": 3.674,
+                "ante>=2": 0.831,
+                "ante>=3": 0.702,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 89.967
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.518134754977304,
+                "mean_ante": 4.191,
+                "ante>=2": 0.851,
+                "ante>=3": 0.756,
+                "win_rate": 0.011,
+                "win_rate_ci95": [
+                  0.006153110089114165,
+                  0.01958959672837577
+                ],
+                "mean_len": 101.391
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.889703505276156,
+                "mean_ante": 4.574,
+                "ante>=2": 0.865,
+                "ante>=3": 0.784,
+                "win_rate": 0.031,
+                "win_rate_ci95": [
+                  0.02192386473850233,
+                  0.04366576613553198
+                ],
+                "mean_len": 111.509
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 23.365602664252744,
+                "mean_ante": 4.877,
+                "ante>=2": 0.885,
+                "ante>=3": 0.815,
+                "win_rate": 0.041,
+                "win_rate_ci95": [
+                  0.03036480400090244,
+                  0.055148288901404066
+                ],
+                "mean_len": 121.533
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797094869 1797095289",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "79fd54eb5a563f19c40b21376e3664e1988e117d2d62d9a62e47777aafb68a16",
+          "done": true
+        },
+        "scr6/v060_net2x256": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.606562616498595,
+                "mean_ante": 3.526,
+                "ante>=2": 0.818,
+                "ante>=3": 0.677,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 80.557
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.71505605004277,
+                "mean_ante": 4.193,
+                "ante>=2": 0.866,
+                "ante>=3": 0.768,
+                "win_rate": 0.019,
+                "win_rate_ci95": [
+                  0.012196787737404147,
+                  0.029484688702703543
+                ],
+                "mean_len": 97.66
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.99533242152878,
+                "mean_ante": 4.576,
+                "ante>=2": 0.878,
+                "ante>=3": 0.789,
+                "win_rate": 0.038,
+                "win_rate_ci95": [
+                  0.027808845539615407,
+                  0.05172720875420944
+                ],
+                "mean_len": 108.139
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 23.564172199987944,
+                "mean_ante": 4.911,
+                "ante>=2": 0.897,
+                "ante>=3": 0.83,
+                "win_rate": 0.05,
+                "win_rate_ci95": [
+                  0.03813007264328189,
+                  0.0653141360844696
+                ],
+                "mean_len": 122.167
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797094364 1797094794",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "f008fba1846a7c95f3fa5dd77ebc48b143a9490c99d75bdba951e80bb553c310",
+          "done": true
+        },
+        "scr6/v060_pbrs": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": -13.994833747403638,
+                "mean_ante": 1.344,
+                "ante>=2": 0.293,
+                "ante>=3": 0.039,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 455.191
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": -16.672967874316214,
+                "mean_ante": 1.285,
+                "ante>=2": 0.247,
+                "ante>=3": 0.034,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 554.232
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": -16.55944727328838,
+                "mean_ante": 1.354,
+                "ante>=2": 0.284,
+                "ante>=3": 0.059,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 560.568
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": -19.251924401875037,
+                "mean_ante": 1.38,
+                "ante>=2": 0.295,
+                "ante>=3": 0.067,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 662.773
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797092155 1797092537",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "dab3b1c01090f86645319d2abfce2dc063aa2fcbdc9513c86841fc9c5190c60d",
+          "done": true
+        },
+        "scr6/v060_silu": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.803732055083863,
+                "mean_ante": 3.682,
+                "ante>=2": 0.816,
+                "ante>=3": 0.674,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 85.377
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.40001728778133,
+                "mean_ante": 4.279,
+                "ante>=2": 0.86,
+                "ante>=3": 0.76,
+                "win_rate": 0.021,
+                "win_rate_ci95": [
+                  0.013775634089646441,
+                  0.03189053475611568
+                ],
+                "mean_len": 102.139
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 22.097127629029398,
+                "mean_ante": 4.74,
+                "ante>=2": 0.886,
+                "ante>=3": 0.808,
+                "win_rate": 0.044,
+                "win_rate_ci95": [
+                  0.03293803969043349,
+                  0.058552091820354674
+                ],
+                "mean_len": 115.601
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 24.41968246758423,
+                "mean_ante": 5,
+                "ante>=2": 0.914,
+                "ante>=3": 0.842,
+                "win_rate": 0.047,
+                "win_rate_ci95": [
+                  0.03552692265984565,
+                  0.06194024745942417
+                ],
+                "mean_len": 123.956
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797093811 1797094280",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "f27cac4a40247ec82c4d54b66896af14429f4a78bdc132d2d97ae284421fdc8d",
+          "done": true
+        },
+        "scr6/v060_silu_1B": {
+          "evals": {
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.62883421994665,
+                "mean_ante": 4.583,
+                "ante>=2": 0.871,
+                "ante>=3": 0.775,
+                "win_rate": 0.037,
+                "win_rate_ci95": [
+                  0.02696102468045289,
+                  0.05058268341054474
+                ],
+                "mean_len": 112.778
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "200015872": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 22.577088718818718,
+                "mean_ante": 4.817,
+                "ante>=2": 0.884,
+                "ante>=3": 0.799,
+                "win_rate": 0.064,
+                "win_rate_ci95": [
+                  0.05043597980625934,
+                  0.08090107576107321
+                ],
+                "mean_len": 118.533
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "300023808": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 25.89306235353789,
+                "mean_ante": 5.16,
+                "ante>=2": 0.896,
+                "ante>=3": 0.827,
+                "win_rate": 0.088,
+                "win_rate_ci95": [
+                  0.07198073098543067,
+                  0.10717263344975514
+                ],
+                "mean_len": 128.138
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "400031744": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 26.458310832262693,
+                "mean_ante": 5.2,
+                "ante>=2": 0.883,
+                "ante>=3": 0.835,
+                "win_rate": 0.097,
+                "win_rate_ci95": [
+                  0.08016887955855043,
+                  0.11691560070208037
+                ],
+                "mean_len": 130.163
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "500006912": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 27.083985846786955,
+                "mean_ante": 5.267,
+                "ante>=2": 0.898,
+                "ante>=3": 0.839,
+                "win_rate": 0.086,
+                "win_rate_ci95": [
+                  0.07016826133956046,
+                  0.10500041068997089
+                ],
+                "mean_len": 130.538
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "600014848": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 29.189775407499678,
+                "mean_ante": 5.51,
+                "ante>=2": 0.912,
+                "ante>=3": 0.864,
+                "win_rate": 0.114,
+                "win_rate_ci95": [
+                  0.09576134825357561,
+                  0.1351930174551179
+                ],
+                "mean_len": 135.574
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "700022784": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 29.911322552437586,
+                "mean_ante": 5.549,
+                "ante>=2": 0.902,
+                "ante>=3": 0.85,
+                "win_rate": 0.137,
+                "win_rate_ci95": [
+                  0.11707278963803953,
+                  0.15970553873568002
+                ],
+                "mean_len": 139.724
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "800030720": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 30.0565635268349,
+                "mean_ante": 5.618,
+                "ante>=2": 0.914,
+                "ante>=3": 0.865,
+                "win_rate": 0.125,
+                "win_rate_ci95": [
+                  0.10592590591609449,
+                  0.14694426802369845
+                ],
+                "mean_len": 138.797
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "900005888": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 31.25386942950839,
+                "mean_ante": 5.671,
+                "ante>=2": 0.912,
+                "ante>=3": 0.875,
+                "win_rate": 0.159,
+                "win_rate_ci95": [
+                  0.13764593437383232,
+                  0.18296401046208605
+                ],
+                "mean_len": 141.052
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "1000013824": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 31.744969216490357,
+                "mean_ante": 5.72,
+                "ante>=2": 0.91,
+                "ante>=3": 0.855,
+                "win_rate": 0.163,
+                "win_rate_ci95": [
+                  0.14140362461572464,
+                  0.1871757050315026
+                ],
+                "mean_len": 143.765
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797095391 1797099280",
+          "last_checkpoint": "ckpt_1000013824.pt",
+          "sha256": "32080bb12c618d724191b796a289f46640c6fcaf725b6620ee53bb1ce602c06b",
+          "done": true
+        },
+        "scr6/v060_silu_2x256_1B": {
+          "evals": {
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.951938450907537,
+                "mean_ante": 4.634,
+                "ante>=2": 0.875,
+                "ante>=3": 0.804,
+                "win_rate": 0.039,
+                "win_rate_ci95": [
+                  0.028658799196088068,
+                  0.052869601300564
+                ],
+                "mean_len": 117.181
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "200015872": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 25.3368932536228,
+                "mean_ante": 5.111,
+                "ante>=2": 0.891,
+                "ante>=3": 0.835,
+                "win_rate": 0.075,
+                "win_rate_ci95": [
+                  0.0602515618187045,
+                  0.09300130197972745
+                ],
+                "mean_len": 127.304
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "300023808": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 27.423021931647277,
+                "mean_ante": 5.335,
+                "ante>=2": 0.894,
+                "ante>=3": 0.843,
+                "win_rate": 0.099,
+                "win_rate_ci95": [
+                  0.08199515586127223,
+                  0.119074016805013
+                ],
+                "mean_len": 134.71
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "400031744": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 29.563133941628173,
+                "mean_ante": 5.57,
+                "ante>=2": 0.905,
+                "ante>=3": 0.858,
+                "win_rate": 0.145,
+                "win_rate_ci95": [
+                  0.12453458493047026,
+                  0.168182513065867
+                ],
+                "mean_len": 142.173
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "500006912": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 29.941076323197326,
+                "mean_ante": 5.641,
+                "ante>=2": 0.926,
+                "ante>=3": 0.875,
+                "win_rate": 0.117,
+                "win_rate_ci95": [
+                  0.09852807434893382,
+                  0.13840332996824137
+                ],
+                "mean_len": 143.391
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "600014848": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 31.95668453792293,
+                "mean_ante": 5.832,
+                "ante>=2": 0.932,
+                "ante>=3": 0.894,
+                "win_rate": 0.152,
+                "win_rate_ci95": [
+                  0.1310821425815671,
+                  0.17558137883456074
+                ],
+                "mean_len": 147.718
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "700022784": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 33.77945307614851,
+                "mean_ante": 6.08,
+                "ante>=2": 0.95,
+                "ante>=3": 0.918,
+                "win_rate": 0.19,
+                "win_rate_ci95": [
+                  0.16688886767222819,
+                  0.21548380945133397
+                ],
+                "mean_len": 151.308
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "800030720": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 33.76373510556562,
+                "mean_ante": 5.994,
+                "ante>=2": 0.939,
+                "ante>=3": 0.895,
+                "win_rate": 0.172,
+                "win_rate_ci95": [
+                  0.14987601887484397,
+                  0.1966344265978282
+                ],
+                "mean_len": 150.572
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "900005888": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 34.1722420300903,
+                "mean_ante": 6.072,
+                "ante>=2": 0.943,
+                "ante>=3": 0.903,
+                "win_rate": 0.198,
+                "win_rate_ci95": [
+                  0.17447715201169275,
+                  0.2238342947344872
+                ],
+                "mean_len": 151.95
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "1000013824": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 34.31228480938594,
+                "mean_ante": 6.069,
+                "ante>=2": 0.94,
+                "ante>=3": 0.896,
+                "win_rate": 0.197,
+                "win_rate_ci95": [
+                  0.173527752304166,
+                  0.22279134823918673
+                ],
+                "mean_len": 150.551
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797099495 1797103201",
+          "last_checkpoint": "ckpt_1000013824.pt",
+          "sha256": "79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed",
+          "done": true
+        }
+      },
+      "engine_commits": {
+        "jg6": "687f4976e334a84903ba15accb86bf2dbcdb8907",
+        "jgm": "4cde2915babd1cb549260162504c8ffb538d8146"
+      },
+      "archives": {
+        "scr_L4_ckpts.tar": {
+          "bytes": 514693120,
+          "sha256": "aee484204ac3cf5447ef8698b4726e901963958e717e4e9891fc6d49f43d49f9"
+        },
+        "v060_L4_ckpts.tar": {
+          "bytes": 106403840,
+          "sha256": "3146d682456733393ebef860c17ab250799e15c081feede4b3d4b1fac75edd92"
+        },
+        "v060_silu_2x256_1B_ckpts.tar": {
+          "bytes": 146933760,
+          "sha256": "04ec640ed3a8a81d8cd950a939ac73c00cd76718567a989b21c37076b2bd04b4"
+        },
+        "v060_silu_1B_ckpts.tar": {
+          "bytes": 160040960,
+          "sha256": "3af0ac06dc02ad30fb0c59890a1fe81ad2a808a5a277a59bb750848431433e8b"
+        },
+        "v060_L4_logs.tgz": {
+          "bytes": 635125,
+          "sha256": "5c80b1e1252ea96c46a4575c24c4bf5d483f6e11f5506d29fb402ed40296b741"
+        },
+        "scr_L4_logs.tgz": {
+          "bytes": 1365471,
+          "sha256": "efd4c7e155d09cc1861cf564e0693293ce0a404af5d12ec6341e1314517cea0a"
+        },
+        "v060_silu_2x256_1B_logs.tgz": {
+          "bytes": 6511115,
+          "sha256": "edafdb0066e19bf75d6f904e02a9323eb960f34d15deaba9e5cf545121992aa8"
+        },
+        "tb_L4.tgz": {
+          "bytes": 20967800,
+          "sha256": "c77e2a71f64bfe2a7926b41ec0b11ad61b2f7c6d467c3522c9d8205b4895546c"
+        },
+        "v060_silu_1B_logs.tgz": {
+          "bytes": 6524801,
+          "sha256": "bc248167c7dcb1126b3e16de1d8580accc801c5bbf0804e48d1f461d80fa2184"
+        }
+      },
+      "flags": {
+        "queue6.txt": "v060_base|--net-arch 256 256 256\nv060_fix|--reward-config configs/reward/shop_fix.json --net-arch 256 256 256\nv060_pbrs|--reward-config configs/reward/pbrs.json --net-arch 256 256 256\nv060_fix_arch30|--reward-config configs/reward/shop_fix.json --start-mode archive --archive-restart-p 0.3 --archive-min-ante 4 --net-arch 256 256 256\nv060_fix_arch30_sil|--reward-config configs/reward/shop_fix.json --start-mode archive --archive-restart-p 0.3 --archive-min-ante 4 --sil-coef 0.1 --net-arch 256 256 256\nv060_silu|--activation silu --net-arch 256 256 256\nv060_net2x256|--net-arch 256 256\nv060_net2x128|--net-arch 128 128\n",
+        "queue.txt": "ess|--target-kl 0 --ess-stop 0.9\nstratify|--stratify\ndiverse|--diverse-minibatch\nissub|--is-subsample 0.5\nqmc|--qmc-sampling\nsil|--sil-coef 0.1\ncem|--cem-coef 0.05\nppg|--ppg-aux-epochs 1\narchive|--start-mode archive\nlevels|--start-mode archive --archive-by-level\nplr|--start-mode plr\ncrn|--start-mode reuse --seed-reuse 2\nnet256|--net-arch 256 256 256\nepochs4|--n-epochs 4\nqmc_s1|--qmc-sampling --seed 1\nqmc_s2|--qmc-sampling --seed 2\nnet256_s1|--net-arch 256 256 256 --seed 1\nnet256_s2|--net-arch 256 256 256 --seed 2\n",
+        "flags_1b_2.txt": "v060_silu_2x256_1B|--activation silu --net-arch 256 256\n",
+        "flags_1b.txt": "v060_silu_1B|--activation silu --net-arch 256 256 256\n"
+      }
+    },
+    "jg-scr-t4": {
+      "runs": {
+        "scr/base": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.460626504157427,
+                "mean_ante": 2.496,
+                "ante>=2": 0.625,
+                "ante>=3": 0.433,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 74.096
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.336024249699006,
+                "mean_ante": 3.092,
+                "ante>=2": 0.723,
+                "ante>=3": 0.574,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 96.985
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.363293899328495,
+                "mean_ante": 4.003,
+                "ante>=2": 0.855,
+                "ante>=3": 0.755,
+                "win_rate": 0.01,
+                "win_rate_ci95": [
+                  0.005440695309270557,
+                  0.01830966530539216
+                ],
+                "mean_len": 119.602
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.76052103426341,
+                "mean_ante": 4.264,
+                "ante>=2": 0.888,
+                "ante>=3": 0.781,
+                "win_rate": 0.017,
+                "win_rate_ci95": [
+                  0.010640599663218203,
+                  0.027056184371235047
+                ],
+                "mean_len": 130.688
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797082255 1797083159",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "7a959d9d31da599d981e8db7b4ff34147b1e9b0b666c15f81523e34d48f67757",
+          "done": true
+        },
+        "scr/epochs2": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 7.334175882681037,
+                "mean_ante": 2.909,
+                "ante>=2": 0.769,
+                "ante>=3": 0.562,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 90.62
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.116616681639115,
+                "mean_ante": 3.56,
+                "ante>=2": 0.814,
+                "ante>=3": 0.694,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 112.4
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.231092446926738,
+                "mean_ante": 4.083,
+                "ante>=2": 0.86,
+                "ante>=3": 0.776,
+                "win_rate": 0.014,
+                "win_rate_ci95": [
+                  0.008357497449441328,
+                  0.023362247976530262
+                ],
+                "mean_len": 128.691
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.791156901633176,
+                "mean_ante": 4.099,
+                "ante>=2": 0.832,
+                "ante>=3": 0.739,
+                "win_rate": 0.015,
+                "win_rate_ci95": [
+                  0.00911089683719635,
+                  0.02460119479160246
+                ],
+                "mean_len": 132.846
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797089308 1797089879",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "f4faad566089fdde874c748b82cef0359b411a118cc14eef24d8922ba1685a12",
+          "done": true
+        },
+        "scr/hlgauss": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.923676783926581,
+                "mean_ante": 2.668,
+                "ante>=2": 0.672,
+                "ante>=3": 0.483,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 85.726
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.60008148096878,
+                "mean_ante": 3.303,
+                "ante>=2": 0.788,
+                "ante>=3": 0.618,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 105.942
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.841100213623365,
+                "mean_ante": 4.057,
+                "ante>=2": 0.855,
+                "ante>=3": 0.763,
+                "win_rate": 0.013,
+                "win_rate_ci95": [
+                  0.0076127471221297755,
+                  0.022114652101014598
+                ],
+                "mean_len": 123.682
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.560421027630117,
+                "mean_ante": 4.419,
+                "ante>=2": 0.89,
+                "ante>=3": 0.808,
+                "win_rate": 0.02,
+                "win_rate_ci95": [
+                  0.012983581129037627,
+                  0.03069024151389728
+                ],
+                "mean_len": 132.679
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797084957 1797085784",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "f4e889790660ea7d69f38bd4982e078b687794c95aa56806723fb524361b7757",
+          "done": true
+        },
+        "scr/hlgauss_s1": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.101630501050145,
+                "mean_ante": 2.541,
+                "ante>=2": 0.641,
+                "ante>=3": 0.452,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 81.638
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.368123421444386,
+                "mean_ante": 3.29,
+                "ante>=2": 0.777,
+                "ante>=3": 0.62,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 103.349
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.433277802163218,
+                "mean_ante": 3.892,
+                "ante>=2": 0.837,
+                "ante>=3": 0.722,
+                "win_rate": 0.013,
+                "win_rate_ci95": [
+                  0.0076127471221297755,
+                  0.022114652101014598
+                ],
+                "mean_len": 114.844
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.41274662091787,
+                "mean_ante": 4.304,
+                "ante>=2": 0.882,
+                "ante>=3": 0.782,
+                "win_rate": 0.015,
+                "win_rate_ci95": [
+                  0.00911089683719635,
+                  0.02460119479160246
+                ],
+                "mean_len": 123.951
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797089962 1797090710",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "5d7357d79e011f45eb12c07e10fbe8d4fc6d9c40605e035ebf4230a3f2640580",
+          "done": true
+        },
+        "scr/hlgauss_s2": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 7.697330598008641,
+                "mean_ante": 2.819,
+                "ante>=2": 0.725,
+                "ante>=3": 0.515,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 90.004
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.159010611289563,
+                "mean_ante": 3.259,
+                "ante>=2": 0.762,
+                "ante>=3": 0.606,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 103.526
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.111679415763092,
+                "mean_ante": 4.003,
+                "ante>=2": 0.858,
+                "ante>=3": 0.754,
+                "win_rate": 0.011,
+                "win_rate_ci95": [
+                  0.006153110089114165,
+                  0.01958959672837577
+                ],
+                "mean_len": 120.959
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.49231869817311,
+                "mean_ante": 4.423,
+                "ante>=2": 0.887,
+                "ante>=3": 0.804,
+                "win_rate": 0.015,
+                "win_rate_ci95": [
+                  0.00911089683719635,
+                  0.02460119479160246
+                ],
+                "mean_len": 131.218
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797090788 1797091542",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "60b45dff9c51c5d03ef6df3df6f5d152758c6a4a9727823f301479a2f74e275b",
+          "done": true
+        },
+        "scr/huber": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 4.969728399404164,
+                "mean_ante": 2.404,
+                "ante>=2": 0.608,
+                "ante>=3": 0.395,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 74.72
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.545438484823723,
+                "mean_ante": 3.121,
+                "ante>=2": 0.734,
+                "ante>=3": 0.585,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 96.355
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.32737637895827,
+                "mean_ante": 3.715,
+                "ante>=2": 0.833,
+                "ante>=3": 0.703,
+                "win_rate": 0.007,
+                "win_rate_ci95": [
+                  0.0033948250792319975,
+                  0.01437849692694906
+                ],
+                "mean_len": 106.01
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.14153785850739,
+                "mean_ante": 4.177,
+                "ante>=2": 0.866,
+                "ante>=3": 0.761,
+                "win_rate": 0.022,
+                "win_rate_ci95": [
+                  0.014572598673771597,
+                  0.03308591637481774
+                ],
+                "mean_len": 123.022
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797083246 1797084023",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "d44348a6f34e76954b520ef0ec22ea6b6fc89dea396f8fca2b9bbbf025a836e0",
+          "done": true
+        },
+        "scr/popart": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.517261402498833,
+                "mean_ante": 2.494,
+                "ante>=2": 0.623,
+                "ante>=3": 0.421,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 77.821
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.517263287111305,
+                "mean_ante": 3.296,
+                "ante>=2": 0.775,
+                "ante>=3": 0.626,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 105.46
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.836070922178061,
+                "mean_ante": 3.908,
+                "ante>=2": 0.853,
+                "ante>=3": 0.721,
+                "win_rate": 0.009,
+                "win_rate_ci95": [
+                  0.004742006589011481,
+                  0.017016007822824013
+                ],
+                "mean_len": 119.819
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.406908208371576,
+                "mean_ante": 4.208,
+                "ante>=2": 0.867,
+                "ante>=3": 0.752,
+                "win_rate": 0.021,
+                "win_rate_ci95": [
+                  0.013775634089646441,
+                  0.03189053475611568
+                ],
+                "mean_len": 124.511
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797085874 1797086670",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "db586eb57506a06d88b11002c98fdd69f689f9e83180e99a06df96874557635c",
+          "done": true
+        },
+        "scr/quantile": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.887423729293203,
+                "mean_ante": 2.552,
+                "ante>=2": 0.684,
+                "ante>=3": 0.451,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 85.168
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 8.757757559834165,
+                "mean_ante": 3.004,
+                "ante>=2": 0.703,
+                "ante>=3": 0.536,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 94.395
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.477388732484716,
+                "mean_ante": 3.881,
+                "ante>=2": 0.886,
+                "ante>=3": 0.765,
+                "win_rate": 0.003,
+                "win_rate_ci95": [
+                  0.0010207654054443255,
+                  0.008783171789427854
+                ],
+                "mean_len": 115.876
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.314232647725202,
+                "mean_ante": 4.081,
+                "ante>=2": 0.861,
+                "ante>=3": 0.74,
+                "win_rate": 0.011,
+                "win_rate_ci95": [
+                  0.006153110089114165,
+                  0.01958959672837577
+                ],
+                "mean_len": 121.906
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797086752 1797087495",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "07246c47b1858ab23c30ee612cc6e540f353db6483c51f2f14d6777ddc860a23",
+          "done": true
+        },
+        "scr/relu": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 4.280180959420366,
+                "mean_ante": 2.253,
+                "ante>=2": 0.532,
+                "ante>=3": 0.354,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 69.434
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 9.22635323065412,
+                "mean_ante": 3.106,
+                "ante>=2": 0.728,
+                "ante>=3": 0.565,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 97.721
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.586931033645353,
+                "mean_ante": 3.868,
+                "ante>=2": 0.833,
+                "ante>=3": 0.695,
+                "win_rate": 0.019,
+                "win_rate_ci95": [
+                  0.012196787737404147,
+                  0.029484688702703543
+                ],
+                "mean_len": 118.877
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.069203605628612,
+                "mean_ante": 4.183,
+                "ante>=2": 0.849,
+                "ante>=3": 0.75,
+                "win_rate": 0.024,
+                "win_rate_ci95": [
+                  0.016180052367186296,
+                  0.03546315508705749
+                ],
+                "mean_len": 131.591
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797087575 1797088333",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "0f122bf848dcf1d5db7e10e8caf7646fe191fd085b4ea89b196b1db6478baf54",
+          "done": true
+        },
+        "scr/silu": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.431148795330189,
+                "mean_ante": 2.615,
+                "ante>=2": 0.64,
+                "ante>=3": 0.447,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 83.096
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 11.307687939133414,
+                "mean_ante": 3.443,
+                "ante>=2": 0.791,
+                "ante>=3": 0.631,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 108.364
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.791724276547516,
+                "mean_ante": 4.186,
+                "ante>=2": 0.862,
+                "ante>=3": 0.762,
+                "win_rate": 0.019,
+                "win_rate_ci95": [
+                  0.012196787737404147,
+                  0.029484688702703543
+                ],
+                "mean_len": 131.972
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.325846271535667,
+                "mean_ante": 4.653,
+                "ante>=2": 0.906,
+                "ante>=3": 0.825,
+                "win_rate": 0.03,
+                "win_rate_ci95": [
+                  0.021093603189697094,
+                  0.04250368148151
+                ],
+                "mean_len": 143.677
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797088417 1797089225",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "829a1feb44c2ff6f37ebd4d9d4bca4a3ac3b4247a07816d00344973ccf75ea69",
+          "done": true
+        },
+        "scr/silu_s1": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.28370894051914,
+                "mean_ante": 2.404,
+                "ante>=2": 0.572,
+                "ante>=3": 0.383,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 75.1
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.944174357834116,
+                "mean_ante": 3.705,
+                "ante>=2": 0.821,
+                "ante>=3": 0.695,
+                "win_rate": 0.01,
+                "win_rate_ci95": [
+                  0.005440695309270557,
+                  0.01830966530539216
+                ],
+                "mean_len": 114.541
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.246799229115194,
+                "mean_ante": 4.241,
+                "ante>=2": 0.864,
+                "ante>=3": 0.776,
+                "win_rate": 0.022,
+                "win_rate_ci95": [
+                  0.014572598673771597,
+                  0.03308591637481774
+                ],
+                "mean_len": 130.503
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 19.95466118409586,
+                "mean_ante": 4.59,
+                "ante>=2": 0.889,
+                "ante>=3": 0.801,
+                "win_rate": 0.035,
+                "win_rate_ci95": [
+                  0.025272112485012703,
+                  0.0482869032003305
+                ],
+                "mean_len": 139.841
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797091624 1797092358",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "7dcfdc22fb5fa1646d676df8d63f88c433994e18f416e140efc827abca778ae3",
+          "done": true
+        },
+        "scr/silu_s2": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.748342349872094,
+                "mean_ante": 2.512,
+                "ante>=2": 0.639,
+                "ante>=3": 0.425,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 78.56
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 11.764793702996736,
+                "mean_ante": 3.507,
+                "ante>=2": 0.79,
+                "ante>=3": 0.642,
+                "win_rate": 0.007,
+                "win_rate_ci95": [
+                  0.0033948250792319975,
+                  0.01437849692694906
+                ],
+                "mean_len": 109.067
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.645760435670677,
+                "mean_ante": 4.164,
+                "ante>=2": 0.856,
+                "ante>=3": 0.746,
+                "win_rate": 0.015,
+                "win_rate_ci95": [
+                  0.00911089683719635,
+                  0.02460119479160246
+                ],
+                "mean_len": 129.613
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.22098890731006,
+                "mean_ante": 4.628,
+                "ante>=2": 0.898,
+                "ante>=3": 0.814,
+                "win_rate": 0.032,
+                "win_rate_ci95": [
+                  0.02275696612786701,
+                  0.04482501094899452
+                ],
+                "mean_len": 142.195
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797092440 1797093171",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "2f94e9a289c589869a17e9ba7bf8c52901b17af8c765d6897f53cc6ddaadecfc",
+          "done": true
+        },
+        "scr/symlog": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.95343167170848,
+                "mean_ante": 2.473,
+                "ante>=2": 0.648,
+                "ante>=3": 0.425,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 80.83
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 8.202226669790404,
+                "mean_ante": 2.904,
+                "ante>=2": 0.689,
+                "ante>=3": 0.531,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 90.15
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.288881001964112,
+                "mean_ante": 3.547,
+                "ante>=2": 0.826,
+                "ante>=3": 0.671,
+                "win_rate": 0.003,
+                "win_rate_ci95": [
+                  0.0010207654054443255,
+                  0.008783171789427854
+                ],
+                "mean_len": 106.614
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.625641032214215,
+                "mean_ante": 4.01,
+                "ante>=2": 0.874,
+                "ante>=3": 0.752,
+                "win_rate": 0.008,
+                "win_rate_ci95": [
+                  0.004059147003819634,
+                  0.01570652120518864
+                ],
+                "mean_len": 122
+              },
+              "engine_version": "0.5.0",
+              "checkpoint_engine_version": "0.5.0"
+            }
+          },
+          "wall": "1797084099 1797084878",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "c87afd894259b31b0ff5853e295a8f176d6301d3bfd57c0625c19a5dd493c6de",
+          "done": true
+        },
+        "scr6/v060_deepsets": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.784180908632116,
+                "mean_ante": 4.109,
+                "ante>=2": 0.865,
+                "ante>=3": 0.779,
+                "win_rate": 0.006,
+                "win_rate_ci95": [
+                  0.0027526315709082315,
+                  0.013028344232445605
+                ],
+                "mean_len": 103.485
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 21.82697456264891,
+                "mean_ante": 4.68,
+                "ante>=2": 0.86,
+                "ante>=3": 0.791,
+                "win_rate": 0.034,
+                "win_rate_ci95": [
+                  0.024431201022401962,
+                  0.04713546846011402
+                ],
+                "mean_len": 121.41
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 24.149264300190815,
+                "mean_ante": 4.963,
+                "ante>=2": 0.889,
+                "ante>=3": 0.83,
+                "win_rate": 0.049,
+                "win_rate_ci95": [
+                  0.03726084730617148,
+                  0.06419101521875278
+                ],
+                "mean_len": 120.82
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 26.116012593110593,
+                "mean_ante": 5.169,
+                "ante>=2": 0.905,
+                "ante>=3": 0.829,
+                "win_rate": 0.077,
+                "win_rate_ci95": [
+                  0.06204766009579463,
+                  0.09518989610829176
+                ],
+                "mean_len": 131.862
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797099740 1797100629",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "6f068f367d045caeab9f388e6ac79478d56ca12010d2ef6cbc633fca62d6b59a",
+          "done": true
+        },
+        "scr6/v060_ds_silu_net2x256": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.487850485962145,
+                "mean_ante": 4.128,
+                "ante>=2": 0.857,
+                "ante>=3": 0.748,
+                "win_rate": 0.008,
+                "win_rate_ci95": [
+                  0.004059147003819634,
+                  0.01570652120518864
+                ],
+                "mean_len": 107.312
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.695153470110952,
+                "mean_ante": 4.556,
+                "ante>=2": 0.847,
+                "ante>=3": 0.764,
+                "win_rate": 0.036,
+                "win_rate_ci95": [
+                  0.026115418024352906,
+                  0.0494359438638175
+                ],
+                "mean_len": 110.726
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 22.62632719941919,
+                "mean_ante": 4.772,
+                "ante>=2": 0.874,
+                "ante>=3": 0.788,
+                "win_rate": 0.048,
+                "win_rate_ci95": [
+                  0.036393116113688354,
+                  0.06306640020840869
+                ],
+                "mean_len": 113.629
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 26.74382798324892,
+                "mean_ante": 5.249,
+                "ante>=2": 0.905,
+                "ante>=3": 0.844,
+                "win_rate": 0.079,
+                "win_rate_ci95": [
+                  0.06384696504253543,
+                  0.0973752835672054
+                ],
+                "mean_len": 129.961
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797100719 1797101658",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "2395d554a6cd3fab0a622f754d79a08d5177d6a7be9b43bedf78fa9a6179d5cf",
+          "done": true
+        },
+        "scr6/v060_fix_deepsets": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 16.7171656766734,
+                "mean_ante": 4.035,
+                "ante>=2": 0.849,
+                "ante>=3": 0.741,
+                "win_rate": 0.006,
+                "win_rate_ci95": [
+                  0.0027526315709082315,
+                  0.013028344232445605
+                ],
+                "mean_len": 105.292
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.814121838347937,
+                "mean_ante": 4.581,
+                "ante>=2": 0.853,
+                "ante>=3": 0.769,
+                "win_rate": 0.038,
+                "win_rate_ci95": [
+                  0.027808845539615407,
+                  0.05172720875420944
+                ],
+                "mean_len": 114.42
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 24.648585902374055,
+                "mean_ante": 5.058,
+                "ante>=2": 0.894,
+                "ante>=3": 0.832,
+                "win_rate": 0.056,
+                "win_rate_ci95": [
+                  0.04337460969160231,
+                  0.07202367625311248
+                ],
+                "mean_len": 124.972
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 25.803229784310716,
+                "mean_ante": 5.201,
+                "ante>=2": 0.903,
+                "ante>=3": 0.846,
+                "win_rate": 0.068,
+                "win_rate_ci95": [
+                  0.05399222846448211,
+                  0.08531421191415932
+                ],
+                "mean_len": 126.487
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797097117 1797098132",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "2e387b63689adc6a1d44220a68c749453ec7d3756e1bebb6892bdeacd64756ab",
+          "done": true
+        },
+        "scr6/v060_fix_levels30": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.658483714597674,
+                "mean_ante": 3.454,
+                "ante>=2": 0.776,
+                "ante>=3": 0.65,
+                "win_rate": 0.005,
+                "win_rate_ci95": [
+                  0.0021375039957652504,
+                  0.011651125604761368
+                ],
+                "mean_len": 78.132
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.427394379058788,
+                "mean_ante": 3.842,
+                "ante>=2": 0.826,
+                "ante>=3": 0.693,
+                "win_rate": 0.011,
+                "win_rate_ci95": [
+                  0.006153110089114165,
+                  0.01958959672837577
+                ],
+                "mean_len": 90.066
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.248673724645116,
+                "mean_ante": 4.048,
+                "ante>=2": 0.811,
+                "ante>=3": 0.706,
+                "win_rate": 0.023,
+                "win_rate_ci95": [
+                  0.015374164302931469,
+                  0.0342766969484851
+                ],
+                "mean_len": 94.175
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.339898402286483,
+                "mean_ante": 4.462,
+                "ante>=2": 0.85,
+                "ante>=3": 0.764,
+                "win_rate": 0.031,
+                "win_rate_ci95": [
+                  0.02192386473850233,
+                  0.04366576613553198
+                ],
+                "mean_len": 104.546
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797098998 1797099663",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "30551a3f57a14e45d2c169fd95c323594a8745189b5ff25d41c1e3251b9672a0",
+          "done": true
+        },
+        "scr6/v060_fix_sil": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 12.246505170583696,
+                "mean_ante": 3.423,
+                "ante>=2": 0.781,
+                "ante>=3": 0.644,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 76.63
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.375724053776917,
+                "mean_ante": 3.569,
+                "ante>=2": 0.788,
+                "ante>=3": 0.644,
+                "win_rate": 0.011,
+                "win_rate_ci95": [
+                  0.006153110089114165,
+                  0.01958959672837577
+                ],
+                "mean_len": 73.143
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.72507959240226,
+                "mean_ante": 3.834,
+                "ante>=2": 0.786,
+                "ante>=3": 0.673,
+                "win_rate": 0.023,
+                "win_rate_ci95": [
+                  0.015374164302931469,
+                  0.0342766969484851
+                ],
+                "mean_len": 79.916
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 18.44703632096009,
+                "mean_ante": 4.195,
+                "ante>=2": 0.831,
+                "ante>=3": 0.731,
+                "win_rate": 0.036,
+                "win_rate_ci95": [
+                  0.026115418024352906,
+                  0.0494359438638175
+                ],
+                "mean_len": 91.238
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797098218 1797098924",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "b706a672ebef11dc007e904aa5298f1adc441f46e1467cdafb6c73a71e47cede",
+          "done": true
+        },
+        "scr6/v060_minimal_arch30": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.159203201402088,
+                "mean_ante": 3.419,
+                "ante>=2": 0.808,
+                "ante>=3": 0.635,
+                "win_rate": 0.002,
+                "win_rate_ci95": [
+                  0.000548632102457155,
+                  0.007262958889587807
+                ],
+                "mean_len": 68.349
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.97295289811134,
+                "mean_ante": 3.888,
+                "ante>=2": 0.845,
+                "ante>=3": 0.71,
+                "win_rate": 0.008,
+                "win_rate_ci95": [
+                  0.004059147003819634,
+                  0.01570652120518864
+                ],
+                "mean_len": 82.123
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 15.976577043335608,
+                "mean_ante": 4.128,
+                "ante>=2": 0.822,
+                "ante>=3": 0.722,
+                "win_rate": 0.022,
+                "win_rate_ci95": [
+                  0.014572598673771597,
+                  0.03308591637481774
+                ],
+                "mean_len": 88.441
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 19.27495627390351,
+                "mean_ante": 4.58,
+                "ante>=2": 0.858,
+                "ante>=3": 0.773,
+                "win_rate": 0.029,
+                "win_rate_ci95": [
+                  0.02026631563648779,
+                  0.04133862283189209
+                ],
+                "mean_len": 96.956
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797094150 1797094816",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "d98798e57638d2b96848def13ef14fb1bd3546e0db9b3be8c917f0f26fa02d37",
+          "done": true
+        },
+        "scr6/v060_minimal_arch30_s1": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 10.331493866540841,
+                "mean_ante": 3.336,
+                "ante>=2": 0.779,
+                "ante>=3": 0.62,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 68.985
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 14.489512125691027,
+                "mean_ante": 3.936,
+                "ante>=2": 0.827,
+                "ante>=3": 0.71,
+                "win_rate": 0.012,
+                "win_rate_ci95": [
+                  0.006877579092159561,
+                  0.020857473928157594
+                ],
+                "mean_len": 86.954
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.060193328177956,
+                "mean_ante": 4.318,
+                "ante>=2": 0.864,
+                "ante>=3": 0.758,
+                "win_rate": 0.018,
+                "win_rate_ci95": [
+                  0.011415645858738454,
+                  0.02827348437854201
+                ],
+                "mean_len": 90.353
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.059382194725046,
+                "mean_ante": 4.644,
+                "ante>=2": 0.858,
+                "ante>=3": 0.77,
+                "win_rate": 0.045,
+                "win_rate_ci95": [
+                  0.033799334842846314,
+                  0.05968314287076907
+                ],
+                "mean_len": 102.826
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797096377 1797097043",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "5b480de54818212358dbc79f568a95ed3b701bc0dbb650ced82bae73e650f927",
+          "done": true
+        },
+        "scr6/v060_nomacro": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 8.540089823701598,
+                "mean_ante": 3.004,
+                "ante>=2": 0.755,
+                "ante>=3": 0.584,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 94.02
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.605240141268197,
+                "mean_ante": 3.805,
+                "ante>=2": 0.849,
+                "ante>=3": 0.738,
+                "win_rate": 0.008,
+                "win_rate_ci95": [
+                  0.004059147003819634,
+                  0.01570652120518864
+                ],
+                "mean_len": 116.93
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 17.81074033615322,
+                "mean_ante": 4.317,
+                "ante>=2": 0.872,
+                "ante>=3": 0.777,
+                "win_rate": 0.015,
+                "win_rate_ci95": [
+                  0.00911089683719635,
+                  0.02460119479160246
+                ],
+                "mean_len": 127.993
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 20.69329896819684,
+                "mean_ante": 4.669,
+                "ante>=2": 0.892,
+                "ante>=3": 0.823,
+                "win_rate": 0.023,
+                "win_rate_ci95": [
+                  0.015374164302931469,
+                  0.0342766969484851
+                ],
+                "mean_len": 141.59
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797093349 1797094064",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "61df0ecebb331c284b3fd5a804aba506a76b3d4129486bd7e35922d243e4d7d7",
+          "done": true
+        },
+        "scr6/v060_pbrs_arch30": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 1.1967575524188796,
+                "mean_ante": 1.945,
+                "ante>=2": 0.465,
+                "ante>=3": 0.234,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 33.929
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 5.232342012038622,
+                "mean_ante": 2.716,
+                "ante>=2": 0.643,
+                "ante>=3": 0.467,
+                "win_rate": 0,
+                "win_rate_ci95": [
+                  0,
+                  0.003826898586390522
+                ],
+                "mean_len": 54.747
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 6.347423070293233,
+                "mean_ante": 2.922,
+                "ante>=2": 0.688,
+                "ante>=3": 0.531,
+                "win_rate": 0.001,
+                "win_rate_ci95": [
+                  0.0001765418290572713,
+                  0.0056427029601604705
+                ],
+                "mean_len": 59.391
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 7.815240098420818,
+                "mean_ante": 3.205,
+                "ante>=2": 0.73,
+                "ante>=3": 0.576,
+                "win_rate": 0.006,
+                "win_rate_ci95": [
+                  0.0027526315709082315,
+                  0.013028344232445605
+                ],
+                "mean_len": 67.027
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797094887 1797095558",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "4e9ffffe75e70ebe05c0de31af60fdea2e1790a4c7874591ac859718327203eb",
+          "done": true
+        },
+        "scr6/v060_silu_net2x256": {
+          "evals": {
+            "25001984": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 13.648989322248863,
+                "mean_ante": 3.7,
+                "ante>=2": 0.839,
+                "ante>=3": 0.716,
+                "win_rate": 0.004,
+                "win_rate_ci95": [
+                  0.0015565629678934295,
+                  0.010239720429805971
+                ],
+                "mean_len": 88.669
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "50003968": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 19.681579538079408,
+                "mean_ante": 4.502,
+                "ante>=2": 0.879,
+                "ante>=3": 0.802,
+                "win_rate": 0.025,
+                "win_rate_ci95": [
+                  0.016990011790561223,
+                  0.036645541866509784
+                ],
+                "mean_len": 106.799
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "75005952": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 22.699152935451597,
+                "mean_ante": 4.805,
+                "ante>=2": 0.888,
+                "ante>=3": 0.804,
+                "win_rate": 0.052,
+                "win_rate_ci95": [
+                  0.039872841792417534,
+                  0.06755605934098838
+                ],
+                "mean_len": 116.12
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            },
+            "100007936": {
+              "fast": {
+                "deck": "red",
+                "stake": "white",
+                "episodes": 1000,
+                "mean_return": 25.56844554639118,
+                "mean_ante": 5.13,
+                "ante>=2": 0.905,
+                "ante>=3": 0.83,
+                "win_rate": 0.079,
+                "win_rate_ci95": [
+                  0.06384696504253543,
+                  0.0973752835672054
+                ],
+                "mean_len": 123.797
+              },
+              "engine_version": "0.6.0",
+              "checkpoint_engine_version": "0.6.0"
+            }
+          },
+          "wall": "1797095624 1797096298",
+          "last_checkpoint": "ckpt_100007936.pt",
+          "sha256": "019b5733defc2341bd2a1fb90be623bde4c2e22ba85fde8fbd02984b5d6c053b",
+          "done": true
+        }
+      },
+      "engine_commits": {
+        "jg6": "cc776b91e0d0f9b47dbfcb425337e1660a4a3dcc",
+        "jgm": "4cde2915babd1cb549260162504c8ffb538d8146"
+      },
+      "archives": {
+        "scr_T4_ckpts.tar": {
+          "bytes": 409282560,
+          "sha256": "10c10b8ab1302eb96ceae5f20e78daf2b85015c8ffbde69a7a8c598191a0fe06"
+        },
+        "v060_T4_ckpts.tar": {
+          "bytes": 631193600,
+          "sha256": "cb0202f6aad0cc65b6ac3f97d070ab7ba7496aa7296bcb425fcb271a3e98d56e"
+        },
+        "v060_T4_logs.tgz": {
+          "bytes": 6668017,
+          "sha256": "94a13cb616f74ebbc71f79a853d763c07602d305e15fc7665501bb40dd3295d2"
+        },
+        "scr_T4_logs.tgz": {
+          "bytes": 1035796,
+          "sha256": "75048de97da6b119f1d1c6433facdcba4181b0867bbf388eb3798d3a9a1a7d13"
+        }
+      },
+      "flags": {
+        "queue.txt": "base|\nhuber|--value-mode huber\nsymlog|--value-mode symlog\nhlgauss|--value-mode hlgauss\npopart|--value-mode popart\nquantile|--reward-norm quantile\nrelu|--activation relu\nsilu|--activation silu\nepochs2|--n-epochs 2\nhlgauss_s1|--value-mode hlgauss --seed 1\nhlgauss_s2|--value-mode hlgauss --seed 2\nsilu_s1|--activation silu --seed 1\nsilu_s2|--activation silu --seed 2\n",
+        "queue6.txt": "v060_nomacro|--disable-action-types 17 --net-arch 256 256 256\nv060_minimal_arch30|--reward-config configs/reward/minimal.json --start-mode archive --archive-restart-p 0.3 --archive-min-ante 4 --net-arch 256 256 256\nv060_pbrs_arch30|--reward-config configs/reward/pbrs.json --start-mode archive --archive-restart-p 0.3 --archive-min-ante 4 --net-arch 256 256 256\nv060_silu_net2x256|--activation silu --net-arch 256 256\nv060_minimal_arch30_s1|--reward-config configs/reward/minimal.json --start-mode archive --archive-restart-p 0.3 --archive-min-ante 4 --net-arch 256 256 256 --seed 1\nv060_fix_deepsets|--reward-config configs/reward/shop_fix.json --deep-sets --net-arch 256 256 256\nv060_fix_sil|--reward-config configs/reward/shop_fix.json --sil-coef 0.1 --net-arch 256 256 256\nv060_fix_levels30|--reward-config configs/reward/shop_fix.json --start-mode archive --archive-restart-p 0.3 --archive-min-ante 4 --archive-by-level --net-arch 256 256 256\nv060_deepsets|--deep-sets --net-arch 256 256 256\nv060_ds_silu_net2x256|--deep-sets --activation silu --net-arch 256 256\n"
+      }
+    }
+  }
+}

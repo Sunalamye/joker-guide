@@ -41,7 +41,8 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
         money: state.money as i32,
         score_delta: result.score_delta,
         money_delta: result.money_delta as i32,
-        last_action_type: action_type,
+        // 0.6：PLAY_BEST 就是選好牌再出牌，回報成 PLAY（獎勵與一般出牌相同）
+        last_action_type: if action_type == crate::game::ACTION_TYPE_PLAY_BEST { crate::game::ACTION_TYPE_PLAY } else { action_type },
         last_action_cost: result.action_cost as i32,
         joker_count: state.jokers.len() as i32,
         joker_slot_limit: state.effective_joker_slot_limit() as i32,
@@ -53,6 +54,7 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
         tag_id: state.last_tag_id,
         consumable_id: state.last_consumable_id,
         joker_sold_id: state.last_sold_joker_id,
+        joker_bought_id: state.last_bought_joker_id,
         best_shop_joker_cost: state
             .shop
             .items
@@ -103,6 +105,7 @@ pub fn reset_env_info(state: &EnvState) -> EnvInfo {
         tag_id: -1,
         consumable_id: -1,
         joker_sold_id: -1,
+        joker_bought_id: -1,
         // reset 時商店還沒開：best_shop_joker_cost 等其他欄位是 0（Default）
         flush_potential: flush_pot,
         straight_potential: straight_pot,
