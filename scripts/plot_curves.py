@@ -242,6 +242,126 @@ def fig_boss_1b() -> None:
     plt.close(fig)
 
 
+def fig_boss_v060_1b() -> None:
+    """Loss rate per boss blind for the engine 0.6.0 1B-step agent (1,000 JG-Eval v1 games)."""
+    p = RES / "2026-12-13_hazard_v060_1B.json"
+    if not p.exists():
+        return
+    h = json.loads(p.read_text())["boss_hazard"]
+    df = pd.DataFrame([dict(boss=k, **v) for k, v in h.items()]).sort_values("hazard")
+    fig, ax = plt.subplots(figsize=(8, 7.2))
+    colors = ["#f47230" if b in SHOWDOWN else "#257de0" for b in df.boss]
+    ax.barh(range(len(df)), df.hazard * 100, color=colors, height=0.7)
+    for i, (hz, died, n) in enumerate(zip(df.hazard, df.died, df.reached)):
+        ax.annotate(f"{hz:.1%}  ({died}/{n})", (hz * 100, i), xytext=(4, 0), textcoords="offset points",
+                    va="center", fontsize=8, color=TEXT)
+    ax.set_yticks(range(len(df)), df.boss, fontsize=8.5)
+    ax.set_xlim(0, 106)
+    ax.set_xlabel("games lost at this boss / games that reached it (%)")
+    ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color="#257de0", label="boss blind (antes 1-7)"),
+                       Patch(color="#f47230", label="showdown boss (ante 8, the last blind)")],
+              loc="lower right", frameon=False, fontsize=8.5, labelcolor=TEXT)
+    ax.set_title("Where the engine 0.6.0 1B agent loses: boss blinds (197/1,000 wins)",
+                 loc="left", color=TEXT, fontsize=11)
+    fig.text(0.01, -0.01,
+             "v060_silu_2x256_1B (1B steps, SiLU 256x2, seed 0), scripts/diagnose_losses.py, 1,000 games, Red Deck / White Stake, seed 20261211.\n"
+             "In brackets: lost / reached; a rerolled boss counts as reached. Data: results/2026-12-13_hazard_v060_1B.json.",
+             color=TEXT2, fontsize=7.5, va="top")
+    fig.tight_layout()
+    fig.savefig(OUT / "boss_hazard_v060_1B.png", bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def fig_hazard_v060_1b() -> None:
+    """Loss rate per ante and blind for the engine 0.6.0 1B-step agent (1,000 games)."""
+    p = RES / "2026-12-13_hazard_v060_1B.json"
+    if not p.exists():
+        return
+    d = json.loads(p.read_text())["hazard_by_ante_blind"]
+    df = pd.DataFrame([dict(key=k, **v) for k, v in d.items()])
+    label = df["key"].str.replace("ante ", "A", regex=False).str.replace(" small", "S").str.replace(" big", "B").str.replace(" boss", "★")
+    colors = ["#f47230" if "boss" in k else "#257de0" for k in df["key"]]
+    fig, ax = plt.subplots(figsize=(10.2, 3.8))
+    bars = ax.bar(range(len(df)), df["hazard"] * 100, color=colors, width=0.72)
+    for b, h in zip(bars, df["hazard"]):
+        ax.annotate(f"{h*100:.1f}%" if h < 0.05 else f"{h*100:.0f}%",
+                    (b.get_x() + b.get_width() / 2, b.get_height()), xytext=(0, 3),
+                    textcoords="offset points", ha="center", fontsize=7.2, color=TEXT)
+    ax.set_xticks(range(len(df)), label, rotation=0, fontsize=8)
+    ax.set_xlabel("ante and blind (S = Small, B = Big, ★ = Boss)")
+    ax.set_ylabel("games lost here / games that reached it (%)")
+    ax.set_ylim(0, max(df["hazard"] * 100) + 8)
+    ax.grid(axis="x", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color="#257de0", label="small / big blind"),
+                       Patch(color="#f47230", label="boss blind")],
+              loc="upper left", frameon=False, fontsize=8.5, labelcolor=TEXT)
+    ax.set_title("Engine 0.6.0 1B hazard by blind: 94% clear Ante 1; boss blinds dominate late losses",
+                 loc="left", color=TEXT, fontsize=11)
+    fig.text(0.01, -0.02,
+             "v060_silu_2x256_1B, 1,000 games (197 wins), Red Deck / White Stake, seed 20261211. Ante 1 Small Blind loss rate is 0.7% (vs 34% on 0.3.1).\n"
+             "Data: results/2026-12-13_hazard_v060_1B.json.",
+             color=TEXT2, fontsize=8, va="top")
+    fig.tight_layout()
+    fig.savefig(OUT / "hazard_by_blind_v060_1B.png", bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def fig_progress_all() -> None:
+    """Mean ante and win rate across all engine releases 0.3.1 -> 0.6.0 (descriptive progression)."""
+    p6_2 = RES / "2026-12-13_v060_silu_2x256_1B.json"
+    p6_3 = RES / "2026-12-13_v060_silu_1B.json"
+    if not (p6_2.exists() and p6_3.exists()):
+        return
+
+    def points(name, cfg=None):
+        pts = json.loads((RES / name).read_text())["points"]
+        df = pd.DataFrame([p for p in pts if cfg is None or p["cfg"] == cfg])
+        return df.groupby("steps", as_index=False).agg(mean_ante=("mean_ante", "mean"), win_rate=("win_rate", "mean"))
+
+    series = [
+        ("0.3.1 base (1024 envs, 3 seeds)", "#8c8c8c", points("2026-12-12_ablation_100M.json", "base")),
+        ("0.4.0 hand features (1024 envs, 3 seeds)", "#00b894", points("2026-12-12_v040_hand_100M.json")),
+        ("0.4.0 1B (512-512-256 tanh, 1 seed)", "#f2a600", points("2026-12-12_v040_big_1B.json")),
+        ("0.6.0 1B (256x3 SiLU, 1 seed)", "#257de0", points("2026-12-13_v060_silu_1B.json")),
+        ("0.6.0 1B (256x2 SiLU, 1 seed)", "#f47230", points("2026-12-13_v060_silu_2x256_1B.json")),
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.4))
+    for ax, key, scale, ylabel in [
+        (axes[0], "mean_ante", 1, "mean ante reached"),
+        (axes[1], "win_rate", 100, "win rate (%)"),
+    ]:
+        for label, color, df in series:
+            ax.plot(df.steps / 1e6, df[key] * scale, "-", color=color, lw=2, marker="o", ms=4.5, mec="white", mew=1.3, label=label)
+        ax.set_xscale("log")
+        ax.set_xticks([25, 50, 100, 200, 500, 1000], ["25M", "50M", "100M", "200M", "500M", "1B"])
+        ax.set_xlim(21, 1550)
+        ax.minorticks_off()
+        ax.set_xlabel("environment steps (log scale)")
+        ax.set_ylabel(ylabel)
+    for idx in (-1, -2, -3):
+        _, color, df = series[idx]
+        last = df.iloc[-1]
+        axes[0].annotate(f"{last.mean_ante:.2f}", (last.steps / 1e6, last.mean_ante), xytext=(6, 0),
+                         textcoords="offset points", ha="left", va="center", fontsize=8.5, fontweight="bold", color=color)
+        axes[1].annotate(f"{last.win_rate:.1%}", (last.steps / 1e6, last.win_rate * 100), xytext=(6, 0),
+                         textcoords="offset points", ha="left", va="center", fontsize=8.5, fontweight="bold", color=color)
+    axes[0].legend(loc="lower right", frameon=False, fontsize=8, labelcolor=TEXT)
+    fig.suptitle("Joker Guide PPO on Balatro (Red Deck / White Stake): 0.1% → 5.8% → 19.7% wins",
+                 x=0.01, ha="left", color=TEXT, fontsize=11)
+    fig.text(
+        0.01, -0.02,
+        "JG-Eval v1 (1,000 games) at each saved checkpoint. Descriptive cross-engine progression (observations, actions and network architectures differ across releases).\n"
+        "Data: results/2026-12-12_{ablation_100M,v040_hand_100M,v040_big_1B}.json, results/2026-12-13_v060_{silu_1B,silu_2x256_1B}.json.",
+        color=TEXT2, fontsize=8, va="top",
+    )
+    fig.tight_layout()
+    fig.savefig(OUT / "progress_all_engines.png", bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     curves = pd.read_csv(RES / "curves" / "2026-12-12_ablation_curves.csv")
@@ -250,6 +370,9 @@ def main() -> None:
     fig_hazard()
     fig_progress()
     fig_boss_1b()
+    fig_boss_v060_1b()
+    fig_hazard_v060_1b()
+    fig_progress_all()
     print("wrote", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))
 
 

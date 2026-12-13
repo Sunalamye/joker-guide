@@ -13,7 +13,7 @@
 
 ![Engine 0.6.0 learning curve, 1B steps](docs/figures/progress_v060_1B.svg)
 
-[Historical curves (through 0.5)](docs/figures/progress_mean_ante_win_rate.png)
+[Cross-engine progression (0.3.1 → 0.6.0)](docs/figures/progress_all_engines.png) · [Historical curves (through 0.5)](docs/figures/progress_mean_ante_win_rate.png)
 
 | Best agent | Speed | Fidelity | Reproducible |
 |---|---|---|---|
@@ -36,9 +36,9 @@ The recorded evaluation was 197/1,000 wins, Red Deck / White Stake, seed 0. See 
 
 ## What the engine 0.6 agent does
 
-In 197 winning games, Pair and Two Pair account for 58.6% of played hands; the mean final cash in wins is $161.64. Across all 1,000 games, Ice Cream is bought 235 times and sold 160 times. Read the [0.6 behavior report](docs/BEHAVIOR_V060_1B.md) and its first recorded win.
+In 197 winning games, Pair (29.7%) and Two Pair (28.9%) account for 58.6% of played hands (High Card fell from 43% in 0.4.0 to 11.9%), `PLAY_BEST` is 26.8% of all actions, and mean final cash in wins is $161.64. Across all 1,000 games, Ice Cream is bought 235 times and sold 160 times; Ante 1 Small Blind deaths are down to 0.7%, while Violet Vessel (87.2% hazard) is the steepest remaining wall. Read the full [0.6 behavior & boss-hazard report](docs/BEHAVIOR_V060_1B.md) (with its first recorded win).
 
-**[Load the latest policy, reproduce the evaluation, and inspect all 0.6 screening results](docs/RELEASE_0.6.0.md).**
+**[Engine 0.6.0 Release & Reproduction Guide: load the latest policy, reproduce JG-Eval/training, and inspect all 20 runs](docs/RELEASE_0.6.0.md).**
 
 ## Historical behavior: engine 0.4.0 (1B steps)
 
@@ -111,8 +111,8 @@ cd python-env && pip install -e . && cd ..
 | [docs/REFERENCE.md](docs/REFERENCE.md) | architecture, results by engine version, training speed, observation and actions, rewards, training scripts and flags, project structure, tests |
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | every experiment (including failures), findings, how to add a record |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | historical engine 0.4 behavior report |
-| [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior report, with one won game |
-| [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | latest policy quickstart, training/evaluation record, archival status |
+| [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior & boss-hazard analysis, with one won game ([繁體中文](docs/BEHAVIOR_V060_1B.zh-TW.md)) |
+| [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | engine 0.6 release & reproduction guide, all 20 runs, archival status ([繁體中文](docs/RELEASE_0.6.0.zh-TW.md)) |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | JG-Eval v1, the fixed evaluation protocol |
 | [docs/AUDIT_FULL.md](docs/AUDIT_FULL.md) | rule audit against the game, engine version history |
 | [docs/STATE_MACHINE_AUDIT.md](docs/STATE_MACHINE_AUDIT.md), [docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md) | state machines, hidden state, mutation testing |

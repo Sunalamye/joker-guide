@@ -13,7 +13,7 @@
 
 ![引擎 0.6.0 的十億步學習曲線](docs/figures/progress_v060_1B.svg)
 
-[歷史學習曲線（截至 0.5）](docs/figures/progress_mean_ante_win_rate.png)
+[跨引擎進展（0.3.1 → 0.6.0）](docs/figures/progress_all_engines.png) · [歷史學習曲線（截至 0.5）](docs/figures/progress_mean_ante_win_rate.png)
 
 | 最強 AI | 速度 | 正確性 | 可重現 |
 |---|---|---|---|
@@ -36,9 +36,9 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 ## 0.6 AI 的實際打法
 
-197 場勝局中，對子與兩對占出牌次數的 58.6%，勝局平均最終現金為 $161.64。1,000 局中冰淇淋共買入 235 次、售出 160 次。[完整行為報告與第一場勝利戰報](docs/BEHAVIOR_V060_1B.md)。
+197 場勝局中，對子（29.7%）與兩對（28.9%）占出牌次數的 58.6%（高牌由 0.4.0 的 43% 降至 11.9%），`PLAY_BEST` 占全部動作的 26.8%，勝局平均最終現金為 $161.64。1,000 局中冰淇淋共買入 235 次、售出 160 次；Ante 1 Small Blind 陣亡率降至 0.7%，最大高牆為 Violet Vessel（陣亡率 87.2%）。見[完整 0.6 AI 行為分析與第一場勝利戰報](docs/BEHAVIOR_V060_1B.zh-TW.md)（[English](docs/BEHAVIOR_V060_1B.md)）。
 
-**[下載最新模型、重現評估與查看 0.6 篩選結果](docs/RELEASE_0.6.0.md)。**
+**[引擎 0.6.0 發布與重現指南：下載最新模型、重現評估／訓練與查看全部 20 組篩選結果](docs/RELEASE_0.6.0.zh-TW.md)**（[English](docs/RELEASE_0.6.0.md)）。
 
 ## 歷史行為分析：引擎 0.4.0（10 億步）
 
@@ -111,8 +111,8 @@ cd python-env && pip install -e . && cd ..
 | [docs/REFERENCE.zh-TW.md](docs/REFERENCE.zh-TW.md) | 架構、各引擎版本的成績、訓練速度、觀測與動作、獎勵、訓練腳本與參數、專案結構、測試 |
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | 每次實驗（含失敗的）、發現、如何新增紀錄 |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | 引擎 0.4 歷史行為報告 |
-| [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | 引擎 0.6 行為報告及勝利戰報 |
-| [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | 最新模型載入、評估紀錄與封存狀態 |
+| [docs/BEHAVIOR_V060_1B.zh-TW.md](docs/BEHAVIOR_V060_1B.zh-TW.md) | 引擎 0.6 行為與 Boss 陣亡率分析及勝利戰報（[English](docs/BEHAVIOR_V060_1B.md)） |
+| [docs/RELEASE_0.6.0.zh-TW.md](docs/RELEASE_0.6.0.zh-TW.md) | 引擎 0.6 發布與重現指南、全部 20 組實驗與封存狀態（[English](docs/RELEASE_0.6.0.md)） |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | JG-Eval v1 固定評估規範 |
 | [docs/AUDIT_FULL.md](docs/AUDIT_FULL.md) | 對照遊戲的規則稽核、引擎版本歷史 |
 | [docs/STATE_MACHINE_AUDIT.md](docs/STATE_MACHINE_AUDIT.md)、[docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md) | 狀態機、隱藏狀態、異變測試 |

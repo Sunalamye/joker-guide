@@ -28,9 +28,11 @@
 ## 各引擎版本的成績
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
-- 目前最強的模型：引擎 0.4.0 訓練 10 億步（2048 環境、batch 4096、1 個 seed，Colab L4 約 63 分鐘）：**平均 ante 5.01、勝率 5.8%（95% 信賴區間 4.5–7.4%），90% 的牌局到得了 Ante 2**；到 10 億步還在進步（[results/2026-12-12_v040_big_1B.json](../results/2026-12-12_v040_big_1B.json)）。引擎 0.5 再加上 Boss 對牌型的限制（The Eye、The Mouth、The Ox），死在 The Mouth 的比例從 50% 降到 36%，但 1 億步的平均 ante 沒有變（[results/2026-12-12_v050_boss_100M.json](../results/2026-12-12_v050_boss_100M.json)）。
+- **目前最強的模型（引擎 0.6.0）**：`v060_silu_2x256_1B`（SiLU 256×2、2048 環境、batch 4096、1 個 seed，Colab L4 約 62 分鐘、每秒約 27.4 萬步）：**平均 ante 6.069、勝率 19.7%（197/1,000，95% 信賴區間 17.35–22.28%），94.0% 到達 Ante 2、89.6% 到達 Ante 3**（[results/2026-12-13_v060_silu_2x256_1B.json](../results/2026-12-13_v060_silu_2x256_1B.json)、[RELEASE_0.6.0.zh-TW.md](RELEASE_0.6.0.zh-TW.md)、[BEHAVIOR_V060_1B.zh-TW.md](BEHAVIOR_V060_1B.zh-TW.md)）。另一組三層 256×3 SiLU 的 1B 模型達到 **勝率 16.3%、平均 ante 5.720**（[results/2026-12-13_v060_silu_1B.json](../results/2026-12-13_v060_silu_1B.json)）。
 
-  ![10 億步模型在各 Boss 的陣亡率](figures/boss_hazard_v040_1B.png)
+  ![引擎 0.6.0 十億步模型在各 Boss 的陣亡率](figures/boss_hazard_v060_1B.png)
+
+- 歷史 1B 基準（引擎 0.4.0，512-512-256 tanh、2048 環境、batch 4096、1 個 seed，Colab L4 約 63 分鐘）：**平均 ante 5.01、勝率 5.8%（95% 信賴區間 4.5–7.4%），90% 的牌局到得了 Ante 2**（[results/2026-12-12_v040_big_1B.json](../results/2026-12-12_v040_big_1B.json)、[0.4.0 Boss 陣亡率圖](figures/boss_hazard_v040_1B.png)）。引擎 0.5 加上 Boss 對牌型的限制（The Eye、The Mouth、The Ox），死在 The Mouth 的比例從 50% 降到 36%（在 0.6.0 1B 進一步降至 25.3%），但 1 億步的平均 ante 沒有變（[results/2026-12-12_v050_boss_100M.json](../results/2026-12-12_v050_boss_100M.json)）。
 
 - 學習效果，引擎 0.4.0（JG-Eval v1，Red Deck / White 難度，1 億步，預設設定，3 個 seed）：**平均 ante 3.96–3.99、勝率 0.9–1.0%，87% 的牌局到得了 Ante 2**（[results/2026-12-12_v040_hand_100M.json](../results/2026-12-12_v040_hand_100M.json)）。和 0.3.1 唯一的差別是每張手牌多 3 個輔助特徵（同點數張數、同花色張數、是否屬於最佳牌型）；死在第一個 Blind 的比例從 34% 降到 2% 以下，現在主要輸在 Ante 4 以後的 Boss Blind。在一張 T4 上訓練約 13 分鐘。
 - 學習效果，引擎 0.3.1（同一規範）：平均 ante 1.63–1.81、勝率 0–0.1%；seed 0 有 32% 的牌局到得了 Ante 2、21% 到得了 Ante 3（[results/2026-12-12_v031_red_white_s0.json](../results/2026-12-12_v031_red_white_s0.json)）。34% 的牌局死在第一個 Small Blind：瓶頸是出牌選牌，不是商店。所有速度與消融實驗見 [docs/EXPERIMENTS_2026-12.md](EXPERIMENTS_2026-12.md)。引擎 0.2（稽核之前）的 run 是勝率 0.6–1.9%、平均 ante 1.5–1.85；兩者不可比較（0.3 的規則、觀測與動作都不同）。

@@ -35,6 +35,9 @@ How to cite: see [CITATION.cff](../CITATION.cff) (GitHub shows a "Cite this repo
 | 2026-12-12 19:26–20:36 | 0.4.0 | 1B-step run, 2048 envs, evaluated every 100M | #45 |
 | 2026-12-12 19:49–20:14 | 0.4.0 | minimal reward (sparse progress only), stopped after seed 0 | #45 |
 | 2026-12-12 20:05–20:56 | 0.5.0 | boss hand rules in the observation; 3 seeds × 100M; per-boss hazard in `diagnose_losses.py` | #44, #45 |
+| 2026-12-12 21:30 → 12-13 00:35 | 0.5.0 | method screening: 31 runs × 100M across 22 RL/architecture methods (L4 & T4); only smaller network (`256×3`) and `SiLU` beat base on all 3 seeds | #48 |
+| 2026-12-13 00:00–03:30 | 0.6.0 | `PLAY_BEST` macro, `power` & `jokerN.value` obs, reward configs (`shop_fix`, `pbrs`, `minimal`), Deep Sets, Go-Explore archive restarts; 18 screening runs × 100M + two 1B runs (`silu_1B`: 16.3% / 5.72; `silu_2x256_1B`: **19.7% / 6.069**) | #48 |
+| 2026-12-13 17:11–17:39 | 0.6.0 | PR #48 merged into `main`; verified recovery scripts & fragments published on Hub; 0.6.0 release & reproduction guide and 1B behavior/hazard analysis | #48 |
 
 ## 2. Simulator fidelity
 
@@ -306,7 +309,40 @@ Only the network changes beat the reference on all three seeds: a smaller networ
 - **APPO / IMPALA with V-trace**: V-trace corrects for actors that lag behind the learner. Here the rollout and the update are synchronous on one GPU (the double buffer only overlaps the two env halves), so the importance ratios are 1 and V-trace reduces to the GAE already used.
 - **Doubly robust off-policy evaluation**: JG-Eval plays 1,000 real games in about 15 seconds on the GPU, so there is no logged data to reuse and no need to estimate a policy's value off-policy.
 
-### What the 1B agent does
+### Engine 0.6.0: 100M screening (18 runs) and two 1B-step runs
+
+[results/2026-12-13_v060_100M.json](../results/2026-12-13_v060_100M.json), [results/2026-12-13_v060_silu_1B.json](../results/2026-12-13_v060_silu_1B.json), [results/2026-12-13_v060_silu_2x256_1B.json](../results/2026-12-13_v060_silu_2x256_1B.json), and [results/2026-12-13_colab_recovery.json](../results/2026-12-13_colab_recovery.json). Full tables, flags, commit provenance (L4 `687f4976` vs T4 `cc776b91`), and reproduction commands are in [RELEASE_0.6.0.md](RELEASE_0.6.0.md).
+
+![Engine 0.6.0 100M screening results](figures/v060_100M_mean_ante.png)
+
+Summary of the 100M screening (JG-Eval v1, 1,000 games; 256×3 tanh unless noted):
+
+- **Top architectures:** `ds_silu_net2x256` **5.249 / 7.9%**, `fix_deepsets` **5.201 / 6.8%**, `deepsets` **5.169 / 7.7%**, `silu_net2x256` **5.130 / 7.9%**, `silu` **5.000 / 4.7%**, `net2x256` **4.911 / 5.0%**, `net2x128` **4.877 / 4.1%** — vs `v060_base` **4.568 / 3.9%**.
+- **Sparse reward + Go-Explore archive restarts (`minimal_arch30`):** **4.580 / 2.9%** (seed 0) and **4.644 / 4.5%** (seed 1), rescuing sparse rewards from 1.05 (0.4.0 without restarts) to match the shaped-reward baseline.
+- **No gain / worse:** `nomacro` 4.669 / 2.3% (slower early learning, lower wins), `fix` 4.489 / 3.0%, `fix_levels30` 4.462 / 3.1%, `fix_arch30` 4.324 / 2.1%, `fix_sil` 4.195 / 3.6%, `fix_arch30_sil` 4.017 / 2.8%, `pbrs_arch30` 3.205 / 0.6%, `pbrs` 1.380 / 0.0%.
+
+Two 1B-step runs on Colab L4 (seed 0, default reward, JG-Eval v1 every 100M steps):
+
+| run | network | wall time | 100M | 500M | 1B mean ante | 1B win rate (95% CI) |
+|---|---|---:|---:|---:|---:|---|
+| `v060_silu_1B` | 256×3 SiLU | 3,889s | 4.583 / 3.7% | 5.267 / 8.6% | 5.720 | 16.3% (14.1–18.7%) |
+| **`v060_silu_2x256_1B`** | **256×2 SiLU** | **3,706s** | 4.634 / 3.9% | 5.641 / 11.7% | **6.069** | **19.7% (17.4–22.3%)** |
+
+![Cross-engine progression 0.3.1 to 0.6.0](figures/progress_all_engines.png)
+
+### What the 0.6.0 1B agent does (and where it loses)
+
+[results/2026-12-13_behavior_v060_1B.json](../results/2026-12-13_behavior_v060_1B.json), [results/2026-12-13_hazard_v060_1B.json](../results/2026-12-13_hazard_v060_1B.json), [BEHAVIOR_V060_1B.md](BEHAVIOR_V060_1B.md) ([繁體中文](BEHAVIOR_V060_1B.zh-TW.md)): 197 wins / 1,000 games, mean ante 6.069.
+
+- **Hands & actions:** Pair (29.7%) and Two Pair (28.9%) make up 58.6% of hands in winning games (High Card dropped from 43% in 0.4.0 to 11.9%, while Straight + Flush + Full House rose from <6% to 24.8%). `PLAY_BEST` is 26.8% of all actions vs 1.4% manual `PLAY`.
+- **Jokers & economy:** Mean cash in wins is $161.64 (Green Joker held in 91 wins, Banner 70, Abstract 63, Bull 62, Blue 60, Bootstraps 60). Decaying jokers are bought and cycled out (Ice Cream: 235 bought / 160 sold; Popcorn: 213 / 80). Rerolls rose to 7.41/game and vouchers to 2.73/game (4.28/win).
+- **Mortality:** Only 0.7% die at Ante 1 Small Blind (6.0% total in Ante 1). 673 losses occur in Antes 4–8 (510 at Boss Blinds), still dying with $52.86 unspent cash on average. Deadliest bosses: Violet Vessel 87.2% (41/47), Crimson Heart 52.5% (21/40), Verdant Leaf 41.8% (33/79), Amber Acorn 26.9% (21/78), The Mouth 25.3% (59/233).
+
+![Engine 0.6.0 1B hazard by blind](figures/hazard_by_blind_v060_1B.png)
+
+![Engine 0.6.0 1B boss hazard](figures/boss_hazard_v060_1B.png)
+
+### What the 0.4.0 1B agent does (historical)
 
 [results/2026-12-12_behavior_1B.json](../results/2026-12-12_behavior_1B.json), [BEHAVIOR_1B.md](BEHAVIOR_1B.md), from [scripts/behavior_report.py](../scripts/behavior_report.py) on the 1B-step 0.4.0 checkpoint (1,000 games on the CPU): 45 wins, mean ante 4.97. In won games 43% of the hands played are High Card and 39% Pair. The jokers bought most add flat mult or chips (Banner, Abstract, Blue, Green, Misprint, Swashbuckler). Won games end with $150 on average. Mercury (Pair) is the planet used most, and Hieroglyph the voucher bought most.
 
@@ -345,7 +381,12 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 9. **On 0.3.1, low entropy (0.01 → 0.001) learns fastest early and then stalls.** It leads the base up to 75M (1.52 vs 1.31) and trails at 100M (1.58 vs 1.73, 3 seeds each). The entropy collapses and the KL early stop cuts almost every later update. So finding 3 does not carry over to the audited engine as is; a schedule that ends higher than 0.001, or a larger `target_kl` late in training, are the next things to test. The default stays 0.06 → 0.025.
 10. **Longer training is the cheapest gain now.** The 2048-env run goes from mean ante 3.07 at 100M to 5.01 at 1B (wins 0.7% → 5.8%) and has not flattened (one seed).
 11. **Showing rule-relevant state helps the targeted situation but not always the average.** Engine 0.5 shows the boss hand rules: The Mouth deaths drop from 50% to 36%, mean ante is unchanged at 100M. Engine 0.4's hand features changed the most common decision and doubled mean ante.
-12. **The agent dies rich.** Late losses hold $49–65 (interest stops at $25) and almost full joker slots, so the next gap is spending: replacing jokers, rerolling and buying. Removing all shaping (minimal reward) does not learn at 100M.
+12. **The agent dies rich.** Late losses hold $49–65 (interest stops at $25) and almost full joker slots, so spending remains a gap (still $52.86 in 0.6.0 1B late losses).
+13. **Network architecture beats RL tricks by a wide margin.** Across 31 screening runs on 0.5.0 and 18 runs on 0.6.0, shrinking/shallowing the MLP (`256×3`, `256×2`, `128×2`), switching `tanh → SiLU`, and adding `Deep Sets` over slots produced the largest gains (+0.35 to +0.68 mean ante at 100M). `256×2 + SiLU` reached 5.13 / 7.9% at 100M (~10× sample efficiency vs 0.4.0 1B) and **6.069 / 19.7%** at 1B steps.
+14. **Aggressive data reuse hurts PPO here.** Importance subsampling (`issub` 3.12), 4 update epochs (`epochs4` 3.78), and Self-Imitation Learning (`sil` 3.98 on 0.5; 4.02–4.20 on 0.6) all degrade performance. Value-head tweaks (PopArt, Huber, quantile) are flat; HL-Gauss gives a small +0.13 bump; `symlog` hurts (4.01).
+15. **Sparse rewards work when paired with Go-Explore archive restarts.** `minimal` reward failed alone (1.05 on 0.4.0), but restarting 30% of episodes from Ante ≥ 4 snapshots (`v060_minimal_arch30`) reached **4.58 / 2.9%** and **4.64 / 4.5%** across 2 seeds — matching the shaped-reward base (4.57). Conversely, archive restarts do not improve the already-shaped reward, meaning archive restarts act as a substitute for reward shaping rather than an additive boost.
+16. **Potential-based reward shaping (`pbrs`) fails in this environment.** Alone it stalls at 1.38 (0% wins); even with archive restarts it only reaches 3.21 (0.6% wins).
+17. **Boss visibility + `PLAY_BEST` shift the bottleneck to Ante 8 Showdown Bosses.** The Mouth hazard fell from ~50% (0.4.0) → 36% (0.5.0) → 25.3% (0.6.0 1B), and Ante 1 Small Blind deaths are down to 0.7%. The top remaining wall is Violet Vessel (87.2% hazard, 3× chips target), which requires xMult scaling rather than flat +Chips/+Mult jokers.
 
 ## 6. Artifacts
 
@@ -363,6 +404,11 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | `2026-12-12_reward_minimal_v040.json` | public: `reward_minimal_v040/`, `logs/reward_minimal_v040_logs.tgz` |
 | `2026-12-12_v050_boss_100M.json` | public: `v050_boss_100M/`, `logs/v050_boss_100M_logs.tgz` |
 | `2026-12-12_phase_a_speed.json` | public: `logs/phase_a_t4_logs.tgz` (12M-step speed runs, checkpoints not kept) |
+| `2026-12-12_methods_screening_v050.json` | public: `screening_v050/`, `logs/screening_v050_*_logs.tgz` |
+| `2026-12-13_v060_100M.json` | Colab archives recorded in `2026-12-13_colab_recovery.json` (remote upload pending) |
+| `2026-12-13_v060_silu_1B.json` | Colab archives recorded in `2026-12-13_colab_recovery.json` (remote upload pending) |
+| `2026-12-13_v060_silu_2x256_1B.json` | public verified recovery: `recovery/v060_silu_2x256_1B/` (full single-file/archive upload pending) |
+| `2026-12-13_behavior_v060_1B.json`, `2026-12-13_hazard_v060_1B.json` | public on GitHub (`results/`) and Hub (`behavior/`) |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 
@@ -383,9 +429,9 @@ Every experiment, including failed ones:
 The engine audit, the speed work and the experiments were carried out with AI coding agents (Claude, in two parallel sessions), directed and reviewed by the repository owner. Every change went through a pull request with CI. Rules were checked against the game's own source, read locally and never committed.
 
 
-## 2026-12-13 — Engine 0.6 Colab recovery
+## 2026-12-13 — Engine 0.6 merge, recovery & remaining archival
 
-- [Raw recovery record](../results/2026-12-13_colab_recovery.json): 51 runs, original evaluation JSON, flags, wall time and locally measured artifact hashes. L4 and T4 checkouts differ; keep their provenance distinct. Archive hashes are not proof that the full archive has been uploaded.
-- [SiLU 256x2 1B learning curve](../results/2026-12-13_v060_silu_2x256_1B.json): 1,000,013,824 steps; 197/1,000 wins, mean ante 6.069; single training seed. Historical recorded evaluations, not a rerun or a controlled cross-engine comparison.
+- [Raw recovery record](../results/2026-12-13_colab_recovery.json): 51 runs, original evaluation JSON, flags, wall time and locally measured artifact hashes. L4 (`687f4976`) and T4 (`cc776b91`) checkouts differ; keep their provenance distinct. Archive hashes are not proof that the full archive has been uploaded.
+- [Structured 0.6 results](../results/2026-12-13_v060_100M.json), [SiLU 256×3 1B](../results/2026-12-13_v060_silu_1B.json) (163/1,000 wins, mean ante 5.720), and [SiLU 256×2 1B](../results/2026-12-13_v060_silu_2x256_1B.json) (197/1,000 wins, mean ante 6.069): all indexed in `results/index.csv`. Single training seed for both 1B runs; historical recorded evaluations, not reruns or controlled cross-engine comparisons.
 - [Verified Hub recovery](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B): inference state dict and final optimizer checkpoint reconstructed and compared to the source; all fragments verified after download. The final checkpoint SHA-256 is `79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed`.
-- Full intermediate checkpoint/log archives remain on Colab. PR #48 review and final release remain pending. Legacy 0.4 Hub default retained for compatibility.
+- PR #48 is merged into `main` (`44afc2db947e86861e979d3d0714a3bf5259768b`). Full intermediate checkpoint/log archives remain on Colab until verified remote upload; GitHub Release tag `v0.6.0` is ready for owner trigger via `.github/workflows/release.yml`. Legacy 0.4 Hub default retained for compatibility.
