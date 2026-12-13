@@ -841,7 +841,7 @@ fn card_deck_value(c: &Card, has_baron: bool, has_trib: bool) -> i32 {
         Edition::Polychrome => v += 260,
         Edition::Holographic => v += 120,
         Edition::Foil => v += 80,
-        Edition::Base => {}
+        Edition::Base | Edition::Negative => {}
     }
     match c.seal {
         Seal::Red => v += 280,
@@ -965,7 +965,7 @@ pub fn prepare_smart_consumable_selection(state: &mut EnvState, c: &Consumable) 
             }
             TarotId::TheLovers => {
                 state.selected_mask = pick_top(state, 1, &|card| {
-                    let mut s = if card.enhancement == Enhancement::None { 250 } else { -250 };
+                    let s = if card.enhancement == Enhancement::None { 250 } else { -250 };
                     s + if card.rank == 1 { 14 } else { card.rank as i32 }
                 });
             }
@@ -977,7 +977,7 @@ pub fn prepare_smart_consumable_selection(state: &mut EnvState, c: &Consumable) 
                     _ => 0u8,
                 };
                 state.selected_mask = pick_top(state, 3, &|card| {
-                    let mut s = if card.suit != target_suit { 400 } else { -400 };
+                    let s = if card.suit != target_suit { 400 } else { -400 };
                     s + if card.rank == 1 { 14 } else { card.rank as i32 }
                 });
             }
@@ -1015,7 +1015,7 @@ pub fn prepare_smart_consumable_selection(state: &mut EnvState, c: &Consumable) 
             }
             SpectralId::Talisman => {
                 state.selected_mask = pick_top(state, 1, &|card| {
-                    let mut sc = if card.seal == Seal::None { 400 } else { -500 };
+                    let sc = if card.seal == Seal::None { 400 } else { -500 };
                     sc + if card.rank == 1 { 14 } else { card.rank as i32 }
                 });
             }
