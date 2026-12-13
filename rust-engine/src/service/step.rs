@@ -206,23 +206,17 @@ pub fn execute_step_logic(
 }
 
 /// 一般階段（沒有打開的卡包）的動作
-/// 0.6 PLAY_BEST 要打出的牌：看得到的牌中最佳牌型的計分牌（0 = 沒有可打的牌）。Cerulean Bell 強制的牌一定在裡面
+/// 0.7 PLAY_BEST 要打出的牌：Boss 規則感知（The Psychic 補滿 5 張、The Eye/The Mouth 避開禁用牌型）
+/// ＋牌型等級／Joker 計分感知的最佳合法出牌（0 = 沒有可打的牌）。Cerulean Bell 強制的牌一定在裡面
 pub fn play_best_mask(state: &EnvState) -> u32 {
-    if state.hand.is_empty() {
-        return 0;
-    }
-    let rules = crate::game::JokerRules::from_jokers(&state.jokers);
-    let m = crate::game::scoring::best_hand_scoring_mask(&state.hand, &rules) as u32;
-    if m == 0 {
-        return 0;
-    }
-    state.apply_forced_selection(m)
+    super::play_best::smart_play_best_mask(state)
 }
 
 fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
     if action_type == crate::game::ACTION_TYPE_PLAY_BEST {
-        // 巨集：先選好最佳牌型的計分牌，再照一般 PLAY 處理（不合法時什麼都不做）
+        // 巨集：先在所有 Joker 正面朝上時排好 +Mult 在 xMult 左側，再選最佳合法高分牌並照一般 PLAY 處理
         if state.stage == Stage::Blind && state.open_pack.is_none() && state.plays_left > 0 {
+            super::play_best::optimize_joker_order(state);
             let m = play_best_mask(state);
             if m != 0 {
                 state.selected_mask = m;

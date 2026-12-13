@@ -104,10 +104,10 @@ pub(crate) struct CardFeat {
 }
 
 impl CardFeat {
-    const INACTIVE: CardFeat = CardFeat { active: false, rank: 0, wild: false, suit: 0 };
+    pub(crate) const INACTIVE: CardFeat = CardFeat { active: false, rank: 0, wild: false, suit: 0 };
 
     #[inline]
-    fn new(card: &Card, rules: &JokerRules) -> Self {
+    pub(crate) fn new(card: &Card, rules: &JokerRules) -> Self {
         if !card.counts_for_hand() {
             return Self::INACTIVE;
         }
@@ -124,6 +124,11 @@ impl CardFeat {
         };
         CardFeat { active: true, rank: card.rank - 1, wild, suit }
     }
+}
+
+#[inline]
+pub(crate) fn classify_feats_pub(feats: &[CardFeat], rules: &JokerRules) -> HandId {
+    classify_feats(feats, rules)
 }
 
 #[inline]
