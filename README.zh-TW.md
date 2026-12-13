@@ -11,7 +11,9 @@
 
 **快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，0.6 實驗紀錄最快每秒約 27.4 萬步。已發布的 checkpoint 與評估可在 Hub 取得；0.6 完整實驗封存仍待上傳。
 
-![截至引擎 0.5 的歷史平均 ante 與勝率](docs/figures/progress_mean_ante_win_rate.png)
+![引擎 0.6.0 的十億步學習曲線](docs/figures/progress_v060_1B.svg)
+
+[歷史學習曲線（截至 0.5）](docs/figures/progress_mean_ante_win_rate.png)
 
 | 最強 AI | 速度 | 正確性 | 可重現 |
 |---|---|---|---|
@@ -23,14 +25,20 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 
 規則照遊戲 1.0.1o 的程式重新實作並逐項稽核；每次訓練（包括失敗的）都記錄了指令、commit、硬體、雜湊與固定的評估（JG-Eval v1）。
 
-## 引擎 0.6 恢復成果
+## 引擎 0.6 發布成果
 
 原始評估為紅牌組／白籌碼、seed 0、1,000 局中勝利 197 局。參見 [1B 學習曲線](results/2026-12-13_v060_silu_2x256_1B.json)及 [51 組實驗恢復紀錄](results/2026-12-13_colab_recovery.json)。兩個還原工具均實際驗證通過：續訓檔逐位元組一致，18 個 state-dict 張量完全一致。跨引擎比較僅為描述性比較，非單一變因實驗。
 
 ## 亮點
 
 - **單一改動中進步最多的：** 告訴模型哪幾張牌組成最佳牌型（引擎 0.4），1 億步的平均 ante 從 1.73 到 3.98，第一個 Blind 就輸的比例從 34% 降到 2% 以下。
-- **哪個引擎：** 最強的 1B 模型使用引擎 0.6.0（L4 恢復時 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`）。推論權重及含 optimizer 的 checkpoint 已透過[驗證完成的還原工具](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B)公開。Hub 根目錄仍維持 0.4.0 預設相容性；0.6 PR 合併及完整封存仍待完成。
+- **哪個引擎：** 最強的 1B 模型使用引擎 0.6.0（L4 恢復時 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`）。推論權重及含 optimizer 的 checkpoint 已透過[驗證完成的還原工具](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B)公開。Hub 根目錄仍維持 0.4.0 預設相容性；0.6 已合併至 main；完整訓練封存仍待上傳。
+
+## 0.6 AI 的實際打法
+
+197 場勝局中，對子與兩對占出牌次數的 58.6%，勝局平均最終現金為 $161.64。1,000 局中冰淇淋共買入 235 次、售出 160 次。[完整行為報告與第一場勝利戰報](docs/BEHAVIOR_V060_1B.md)。
+
+**[下載最新模型、重現評估與查看 0.6 篩選結果](docs/RELEASE_0.6.0.md)。**
 
 ## 歷史行為分析：引擎 0.4.0（10 億步）
 
@@ -102,7 +110,9 @@ cd python-env && pip install -e . && cd ..
 |---|---|
 | [docs/REFERENCE.zh-TW.md](docs/REFERENCE.zh-TW.md) | 架構、各引擎版本的成績、訓練速度、觀測與動作、獎勵、訓練腳本與參數、專案結構、測試 |
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | 每次實驗（含失敗的）、發現、如何新增紀錄 |
-| [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | 最強模型的打法，含一局勝利戰報 |
+| [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | 引擎 0.4 歷史行為報告 |
+| [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | 引擎 0.6 行為報告及勝利戰報 |
+| [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | 最新模型載入、評估紀錄與封存狀態 |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | JG-Eval v1 固定評估規範 |
 | [docs/AUDIT_FULL.md](docs/AUDIT_FULL.md) | 對照遊戲的規則稽核、引擎版本歷史 |
 | [docs/STATE_MACHINE_AUDIT.md](docs/STATE_MACHINE_AUDIT.md)、[docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md) | 狀態機、隱藏狀態、異變測試 |

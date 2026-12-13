@@ -1,0 +1,1084 @@
+{
+ "checkpoint": "/content/scr6/v060_silu_2x256_1B/ckpt_latest.pt",
+ "engine_version": "0.6.0",
+ "checkpoint_engine_version": "0.6.0",
+ "deck": "red",
+ "stake": "white",
+ "games": 1000,
+ "wins": 197,
+ "seed": 20261211,
+ "sampling": "sample",
+ "mean_ante": 6.069,
+ "hand_types_played": {
+  "Two Pair": [
+   13053,
+   0.3071
+  ],
+  "Pair": [
+   11538,
+   0.2714
+  ],
+  "Straight": [
+   4987,
+   0.1173
+  ],
+  "Flush": [
+   4133,
+   0.0972
+  ],
+  "High Card": [
+   4087,
+   0.0961
+  ],
+  "Full House": [
+   2621,
+   0.0617
+  ],
+  "Three of a Kind": [
+   1836,
+   0.0432
+  ],
+  "Four of a Kind": [
+   147,
+   0.0035
+  ],
+  "Straight Flush": [
+   107,
+   0.0025
+  ],
+  "Five of a Kind": [
+   1,
+   0.0
+  ]
+ },
+ "hand_types_played_in_wins": {
+  "Pair": 3295,
+  "Two Pair": 3197,
+  "High Card": 1322,
+  "Straight": 1170,
+  "Flush": 951,
+  "Full House": 622,
+  "Three of a Kind": 458,
+  "Four of a Kind": 33,
+  "Straight Flush": 32
+ },
+ "top_jokers_bought": [
+  [
+   "Banner",
+   283
+  ],
+  [
+   "Blue Joker",
+   274
+  ],
+  [
+   "Abstract Joker",
+   263
+  ],
+  [
+   "Swashbuckler",
+   241
+  ],
+  [
+   "Ice Cream",
+   235
+  ],
+  [
+   "Green Joker",
+   234
+  ],
+  [
+   "Popcorn",
+   213
+  ],
+  [
+   "Gros Michel",
+   212
+  ],
+  [
+   "Supernova",
+   175
+  ],
+  [
+   "Misprint",
+   158
+  ]
+ ],
+ "top_jokers_acquired_any_way": [
+  [
+   "Banner",
+   322
+  ],
+  [
+   "Blue Joker",
+   315
+  ],
+  [
+   "Abstract Joker",
+   304
+  ],
+  [
+   "Green Joker",
+   283
+  ],
+  [
+   "Swashbuckler",
+   278
+  ],
+  [
+   "Ice Cream",
+   273
+  ],
+  [
+   "Gros Michel",
+   257
+  ],
+  [
+   "Popcorn",
+   248
+  ],
+  [
+   "Supernova",
+   211
+  ],
+  [
+   "Misprint",
+   203
+  ]
+ ],
+ "top_jokers_sold": [
+  [
+   "Ice Cream",
+   160
+  ],
+  [
+   "Odd Todd",
+   100
+  ],
+  [
+   "Raised Fist",
+   92
+  ],
+  [
+   "Delayed",
+   89
+  ],
+  [
+   "Popcorn",
+   80
+  ],
+  [
+   "Joker",
+   79
+  ],
+  [
+   "Sly Joker",
+   77
+  ],
+  [
+   "Jolly Joker",
+   77
+  ],
+  [
+   "Smiley",
+   74
+  ],
+  [
+   "Misprint",
+   67
+  ]
+ ],
+ "top_jokers_held_at_end_of_wins": [
+  [
+   "Green Joker",
+   91
+  ],
+  [
+   "Banner",
+   70
+  ],
+  [
+   "Abstract Joker",
+   63
+  ],
+  [
+   "Bull",
+   62
+  ],
+  [
+   "Blue Joker",
+   60
+  ],
+  [
+   "Bootstraps",
+   60
+  ],
+  [
+   "Swashbuckler",
+   40
+  ],
+  [
+   "Ramen",
+   37
+  ],
+  [
+   "Stuntman",
+   36
+  ],
+  [
+   "Burglar",
+   36
+  ]
+ ],
+ "top_jokers_held_at_end_of_losses": [
+  [
+   "Banner",
+   235
+  ],
+  [
+   "Abstract Joker",
+   215
+  ],
+  [
+   "Blue Joker",
+   205
+  ],
+  [
+   "Swashbuckler",
+   186
+  ],
+  [
+   "Green Joker",
+   184
+  ],
+  [
+   "Supernova",
+   124
+  ],
+  [
+   "Misprint",
+   115
+  ],
+  [
+   "Bull",
+   86
+  ],
+  [
+   "Ramen",
+   82
+  ],
+  [
+   "Bootstraps",
+   80
+  ]
+ ],
+ "consumables_used": [
+  [
+   "Uranus",
+   705
+  ],
+  [
+   "Mercury",
+   560
+  ],
+  [
+   "The Wheel of Fortune",
+   426
+  ],
+  [
+   "Saturn",
+   378
+  ],
+  [
+   "The Hermit",
+   374
+  ],
+  [
+   "Temperance",
+   357
+  ],
+  [
+   "Jupiter",
+   273
+  ],
+  [
+   "The Fool",
+   267
+  ],
+  [
+   "The High Priestess",
+   237
+  ],
+  [
+   "Earth",
+   192
+  ],
+  [
+   "Pluto",
+   190
+  ],
+  [
+   "Venus",
+   126
+  ],
+  [
+   "Mars",
+   115
+  ],
+  [
+   "Neptune",
+   98
+  ],
+  [
+   "The Emperor",
+   96
+  ],
+  [
+   "Ectoplasm",
+   24
+  ],
+  [
+   "Immolate",
+   21
+  ],
+  [
+   "Black Hole",
+   18
+  ],
+  [
+   "Judgement",
+   17
+  ],
+  [
+   "Grim",
+   10
+  ],
+  [
+   "Familiar",
+   9
+  ],
+  [
+   "Incantation",
+   8
+  ],
+  [
+   "The Moon",
+   7
+  ],
+  [
+   "Sigil",
+   4
+  ],
+  [
+   "The Hanged Man",
+   4
+  ],
+  [
+   "The World",
+   3
+  ],
+  [
+   "Ouija",
+   3
+  ],
+  [
+   "The Sun",
+   3
+  ],
+  [
+   "The Star",
+   3
+  ],
+  [
+   "The Devil",
+   2
+  ],
+  [
+   "The Magician",
+   1
+  ],
+  [
+   "Wraith",
+   1
+  ],
+  [
+   "Death",
+   1
+  ],
+  [
+   "The Empress",
+   1
+  ],
+  [
+   "The Soul",
+   1
+  ],
+  [
+   "The Chariot",
+   1
+  ]
+ ],
+ "vouchers_bought": [
+  [
+   "Grabber",
+   285
+  ],
+  [
+   "Paint Brush",
+   276
+  ],
+  [
+   "Director's Cut",
+   264
+  ],
+  [
+   "Hieroglyph",
+   263
+  ],
+  [
+   "Overstock",
+   238
+  ],
+  [
+   "Seed Money",
+   217
+  ],
+  [
+   "Hone",
+   209
+  ],
+  [
+   "Wasteful",
+   153
+  ],
+  [
+   "Reroll Surplus",
+   153
+  ],
+  [
+   "Blank",
+   121
+  ],
+  [
+   "Crystal Ball",
+   77
+  ],
+  [
+   "Telescope",
+   66
+  ],
+  [
+   "Planet Merchant",
+   53
+  ],
+  [
+   "Petroglyph",
+   46
+  ],
+  [
+   "Palette",
+   44
+  ],
+  [
+   "Nacho Tong",
+   38
+  ],
+  [
+   "Tarot Merchant",
+   37
+  ],
+  [
+   "Retcon",
+   30
+  ],
+  [
+   "Overstock Plus",
+   28
+  ],
+  [
+   "Money Tree",
+   25
+  ],
+  [
+   "Glow Up",
+   23
+  ],
+  [
+   "Clearance Sale",
+   18
+  ],
+  [
+   "Recyclomancy",
+   17
+  ],
+  [
+   "Antimatter",
+   14
+  ],
+  [
+   "Magic Trick",
+   12
+  ],
+  [
+   "Reroll Glut",
+   10
+  ],
+  [
+   "Observatory",
+   4
+  ],
+  [
+   "Planet Tycoon",
+   2
+  ],
+  [
+   "Omen Globe",
+   1
+  ],
+  [
+   "Illusion",
+   1
+  ]
+ ],
+ "action_share": {
+  "PLAY_BEST": 0.2679,
+  "SELECT_BLIND": 0.1168,
+  "CASH_OUT": 0.1114,
+  "NEXT_ROUND": 0.1114,
+  "SELECT": 0.081,
+  "BUY_JOKER": 0.0668,
+  "REROLL": 0.0492,
+  "DISCARD": 0.0429,
+  "BUY_PACK": 0.0295,
+  "USE_CONSUMABLE": 0.0252,
+  "PICK_PACK_CARD": 0.0244,
+  "SELL_JOKER": 0.0196,
+  "BUY_VOUCHER": 0.0181,
+  "PLAY": 0.0144,
+  "SKIP_BLIND": 0.0086,
+  "SKIP_PACK": 0.0071,
+  "SELL_CONSUMABLE": 0.0039,
+  "REROLL_BOSS": 0.0016
+ },
+ "per_game_means": {
+  "rerolls": 7.413,
+  "skips": 1.293,
+  "money_end": 68.68,
+  "jokers_bought": 6.714,
+  "consumables_used": 4.536,
+  "vouchers": 2.725
+ },
+ "per_won_game_means": {
+  "rerolls": 6.771573604060913,
+  "skips": 1.4568527918781726,
+  "money_end": 161.63959390862945,
+  "jokers_bought": 7.781725888324873,
+  "consumables_used": 4.862944162436548,
+  "vouchers": 4.279187817258883
+ },
+ "story_game": {
+  "env": 47,
+  "game_in_env": 1,
+  "blinds": [
+   {
+    "ante": 1,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 308,
+    "target": 300,
+    "hands": {
+     "Full House": 1
+    },
+    "plays_left": 3,
+    "money": 4,
+    "jokers": [],
+    "shop_before": []
+   },
+   {
+    "ante": 1,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 464,
+    "target": 450,
+    "hands": {
+     "Three of a Kind": 1,
+     "Straight": 1
+    },
+    "plays_left": 2,
+    "money": 6,
+    "jokers": [
+     "Bull"
+    ],
+    "shop_before": [
+     "+Bull (pack)"
+    ]
+   },
+   {
+    "ante": 1,
+    "blind": "Boss",
+    "boss": "The Goad",
+    "cleared": true,
+    "score": 1692,
+    "target": 600,
+    "hands": {
+     "Two Pair": 1,
+     "Full House": 1
+    },
+    "plays_left": 2,
+    "money": 2,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker"
+    ],
+    "shop_before": [
+     "+Spare Trousers",
+     "+Blue Joker"
+    ]
+   },
+   {
+    "ante": 2,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 2840,
+    "target": 800,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 5,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": [
+     "+Abstract Joker"
+    ]
+   },
+   {
+    "ante": 2,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 3784,
+    "target": 1200,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 12,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 2,
+    "blind": "Boss",
+    "boss": "The Flint",
+    "cleared": true,
+    "score": 3956,
+    "target": 1600,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 21,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 3,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 5564,
+    "target": 2000,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 33,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 3,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 6216,
+    "target": 3000,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 44,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 3,
+    "blind": "Boss",
+    "boss": "The Head",
+    "cleared": true,
+    "score": 6020,
+    "target": 4000,
+    "hands": {
+     "Pair": 1
+    },
+    "plays_left": 3,
+    "money": 56,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 4,
+    "skipped": true,
+    "tag": "Economy Tag"
+   },
+   {
+    "ante": 4,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 8736,
+    "target": 7500,
+    "hands": {
+     "Pair": 1
+    },
+    "plays_left": 3,
+    "money": 99,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": [
+     "voucher Director's Cut"
+    ]
+   },
+   {
+    "ante": 4,
+    "blind": "Boss",
+    "boss": "The Eye",
+    "cleared": true,
+    "score": 18187,
+    "target": 10000,
+    "hands": {
+     "Pair": 1,
+     "High Card": 1
+    },
+    "plays_left": 2,
+    "money": 111,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 5,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 16192,
+    "target": 11000,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 114,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": [
+     "+Ride the Bus"
+    ]
+   },
+   {
+    "ante": 5,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 17672,
+    "target": 16500,
+    "hands": {
+     "Two Pair": 1
+    },
+    "plays_left": 3,
+    "money": 125,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 5,
+    "blind": "Boss",
+    "boss": "The Club",
+    "cleared": true,
+    "score": 38165,
+    "target": 22000,
+    "hands": {
+     "Two Pair": 2
+    },
+    "plays_left": 2,
+    "money": 137,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 6,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 21216,
+    "target": 20000,
+    "hands": {
+     "Pair": 1
+    },
+    "plays_left": 3,
+    "money": 149,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 6,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 43882,
+    "target": 30000,
+    "hands": {
+     "Three of a Kind": 1,
+     "High Card": 1
+    },
+    "plays_left": 2,
+    "money": 160,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 6,
+    "blind": "Boss",
+    "boss": "The Arm",
+    "cleared": true,
+    "score": 49929,
+    "target": 40000,
+    "hands": {
+     "Flush": 1,
+     "Two Pair": 1
+    },
+    "plays_left": 2,
+    "money": 171,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 7,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 52823,
+    "target": 35000,
+    "hands": {
+     "Two Pair": 1,
+     "Flush": 1
+    },
+    "plays_left": 2,
+    "money": 173,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 7,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 76058,
+    "target": 52500,
+    "hands": {
+     "High Card": 1,
+     "Pair": 2
+    },
+    "plays_left": 1,
+    "money": 183,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 7,
+    "blind": "Boss",
+    "boss": "The Tooth",
+    "cleared": true,
+    "score": 87144,
+    "target": 70000,
+    "hands": {
+     "Full House": 1,
+     "Two Pair": 2
+    },
+    "plays_left": 1,
+    "money": 180,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 8,
+    "blind": "Small",
+    "boss": null,
+    "cleared": true,
+    "score": 59324,
+    "target": 50000,
+    "hands": {
+     "Flush": 1,
+     "Pair": 1
+    },
+    "plays_left": 2,
+    "money": 181,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": [
+     "voucher Seed Money"
+    ]
+   },
+   {
+    "ante": 8,
+    "blind": "Big",
+    "boss": null,
+    "cleared": true,
+    "score": 93150,
+    "target": 75000,
+    "hands": {
+     "Three of a Kind": 1,
+     "Pair": 2
+    },
+    "plays_left": 1,
+    "money": 196,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   },
+   {
+    "ante": 8,
+    "blind": "Boss",
+    "boss": "Cerulean Bell",
+    "cleared": true,
+    "score": 101550,
+    "target": 100000,
+    "hands": {
+     "Three of a Kind": 1,
+     "Two Pair": 1,
+     "Pair": 1
+    },
+    "plays_left": 1,
+    "money": 211,
+    "jokers": [
+     "Bull",
+     "Spare Trousers",
+     "Blue Joker",
+     "Abstract Joker",
+     "Ride the Bus"
+    ],
+    "shop_before": []
+   }
+  ],
+  "vouchers": [
+   "Director's Cut",
+   "Seed Money",
+   "Money Tree"
+  ],
+  "consumables_used": []
+ }
+}
