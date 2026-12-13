@@ -381,3 +381,11 @@ Every experiment, including failed ones:
 ## 8. How the work was done
 
 The engine audit, the speed work and the experiments were carried out with AI coding agents (Claude, in two parallel sessions), directed and reviewed by the repository owner. Every change went through a pull request with CI. Rules were checked against the game's own source, read locally and never committed.
+
+
+## 2026-12-13 — Engine 0.6 Colab recovery
+
+- [Raw recovery record](../results/2026-12-13_colab_recovery.json): 51 runs, original evaluation JSON, flags, wall time and locally measured artifact hashes. L4 and T4 checkouts differ; keep their provenance distinct. Archive hashes are not proof that the full archive has been uploaded.
+- [SiLU 256x2 1B learning curve](../results/2026-12-13_v060_silu_2x256_1B.json): 1,000,013,824 steps; 197/1,000 wins, mean ante 6.069; single training seed. Historical recorded evaluations, not a rerun or a controlled cross-engine comparison.
+- [Verified Hub recovery](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B): inference state dict and final optimizer checkpoint reconstructed and compared to the source; all fragments verified after download. The final checkpoint SHA-256 is `79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed`.
+- Full intermediate checkpoint/log archives remain on Colab. PR #48 review and final release remain pending. Legacy 0.4 Hub default retained for compatibility.
