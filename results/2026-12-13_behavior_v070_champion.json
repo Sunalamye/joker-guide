@@ -1,0 +1,1006 @@
+{
+  "checkpoint": "/content/v070/v070_s3_polish_200M/ckpt_100007936.pt",
+  "engine_version": "0.7.0",
+  "checkpoint_engine_version": "0.7.0",
+  "deck": "red",
+  "stake": "white",
+  "games": 1024,
+  "wins": 714,
+  "seed": 20261211,
+  "sampling": "mode",
+  "mean_ante": 7.373046875,
+  "hand_types_played": {
+    "Pair": [
+      18663,
+      0.456
+    ],
+    "Two Pair": [
+      9158,
+      0.2238
+    ],
+    "High Card": [
+      4759,
+      0.1163
+    ],
+    "Straight": [
+      3504,
+      0.0856
+    ],
+    "Flush": [
+      1854,
+      0.0453
+    ],
+    "Full House": [
+      1521,
+      0.0372
+    ],
+    "Three of a Kind": [
+      1315,
+      0.0321
+    ],
+    "Four of a Kind": [
+      95,
+      0.0023
+    ],
+    "Straight Flush": [
+      59,
+      0.0014
+    ]
+  },
+  "hand_types_played_in_wins": {
+    "Pair": 14032,
+    "Two Pair": 6352,
+    "High Card": 3641,
+    "Straight": 2471,
+    "Flush": 1276,
+    "Full House": 1077,
+    "Three of a Kind": 891,
+    "Four of a Kind": 64,
+    "Straight Flush": 44
+  },
+  "top_jokers_bought": [
+    [
+      "Banner",
+      388
+    ],
+    [
+      "Blue Joker",
+      348
+    ],
+    [
+      "Green Joker",
+      315
+    ],
+    [
+      "Abstract Joker",
+      301
+    ],
+    [
+      "Swashbuckler",
+      290
+    ],
+    [
+      "Half Joker",
+      253
+    ],
+    [
+      "Supernova",
+      234
+    ],
+    [
+      "Bull",
+      211
+    ],
+    [
+      "Mr Bones",
+      210
+    ],
+    [
+      "Ramen",
+      208
+    ]
+  ],
+  "top_jokers_acquired_any_way": [
+    [
+      "Banner",
+      447
+    ],
+    [
+      "Blue Joker",
+      410
+    ],
+    [
+      "Green Joker",
+      399
+    ],
+    [
+      "Abstract Joker",
+      367
+    ],
+    [
+      "Swashbuckler",
+      351
+    ],
+    [
+      "Half Joker",
+      320
+    ],
+    [
+      "Supernova",
+      287
+    ],
+    [
+      "Ice Cream",
+      242
+    ],
+    [
+      "Bull",
+      237
+    ],
+    [
+      "Mr Bones",
+      229
+    ]
+  ],
+  "top_jokers_sold": [
+    [
+      "Ice Cream",
+      204
+    ],
+    [
+      "Chaos the Clown",
+      179
+    ],
+    [
+      "Swashbuckler",
+      174
+    ],
+    [
+      "Blue Joker",
+      169
+    ],
+    [
+      "Delayed",
+      162
+    ],
+    [
+      "Misprint",
+      157
+    ],
+    [
+      "Golden Joker",
+      137
+    ],
+    [
+      "Jolly Joker",
+      134
+    ],
+    [
+      "Half Joker",
+      131
+    ],
+    [
+      "Raised Fist",
+      131
+    ]
+  ],
+  "top_jokers_held_at_end_of_wins": [
+    [
+      "Green Joker",
+      290
+    ],
+    [
+      "Banner",
+      263
+    ],
+    [
+      "Bull",
+      195
+    ],
+    [
+      "Abstract Joker",
+      184
+    ],
+    [
+      "Ramen",
+      177
+    ],
+    [
+      "Bootstraps",
+      174
+    ],
+    [
+      "Throwback",
+      171
+    ],
+    [
+      "Blue Joker",
+      165
+    ],
+    [
+      "Card Sharp",
+      155
+    ],
+    [
+      "Supernova",
+      152
+    ]
+  ],
+  "top_jokers_held_at_end_of_losses": [
+    [
+      "Banner",
+      112
+    ],
+    [
+      "Green Joker",
+      83
+    ],
+    [
+      "Abstract Joker",
+      79
+    ],
+    [
+      "Supernova",
+      76
+    ],
+    [
+      "Blue Joker",
+      73
+    ],
+    [
+      "Half Joker",
+      53
+    ],
+    [
+      "Card Sharp",
+      51
+    ],
+    [
+      "Throwback",
+      49
+    ],
+    [
+      "Swashbuckler",
+      49
+    ],
+    [
+      "Bull",
+      38
+    ]
+  ],
+  "consumables_used": [
+    [
+      "Mercury",
+      1409
+    ],
+    [
+      "The Hermit",
+      1084
+    ],
+    [
+      "Temperance",
+      956
+    ],
+    [
+      "The Wheel of Fortune",
+      815
+    ],
+    [
+      "Uranus",
+      775
+    ],
+    [
+      "The Fool",
+      654
+    ],
+    [
+      "The High Priestess",
+      418
+    ],
+    [
+      "Saturn",
+      357
+    ],
+    [
+      "The Emperor",
+      285
+    ],
+    [
+      "Pluto",
+      152
+    ],
+    [
+      "Jupiter",
+      110
+    ],
+    [
+      "Earth",
+      92
+    ],
+    [
+      "Venus",
+      90
+    ],
+    [
+      "Ectoplasm",
+      88
+    ],
+    [
+      "Immolate",
+      84
+    ],
+    [
+      "Neptune",
+      78
+    ],
+    [
+      "Mars",
+      78
+    ],
+    [
+      "Judgement",
+      62
+    ],
+    [
+      "Black Hole",
+      46
+    ],
+    [
+      "Incantation",
+      34
+    ],
+    [
+      "Familiar",
+      25
+    ],
+    [
+      "Grim",
+      24
+    ],
+    [
+      "The Sun",
+      11
+    ],
+    [
+      "The Hierophant",
+      6
+    ],
+    [
+      "The Moon",
+      6
+    ],
+    [
+      "The World",
+      5
+    ],
+    [
+      "The Hanged Man",
+      5
+    ],
+    [
+      "The Star",
+      5
+    ],
+    [
+      "Strength",
+      3
+    ],
+    [
+      "The Empress",
+      3
+    ],
+    [
+      "Sigil",
+      3
+    ],
+    [
+      "The Devil",
+      2
+    ],
+    [
+      "The Tower",
+      2
+    ],
+    [
+      "The Magician",
+      1
+    ],
+    [
+      "Ouija",
+      1
+    ],
+    [
+      "Death",
+      1
+    ],
+    [
+      "The Lovers",
+      1
+    ]
+  ],
+  "vouchers_bought": [
+    [
+      "Grabber",
+      375
+    ],
+    [
+      "Overstock",
+      310
+    ],
+    [
+      "Director's Cut",
+      308
+    ],
+    [
+      "Seed Money",
+      262
+    ],
+    [
+      "Paint Brush",
+      252
+    ],
+    [
+      "Hieroglyph",
+      242
+    ],
+    [
+      "Reroll Surplus",
+      238
+    ],
+    [
+      "Telescope",
+      195
+    ],
+    [
+      "Wasteful",
+      134
+    ],
+    [
+      "Nacho Tong",
+      77
+    ],
+    [
+      "Petroglyph",
+      63
+    ],
+    [
+      "Retcon",
+      50
+    ],
+    [
+      "Overstock Plus",
+      38
+    ],
+    [
+      "Palette",
+      38
+    ],
+    [
+      "Reroll Glut",
+      28
+    ],
+    [
+      "Hone",
+      23
+    ],
+    [
+      "Recyclomancy",
+      21
+    ],
+    [
+      "Money Tree",
+      20
+    ],
+    [
+      "Blank",
+      8
+    ],
+    [
+      "Glow Up",
+      5
+    ],
+    [
+      "Clearance Sale",
+      2
+    ],
+    [
+      "Crystal Ball",
+      1
+    ],
+    [
+      "Tarot Merchant",
+      1
+    ]
+  ],
+  "action_share": {
+    "PLAY_BEST": 0.1964,
+    "SELECT": 0.1576,
+    "SELECT_BLIND": 0.0968,
+    "CASH_OUT": 0.0954,
+    "NEXT_ROUND": 0.0953,
+    "REROLL": 0.0759,
+    "BUY_JOKER": 0.0598,
+    "BUY_PACK": 0.0483,
+    "PICK_PACK_CARD": 0.0431,
+    "USE_CONSUMABLE": 0.027,
+    "DISCARD": 0.027,
+    "SELL_JOKER": 0.0236,
+    "SKIP_BLIND": 0.0192,
+    "BUY_VOUCHER": 0.0133,
+    "SKIP_PACK": 0.0103,
+    "PLAY": 0.0058,
+    "SELL_CONSUMABLE": 0.0037,
+    "REROLL_BOSS": 0.0016
+  },
+  "per_game_means": {
+    "rerolls": 15.015625,
+    "skips": 3.7939453125,
+    "money_end": 124.3955078125,
+    "jokers_bought": 7.9326171875,
+    "consumables_used": 7.5888671875,
+    "vouchers": 2.6279296875
+  },
+  "per_won_game_means": {
+    "rerolls": 15.18767507002801,
+    "skips": 4.46218487394958,
+    "money_end": 157.6624649859944,
+    "jokers_bought": 8.298319327731093,
+    "consumables_used": 7.630252100840337,
+    "vouchers": 2.9453781512605044
+  },
+  "story_game": {
+    "env": 178,
+    "game_in_env": 1,
+    "blinds": [
+      {
+        "ante": 1,
+        "blind": "Small",
+        "boss": null,
+        "cleared": true,
+        "score": 352,
+        "target": 300,
+        "hands": {
+          "Straight": 1,
+          "Two Pair": 1
+        },
+        "plays_left": 2,
+        "money": 4,
+        "jokers": [],
+        "shop_before": []
+      },
+      {
+        "ante": 1,
+        "blind": "Big",
+        "boss": null,
+        "cleared": true,
+        "score": 562,
+        "target": 450,
+        "hands": {
+          "Pair": 2
+        },
+        "plays_left": 2,
+        "money": 0,
+        "jokers": [
+          "Riff Raff",
+          "Green Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": [
+          "+Riff Raff",
+          "+Green Joker (tag/other)",
+          "+Fortune Teller (tag/other)"
+        ]
+      },
+      {
+        "ante": 1,
+        "blind": "Boss",
+        "boss": "The Pillar",
+        "cleared": true,
+        "score": 1449,
+        "target": 600,
+        "hands": {
+          "Flush": 1
+        },
+        "plays_left": 3,
+        "money": 6,
+        "jokers": [
+          "Riff Raff",
+          "Green Joker",
+          "Jolly Joker",
+          "Crafty Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": [
+          "+Jolly Joker (tag/other)",
+          "+Crafty Joker (tag/other)"
+        ]
+      },
+      {
+        "ante": 2,
+        "blind": "Small",
+        "boss": null,
+        "cleared": true,
+        "score": 2835,
+        "target": 800,
+        "hands": {
+          "Pair": 1
+        },
+        "plays_left": 3,
+        "money": 10,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": [
+          "-Crafty Joker (sold)",
+          "+Bull",
+          "-Riff Raff (sold)",
+          "+Abstract Joker"
+        ]
+      },
+      {
+        "ante": 2,
+        "blind": "Big",
+        "boss": null,
+        "cleared": true,
+        "score": 3394,
+        "target": 1200,
+        "hands": {
+          "Pair": 1
+        },
+        "plays_left": 3,
+        "money": 18,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 2,
+        "blind": "Boss",
+        "boss": "The Wall",
+        "cleared": true,
+        "score": 7078,
+        "target": 3200,
+        "hands": {
+          "High Card": 1,
+          "Pair": 1
+        },
+        "plays_left": 2,
+        "money": 28,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 3,
+        "blind": "Small",
+        "boss": null,
+        "cleared": true,
+        "score": 6336,
+        "target": 2000,
+        "hands": {
+          "Two Pair": 1
+        },
+        "plays_left": 3,
+        "money": 40,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 3,
+        "blind": "Big",
+        "boss": null,
+        "cleared": true,
+        "score": 9882,
+        "target": 3000,
+        "hands": {
+          "Full House": 1
+        },
+        "plays_left": 3,
+        "money": 51,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 3,
+        "blind": "Boss",
+        "boss": "The Fish",
+        "cleared": true,
+        "score": 9234,
+        "target": 4000,
+        "hands": {
+          "Pair": 1
+        },
+        "plays_left": 3,
+        "money": 63,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 4,
+        "blind": "Small",
+        "boss": null,
+        "cleared": true,
+        "score": 11124,
+        "target": 5000,
+        "hands": {
+          "Two Pair": 1
+        },
+        "plays_left": 3,
+        "money": 76,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 4,
+        "blind": "Big",
+        "boss": null,
+        "cleared": true,
+        "score": 12369,
+        "target": 7500,
+        "hands": {
+          "Pair": 1
+        },
+        "plays_left": 3,
+        "money": 87,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 4,
+        "blind": "Boss",
+        "boss": "The Psychic",
+        "cleared": true,
+        "score": 15840,
+        "target": 10000,
+        "hands": {
+          "Full House": 1
+        },
+        "plays_left": 3,
+        "money": 99,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 5,
+        "skipped": true,
+        "tag": "Foil Tag"
+      },
+      {
+        "ante": 5,
+        "skipped": true,
+        "tag": "Negative Tag"
+      },
+      {
+        "ante": 5,
+        "blind": "Boss",
+        "boss": "The Hook",
+        "cleared": true,
+        "score": 28547,
+        "target": 22000,
+        "hands": {
+          "Pair": 2
+        },
+        "plays_left": 2,
+        "money": 102,
+        "jokers": [
+          "Green Joker",
+          "Jolly Joker",
+          "Bull",
+          "Abstract Joker",
+          "Fortune Teller"
+        ],
+        "shop_before": [
+          "voucher Seed Money"
+        ]
+      },
+      {
+        "ante": 6,
+        "skipped": true,
+        "tag": "Uncommon Tag"
+      },
+      {
+        "ante": 6,
+        "skipped": true,
+        "tag": "Economy Tag"
+      },
+      {
+        "ante": 6,
+        "blind": "Boss",
+        "boss": "The Tooth",
+        "cleared": true,
+        "score": 55589,
+        "target": 40000,
+        "hands": {
+          "Pair": 2
+        },
+        "plays_left": 2,
+        "money": 156,
+        "jokers": [
+          "Green Joker",
+          "Bull",
+          "Abstract Joker",
+          "Mystic Summit",
+          "Supernova",
+          "Fortune Teller"
+        ],
+        "shop_before": [
+          "+Mystic Summit",
+          "-Jolly Joker (sold)",
+          "+Supernova"
+        ]
+      },
+      {
+        "ante": 7,
+        "blind": "Small",
+        "boss": null,
+        "cleared": true,
+        "score": 65996,
+        "target": 35000,
+        "hands": {
+          "Pair": 2
+        },
+        "plays_left": 2,
+        "money": 173,
+        "jokers": [
+          "Green Joker",
+          "Bull",
+          "Abstract Joker",
+          "Mystic Summit",
+          "Supernova",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 7,
+        "blind": "Big",
+        "boss": null,
+        "cleared": true,
+        "score": 75824,
+        "target": 52500,
+        "hands": {
+          "Pair": 2
+        },
+        "plays_left": 2,
+        "money": 188,
+        "jokers": [
+          "Green Joker",
+          "Bull",
+          "Abstract Joker",
+          "Mystic Summit",
+          "Supernova",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 7,
+        "blind": "Boss",
+        "boss": "The Mark",
+        "cleared": true,
+        "score": 86648,
+        "target": 70000,
+        "hands": {
+          "Pair": 2
+        },
+        "plays_left": 2,
+        "money": 204,
+        "jokers": [
+          "Green Joker",
+          "Bull",
+          "Abstract Joker",
+          "Mystic Summit",
+          "Supernova",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 8,
+        "blind": "Small",
+        "boss": null,
+        "cleared": true,
+        "score": 81219,
+        "target": 50000,
+        "hands": {
+          "High Card": 1,
+          "Pair": 1
+        },
+        "plays_left": 2,
+        "money": 221,
+        "jokers": [
+          "Green Joker",
+          "Bull",
+          "Abstract Joker",
+          "Mystic Summit",
+          "Supernova",
+          "Fortune Teller"
+        ],
+        "shop_before": []
+      },
+      {
+        "ante": 8,
+        "skipped": true,
+        "tag": "Handy Tag"
+      },
+      {
+        "ante": 8,
+        "blind": "Boss",
+        "boss": "Amber Acorn",
+        "cleared": true,
+        "score": 119319,
+        "target": 100000,
+        "hands": {
+          "Pair": 2
+        },
+        "plays_left": 2,
+        "money": 263,
+        "jokers": [
+          "Supernova",
+          "Abstract Joker",
+          "Green Joker",
+          "Bull",
+          "Fortune Teller",
+          "Mystic Summit"
+        ],
+        "shop_before": []
+      }
+    ],
+    "vouchers": [
+      "Seed Money"
+    ],
+    "consumables_used": [
+      "Mercury"
+    ]
+  }
+}

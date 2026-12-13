@@ -9,15 +9,15 @@
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
 
-**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 274k steps per second in the recorded 0.6 run. All Engine 0.6.0 checkpoints, single-file `safetensors` weights, screening runs, logs, and evaluations are published and SHA-256 verified on the Hub.
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 281k steps per second on a Colab L4. All Engine 0.6.0 & 0.7.0 checkpoints, single-file `safetensors` weights, screening/ablation runs, logs, and evaluations are published and SHA-256 verified on the Hub.
 
-![Engine 0.6.0 learning curve, 1B steps](docs/figures/progress_v060_1B.svg)
+![Joker Guide RL progression: 19.7% → 37.2% → 47.9% → 63.6% → 69.7%](docs/figures/progress_v070_hero.svg)
 
-[Cross-engine progression (0.3.1 → 0.6.0)](docs/figures/progress_all_engines.png) · [Historical curves (through 0.5)](docs/figures/progress_mean_ante_win_rate.png)
+[Cross-engine progression (0.3.1 → 0.7.0)](docs/figures/progress_all_engines.png) · [Stage-2/3 & γ ablation curves](docs/figures/progress_v070_curves.png) · [Boss hazard reduction (0.6 → 0.7)](docs/figures/boss_hazard_v070_champion.png) · [Hazard by blind](docs/figures/hazard_by_blind_v070_champion.png)
 
 | Best agent | Speed | Fidelity | Reproducible |
 |---|---|---|---|
-| **37.2% wins** on Engine 0.6.0 (Stage-2 fine-tune, mean ante **6.571**, +17.5% over 19.7% 1B baseline in 9 min on L4); **47.9% zero-shot** on Engine 0.7.0 (mean ante **7.012**) | **127k–281k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), every run in the [research log](docs/RESEARCH_LOG.md), checkpoints and logs on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| **69.7% wins** on Engine 0.7.0 (`mean_ante 7.373`, **68.2% mean across 4,000 unseen games**); **37.2% wins** on unchanged Engine 0.6.0 (`mean_ante 6.571`) | **127k–281k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers; **413/413** Rust tests | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), 4-seed unseen generalization audit, every run in [RESEARCH_LOG.md](docs/RESEARCH_LOG.md), all weights on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 Try it: the **Open in Colab** badge builds the engine and trains on a Colab GPU; the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints) loads the strongest agent in a few lines.
 
@@ -25,10 +25,17 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 
 Rules are re-implemented from the game's 1.0.1o code and audited item by item; every training run, including failed ones, is recorded with its command, commit, hardware, hashes and a fixed evaluation (JG-Eval v1).
 
-## Engine 0.6.0 Stage-2 Fine-Tuning & Engine 0.7.0 Preview
+## Engine 0.7.0 Release & Stage-2/3 Breakthrough (19.7% → 69.7%)
 
-- **Engine 0.6.0 Stage-2 (`s2_terminal_fresh`, unchanged rules):** fine-tuning the 19.7% 1B checkpoint for 150M steps (~9 min on Colab L4) with `configs/reward/terminal_focus.json` (zero shop/reroll/sell penalties) + 60-iter critic warmup raised JG-Eval v1 (1,000 games, Red Deck / White Stake, deterministic) to **37.2% wins** (`mean_ante 6.571`, vs 25.0% for the matched default-reward control). All 4 runs (43 files, SHA-256 verified) are archived under `v060_stage2/` on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints); see [results/2026-12-13_stage2_v060.json](results/2026-12-13_stage2_v060.json).
-- **Engine 0.7.0 zero-shot (`exp/engine-07`):** adding Boss-legal, Joker/hand-level-aware `PLAY_BEST` and Amber-Acorn-safe automatic Joker optimal ordering lifted the same 0.6.0 checkpoint zero-shot to **47.9% wins** (`mean_ante 7.012`); see [results/2026-12-13_v070_zeroshot.json](results/2026-12-13_v070_zeroshot.json). Cross-engine scores are descriptive, not a controlled single-engine ablation.
+Combining three clean, individually ablated upgrades lifted JG-Eval v1 win rate (1,000 games, Red Deck / White Stake, deterministic) by **3.54×** over the 0.6.0 1B baseline (and **15.5×** over 0.4.0 1B):
+
+1. **Stage-2 terminal fine-tuning on unchanged Engine 0.6.0 (19.7% → 37.2%)**: switching from legacy shaping to `configs/reward/terminal_focus.json` (zero shop/reroll/sell penalties) + 60-iter critic warmup jumped win rate by **+17.5%** in 150M steps (~9 min on L4) vs 25.0% for the matched default-reward control ([results/2026-12-13_stage2_v060.json](results/2026-12-13_stage2_v060.json)).
+2. **Engine 0.7.0 Boss-legal smart `PLAY_BEST` + Amber-Acorn-safe Joker optimal ordering (37.2% → 47.9% zero-shot)**: lifted the same 0.6.0 weights by **+10.7%** with zero training ([results/2026-12-13_v070_zeroshot.json](results/2026-12-13_v070_zeroshot.json)).
+3. **Long-horizon discount factor (`γ = 0.99 → 0.995 → 0.997`) + Stage-3 low-LR polish (47.9% → 63.6% → 69.7%)**: in a controlled 200M comparison on Engine 0.7.0, `γ=0.995` beat `γ=0.99` by **+8.9%** (61.2% vs 52.3%), reached **63.6%** at 350M, and Stage-3 polish (`γ=0.997`, `LR=2e-5`) reached **69.7%** (`mean_ante 7.373`, `Ante≥2 98.2%`, `Ante≥3 96.0%`; **68.19% mean across 4,000 disjoint unseen games** across 4 seeds, stochastic JG-Eval **65.3%**). See [results/2026-12-13_v070_stage2_stage3.json](results/2026-12-13_v070_stage2_stage3.json).
+
+**What the 69.7% agent learned:** Ante 1 Small Blind deaths dropped to **0/1,024 (0.0%)**; **79.0%** of runs reach Ante 8 Boss and **88.3%** clear it; Violet Vessel hazard dropped from 87.2% → **36.4%** and Verdant Leaf from 43.2% → **3.5%**. Rerolls jumped to **15.0/game**, cycling temporary Jokers (Ice Cream, Chaos the Clown, Golden Joker) into xMult finishers (**Ramen**, **Throwback**, **Card Sharp**) and scaling pairs (**Mercury** ×1,409) with **The Hermit** (×1,084) / **Temperance** (×956) and **Director's Cut** (×308).
+
+**[Engine 0.7.0 Release, Reproduction Guide & Champion Behavior Report](docs/RELEASE_0.7.0.md)** ([繁體中文](docs/RELEASE_0.7.0.zh-TW.md)) · All 97 new Stage-2/0.7.0 files are SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints).
 
 ## Engine 0.6 release
 
@@ -117,6 +124,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | every experiment (including failures), findings, how to add a record |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | historical engine 0.4 behavior report |
 | [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior & boss-hazard analysis, with one won game ([繁體中文](docs/BEHAVIOR_V060_1B.zh-TW.md)) |
+| [docs/RELEASE_0.7.0.md](docs/RELEASE_0.7.0.md) | engine 0.7 release, 69.7% champion reproduction, multi-seed audit & behavior analysis ([繁體中文](docs/RELEASE_0.7.0.zh-TW.md)) |
 | [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | engine 0.6 release & reproduction guide, all 20 runs, archival status ([繁體中文](docs/RELEASE_0.6.0.zh-TW.md)) |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | JG-Eval v1, the fixed evaluation protocol |
 | [docs/AUDIT_FULL.md](docs/AUDIT_FULL.md) | rule audit against the game, engine version history |

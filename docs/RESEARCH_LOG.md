@@ -389,6 +389,7 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 17. **Boss visibility + `PLAY_BEST` shift the bottleneck to Ante 8 Showdown Bosses.** The Mouth hazard fell from ~50% (0.4.0) → 36% (0.5.0) → 25.3% (0.6.0 1B), and Ante 1 Small Blind deaths are down to 0.7%. The top remaining wall is Violet Vessel (87.2% hazard, 3× chips target), which requires xMult scaling rather than flat +Chips/+Mult jokers.
 18. **Removing shaping penalties in Stage-2 fine-tuning nearly doubles wins on unchanged Engine 0.6.0 (19.7% → 37.2%).** Fine-tuning `v060_silu_2x256_1B/ckpt_1000013824.pt` with `configs/reward/terminal_focus.json` (`win_reward=10.0, lose_base=-1.0, blind_clear=0.1, ante_progress=0.1`, all shop/reroll/sell shaping zeroed) + 60-iter critic warmup jumped JG-Eval v1 from **19.7% → 37.2%** (`mean_ante 6.571`) in 150M steps (~9 min on Colab L4), vs **25.0%** for the matched default-reward control (`s2_default_arch5`). Pure sparse `pure_win.json` (0.0 `blind_clear`/`ante_progress`) degraded early survival (`a2=83.2%–88.4%`) under `gamma=0.99`, showing that a tiny progress signal or higher `gamma` is needed for credit assignment across 300+ step runs.
 19. **Boss-legal smart `PLAY_BEST` + Amber-Acorn-safe Joker optimal ordering (Engine 0.7.0) adds +10.7% zero-shot.** Evaluating the 0.6.0 Stage-2 champion (`37.2%`) zero-shot on Engine 0.7.0 jumped win rate to **47.9%** (`mean_ante = 7.012`) with zero Engine 0.7.0 training steps (and the 1B 0.6.0 baseline jumped 19.7% → **29.2%**). Boss hazards plunged on Cerulean Bell (16.9% → 5.0%), The Ox (18.2% → 4.3%), The Mouth (15.9% → 7.6%), The Needle (21.1% → 15.4%), and The Wall (18.6% → 13.4%).
+20. **Raising `gamma` from 0.99 → 0.995 → 0.997 unlocks long-horizon Balatro credit assignment (+8.9% controlled, 69.7% final).** Full winning runs take ~180–300 steps, so `0.99^250 = 0.08` starves early Ante 1–3 shop purchases of terminal credit while `0.995^250 = 0.29` and `0.997^250 = 0.47` preserve it. In a controlled 200M-step comparison on Engine 0.7.0, `γ=0.995` beat `γ=0.99` by **+8.9%** (61.2% vs 52.3%), reached **63.6%** at 350M, and Stage-3 low-LR polish (`γ=0.997`, `LR=2e-5`, `ent 0.01→0.003`) hit **69.7%** (`mean_ante 7.373`, 4-seed 4,000-game unseen mean **68.19%**, stochastic JG-Eval **65.3%**). Rerolls jumped to 15.0/game and xMult finishers (Ramen, Throwback, Card Sharp) became top winning jokers.
 
 ## 6. Artifacts
 
@@ -413,6 +414,7 @@ They were extracted from `exp_round1_logs.tgz` and `exp_round2_logs.tgz`, whose 
 | `2026-12-13_behavior_v060_1B.json`, `2026-12-13_hazard_v060_1B.json` | public on GitHub (`results/`) and Hub (`behavior/`) |
 | `2026-12-13_stage2_v060.json`, `2026-12-13_behavior_s2_v060.json`, `2026-12-13_hazard_s2_v060.json` | public on GitHub (`results/`) and Hub (`v060_stage2/`, 43 files, SHA-256 verified) |
 | `2026-12-13_v070_zeroshot.json`, `2026-12-13_hazard_v070_zeroshot.json` | public on GitHub (`results/`); zero-shot eval of 0.6.0 checkpoints on Engine 0.7.0 |
+| `2026-12-13_v070_stage2_stage3.json`, `2026-12-13_behavior_v070_champion.json`, `2026-12-13_hazard_v070_champion.json` | public on GitHub (`results/`) and Hub (`v070_stage2_stage3/`, 54 files, 22/22 LFS SHA-256 verified, 311 total `SHA256SUMS` entries) |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 
@@ -452,3 +454,12 @@ The engine audit, the speed work and the experiments were carried out with AI co
   - `s2_terminal_fresh_150M` (37.2% on 0.6.0) → **47.9%** (`mean_ante 7.012`) zero-shot on 0.7.0.
   - `s2_terminal_arch5_150M` (32.3% on 0.6.0) → **46.7%** (`mean_ante 6.962`) zero-shot on 0.7.0.
   - Note: Engine 0.7.0 upgrades (`smart_play_best_mask` + `optimize_joker_order`) change the macro-action semantics while keeping observation/action layout identical (608 compact obs / 77 action mask); cross-engine comparisons are descriptive, not a controlled single-engine comparison.
+
+## 2026-12-13 — Engine 0.7.0 Stage-2/3 Champion (69.7%) & Multi-Seed Generalization Audit
+
+- **Engine 0.7.0 Stage-2 & Stage-3 fine-tuning** ([results/2026-12-13_v070_stage2_stage3.json](../results/2026-12-13_v070_stage2_stage3.json), archived on Hub under `v070_stage2_stage3/`, 54 files / 220.2 MB, 22/22 LFS SHA-256 verified, `SHA256SUMS` updated to 311 entries, Hub `config.json` `latest_policy` updated):
+  - `v070_s2_g990_200M` (controlled `γ=0.99`, `LR=5e-5`): **52.3%** at 200M (`mean_ante 7.182`).
+  - `v070_s2_g995_400M` (`γ=0.995`, `LR=5e-5`): **61.2%** at 200M (+8.9% vs `γ=0.99`), **63.6%** at 350M (`mean_ante 7.241`), 61.9% at 400M (`mean_ante 7.311`).
+  - `v070_s3_polish_200M` (from 350M 63.6% ckpt, `γ=0.997`, `LR=2e-5`, `ent 0.01→0.003`): **69.7%** at 100M (`mean_ante 7.373`, `a2 98.2%`, `a3 96.0%`, `model.safetensors` sha256 `2402a919...`).
+- **4-seed unseen generalization audit (4,000 disjoint games)**: `seed=20261211` **69.7%** (stochastic **65.3%**), `seed=42` **68.2%**, `seed=999999` **67.9%**, `seed=7777777` **67.0%** → **68.19% mean** (zero seed memorization; verified `rng_from_seed` & `BatchEnv::next_seed` generate fresh 64-bit seeds per episode).
+- **1,024-game champion behavior & boss hazard** ([results/2026-12-13_behavior_v070_champion.json](../results/2026-12-13_behavior_v070_champion.json), [results/2026-12-13_hazard_v070_champion.json](../results/2026-12-13_hazard_v070_champion.json)): 714/1,024 wins, 0/1,024 Ante 1 Small Blind deaths, 79.0% reach Ante 8 Boss (88.3% clear), Violet Vessel hazard 87.2% → **36.4%**, Verdant Leaf 43.2% → **3.5%**, 15.0 rerolls/game, top xMult finishers Ramen (177 wins), Throwback (171), Card Sharp (155). See [RELEASE_0.7.0.md](RELEASE_0.7.0.md).
