@@ -60,7 +60,7 @@ def main() -> None:
             dist = model.policy(torch.as_tensor(obs, device=dev), torch.as_tensor(mask, device=dev))
             act = (dist.mode() if a.deterministic else dist.sample()).cpu().numpy()
         at, aid = actions_to_type_id(act)
-        obs, mask, info_i, _info_f, _rew, done, _trunc, _fin = core.step(at, aid)
+        obs, mask, info_i, _info_f, done, _trunc = core.step(at, aid)
         mask = np.asarray(mask, dtype=bool)
         if disable_types:
             mask[:, disable_types] = False
