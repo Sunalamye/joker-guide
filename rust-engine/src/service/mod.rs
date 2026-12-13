@@ -5,6 +5,7 @@
 pub mod action_mask;
 pub mod info;
 pub mod observation;
+pub mod play_best;
 pub mod scoring;
 pub mod pipeline;
 pub mod joker_events;

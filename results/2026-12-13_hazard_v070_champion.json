@@ -1,0 +1,326 @@
+{
+  "checkpoint": "/content/v070/v070_s3_polish_200M/ckpt_100007936.pt",
+  "deck": "red",
+  "stake": "white",
+  "games": 1024,
+  "wins": 714,
+  "losses_by_ante_blind": {
+    "ante 1 big": 12,
+    "ante 1 boss": 6,
+    "ante 2 small": 1,
+    "ante 2 big": 10,
+    "ante 2 boss": 12,
+    "ante 3 small": 1,
+    "ante 3 boss": 12,
+    "ante 4 small": 3,
+    "ante 4 big": 6,
+    "ante 4 boss": 10,
+    "ante 5 small": 1,
+    "ante 5 big": 4,
+    "ante 5 boss": 23,
+    "ante 6 small": 2,
+    "ante 6 big": 8,
+    "ante 6 boss": 35,
+    "ante 7 small": 2,
+    "ante 7 big": 10,
+    "ante 7 boss": 51,
+    "ante 8 big": 6,
+    "ante 8 boss": 95
+  },
+  "hazard_by_ante_blind": {
+    "ante 1 small": {
+      "reached": 1024,
+      "died": 0,
+      "hazard": 0.0
+    },
+    "ante 1 big": {
+      "reached": 1024,
+      "died": 12,
+      "hazard": 0.0117
+    },
+    "ante 1 boss": {
+      "reached": 1012,
+      "died": 6,
+      "hazard": 0.0059
+    },
+    "ante 2 small": {
+      "reached": 1006,
+      "died": 1,
+      "hazard": 0.001
+    },
+    "ante 2 big": {
+      "reached": 1005,
+      "died": 10,
+      "hazard": 0.01
+    },
+    "ante 2 boss": {
+      "reached": 995,
+      "died": 12,
+      "hazard": 0.0121
+    },
+    "ante 3 small": {
+      "reached": 983,
+      "died": 1,
+      "hazard": 0.001
+    },
+    "ante 3 big": {
+      "reached": 982,
+      "died": 0,
+      "hazard": 0.0
+    },
+    "ante 3 boss": {
+      "reached": 982,
+      "died": 12,
+      "hazard": 0.0122
+    },
+    "ante 4 small": {
+      "reached": 970,
+      "died": 3,
+      "hazard": 0.0031
+    },
+    "ante 4 big": {
+      "reached": 967,
+      "died": 6,
+      "hazard": 0.0062
+    },
+    "ante 4 boss": {
+      "reached": 961,
+      "died": 10,
+      "hazard": 0.0104
+    },
+    "ante 5 small": {
+      "reached": 951,
+      "died": 1,
+      "hazard": 0.0011
+    },
+    "ante 5 big": {
+      "reached": 950,
+      "died": 4,
+      "hazard": 0.0042
+    },
+    "ante 5 boss": {
+      "reached": 946,
+      "died": 23,
+      "hazard": 0.0243
+    },
+    "ante 6 small": {
+      "reached": 923,
+      "died": 2,
+      "hazard": 0.0022
+    },
+    "ante 6 big": {
+      "reached": 921,
+      "died": 8,
+      "hazard": 0.0087
+    },
+    "ante 6 boss": {
+      "reached": 913,
+      "died": 35,
+      "hazard": 0.0383
+    },
+    "ante 7 small": {
+      "reached": 878,
+      "died": 2,
+      "hazard": 0.0023
+    },
+    "ante 7 big": {
+      "reached": 876,
+      "died": 10,
+      "hazard": 0.0114
+    },
+    "ante 7 boss": {
+      "reached": 866,
+      "died": 51,
+      "hazard": 0.0589
+    },
+    "ante 8 small": {
+      "reached": 815,
+      "died": 0,
+      "hazard": 0.0
+    },
+    "ante 8 big": {
+      "reached": 815,
+      "died": 6,
+      "hazard": 0.0074
+    },
+    "ante 8 boss": {
+      "reached": 809,
+      "died": 95,
+      "hazard": 0.1174
+    }
+  },
+  "ante1_losses": {
+    "count": 18,
+    "score_fraction_of_target": 0.7237654320987654,
+    "plays_left": 0.0,
+    "discards_left": 0.2222222222222222,
+    "jokers": 0.6666666666666666,
+    "money": 4.666666666666667,
+    "steps": 22.22222222222222,
+    "truncated_at_step_limit": 0,
+    "action_mix": {
+      "SELECT": 6.9,
+      "DISCARD": 4.4,
+      "PLAY_BEST": 4.1,
+      "SELECT_BLIND": 1.7,
+      "PLAY": 1.3,
+      "SKIP_BLIND": 0.7,
+      "CASH_OUT": 0.7,
+      "NEXT_ROUND": 0.7,
+      "BUY_PACK": 0.6,
+      "PICK_PACK_CARD": 0.6,
+      "BUY_JOKER": 0.3,
+      "SELL_JOKER": 0.2,
+      "REROLL": 0.1
+    }
+  },
+  "boss_hazard": {
+    "Violet Vessel": {
+      "reached": 110,
+      "died": 40,
+      "hazard": 0.3636
+    },
+    "Crimson Heart": {
+      "reached": 119,
+      "died": 24,
+      "hazard": 0.2017
+    },
+    "Amber Acorn": {
+      "reached": 195,
+      "died": 24,
+      "hazard": 0.1231
+    },
+    "The Needle": {
+      "reached": 225,
+      "died": 21,
+      "hazard": 0.0933
+    },
+    "The Mouth": {
+      "reached": 257,
+      "died": 20,
+      "hazard": 0.0778
+    },
+    "The Wall": {
+      "reached": 294,
+      "died": 15,
+      "hazard": 0.051
+    },
+    "The Water": {
+      "reached": 288,
+      "died": 14,
+      "hazard": 0.0486
+    },
+    "The Eye": {
+      "reached": 232,
+      "died": 10,
+      "hazard": 0.0431
+    },
+    "The Ox": {
+      "reached": 96,
+      "died": 4,
+      "hazard": 0.0417
+    },
+    "Verdant Leaf": {
+      "reached": 202,
+      "died": 7,
+      "hazard": 0.0347
+    },
+    "The Plant": {
+      "reached": 210,
+      "died": 5,
+      "hazard": 0.0238
+    },
+    "The Flint": {
+      "reached": 299,
+      "died": 7,
+      "hazard": 0.0234
+    },
+    "The Serpent": {
+      "reached": 153,
+      "died": 3,
+      "hazard": 0.0196
+    },
+    "The Manacle": {
+      "reached": 396,
+      "died": 7,
+      "hazard": 0.0177
+    },
+    "The Psychic": {
+      "reached": 390,
+      "died": 6,
+      "hazard": 0.0154
+    },
+    "The House": {
+      "reached": 272,
+      "died": 4,
+      "hazard": 0.0147
+    },
+    "The Wheel": {
+      "reached": 292,
+      "died": 4,
+      "hazard": 0.0137
+    },
+    "The Fish": {
+      "reached": 327,
+      "died": 4,
+      "hazard": 0.0122
+    },
+    "Cerulean Bell": {
+      "reached": 192,
+      "died": 2,
+      "hazard": 0.0104
+    },
+    "The Arm": {
+      "reached": 295,
+      "died": 3,
+      "hazard": 0.0102
+    },
+    "The Goad": {
+      "reached": 403,
+      "died": 4,
+      "hazard": 0.0099
+    },
+    "The Mark": {
+      "reached": 321,
+      "died": 2,
+      "hazard": 0.0062
+    },
+    "The Head": {
+      "reached": 388,
+      "died": 2,
+      "hazard": 0.0052
+    },
+    "The Window": {
+      "reached": 404,
+      "died": 2,
+      "hazard": 0.005
+    },
+    "The Club": {
+      "reached": 413,
+      "died": 2,
+      "hazard": 0.0048
+    },
+    "The Pillar": {
+      "reached": 381,
+      "died": 0,
+      "hazard": 0.0
+    },
+    "The Hook": {
+      "reached": 389,
+      "died": 0,
+      "hazard": 0.0
+    },
+    "The Tooth": {
+      "reached": 246,
+      "died": 0,
+      "hazard": 0.0
+    }
+  },
+  "late_losses": {
+    "count": 256,
+    "at_boss": 214,
+    "score_fraction_of_target": 0.7894726554044914,
+    "jokers": 5.3515625,
+    "money": 55.44921875
+  }
+}

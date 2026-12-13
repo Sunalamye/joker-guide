@@ -1,0 +1,20 @@
+{
+  "name": "pure_win",
+  "description": "Stage-2 pure win-rate optimization: +5.0 on winning Ante 8, 0.0 everywhere else (requires a pre-trained policy with nonzero win rate)",
+  "win_reward": 5.0,
+  "lose_base": 0.0,
+  "lose_progress": 0.0,
+  "scale": {
+    "blind_clear": 0.0,
+    "ante_progress": 0.0,
+    "play": 0.0,
+    "discard": 0.0,
+    "shop": 0.0,
+    "skip_blind": 0.0,
+    "consumable": 0.0,
+    "cash_out": 0.0,
+    "joker_shortage": 0.0,
+    "idle_penalty": 0.0,
+    "boss_tiebreak": 0.0
+  }
+}

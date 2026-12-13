@@ -93,3 +93,51 @@ def test_minibatch_methods_are_rejected_off_the_graph_path():
         timeout=300,
     )
     assert out.returncode != 0 and "--cuda-graph" in out.stderr, out.stderr[-500:]
+
+
+def test_entity_attention_encoder_compact_full_parity():
+    import pytest
+    from joker_env.encoder import SchemaEncoder
+    from joker_env.obs_layout import COMPACT_OFFSETS, FIELD_OFFSETS
+    from joker_env.obs_schema import COMPACT_SIZE, FULL_SIZE, SCHEMA
+
+    with pytest.raises(ValueError):
+        SchemaEncoder(deep_sets=True, entity_attention=True)
+
+    torch.manual_seed(0)
+    enc_full = SchemaEncoder(compact=False, align=64, entity_attention=True)
+    enc_cmp = SchemaEncoder(compact=True, align=64, entity_attention=True)
+    enc_cmp.load_state_dict(enc_full.state_dict())
+
+    b = 4
+    x_full = torch.zeros(b, FULL_SIZE)
+    x_cmp = torch.zeros(b, COMPACT_SIZE)
+    for name, kind, width, _ in SCHEMA:
+        fs = FIELD_OFFSETS[name][0]
+        cs = COMPACT_OFFSETS[name][0]
+        if kind == "dense":
+            v = torch.randn(b, width)
+            x_full[:, fs : fs + width] = v
+            x_cmp[:, cs : cs + width] = v
+        else:
+            ids = torch.randint(0, width + 1, (b,))
+            x_cmp[:, cs] = ids.float()
+            for i in range(b):
+                if ids[i] > 0:
+                    x_full[i, fs + ids[i] - 1] = 1.0
+
+    y_full = enc_full(x_full)
+    y_cmp = enc_cmp(x_cmp)
+    assert y_full.shape == (b, enc_full.out_dim)
+    assert enc_full.out_dim % 64 == 0
+    assert torch.allclose(y_full, y_cmp, atol=1e-5)
+    y_cmp.sum().backward()
+    assert enc_cmp.pos_emb.grad is not None and torch.isfinite(enc_cmp.pos_emb.grad).all()
+
+
+def test_stage2_reward_configs_parse():
+    from joker_env.reward import RewardConfig
+
+    for name in ("terminal_focus.json", "pure_win.json"):
+        cfg = RewardConfig.from_json((ROOT / "configs" / "reward" / name).read_text())
+        assert cfg.win_reward > 0.0

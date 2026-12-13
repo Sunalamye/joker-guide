@@ -62,9 +62,10 @@ fn play_best_is_select_best_then_play() {
         assert_eq!(aid, 0);
         seen += 1;
         let mut manual = before.clone();
+        super::play_best::optimize_joker_order(&mut manual);
         manual.selected_mask = play_best_mask(&manual);
         let r = execute_step_logic(&mut manual, ACTION_TYPE_PLAY, 0, &[]);
-        assert!(same_state(after, &manual), "PLAY_BEST differs from SELECT(best) + PLAY");
+        assert!(same_state(after, &manual), "PLAY_BEST differs from SORT + SELECT(best) + PLAY");
         // EnvInfo 回報成 PLAY（獎勵照一般出牌算）
         assert_eq!(step_env_info(&manual, &r, ACTION_TYPE_PLAY_BEST).last_action_type, ACTION_TYPE_PLAY);
     });

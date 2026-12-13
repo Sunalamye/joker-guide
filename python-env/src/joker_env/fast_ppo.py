@@ -229,7 +229,8 @@ def _mlp(inp: int, arch: List[int], pad: int = 0, act: str = "tanh") -> Tuple[nn
 
 class ActorCritic(nn.Module):
     def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False, align: int = 0,
-                 activation: str = "tanh", value_mode: str = "mse", embed_small: bool = False, deep_sets: bool = False):
+                 activation: str = "tanh", value_mode: str = "mse", embed_small: bool = False, deep_sets: bool = False,
+                 entity_attention: bool = False):
         super().__init__()
         self.value_mode = value_mode
         self.compact = compact
@@ -238,7 +239,8 @@ class ActorCritic(nn.Module):
         self.obs_dim = COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE
         from joker_env.encoder import EMBED_DIMS_SMALL
 
-        enc_kw = dict(embed_dims=EMBED_DIMS_SMALL if embed_small else None, deep_sets=deep_sets)
+        enc_kw = dict(embed_dims=EMBED_DIMS_SMALL if embed_small else None, deep_sets=deep_sets,
+                      entity_attention=entity_attention)
         self.encoder = CompactEncoder(align, **enc_kw) if compact else Encoder(align, **enc_kw)
         real, pad = self.encoder.out_dim - self.encoder.pad, self.encoder.pad
         self.pi_net, d = _mlp(real, net_arch, pad, activation)
@@ -297,7 +299,8 @@ class ActorCritic(nn.Module):
         return cls(args["net_arch"], compact=compact, shared_trunk=bool(args.get("shared_trunk", False)),
                    align=int(args.get("align_dims", 0) or 0), activation=args.get("activation", "tanh") or "tanh",
                    value_mode=args.get("value_mode", "mse") or "mse", embed_small=bool(args.get("embed_small", False)),
-                   deep_sets=bool(args.get("deep_sets", False)))
+                   deep_sets=bool(args.get("deep_sets", False)),
+                   entity_attention=bool(args.get("entity_attention", False)))
 
     def _autocast(self, on_cuda: bool):
         return torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and on_cuda)
@@ -1017,7 +1020,7 @@ def train(a: argparse.Namespace) -> None:
             raise SystemExit("--start-mode 目前需要 --double-buffer --zero-copy")
     model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk, align=a.align_dims,
                         activation=a.activation, value_mode=a.value_mode, embed_small=a.embed_small,
-                        deep_sets=a.deep_sets).to(dev)
+                        deep_sets=a.deep_sets, entity_attention=a.entity_attention).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
                            capturable=bool(a.epoch_graph and dev.type == "cuda"))
@@ -1033,6 +1036,16 @@ def train(a: argparse.Namespace) -> None:
         rnorm.load_state_dict(ck["reward_norm"])
         num_steps = ck["num_timesteps"]
         print(f"resumed from {ckpt_path} at {num_steps:,} steps")
+    elif a.init_weights:
+        iw_path = Path(a.init_weights)
+        if iw_path.suffix == ".safetensors":
+            from safetensors.torch import load_file
+            model.load_state_dict(load_file(str(iw_path), device=str(dev)), strict=True)
+        else:
+            ck = torch.load(iw_path, map_location=dev, weights_only=False)
+            check_engine_compatible(ck, f"init-weights {iw_path}")
+            model.load_state_dict(ck["model"], strict=True)
+        print(f"initialized model weights from {iw_path} (fresh optimizer, reward_norm, step=0)", flush=True)
     start_steps = num_steps
     policy_step = torch.compile(model) if a.compile else model
     use_graph = a.cuda_graph and dev.type == "cuda"
@@ -1249,6 +1262,10 @@ def train(a: argparse.Namespace) -> None:
     vf_params = list(model.vf_net.parameters()) + list(model.value_head.parameters())
     aux_opt = (torch.optim.Adam(vf_params, lr=a.learning_rate, eps=1e-5) if a.ppg_aux_epochs > 0 and not a.shared_trunk
                else None)
+    if a.critic_warmup_iters > 0 and a.shared_trunk:
+        raise SystemExit("--critic-warmup-iters 不支援 --shared-trunk（需要獨立的 vf_net）")
+    warmup_opt = (torch.optim.Adam(vf_params, lr=max(a.learning_rate, 3e-4), eps=1e-5)
+                  if a.critic_warmup_iters > 0 else None)
 
     def make_perm(f_obs_, f_adv_, n_: int) -> torch.Tensor:
         """一個 epoch 的樣本順序：預設隨機；--stratify 依遊戲階段分層；--is-subsample 依 |advantage| 抽一部分並給權重；
@@ -1429,7 +1446,25 @@ def train(a: argparse.Namespace) -> None:
 
         if model.popart is not None:  # PopArt：先更新 return 的均值 / 標準差，並同步縮放 value head（輸出不變）
             model.popart.update(f_ret, model.value_head)
-        if gupdate is not None:
+        if warmup_opt is not None and it <= a.critic_warmup_iters:
+            vf_sum, vf_n = 0.0, 0
+            for _epoch in range(a.n_epochs):
+                perm_ = torch.randperm(B, device=dev)
+                for s0 in range(0, B - a.batch_size + 1, a.batch_size):
+                    mb_ = perm_[s0 : s0 + a.batch_size]
+                    with torch.no_grad():
+                        f_ = model.encoder(f_obs[mb_])
+                    raw_ = model._value_raw_from(model._hidden(model.vf_net, f_, f_.is_cuda), f_.is_cuda)
+                    loss_v = model.value_loss(raw_, f_ret[mb_], f_val[mb_], 0.0).mean()
+                    _zero_grads()
+                    loss_v.backward()
+                    nn.utils.clip_grad_norm_(vf_params, a.max_grad_norm)
+                    warmup_opt.step()
+                    vf_sum += float(loss_v.detach())
+                    vf_n += 1
+            stats = {"pg": 0.0, "vf": vf_sum / max(1, vf_n), "ent": 0.0, "kl": 0.0, "clipfrac": 0.0, "n": 1}
+            early = False
+        elif gupdate is not None:
             adv_store.copy_(f_adv)
             ret_store.copy_(f_ret)
             gupdate.ent_coef.fill_(ent_coef)
@@ -1464,7 +1499,8 @@ def train(a: argparse.Namespace) -> None:
         else:
             stats = eager_update()
             early = stats.pop("early")
-        extra_updates(f_obs, f_mask, f_act, f_adv, f_ret, f_val)
+        if not (warmup_opt is not None and it <= a.critic_warmup_iters):
+            extra_updates(f_obs, f_mask, f_act, f_adv, f_ret, f_val)
         t2 = time.time()
         n = max(1, stats["n"])
         fps = int((num_steps - start_steps) / (time.time() - t_start))
@@ -1543,6 +1579,10 @@ def main() -> None:
     p.add_argument("--port", type=int, default=int(os.environ.get("JOKER_BASE_PORT", "50051")))
     p.add_argument("--out", default="runs/fast")
     p.add_argument("--resume", default=None)
+    p.add_argument("--init-weights", default=None,
+                   help="只載入模型權重（.pt 或 .safetensors），以新的 optimizer 與 reward_norm 從 step 0 開始微調")
+    p.add_argument("--critic-warmup-iters", type=int, default=0,
+                   help="前 N 輪只更新 critic（vf_net + value_head）以適應新獎勵尺度，不更新 policy（需要非 shared_trunk）")
     p.add_argument("--deck", default=None,
                    help="起始牌組名稱（red、blue、...；standard 等於 red）；訓練預設 red，評估預設沿用 checkpoint 的設定")
     p.add_argument("--stake", default=None,
@@ -1597,6 +1637,8 @@ def main() -> None:
     p.add_argument("--reward-norm", choices=["welford", "quantile"], default="welford")
     p.add_argument("--embed-small", action="store_true", help="embedding 縮小：joker 16、消耗品 8、voucher 4")
     p.add_argument("--deep-sets", action="store_true", help="商店 / 卡包 / Joker / 手牌 / 消耗品每格共用一個小網路並加總")
+    p.add_argument("--entity-attention", action="store_true",
+                   help="2 層 Pre-LN Self-Attention 跨實體編碼（全域 [CTX] + Joker/商店/卡包/手牌/消耗品，與 --deep-sets 互斥）")
     p.add_argument("--ess-stop", type=float, default=0.0, help="minibatch 的 Kish ESS 比例低於此值就停止本輪更新")
     p.add_argument("--stratify", action="store_true", help="minibatch 依遊戲階段分層抽樣")
     p.add_argument("--diverse-minibatch", action="store_true", help="minibatch 在特徵空間分散（DPP 的便宜替代）")
