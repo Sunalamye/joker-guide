@@ -1040,12 +1040,27 @@ def train(a: argparse.Namespace) -> None:
         iw_path = Path(a.init_weights)
         if iw_path.suffix == ".safetensors":
             from safetensors.torch import load_file
-            model.load_state_dict(load_file(str(iw_path), device=str(dev)), strict=True)
+            sd = load_file(str(iw_path), device=str(dev))
         else:
             ck = torch.load(iw_path, map_location=dev, weights_only=False)
-            check_engine_compatible(ck, f"init-weights {iw_path}")
-            model.load_state_dict(ck["model"], strict=True)
-        print(f"initialized model weights from {iw_path} (fresh optimizer, reward_norm, step=0)", flush=True)
+            sd = ck["model"]
+        # 支援 0.6/0.7 (ACTION_MASK_SIZE=77, 18 action types) 無縫遷移至 0.8 (ACTION_MASK_SIZE=78, 新增 index 18 = DISCARD_BEST)
+        ah_w = sd.get("action_head.weight")
+        if ah_w is not None and ah_w.shape[0] == ACTION_MASK_SIZE - 1 and ACTION_TYPE_COUNT == 19:
+            sd = dict(sd)
+            sd["action_head.weight"] = torch.cat([ah_w[:18], ah_w.new_zeros(1, ah_w.shape[1]), ah_w[18:]], dim=0)
+            ah_b = sd["action_head.bias"]
+            sd["action_head.bias"] = torch.cat([ah_b[:18], ah_b.new_zeros(1), ah_b[18:]], dim=0)
+            # 同步更新 buffer（gather / real / head_owner）為新引擎版本形狀
+            for bk in ("gather", "real", "head_owner"):
+                sd.pop(bk, None)
+            model.load_state_dict(sd, strict=False)
+            print(f"transferred 0.6/0.7 weights ({ah_w.shape[0]}→{ACTION_MASK_SIZE} action_head) from {iw_path}", flush=True)
+        else:
+            if iw_path.suffix != ".safetensors":
+                check_engine_compatible(ck, f"init-weights {iw_path}")
+            model.load_state_dict(sd, strict=True)
+            print(f"initialized model weights from {iw_path} (fresh optimizer, reward_norm, step=0)", flush=True)
     start_steps = num_steps
     policy_step = torch.compile(model) if a.compile else model
     use_graph = a.cuda_graph and dev.type == "cuda"
@@ -1339,6 +1354,11 @@ def train(a: argparse.Namespace) -> None:
     while num_steps - start_steps < total and not stop["flag"]:
         it += 1
         ent_coef = entropy_coef(num_steps, start_steps, total, a.ent_coef, a.ent_final)
+        if a.lr_schedule == "cosine":
+            lr_final = a.lr_final if a.lr_final is not None else a.learning_rate * 0.1
+            cur_lr = entropy_coef(num_steps, start_steps, total, a.learning_rate, lr_final)
+            for pg in opt.param_groups:
+                pg["lr"] = cur_lr
         t0 = time.time()
         env_time = 0.0
         prof["infer"] = prof["handle"] = 0.0
@@ -1597,6 +1617,9 @@ def main() -> None:
     p.add_argument("--batch-size", type=int, default=4096)
     p.add_argument("--n-epochs", type=int, default=3)
     p.add_argument("--learning-rate", type=float, default=3e-4)
+    p.add_argument("--lr-schedule", choices=["constant", "cosine"], default="constant",
+                   help="學習率排程：constant（預設）或 cosine（退火至 --lr-final）")
+    p.add_argument("--lr-final", type=float, default=None, help="cosine 排程的最終學習率（預設為 learning_rate * 0.1）")
     p.add_argument("--gamma", type=float, default=0.99)
     p.add_argument("--gae-lambda", type=float, default=0.95)
     p.add_argument("--clip-range", type=float, default=0.2)

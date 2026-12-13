@@ -41,8 +41,14 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
         money: state.money as i32,
         score_delta: result.score_delta,
         money_delta: result.money_delta as i32,
-        // 0.6：PLAY_BEST 就是選好牌再出牌，回報成 PLAY（獎勵與一般出牌相同）
-        last_action_type: if action_type == crate::game::ACTION_TYPE_PLAY_BEST { crate::game::ACTION_TYPE_PLAY } else { action_type },
+        // 0.6/0.8：PLAY_BEST / DISCARD_BEST 就是選好牌再出牌／棄牌，分別回報成 PLAY / DISCARD
+        last_action_type: if action_type == crate::game::ACTION_TYPE_PLAY_BEST {
+            crate::game::ACTION_TYPE_PLAY
+        } else if action_type == crate::game::ACTION_TYPE_DISCARD_BEST {
+            crate::game::ACTION_TYPE_DISCARD
+        } else {
+            action_type
+        },
         last_action_cost: result.action_cost as i32,
         joker_count: state.jokers.len() as i32,
         joker_slot_limit: state.effective_joker_slot_limit() as i32,

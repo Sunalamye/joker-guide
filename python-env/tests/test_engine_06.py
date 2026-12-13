@@ -5,12 +5,14 @@ import pytest
 pytest.importorskip("joker_core")
 
 from joker_env.fast_ppo import RustBatchEnv, actions_to_type_id  # noqa: E402
-from joker_env.obs_schema import ACTION_TYPE_COUNT, ACTION_TYPE_PLAY_BEST, ACTION_TYPE_NAMES  # noqa: E402
+from joker_env.obs_schema import ACTION_TYPE_COUNT, ACTION_TYPE_DISCARD_BEST, ACTION_TYPE_PLAY_BEST, ACTION_TYPE_NAMES  # noqa: E402
 
 
-def test_play_best_is_the_last_action_type():
-    assert ACTION_TYPE_PLAY_BEST == ACTION_TYPE_COUNT - 1 == 17
+def test_play_best_and_discard_best_indices():
+    assert ACTION_TYPE_PLAY_BEST == 17
+    assert ACTION_TYPE_DISCARD_BEST == ACTION_TYPE_COUNT - 1 == 18
     assert ACTION_TYPE_NAMES[ACTION_TYPE_PLAY_BEST] == "PLAY_BEST"
+    assert ACTION_TYPE_NAMES[ACTION_TYPE_DISCARD_BEST] == "DISCARD_BEST"
 
 
 def _run(env, steps=300, seed=0):

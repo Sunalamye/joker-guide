@@ -235,7 +235,7 @@ fn o_layout_sizes_and_compact_round_trip() {
     assert_eq!(SCHEMA.iter().map(|f| f.width).sum::<usize>(), FULL_SIZE);
     assert_eq!(OBS_SIZE as usize, FULL_SIZE);
     assert_eq!(ACTION_MASK_SIZE as usize, mask_offsets().sell_c + crate::game::CONSUMABLE_SLOT_COUNT);
-    assert_eq!(ACTION_TYPE_COUNT, 18);
+    assert_eq!(ACTION_TYPE_COUNT, 19);
     let mut s = shop(12);
     s.jokers = vec![JokerSlot::new(JokerId::Perkeo), JokerSlot::new(JokerId::RedCard)];
     s.refresh_shop();

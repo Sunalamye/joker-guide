@@ -78,7 +78,7 @@ pub fn action_name(t: i32) -> &'static str {
     [
         "SELECT", "PLAY", "DISCARD", "SELECT_BLIND", "CASH_OUT", "BUY_JOKER", "NEXT_ROUND", "REROLL",
         "SELL_JOKER", "SKIP_BLIND", "USE_CONSUMABLE", "BUY_VOUCHER", "BUY_PACK", "PICK_PACK_CARD",
-        "SKIP_PACK", "REROLL_BOSS", "SELL_CONSUMABLE", "PLAY_BEST",
+        "SKIP_PACK", "REROLL_BOSS", "SELL_CONSUMABLE", "PLAY_BEST", "DISCARD_BEST",
     ][t as usize]
 }
 
@@ -103,7 +103,14 @@ pub fn expected_edges() -> (Edges, Edges) {
     add(&mut required, Blind, ACTION_TYPE_PLAY, &[Blind, PostBlind, End]);
     // 0.6 巨集：和 PLAY 一樣的轉移
     add(&mut required, Blind, crate::game::ACTION_TYPE_PLAY_BEST, &[Blind, PostBlind, End]);
-    for t in [ACTION_TYPE_SELECT, ACTION_TYPE_DISCARD, ACTION_TYPE_SELL_JOKER, ACTION_TYPE_USE_CONSUMABLE, ACTION_TYPE_SELL_CONSUMABLE] {
+    for t in [
+        ACTION_TYPE_SELECT,
+        ACTION_TYPE_DISCARD,
+        crate::game::ACTION_TYPE_DISCARD_BEST,
+        ACTION_TYPE_SELL_JOKER,
+        ACTION_TYPE_USE_CONSUMABLE,
+        ACTION_TYPE_SELL_CONSUMABLE,
+    ] {
         add(&mut required, Blind, t, &[Blind]);
         add(&mut rare, Blind, t, &[End]); // 沒牌可出（HSM-11）
     }

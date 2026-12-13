@@ -26,6 +26,7 @@ from joker_env.obs_schema import (  # noqa: E402
     ACTION_TYPE_CASH_OUT,
     ACTION_TYPE_COUNT,
     ACTION_TYPE_DISCARD,
+    ACTION_TYPE_DISCARD_BEST,
     ACTION_TYPE_NAMES,
     ACTION_TYPE_NEXT_ROUND,
     ACTION_TYPE_PICK_PACK_CARD,
@@ -229,9 +230,11 @@ class EpisodeMetrics:
         # Joker 追蹤
         self.max_jokers = max(self.max_jokers, joker_count)
 
-        # 動作特定統計（0.6 的 PLAY_BEST 巨集就是一次出牌）
+        # 動作特定統計（0.6 的 PLAY_BEST / 0.8 的 DISCARD_BEST 巨集分別是一次出牌／棄牌）
         if action_type == ACTION_TYPE_PLAY_BEST:
             action_type = ACTION_TYPE_PLAY
+        elif action_type == ACTION_TYPE_DISCARD_BEST:
+            action_type = ACTION_TYPE_DISCARD
         if action_type == ACTION_TYPE_PLAY:
             self.plays_made += 1
             cards_played = int(info.get("cards_played", 0))
