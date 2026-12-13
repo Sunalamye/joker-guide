@@ -845,14 +845,14 @@ class RustBatchEnv:
 
     def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False,
                  reward_config: Optional[str] = None, deck: str = "red", stake: str = "white",
-                 disable_types: Sequence[int] = ()):
+                 disable_types: Sequence[int] = (), endless: bool = False, smart_tarot: bool = False):
         import joker_core
 
         self.n = n_envs
         # 消融用：把這些動作類型從遮罩拿掉（例如 0.6 的 PLAY_BEST = 17）；訓練與評估都照 checkpoint 的設定
         self.disable_types = sorted({int(t) for t in disable_types})
         self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact, reward_config=reward_config,
-                                        deck=deck, stake=stake)
+                                        deck=deck, stake=stake, endless=endless, smart_tarot=smart_tarot)
         self.width = self.core.obs_width
         assert self.width == (COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE)
         self.zero_copy = zero_copy
@@ -915,7 +915,8 @@ def to_device(x, dev: torch.device) -> torch.Tensor:
 
 
 def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact: bool = False, zero_copy: bool = False,
-             reward_config: Optional[str] = None, deck: str = "red", stake: str = "white"):
+             reward_config: Optional[str] = None, deck: str = "red", stake: str = "white",
+             endless: bool = False, smart_tarot: bool = False):
     """reward_config：JSON 文字（configs/reward/*.json）。Rust 獎勵直接收；Python 獎勵（pyo3-pyreward / grpc）
     經由 JOKER_REWARD_CONFIG 環境變數讀同一份檔案（train() 會設定）"""
     if backend == "auto":
@@ -928,7 +929,7 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact:
     print(f"env backend: {backend}", flush=True)
     if backend == "pyo3":
         return RustBatchEnv(n_envs, seed=seed, compact=compact, zero_copy=zero_copy, reward_config=reward_config,
-                            deck=deck, stake=stake)
+                            deck=deck, stake=stake, endless=endless, smart_tarot=smart_tarot)
     if backend == "pyo3-pyreward":
         return CoreBatchEnv(n_envs, seed=seed, deck=deck, stake=stake)
     assert deck in ("red", "standard") and stake == "white", "gRPC 後端只支援預設牌組與難度（--deck/--stake 需要 pyo3 後端）"
@@ -1000,7 +1001,7 @@ def train(a: argparse.Namespace) -> None:
         half = a.n_envs // 2
         env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None, compact=a.compact_obs, zero_copy=zc,
                                    reward_config=reward_text, deck=a.deck, stake=a.stake,
-                                   disable_types=a.disable_action_types)
+                                   disable_types=a.disable_action_types, endless=a.endless, smart_tarot=a.smart_tarot)
                       for k in range(2)]
         env = None
         if a.start_mode != "fresh":
@@ -1012,7 +1013,7 @@ def train(a: argparse.Namespace) -> None:
                                       reuse=a.seed_reuse, seed=(a.seed or 0) * 2 + k + 1)
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
-                       reward_config=reward_text, deck=a.deck, stake=a.stake)
+                       reward_config=reward_text, deck=a.deck, stake=a.stake, endless=a.endless, smart_tarot=a.smart_tarot)
         if a.disable_action_types:
             assert isinstance(env, RustBatchEnv), "--disable-action-types 需要 pyo3 後端"
             env.disable_types = sorted(set(a.disable_action_types))
@@ -1563,7 +1564,8 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     deck = a.deck or ck["args"].get("deck") or "red"  # 預設：用訓練時的牌組與難度
     stake = a.stake or ck["args"].get("stake") or "white"
     env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact,
-                   deck=deck, stake=stake)
+                   deck=deck, stake=stake, endless=bool(a.endless or ck["args"].get("endless", False)),
+                   smart_tarot=bool(a.smart_tarot or ck["args"].get("smart_tarot", False)))
     if ck["args"].get("disable_action_types"):
         env.disable_types = sorted(set(ck["args"]["disable_action_types"]))
     obs, mask = env.reset()
@@ -1609,6 +1611,10 @@ def main() -> None:
                    help="難度名稱（white、red、green、black、blue、purple、orange、gold）；訓練預設 white")
     p.add_argument("--disable-action-types", type=int, nargs="*", default=[],
                    help="消融：從遮罩拿掉這些動作類型（例如 17 = 0.6 的 PLAY_BEST）；存進 checkpoint，評估照用")
+    p.add_argument("--endless", action="store_true",
+                   help="0.9：開啟無盡模式（Ante 8 之後繼續打至 Ante 38/39 naneinf）")
+    p.add_argument("--smart-tarot", action="store_true",
+                   help="0.9：無選牌時自動為手牌目標型 Tarot / Spectral 挑最佳合法手牌目標（配合純巨集模式）")
     p.add_argument("--reward-config", default=None,
                    help="獎勵設定 JSON（configs/reward/*.json）；不給 = 預設（與舊版逐位元相同）")
     p.add_argument("--timesteps", type=int, default=10_000_000)

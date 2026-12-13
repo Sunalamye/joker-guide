@@ -5,14 +5,14 @@
 //! - `optimize_joker_order`：僅在所有 Joker 皆正面朝上時（尊重 Amber Acorn）將 +Mult 排在 xMult 左側，
 //!   並把 Blueprint 放在最強可複製 xMult 左側、Ceremonial 放最右側避免誤吞。
 
-use crate::game::cards::{Card, Edition, Enhancement};
+use crate::game::cards::{Card, Edition, Enhancement, Seal};
 use crate::game::constants::{HAND_SIZE, MAX_SELECTED};
 use crate::game::hand_types::HandId;
 use crate::game::joker::JokerId;
 use crate::game::jokers::nominal;
 use crate::game::poker::{evaluate, PokerRules};
 use crate::game::scoring::{best_hand_scoring_mask, CardFeat};
-use crate::game::{BossBlind, JokerRules};
+use crate::game::{BossBlind, Consumable, JokerRules, SpectralId, TarotId};
 use crate::reward::is_xmult_joker_06;
 
 use super::state::EnvState;
@@ -225,6 +225,11 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
     let has_odd = state.has_joker(JokerId::OddTodd);
     let has_scholar = state.has_joker(JokerId::Scholar);
     let has_fib = state.has_joker(JokerId::Fibonacci);
+    let has_trib = state.has_joker(JokerId::Triboulet);
+    let has_sock = state.has_joker(JokerId::SockAndBuskin);
+    let has_hack = state.has_joker(JokerId::Hack);
+    let has_dusk = state.has_joker(JokerId::DuskJoker) && state.plays_left == 1;
+    let has_blood = state.has_joker(JokerId::Bloodstone);
     let pareidolia = state.has_joker(JokerId::Pareidolia);
     let mut first_scoring = true;
     let mut first_face_done = false;
@@ -238,16 +243,25 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
             first_scoring = false;
             continue;
         }
+        let is_face = pareidolia || matches!(c.rank, 11..=13);
         let mut reps = 1usize;
-        if c.seal == crate::game::cards::Seal::Red {
+        if c.seal == Seal::Red {
             reps += 1;
         }
         if first_scoring && has_chad {
             reps += 2;
         }
+        if is_face && has_sock {
+            reps += 1;
+        }
+        if has_hack && matches!(c.rank, 2..=5) {
+            reps += 1;
+        }
+        if has_dusk {
+            reps += 1;
+        }
         first_scoring = false;
 
-        let is_face = pareidolia || matches!(c.rank, 11..=13);
         for _ in 0..reps {
             if c.enhancement == Enhancement::Stone {
                 chips += 50.0;
@@ -278,6 +292,12 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
                     mult *= 2.0;
                     first_face_done = true;
                 }
+            }
+            if has_trib && matches!(c.rank, 12 | 13) {
+                mult *= 2.0;
+            }
+            if has_blood && (c.suit == 1 || c.enhancement == Enhancement::Wild) {
+                mult *= 1.25; // 50% ×1.5 期望
             }
             if has_even && matches!(c.rank, 2 | 4 | 6 | 8 | 10) {
                 mult += 4.0;
@@ -400,7 +420,12 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
         }
     }
 
-    let mut total = (chips * mult).floor();
+    let mut total = if state.deck_type.uses_plasma_scoring() {
+        let avg = ((chips + mult) * 0.5).floor();
+        (avg * avg).floor()
+    } else {
+        (chips * mult).floor()
+    };
     // 避開 The Ox 歸零現金的牌型（只有在持有現金 >= $15 時給予輕微偏好，若其他牌型過不了仍會選最高分）
     if boss_now == Some(BossBlind::TheOx) && hand_idx == state.ox_hand && state.money >= 15 {
         total *= 0.65;
@@ -508,12 +533,27 @@ pub fn smart_play_best_mask(state: &EnvState) -> u32 {
     }
     // 依點數強度由高到低：A(1), K(13), Q(12), ..., 2
     let rank_order: [usize; 13] = [1, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
-    // High Card（最高單張）
+    // High Card（最高單張；若持有 Baron / Steel 亦額外生成「最低非鋼鐵非 K 單張」，保留高倍牌在手上！）
     for &r in &rank_order {
         if let Some(&i) = by_rank[r].first() {
             push_cand(1u32 << i);
             break;
         }
+    }
+    let has_baron = state.has_joker(JokerId::Baron);
+    let mut low_sac: Option<(u8, usize)> = None;
+    for k in 0..m {
+        let i = vis_idx[k];
+        let c = &state.hand[i];
+        let pen = if c.enhancement == Enhancement::Steel || (has_baron && c.rank == 13) { 100u8 } else { 0 };
+        let r = if c.rank == 1 { 14 } else { c.rank };
+        let key = pen + r;
+        if low_sac.map_or(true, |(bk, _)| key < bk) {
+            low_sac = Some((key, i));
+        }
+    }
+    if let Some((_, li)) = low_sac {
+        push_cand(1u32 << li);
     }
     // Pair / Two Pair / Three of a Kind / Four of a Kind / Five of a Kind / Full House
     let mut pairs = Vec::new();
@@ -775,6 +815,225 @@ pub fn smart_discard_best_mask(state: &EnvState) -> u32 {
     state.apply_forced_selection(mask)
 }
 
+/// 單張手牌的長期保留／複製價值分（給 0.9 智慧 Tarot / Spectral 自動選目標用）
+fn card_deck_value(c: &Card, has_baron: bool, has_trib: bool) -> i32 {
+    if c.face_down {
+        return 0;
+    }
+    let mut v: i32 = if c.rank == 1 { 14 } else { c.rank as i32 };
+    if c.rank == 13 && (has_baron || has_trib) {
+        v += 120;
+    } else if c.rank == 12 && has_trib {
+        v += 100;
+    } else if c.rank == 13 {
+        v += 20; // 無盡模式偏愛保留／打造 K（Baron / Triboulet 潛力）
+    }
+    match c.enhancement {
+        Enhancement::Steel => v += 220,
+        Enhancement::Glass => v += 200,
+        Enhancement::Gold => v += 90,
+        Enhancement::Lucky => v += 70,
+        Enhancement::Mult | Enhancement::Bonus | Enhancement::Wild => v += 40,
+        Enhancement::Stone => v += 25,
+        Enhancement::None => {}
+    }
+    match c.edition {
+        Edition::Polychrome => v += 260,
+        Edition::Holographic => v += 120,
+        Edition::Foil => v += 80,
+        Edition::Base => {}
+    }
+    match c.seal {
+        Seal::Red => v += 280,
+        Seal::Blue => v += 160,
+        Seal::Gold => v += 100,
+        Seal::Purple => v += 60,
+        Seal::None => {}
+    }
+    v
+}
+
+/// 0.9 智慧消耗品選牌（當 `smart_consumable_target == true` 且 `selected_mask == 0` 時呼叫）：
+/// 嚴格模擬合法玩家操作（含 Death 使用前自由拖曳左右手牌），為手牌目標型 Tarot / Spectral 挑出最佳目標。
+pub fn prepare_smart_consumable_selection(state: &mut EnvState, c: &Consumable) {
+    let n = state.hand.len().min(HAND_SIZE);
+    if n == 0 {
+        return;
+    }
+    let has_baron = state.has_joker(JokerId::Baron);
+    let has_trib = state.has_joker(JokerId::Triboulet);
+
+    let pick_top = |state: &EnvState, k: usize, score_fn: &dyn Fn(&Card) -> i32| -> u32 {
+        let mut arr: Vec<(i32, usize)> = (0..n).map(|i| (score_fn(&state.hand[i]), i)).collect();
+        arr.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let mut m = 0u32;
+        for &(_, idx) in arr.iter().take(k) {
+            m |= 1u32 << idx;
+        }
+        m
+    };
+
+    match c {
+        Consumable::Tarot(t) => match t {
+            TarotId::Death => {
+                if n < 2 {
+                    return;
+                }
+                let mut arr: Vec<(i32, usize)> = (0..n)
+                    .map(|i| (card_deck_value(&state.hand[i], has_baron, has_trib), i))
+                    .collect();
+                arr.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+                let worst = arr[0].1;
+                let best = arr[n - 1].1;
+                if worst == best {
+                    return;
+                }
+                // 遊戲中 Death 把左牌變成右牌，玩家可自由拖曳手牌位置：若 best 在 worst 左側，先交換兩張牌
+                if best < worst {
+                    state.hand.swap(best, worst);
+                    state.selected_mask = (1u32 << best) | (1u32 << worst);
+                } else {
+                    state.selected_mask = (1u32 << worst) | (1u32 << best);
+                }
+            }
+            TarotId::TheHangedMan => {
+                // 刪掉 2 張最低價值的非強化雜牌（牌組瘦身）
+                state.selected_mask = pick_top(state, 2, &|card| -card_deck_value(card, has_baron, has_trib));
+            }
+            TarotId::Strength => {
+                // 優先把 Q(12)→K(13)、J(11)→Q(12)、10→J
+                state.selected_mask = pick_top(state, 2, &|card| {
+                    let base = match card.rank {
+                        12 => 500, // Q → K!
+                        11 => 350, // J → Q!
+                        10 => 200,
+                        13 => -100, // 不要把 K 變 A（會失去 Baron/Triboulet）
+                        _ => card.rank as i32,
+                    };
+                    base + if card.seal == Seal::Red { 100 } else { 0 }
+                });
+            }
+            TarotId::TheChariot => {
+                // Steel：優先給 K / 紅封牌 / 未強化高牌
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut s = if card.rank == 13 { 400 } else { card.rank as i32 * 10 };
+                    if card.seal == Seal::Red { s += 300; }
+                    if card.enhancement == Enhancement::None { s += 200; }
+                    if card.enhancement == Enhancement::Steel { s -= 500; }
+                    s
+                });
+            }
+            TarotId::Justice => {
+                // Glass：優先給 K / Q / A / 紅封且未強化牌
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut s = match card.rank {
+                        13 => 380,
+                        12 => 360,
+                        1 => 300,
+                        11 => 280,
+                        _ => card.rank as i32 * 10,
+                    };
+                    if card.seal == Seal::Red { s += 250; }
+                    if card.enhancement == Enhancement::None { s += 200; }
+                    if matches!(card.enhancement, Enhancement::Steel | Enhancement::Glass) { s -= 500; }
+                    s
+                });
+            }
+            TarotId::TheDevil => {
+                // Gold：給非 Steel / 非 Glass 的低牌（留手賺錢）
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut s = if card.enhancement == Enhancement::None { 300 } else { -200 };
+                    if card.rank == 13 { s -= 50; }
+                    s - card.rank as i32
+                });
+            }
+            TarotId::TheTower => {
+                // Stone：給最低未強化非人頭雜牌
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut s = if card.enhancement == Enhancement::None { 300 } else { -300 };
+                    if matches!(card.rank, 1 | 11..=13) { s -= 200; }
+                    s - card.rank as i32
+                });
+            }
+            TarotId::TheMagician | TarotId::TheEmpress | TarotId::TheHierophant => {
+                state.selected_mask = pick_top(state, 2, &|card| {
+                    let mut s = if card.rank == 1 { 140 } else { card.rank as i32 * 10 };
+                    if card.enhancement == Enhancement::None { s += 250; }
+                    if matches!(card.enhancement, Enhancement::Steel | Enhancement::Glass) { s -= 500; }
+                    s
+                });
+            }
+            TarotId::TheLovers => {
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut s = if card.enhancement == Enhancement::None { 250 } else { -250 };
+                    s + if card.rank == 1 { 14 } else { card.rank as i32 }
+                });
+            }
+            TarotId::TheStar | TarotId::TheMoon | TarotId::TheSun | TarotId::TheWorld => {
+                let target_suit = match t {
+                    TarotId::TheStar => 1u8,
+                    TarotId::TheMoon => 3u8,
+                    TarotId::TheSun => 2u8,
+                    _ => 0u8,
+                };
+                state.selected_mask = pick_top(state, 3, &|card| {
+                    let mut s = if card.suit != target_suit { 400 } else { -400 };
+                    s + if card.rank == 1 { 14 } else { card.rank as i32 }
+                });
+            }
+            _ => {}
+        },
+        Consumable::Spectral(s) => match s {
+            SpectralId::DejaVu => {
+                // Red Seal：優先給 Steel/Glass K，其次 K/Q/A
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut sc = card_deck_value(card, has_baron, has_trib);
+                    if card.rank == 13 { sc += 250; }
+                    if card.seal != Seal::None { sc -= 600; }
+                    sc
+                });
+            }
+            SpectralId::Cryptid => {
+                // ×2 Copy：直接複製最強的一張牌（例如紅封鋼鐵 K！）
+                state.selected_mask = pick_top(state, 1, &|card| card_deck_value(card, has_baron, has_trib));
+            }
+            SpectralId::Trance => {
+                // Blue Seal：優先無封低牌（留手穩定生星球牌）
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut sc = if card.seal == Seal::None { 400 } else { -500 };
+                    if card.rank == 13 && has_baron { sc += 100; }
+                    sc - card.rank as i32
+                });
+            }
+            SpectralId::Medium => {
+                // Purple Seal：優先無封低雜牌（給 DISCARD_BEST 棄掉生免費塔羅）
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut sc = if card.seal == Seal::None { 400 } else { -500 };
+                    if matches!(card.enhancement, Enhancement::Steel | Enhancement::Glass) { sc -= 400; }
+                    sc - card.rank as i32 * 5
+                });
+            }
+            SpectralId::Talisman => {
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    let mut sc = if card.seal == Seal::None { 400 } else { -500 };
+                    sc + if card.rank == 1 { 14 } else { card.rank as i32 }
+                });
+            }
+            SpectralId::Aura => {
+                state.selected_mask = pick_top(state, 1, &|card| {
+                    if card.edition != Edition::Base {
+                        -10_000
+                    } else {
+                        card_deck_value(card, has_baron, has_trib)
+                    }
+                });
+            }
+            _ => {}
+        },
+        Consumable::Planet(_) => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -905,5 +1164,21 @@ mod tests {
         assert_eq!((m >> 0) & 1, 0, "must keep pair");
         assert_eq!((m >> 1) & 1, 0, "must keep pair");
         assert_eq!((m >> 2) & 1, 0, "must keep steel card");
+    }
+
+    #[test]
+    fn smart_death_copies_red_seal_steel_king_onto_junk_card() {
+        let mut s = EnvState::new(42);
+        s.stage = crate::game::Stage::Blind;
+        s.smart_consumable_target = true;
+        let mut king = Card::new(13, 0);
+        king.enhancement = Enhancement::Steel;
+        king.seal = Seal::Red;
+        // Put the Steel King at index 0 (left of junk card at index 2) to verify legal swap!
+        s.hand = vec![king, Card::new(8, 1), Card::new(2, 3)];
+        s.consumables.add(Consumable::Tarot(TarotId::Death));
+        crate::service::step::execute_step_logic(&mut s, crate::game::ACTION_TYPE_USE_CONSUMABLE, 0, &[]);
+        let steel_kings = s.hand.iter().filter(|c| c.rank == 13 && c.enhancement == Enhancement::Steel && c.seal == Seal::Red).count();
+        assert_eq!(steel_kings, 2, "Death must duplicate Red-Seal Steel King onto lowest junk card");
     }
 }

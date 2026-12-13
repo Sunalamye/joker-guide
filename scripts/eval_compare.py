@@ -25,8 +25,9 @@ def wilson(k: int, n: int, z: float = 1.96):
 
 
 def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False, deck: str = "red",
-        stake: str = "white", disable_types=()):
-    env = RustBatchEnv(n_envs, seed=seed, compact=compact, deck=deck, stake=stake, disable_types=disable_types)
+        stake: str = "white", disable_types=(), smart_tarot: bool = False):
+    env = RustBatchEnv(n_envs, seed=seed, compact=compact, deck=deck, stake=stake,
+                       disable_types=disable_types, smart_tarot=smart_tarot)
     obs, mask = env.reset()
 
     def step_fn(obs, mask):
@@ -95,7 +96,8 @@ def main():
             return (d.mode() if a.deterministic else d.sample()).cpu().numpy()
 
         out["fast"] = run(fast_policy, a.episodes, a.n_envs, a.seed, compact=compact, deck=deck, stake=stake,
-                          disable_types=ck["args"].get("disable_action_types") or ())
+                          disable_types=ck["args"].get("disable_action_types") or (),
+                          smart_tarot=bool(ck["args"].get("smart_tarot", False)))
     from joker_env.fast_ppo import engine_version
 
     out["engine_version"] = engine_version()  # 評估時的引擎規則版本
