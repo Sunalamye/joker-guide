@@ -9,13 +9,13 @@
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
 
-**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 265k steps per second. Every run, checkpoint and log is public.
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 274k steps per second in the recorded 0.6 run. Published checkpoints and evaluations are available on the Hub; full 0.6 archives are still pending.
 
-![Mean ante and win rate by training steps across engine releases](docs/figures/progress_mean_ante_win_rate.png)
+![Historical mean ante and win rate by training steps through engine 0.5](docs/figures/progress_mean_ante_win_rate.png)
 
 | Best agent | Speed | Fidelity | Reproducible |
 |---|---|---|---|
-| **5.8% wins**, mean ante **5.01** after 1B steps: 63 minutes on one Colab L4 | **127k–265k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), every run in the [research log](docs/RESEARCH_LOG.md), checkpoints and logs on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| **19.7% wins**, mean ante **6.069** after 1B steps: about 62 minutes on one Colab L4 (engine 0.6) | **127k–274k** env-steps/s end to end on a Colab T4 / L4; 178× SB3 over gRPC on the same T4 | **393** rules, numbers and effects checked against the game's 1.0.1o source; all 150 jokers | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), every run in the [research log](docs/RESEARCH_LOG.md), checkpoints and logs on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 Try it: the **Open in Colab** badge builds the engine and trains on a Colab GPU; the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints) loads the strongest agent in a few lines.
 
@@ -23,12 +23,16 @@ A reinforcement-learning project for Balatro. The game runs in a Rust engine; tr
 
 Rules are re-implemented from the game's 1.0.1o code and audited item by item; every training run, including failed ones, is recorded with its command, commit, hardware, hashes and a fixed evaluation (JG-Eval v1).
 
+## Engine 0.6 recovery
+
+The recorded evaluation was 197/1,000 wins, Red Deck / White Stake, seed 0. See the [1B learning curve](results/2026-12-13_v060_silu_2x256_1B.json) and [51-run recovery record](results/2026-12-13_colab_recovery.json). Both recovery scripts passed read-back verification; the full checkpoint is byte-identical, and all 18 state-dict tensors match. Cross-engine scores are descriptive, not a controlled ablation.
+
 ## Highlights
 
 - **Biggest single gain:** telling the agent which cards form the best hand (engine 0.4) took mean ante at 100M steps from 1.73 to 3.98 and first-blind deaths from 34% to under 2%.
-- **Which engine:** the strongest checkpoint (1B steps) needs engine 0.4.0 (commit `f14c2da`); main is on a newer engine, so load it from that commit (see the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints)).
+- **Which engine:** the best recorded 1B policy uses engine 0.6.0 (L4 recovery checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`). Its inference and optimizer checkpoint are available through the [verified recovery scripts](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B). The Hub root configuration still selects the legacy 0.4.0 policy for compatibility. The 0.6 PR and full archive publication remain pending.
 
-## What the strongest agent does
+## Historical behavior: engine 0.4.0 (1B steps)
 
 From 1,000 games of the 1B-step agent ([docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md), with one won game told ante by ante; data in [results/2026-12-12_behavior_1B.json](results/2026-12-12_behavior_1B.json)):
 
