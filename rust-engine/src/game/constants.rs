@@ -71,8 +71,11 @@ pub const ACTION_TYPE_SELL_CONSUMABLE: i32 = 16;
 /// 0.6：巨集動作「打出最佳牌型」——選好看得到的牌中最佳牌型的計分牌（scoring::best_hand_scoring_mask）並出牌，
 /// 一步完成 SELECT + PLAY。EnvInfo 回報成 PLAY，獎勵與一般出牌相同
 pub const ACTION_TYPE_PLAY_BEST: i32 = 17;
+/// 0.8：巨集動作「智慧棄牌」——保留 Steel/Gold/Blue-Seal/對子/聽花聽順核心牌，優先棄掉 Purple-Seal 與最低雜牌（最多 5 張），
+/// 一步完成 SELECT + DISCARD。EnvInfo 回報成 DISCARD，獎勵與一般棄牌相同
+pub const ACTION_TYPE_DISCARD_BEST: i32 = 18;
 
-pub const ACTION_TYPE_COUNT: i32 = 18;
+pub const ACTION_TYPE_COUNT: i32 = 19;
 
 /// 0.3：卡包最多幾張（Jumbo / Mega 5 張）
 pub const PACK_SLOTS: usize = 5;

@@ -549,11 +549,52 @@ pub fn smart_play_best_mask(state: &EnvState) -> u32 {
         }
     }
 
-    // 3. 若有機會湊成同花或順子（或被 The Eye / The Mouth 限制需要找特殊牌型），列舉 5 張子集（上限取前 10 張可見牌，最多 C(10,5)=252）
+    // 3. 僅當手牌在 O(m) 預檢下真的有機會湊成同花或順子時，才列舉 5 張子集（省去 ~75% 無效 C(10,5)=252 掃描）
     let mut best_per_hand = [0u32; 13];
     let mut best_sum_per_hand = [0u32; 13];
     let scan_m = m.min(10);
-    if scan_m >= 4 {
+    let need_n = if rules.four_fingers { 4usize } else { 5usize };
+    let mut can_flush_or_straight = false;
+    if scan_m >= need_n {
+        let mut suit_cnt = [0usize; 4];
+        let mut wild_cnt = 0usize;
+        let mut rank_bits: u32 = 0;
+        for i in 0..scan_m {
+            let c = &state.hand[vis_idx[i]];
+            if c.enhancement == Enhancement::Stone {
+                continue;
+            }
+            if c.enhancement == Enhancement::Wild {
+                wild_cnt += 1;
+            } else if (c.suit as usize) < 4 {
+                suit_cnt[c.suit as usize] += 1;
+            }
+            if (1..=13).contains(&c.rank) {
+                rank_bits |= 1u32 << c.rank;
+                if c.rank == 1 {
+                    rank_bits |= 1u32 << 14; // Ace high
+                }
+            }
+        }
+        let max_suit = if rules.smeared {
+            (suit_cnt[0] + suit_cnt[1]).max(suit_cnt[2] + suit_cnt[3]) + wild_cnt
+        } else {
+            suit_cnt.into_iter().max().unwrap_or(0) + wild_cnt
+        };
+        if max_suit >= need_n {
+            can_flush_or_straight = true;
+        } else if rank_bits.count_ones() as usize >= need_n {
+            let win_len = if rules.shortcut { need_n * 2 - 1 } else { need_n };
+            let win_mask = (1u32 << win_len) - 1;
+            for lo in 1..=(15usize.saturating_sub(win_len).max(1)) {
+                if ((rank_bits >> lo) & win_mask).count_ones() as usize >= need_n {
+                    can_flush_or_straight = true;
+                    break;
+                }
+            }
+        }
+    }
+    if scan_m >= 4 && can_flush_or_straight {
         let k = scan_m.min(MAX_SELECTED) as u32;
         let mut feats = [CardFeat::INACTIVE; 10];
         for i in 0..scan_m {
@@ -631,6 +672,107 @@ pub fn smart_play_best_mask(state: &EnvState) -> u32 {
     } else {
         state.apply_forced_selection(1)
     }
+}
+
+/// 0.8 智慧棄牌（DISCARD_BEST）：
+/// - 優先棄掉 Purple Seal（棄牌送塔羅）
+/// - 保護 Steel / Gold / Blue Seal、Baron 的 King、ShootTheMoon 的 Queen
+/// - 保留最強對子／三條／四條或 4 張同花聽牌核心，棄掉最多 5 張其餘最低價值雜牌
+pub fn smart_discard_best_mask(state: &EnvState) -> u32 {
+    let n = state.hand.len().min(HAND_SIZE);
+    if n == 0 {
+        return 0;
+    }
+    let has_baron = state.has_joker(JokerId::Baron);
+    let has_stm = state.has_joker(JokerId::ShootTheMoon);
+
+    let mut rank_cnt = [0u8; 14];
+    let mut suit_cnt = [0u8; 4];
+    for i in 0..n {
+        let c = &state.hand[i];
+        if c.face_down || c.enhancement == Enhancement::Stone {
+            continue;
+        }
+        if (1..=13).contains(&c.rank) {
+            rank_cnt[c.rank as usize] += 1;
+        }
+        if (c.suit as usize) < 4 {
+            suit_cnt[c.suit as usize] += 1;
+        }
+    }
+    // 找出是否有 4+ 張同花聽牌
+    let mut flush_suit: Option<u8> = None;
+    let mut best_sc = 3u8;
+    for s in 0..4u8 {
+        if suit_cnt[s as usize] > best_sc {
+            best_sc = suit_cnt[s as usize];
+            flush_suit = Some(s);
+        }
+    }
+
+    // 給每張牌打「保留價值分」（分數越低越先被棄）
+    let mut scored: [(i32, usize); HAND_SIZE] = [(0, 0); HAND_SIZE];
+    for i in 0..n {
+        let c = &state.hand[i];
+        let mut keep: i32 = if c.face_down {
+            50
+        } else if c.enhancement == Enhancement::Stone {
+            80
+        } else {
+            let r = if c.rank == 1 { 14 } else { c.rank as i32 };
+            let rc = if (1..=13).contains(&c.rank) { rank_cnt[c.rank as usize] as i32 } else { 1 };
+            let mut k = r;
+            if rc >= 2 {
+                k += 100 * rc; // 保護對子 / 三條 / 四條
+            }
+            if flush_suit.map(|fs| fs == c.suit).unwrap_or(false) || c.enhancement == Enhancement::Wild {
+                k += 180; // 保護同花聽牌
+            }
+            if matches!(c.enhancement, Enhancement::Steel | Enhancement::Gold) {
+                k += 350; // 保護留在手上的被動加成牌
+            }
+            if c.seal == crate::game::cards::Seal::Blue {
+                k += 320; // 保護藍封（最後留手送星球牌）
+            }
+            if has_baron && c.rank == 13 {
+                k += 300;
+            }
+            if has_stm && c.rank == 12 {
+                k += 250;
+            }
+            if c.seal == crate::game::cards::Seal::Purple {
+                k -= 500; // 紫封：棄牌直接免費送塔羅，最高優先棄掉！
+            }
+            if c.debuffed {
+                k -= 40;
+            }
+            k
+        };
+        if c.forced {
+            keep -= 10; // 若 Cerulean Bell 強制選中且屬於低價值牌，可順便棄掉解鎖
+        }
+        scored[i] = (keep, i);
+    }
+
+    scored[..n].sort_unstable_by_key(|&(k, i)| (k, i));
+
+    let mut mask = 0u32;
+    let mut cnt = 0usize;
+    for &(keep, i) in &scored[..n] {
+        if cnt >= MAX_SELECTED {
+            break;
+        }
+        // 只棄掉明顯非核心牌（keep < 100），但至少棄 1 張避免空動作
+        if cnt > 0 && keep >= 100 {
+            break;
+        }
+        mask |= 1u32 << i;
+        cnt += 1;
+    }
+    if mask == 0 {
+        mask = 1u32 << scored[0].1;
+    }
+    state.apply_forced_selection(mask)
 }
 
 #[cfg(test)]
@@ -738,5 +880,30 @@ mod tests {
 
         optimize_joker_order(&mut s);
         assert_eq!(s.jokers[0].id, JokerId::Cavendish, "must not reorder when any joker is face_down");
+    }
+
+    #[test]
+    fn smart_discard_protects_steel_and_pairs_and_discards_purple_seal() {
+        let mut s = EnvState::new(42);
+        s.stage = crate::game::Stage::Blind;
+        let mut steel = Card::new(3, 0);
+        steel.enhancement = Enhancement::Steel;
+        let mut purple = Card::new(13, 1);
+        purple.seal = crate::game::cards::Seal::Purple;
+        s.hand = vec![
+            Card::new(10, 0), // pair
+            Card::new(10, 2), // pair
+            steel,            // protected steel
+            purple,           // priority discard!
+            Card::new(2, 3),  // junk
+            Card::new(4, 1),  // junk
+        ];
+        let m = smart_discard_best_mask(&s);
+        assert_eq!((m >> 3) & 1, 1, "must discard Purple Seal");
+        assert_eq!((m >> 4) & 1, 1, "must discard junk 2");
+        assert_eq!((m >> 5) & 1, 1, "must discard junk 4");
+        assert_eq!((m >> 0) & 1, 0, "must keep pair");
+        assert_eq!((m >> 1) & 1, 0, "must keep pair");
+        assert_eq!((m >> 2) & 1, 0, "must keep steel card");
     }
 }

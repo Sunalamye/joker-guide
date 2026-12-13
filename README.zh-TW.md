@@ -9,21 +9,29 @@
 
 > **非官方粉絲專案。** 與 LocalThunk、Playstack 無關，也未經其認可。Balatro 是他們的遊戲；本 repo 為研究目的重新實作遊戲規則，不含任何遊戲程式碼或素材。請支持正版。
 
-**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，Colab L4 上最快每秒約 28.1 萬步。引擎 0.6.0 與 0.7.0 全部 checkpoint、單檔 `safetensors` 權重、篩選／消融模型、完整訓練 log 與評測均已上傳並於 Hub 完成 SHA-256 驗證。
+**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，Colab L4 上最快每秒約 **28.1 萬步**。引擎 0.6.0、0.7.0 與 0.8.0 全部 checkpoint、單檔 `safetensors` 權重、篩選／消融模型、無盡模式評測與訓練 log 均已上傳並於 Hub 完成 SHA-256 驗證。
 
-![Joker Guide RL 勝率演進：19.7% → 37.2% → 47.9% → 63.6% → 69.7%](docs/figures/progress_v070_hero.svg)
+![Joker Guide RL v0.8.0：69.65% 四種子新高 · 100M 從零 47.9% · 無盡單手 443 萬分](docs/figures/progress_v080_hero.svg)
 
-[跨引擎進展（0.3.1 → 0.7.0）](docs/figures/progress_all_engines.png) · [Stage-2/3 與 γ 消融曲線](docs/figures/progress_v070_curves.png) · [Boss 致死率劇降對比（0.6 → 0.7）](docs/figures/boss_hazard_v070_champion.png) · [逐關陣亡率曲線](docs/figures/hazard_by_blind_v070_champion.png)
+[跨引擎進展（0.3.1 → 0.8.0）](docs/figures/progress_all_engines.png) · [40× 從零速成對比](docs/figures/v080_speedrun_vs_1B.png) · [無盡模式（Ante 11 / 443 萬分）](docs/figures/v080_endless_mode.png) · [Boss 致死率劇降](docs/figures/boss_hazard_v070_champion.png)
 
-| 最強 AI | 速度 | 正確性 | 可重現 |
+| 最強 AI | 速度與樣本效率 | 正確性 | 可重現 |
 |---|---|---|---|
-| 引擎 0.7.0 達 **勝率 69.7%**（平均 ante **7.373**，**4 種子 4,000 局全新牌局均勝率 68.2%**）；引擎 0.6.0 不改規則 Stage-2 達 **37.2%**（平均 ante **6.571**） | Colab T4 / L4 上端到端每秒 **12.7–28.1 萬步**；同一張 T4 上是 SB3 + gRPC 的 178 倍 | 對照遊戲 1.0.1o 原始碼逐項檢查了 **393** 項規則、數值與效果；150 張 Joker 全部實作；**413/413** Rust 測試通過 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、4 種子未見牌局泛化驗證、每次訓練都在[研究紀錄](docs/RESEARCH_LOG.md)、完整檔案都在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| 引擎 0.8.0 **四種子 4,000 局均勝率 69.65%**（單組最高 **70.1%**、隨機 **67.0%**）；**無盡模式中位數 Ante 10／最高 Ante 11／單手 443 萬分**（0 無盡訓練！） | **40× 從零速成**：25M 步（2.5 分鐘）達 **20.5%**、100M（10 分鐘）達 **47.9%**；L4 端到端 **272k FPS** | 對照遊戲 1.0.1o 稽核 **393** 項規則；150 張 Joker 全實作；**414/414** Rust 測試 | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、4 種子 4,000 局驗證、[研究紀錄](docs/RESEARCH_LOG.md)、**367** 檔 SHA-256 封存於 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 馬上試試：點 **Open in Colab** 徽章會在 Colab GPU 上編譯引擎並開始訓練；[Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)有幾行就能載入最強 AI 的範例。
 
 Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端進行。兩邊可以在同一個行程裡接（PyO3 擴充 `joker_core`，`fast_ppo.py` 用的）或透過 gRPC 接（Stable-Baselines3）；見 [docs/REFERENCE.zh-TW.md](docs/REFERENCE.zh-TW.md#架構)。
 
 規則照遊戲 1.0.1o 的程式重新實作並逐項稽核；每次訓練（包括失敗的）都記錄了指令、commit、硬體、雜湊與固定的評估（JG-Eval v1）。
+
+## 引擎 0.8.0 發布：40× 從零速成、69.65% 四種子新高與無盡模式（Ante 11 / 單手 443 萬分）
+
+- **40× 樣本效率從零速成（`v080_scratch_macro_100M`）**：0 預訓練從零開始，使用 `PLAY_BEST` + `DISCARD_BEST` 純巨集模式（`--disable-action-types 0 1 2 --relevant-heads`）+ `terminal_focus.json` + `γ=0.995` + Cosine LR + PPG=2，僅 **2,500 萬步（2.5 分鐘）達 20.5%**（1/40 步數反超 1B 0.6.0）、**5,000 萬步 41.0%**、**1 億步（10 分鐘）47.9%**。
+- **四種子 4,000 局泛化新高（`v080_boss_arch6_200M`）**：**69.65% 確定性均勝率**（`seed=20261211` 69.4% 確定性／**67.0% 隨機**、`seed=42` 69.4%、`seed=999999` 69.7%、`seed=7777777` **70.1%**），剪枝優化後吞吐達 **272.3k FPS**（+27%）。
+- **無盡模式實測（`BatchEnv(endless=True)`，0 無盡訓練）**：**中位數 Ante 10**（**53.4%** 到達 Ante 10+、**8.7%** 打上 **Ante 11**），**單手最高分 `4,427,691` 分**（單局總分 2,830 萬）！連 10 分鐘從零模型都打上 **Ante 11／單手 117 萬分**！
+
+**[引擎 0.8.0 發布指南、從零速成與無盡模式報告](docs/RELEASE_0.8.0.zh-TW.md)**（[English](docs/RELEASE_0.8.0.md)） · [results/2026-12-14_v080_release.json](results/2026-12-14_v080_release.json) · [results/2026-12-14_endless_v080.json](results/2026-12-14_endless_v080.json)
 
 ## 引擎 0.7.0 發布與 Stage-2/3 大突破（19.7% → 69.7%）
 
@@ -44,7 +52,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 ## 亮點
 
 - **單一改動中進步最多的：** 告訴模型哪幾張牌組成最佳牌型（引擎 0.4），1 億步的平均 ante 從 1.73 到 3.98，第一個 Blind 就輸的比例從 34% 降到 2% 以下。
-- **哪個引擎：** 最強的 1B 模型使用引擎 0.6.0（L4 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`，已合併至 `main`）。單檔 `model.safetensors`、100M–1B 共 10 個 checkpoint、三層 1B 模型（`v060_silu_1B/`）、全部 18 組篩選模型（`screening_v060/`）與完整 log／TensorBoard 壓縮包皆已上傳至 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) 並通過 SHA-256 驗證。Hub 根目錄 `config.json` 仍維持 0.4.0 預設相容性，並以 `latest_policy` 指向 0.6.0。
+- **哪個引擎：** 目前最強的公開模型使用引擎 0.7.0（**勝率 69.7%**、4 種子均勝率 68.19%；`v070_stage2_stage3/v070_s3_polish_200M/model.safetensors`），承接自引擎 0.6.0 1B 基準（`v060_silu_2x256_1B/`）與 0.6.0 Stage-2 微調（`v060_stage2/`）。全部 checkpoint、單檔 `safetensors` 權重、訓練 log 與診斷均已上傳至 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) 並通過 SHA-256 驗證；Hub 根目錄 `config.json` 仍維持 0.4.0 預設相容性，並以 `latest_policy` 指向 **0.7.0**。
 
 ## 0.6 AI 的實際打法
 
@@ -124,6 +132,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | 每次實驗（含失敗的）、發現、如何新增紀錄 |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | 引擎 0.4 歷史行為報告 |
 | [docs/BEHAVIOR_V060_1B.zh-TW.md](docs/BEHAVIOR_V060_1B.zh-TW.md) | 引擎 0.6 行為與 Boss 陣亡率分析及勝利戰報（[English](docs/BEHAVIOR_V060_1B.md)） |
+| [docs/RELEASE_0.8.0.zh-TW.md](docs/RELEASE_0.8.0.zh-TW.md) | 引擎 0.8 發布指南、40× 從零速成、69.65% 四種子新高與無盡模式實測（[English](docs/RELEASE_0.8.0.md)） |
 | [docs/RELEASE_0.7.0.zh-TW.md](docs/RELEASE_0.7.0.zh-TW.md) | 引擎 0.7 發布與重現指南、69.7% 冠軍多種子驗證與行為分析（[English](docs/RELEASE_0.7.0.md)） |
 | [docs/RELEASE_0.6.0.zh-TW.md](docs/RELEASE_0.6.0.zh-TW.md) | 引擎 0.6 發布與重現指南、全部 20 組實驗與封存狀態（[English](docs/RELEASE_0.6.0.md)） |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | JG-Eval v1 固定評估規範 |

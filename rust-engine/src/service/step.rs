@@ -212,6 +212,11 @@ pub fn play_best_mask(state: &EnvState) -> u32 {
     super::play_best::smart_play_best_mask(state)
 }
 
+/// 0.8 DISCARD_BEST 要棄掉的牌：保留鋼鐵/金/藍封/關鍵 Joker 牌與最強牌型核心，優先棄紫封與低雜牌（最多 5 張）
+pub fn discard_best_mask(state: &EnvState) -> u32 {
+    super::play_best::smart_discard_best_mask(state)
+}
+
 fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
     if action_type == crate::game::ACTION_TYPE_PLAY_BEST {
         // 巨集：先在所有 Joker 正面朝上時排好 +Mult 在 xMult 左側，再選最佳合法高分牌並照一般 PLAY 處理
@@ -221,6 +226,16 @@ fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, r
             if m != 0 {
                 state.selected_mask = m;
                 execute_stage_logic(state, ACTION_TYPE_PLAY, 0, result);
+            }
+        }
+        return;
+    }
+    if action_type == crate::game::ACTION_TYPE_DISCARD_BEST {
+        if state.stage == Stage::Blind && state.open_pack.is_none() && state.discards_left > 0 {
+            let m = discard_best_mask(state);
+            if m != 0 {
+                state.selected_mask = m;
+                execute_stage_logic(state, ACTION_TYPE_DISCARD, 0, result);
             }
         }
         return;

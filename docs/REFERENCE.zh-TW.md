@@ -28,7 +28,11 @@
 ## 各引擎版本的成績
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
-- **目前最強的模型（引擎 0.6.0）**：`v060_silu_2x256_1B`（SiLU 256×2、2048 環境、batch 4096、1 個 seed，Colab L4 約 62 分鐘、每秒約 27.4 萬步）：**平均 ante 6.069、勝率 19.7%（197/1,000，95% 信賴區間 17.35–22.28%），94.0% 到達 Ante 2、89.6% 到達 Ante 3**（[results/2026-12-13_v060_silu_2x256_1B.json](../results/2026-12-13_v060_silu_2x256_1B.json)、[RELEASE_0.6.0.zh-TW.md](RELEASE_0.6.0.zh-TW.md)、[BEHAVIOR_V060_1B.zh-TW.md](BEHAVIOR_V060_1B.zh-TW.md)）。另一組三層 256×3 SiLU 的 1B 模型達到 **勝率 16.3%、平均 ante 5.720**（[results/2026-12-13_v060_silu_1B.json](../results/2026-12-13_v060_silu_1B.json)）。
+- **目前最強的模型（引擎 0.7.0）**：`v070_s3_polish_200M`（SiLU 256×2，搭配 Boss 合法智慧 `PLAY_BEST`＋Amber Acorn 安全 Joker 自動排序、`terminal_focus.json` 與 `γ=0.995 → 0.997` Stage-2/3 精修）：JG-Eval v1 確定性評測達 **平均 ante 7.373、勝率 69.7%（95% CI 66.8–72.5%）、98.2% 到達 Ante 2、96.0% 到達 Ante 3**（4 組未見種子共 4,000 局均勝率 **68.19%**；隨機取樣 **65.3%**；[results/2026-12-13_v070_stage2_stage3.json](../results/2026-12-13_v070_stage2_stage3.json)、[RELEASE_0.7.0.zh-TW.md](RELEASE_0.7.0.zh-TW.md)）。同為**不改規則的引擎 0.6.0** 上，Stage-2 終局微調（`s2_terminal_fresh`，150M 步，Colab L4 約 9 分鐘）亦達 **勝率 37.2%、平均 ante 6.571**（[results/2026-12-13_stage2_v060.json](../results/2026-12-13_stage2_v060.json)）。
+
+  ![引擎 0.6.0 十億步至引擎 0.7.0 冠軍 Boss 陣亡率對比](figures/boss_hazard_v070_champion.png)
+
+- 引擎 0.6.0 1B 基準：`v060_silu_2x256_1B`（SiLU 256×2、2048 環境、batch 4096、1 個 seed，Colab L4 約 62 分鐘、每秒約 27.4 萬步）：**平均 ante 6.069、勝率 19.7%（197/1,000，95% 信賴區間 17.35–22.28%），94.0% 到達 Ante 2、89.6% 到達 Ante 3**（[results/2026-12-13_v060_silu_2x256_1B.json](../results/2026-12-13_v060_silu_2x256_1B.json)、[RELEASE_0.6.0.zh-TW.md](RELEASE_0.6.0.zh-TW.md)、[BEHAVIOR_V060_1B.zh-TW.md](BEHAVIOR_V060_1B.zh-TW.md)）。另一組三層 256×3 SiLU 的 1B 模型達到 **勝率 16.3%、平均 ante 5.720**（[results/2026-12-13_v060_silu_1B.json](../results/2026-12-13_v060_silu_1B.json)）。
 
   ![引擎 0.6.0 十億步模型在各 Boss 的陣亡率](figures/boss_hazard_v060_1B.png)
 
@@ -134,7 +138,8 @@ Colab T4 High-RAM（4 核 8 緒 Xeon 2.0 GHz），使用「快速開始」裡的
 | 5 | BUY_JOKER（任何商店格） | 14 | SKIP_PACK |
 | 6 | NEXT_ROUND | 15 | REROLL_BOSS |
 | 7 | REROLL | 16 | SELL_CONSUMABLE |
-| 8 | SELL_JOKER | 17 | PLAY_BEST（引擎 0.6：選好最佳牌型的計分牌並出牌） |
+| 8 | SELL_JOKER | 17 | PLAY_BEST（引擎 0.6：最佳牌型出牌；0.7+：Boss 合法、感知 Joker／牌型等級＋Amber Acorn 安全自動排序） |
+| | | 18 | DISCARD_BEST（引擎 0.8：保留 Steel／Gold／藍封／對子／同花聽牌，優先棄紫封與低雜牌） |
 
 PLAY 和 DISCARD 作用在先用 SELECT 選好的牌上。打贏 Ante 8 的 Boss 即獲勝（有 Hieroglyph/Petroglyph Voucher 時更早）；每局最多 1,500 步，超過即截斷。
 

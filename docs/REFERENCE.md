@@ -28,7 +28,11 @@ The game runs in a Rust engine; training runs in Python. There are two ways to c
 ## Results by engine version
 
 - Training speed (engine 0.3.1): **about 130k env-steps/s end to end on a Colab T4**, about 178× the SB3 + gRPC baseline on the same machine (731 env-steps/s). Engine 0.2 reached 189k; 0.3 is slower because its observation and network input are 2.5× wider and its rules do more work per step (details below).
-- **Strongest agent so far, engine 0.6.0** trained for 1B steps (`v060_silu_2x256_1B`: SiLU 256×2, 2048 envs, batch 4096, one seed, ~62 minutes on one Colab L4 at 274k env-steps/s): **mean ante 6.069, win rate 19.7% (197/1,000, 95% CI 17.35–22.28%), 94.0% reach ante 2, 89.6% reach ante 3** ([results/2026-12-13_v060_silu_2x256_1B.json](../results/2026-12-13_v060_silu_2x256_1B.json), [RELEASE_0.6.0.md](RELEASE_0.6.0.md), [BEHAVIOR_V060_1B.md](BEHAVIOR_V060_1B.md)). A 3-layer 256×3 SiLU 1B run reached **16.3% wins / mean ante 5.720** ([results/2026-12-13_v060_silu_1B.json](../results/2026-12-13_v060_silu_1B.json)).
+- **Strongest agent so far, engine 0.7.0** (`v070_s3_polish_200M`: SiLU 256×2, Stage-2/3 terminal fine-tuning with `terminal_focus.json` and `γ=0.995 → 0.997` on top of Boss-legal smart `PLAY_BEST` + Amber-Acorn-safe Joker ordering): **mean ante 7.373, win rate 69.7% (95% CI 66.8–72.5%), 98.2% reach ante 2, 96.0% reach ante 3** on JG-Eval v1 deterministic (**68.19% mean across 4,000 unseen games** over 4 seeds; **65.3%** stochastic; [results/2026-12-13_v070_stage2_stage3.json](../results/2026-12-13_v070_stage2_stage3.json), [RELEASE_0.7.0.md](RELEASE_0.7.0.md)). On **unchanged engine 0.6.0**, Stage-2 fine-tuning (`s2_terminal_fresh`, 150M steps, ~9 min on Colab L4) reached **37.2% wins / mean ante 6.571** ([results/2026-12-13_stage2_v060.json](../results/2026-12-13_stage2_v060.json)).
+
+  ![Boss hazard reduction from engine 0.6.0 1B to engine 0.7.0 champion](figures/boss_hazard_v070_champion.png)
+
+- Engine 0.6.0 1B baseline (`v060_silu_2x256_1B`: SiLU 256×2, 2048 envs, batch 4096, one seed, ~62 minutes on one Colab L4 at 274k env-steps/s): **mean ante 6.069, win rate 19.7% (197/1,000, 95% CI 17.35–22.28%), 94.0% reach ante 2, 89.6% reach ante 3** ([results/2026-12-13_v060_silu_2x256_1B.json](../results/2026-12-13_v060_silu_2x256_1B.json), [RELEASE_0.6.0.md](RELEASE_0.6.0.md), [BEHAVIOR_V060_1B.md](BEHAVIOR_V060_1B.md)). A 3-layer 256×3 SiLU 1B run reached **16.3% wins / mean ante 5.720** ([results/2026-12-13_v060_silu_1B.json](../results/2026-12-13_v060_silu_1B.json)).
 
   ![Loss rate per boss blind for the engine 0.6.0 1B-step agent](figures/boss_hazard_v060_1B.png)
 
@@ -134,7 +138,8 @@ The compact form (`--compact-obs`, fast path only) stores each id field as one i
 | 5 | BUY_JOKER (any shop slot) | 14 | SKIP_PACK |
 | 6 | NEXT_ROUND | 15 | REROLL_BOSS |
 | 7 | REROLL | 16 | SELL_CONSUMABLE |
-| 8 | SELL_JOKER | 17 | PLAY_BEST (engine 0.6: select the best hand's scoring cards and play them) |
+| 8 | SELL_JOKER | 17 | PLAY_BEST (engine 0.6: select & play best hand; engine 0.7+: Boss-legal, Joker/level-aware + Amber-Acorn-safe Joker ordering) |
+| | | 18 | DISCARD_BEST (engine 0.8: keep Steel/Gold/Blue-Seal/pairs/flush draws, prioritize discarding Purple Seal & lowest junk) |
 
 PLAY and DISCARD act on the cards chosen with SELECT. A game is won by clearing the ante-8 boss (earlier with the Hieroglyph/Petroglyph vouchers); episodes are truncated at 1,500 steps.
 
