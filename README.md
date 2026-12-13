@@ -9,11 +9,11 @@
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
 
-**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 274k steps per second in the recorded 0.6 run. Published checkpoints and evaluations are available on the Hub; full 0.6 archives are still pending.
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to 274k steps per second in the recorded 0.6 run. All Engine 0.6.0 checkpoints, single-file `safetensors` weights, screening runs, logs, and evaluations are published and SHA-256 verified on the Hub.
 
 ![Engine 0.6.0 learning curve, 1B steps](docs/figures/progress_v060_1B.svg)
 
-[Historical curves (through 0.5)](docs/figures/progress_mean_ante_win_rate.png)
+[Cross-engine progression (0.3.1 → 0.6.0)](docs/figures/progress_all_engines.png) · [Historical curves (through 0.5)](docs/figures/progress_mean_ante_win_rate.png)
 
 | Best agent | Speed | Fidelity | Reproducible |
 |---|---|---|---|
@@ -32,13 +32,13 @@ The recorded evaluation was 197/1,000 wins, Red Deck / White Stake, seed 0. See 
 ## Highlights
 
 - **Biggest single gain:** telling the agent which cards form the best hand (engine 0.4) took mean ante at 100M steps from 1.73 to 3.98 and first-blind deaths from 34% to under 2%.
-- **Which engine:** the best recorded 1B policy uses engine 0.6.0 (L4 recovery checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`). Its inference and optimizer checkpoint are available through the [verified recovery scripts](https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/recovery/v060_silu_2x256_1B). The Hub root configuration still selects the legacy 0.4.0 policy for compatibility. Engine 0.6 is merged into main; full archive publication remains pending.
+- **Which engine:** the best recorded 1B policy uses engine 0.6.0 (L4 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`, merged into `main`). Its single-file `model.safetensors`, all 10 checkpoints (100M–1B), the 3-layer 1B run (`v060_silu_1B/`), all 18 screening checkpoints (`screening_v060/`), and complete logs/TensorBoard archives (`logs/`) are published and SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints). The Hub root `config.json` still selects the legacy 0.4.0 policy for backwards compatibility and includes a `latest_policy` pointer to 0.6.0.
 
 ## What the engine 0.6 agent does
 
-In 197 winning games, Pair and Two Pair account for 58.6% of played hands; the mean final cash in wins is $161.64. Across all 1,000 games, Ice Cream is bought 235 times and sold 160 times. Read the [0.6 behavior report](docs/BEHAVIOR_V060_1B.md) and its first recorded win.
+In 197 winning games, Pair (29.7%) and Two Pair (28.9%) account for 58.6% of played hands (High Card fell from 43% in 0.4.0 to 11.9%), `PLAY_BEST` is 26.8% of all actions, and mean final cash in wins is $161.64. Across all 1,000 games, Ice Cream is bought 235 times and sold 160 times; Ante 1 Small Blind deaths are down to 0.7%, while Violet Vessel (87.2% hazard) is the steepest remaining wall. Read the full [0.6 behavior & boss-hazard report](docs/BEHAVIOR_V060_1B.md) (with its first recorded win).
 
-**[Load the latest policy, reproduce the evaluation, and inspect all 0.6 screening results](docs/RELEASE_0.6.0.md).**
+**[Engine 0.6.0 Release & Reproduction Guide: load the latest policy, reproduce JG-Eval/training, and inspect all 20 runs](docs/RELEASE_0.6.0.md).**
 
 ## Historical behavior: engine 0.4.0 (1B steps)
 
@@ -111,8 +111,8 @@ cd python-env && pip install -e . && cd ..
 | [docs/REFERENCE.md](docs/REFERENCE.md) | architecture, results by engine version, training speed, observation and actions, rewards, training scripts and flags, project structure, tests |
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | every experiment (including failures), findings, how to add a record |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | historical engine 0.4 behavior report |
-| [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior report, with one won game |
-| [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | latest policy quickstart, training/evaluation record, archival status |
+| [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior & boss-hazard analysis, with one won game ([繁體中文](docs/BEHAVIOR_V060_1B.zh-TW.md)) |
+| [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | engine 0.6 release & reproduction guide, all 20 runs, archival status ([繁體中文](docs/RELEASE_0.6.0.zh-TW.md)) |
 | [docs/EVALUATION.md](docs/EVALUATION.md) | JG-Eval v1, the fixed evaluation protocol |
 | [docs/AUDIT_FULL.md](docs/AUDIT_FULL.md) | rule audit against the game, engine version history |
 | [docs/STATE_MACHINE_AUDIT.md](docs/STATE_MACHINE_AUDIT.md), [docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md) | state machines, hidden state, mutation testing |
