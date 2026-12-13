@@ -748,7 +748,7 @@ pub fn smart_discard_best_mask(state: &EnvState) -> u32 {
             }
             k
         };
-        if state.forced_card_index == Some(i) {
+        if c.forced {
             keep -= 10; // 若 Cerulean Bell 強制選中且屬於低價值牌，可順便棄掉解鎖
         }
         scored[i] = (keep, i);

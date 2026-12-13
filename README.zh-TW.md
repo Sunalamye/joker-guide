@@ -44,7 +44,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 ## 亮點
 
 - **單一改動中進步最多的：** 告訴模型哪幾張牌組成最佳牌型（引擎 0.4），1 億步的平均 ante 從 1.73 到 3.98，第一個 Blind 就輸的比例從 34% 降到 2% 以下。
-- **哪個引擎：** 最強的 1B 模型使用引擎 0.6.0（L4 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`，已合併至 `main`）。單檔 `model.safetensors`、100M–1B 共 10 個 checkpoint、三層 1B 模型（`v060_silu_1B/`）、全部 18 組篩選模型（`screening_v060/`）與完整 log／TensorBoard 壓縮包皆已上傳至 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) 並通過 SHA-256 驗證。Hub 根目錄 `config.json` 仍維持 0.4.0 預設相容性，並以 `latest_policy` 指向 0.6.0。
+- **哪個引擎：** 目前最強的公開模型使用引擎 0.7.0（**勝率 69.7%**、4 種子均勝率 68.19%；`v070_stage2_stage3/v070_s3_polish_200M/model.safetensors`），承接自引擎 0.6.0 1B 基準（`v060_silu_2x256_1B/`）與 0.6.0 Stage-2 微調（`v060_stage2/`）。全部 checkpoint、單檔 `safetensors` 權重、訓練 log 與診斷均已上傳至 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) 並通過 SHA-256 驗證；Hub 根目錄 `config.json` 仍維持 0.4.0 預設相容性，並以 `latest_policy` 指向 **0.7.0**。
 
 ## 0.6 AI 的實際打法
 

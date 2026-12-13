@@ -44,7 +44,7 @@ The recorded evaluation was 197/1,000 wins, Red Deck / White Stake, seed 0. See 
 ## Highlights
 
 - **Biggest single gain:** telling the agent which cards form the best hand (engine 0.4) took mean ante at 100M steps from 1.73 to 3.98 and first-blind deaths from 34% to under 2%.
-- **Which engine:** the best recorded 1B policy uses engine 0.6.0 (L4 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907`, merged into `main`). Its single-file `model.safetensors`, all 10 checkpoints (100M–1B), the 3-layer 1B run (`v060_silu_1B/`), all 18 screening checkpoints (`screening_v060/`), and complete logs/TensorBoard archives (`logs/`) are published and SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints). The Hub root `config.json` still selects the legacy 0.4.0 policy for backwards compatibility and includes a `latest_policy` pointer to 0.6.0.
+- **Which engine:** the strongest published policy uses engine 0.7.0 (**69.7% wins**, 68.19% 4-seed mean; `v070_stage2_stage3/v070_s3_polish_200M/model.safetensors`), built atop the 0.6.0 1B baseline (`v060_silu_2x256_1B/`) and 0.6.0 Stage-2 fine-tune (`v060_stage2/`). All checkpoints, single-file `safetensors` weights, logs, and diagnostics are SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints); the Hub root `config.json` keeps legacy 0.4.0 weights for backwards compatibility and sets `latest_policy` to **0.7.0**.
 
 ## What the engine 0.6 agent does
 
