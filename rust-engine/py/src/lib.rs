@@ -174,11 +174,14 @@ struct StartControl {
 struct Setup {
     deck: DeckType,
     stake: Stake,
+    endless: bool,
 }
 
 impl Setup {
     fn new_state(&self, seed: u64) -> EnvState {
-        if self.deck == DeckType::Red && self.stake == Stake::White {
+        if self.endless {
+            EnvState::new_endless_with_config(seed, self.deck, self.stake)
+        } else if self.deck == DeckType::Red && self.stake == Stake::White {
             EnvState::new(seed)
         } else {
             EnvState::new_with_config(seed, self.deck, self.stake)
@@ -192,7 +195,7 @@ fn norm_name(s: &str, suffix: &str) -> String {
     n.strip_suffix(suffix).map(str::to_string).unwrap_or(n)
 }
 
-fn parse_setup(deck: &str, stake: &str) -> PyResult<Setup> {
+fn parse_setup(deck: &str, stake: &str, endless: bool) -> PyResult<Setup> {
     // "standard"：舊版的自創牌組，0.3 版起對應遊戲的預設 Red Deck
     let mut want_deck = norm_name(deck, "deck");
     if want_deck == "standard" {
@@ -215,7 +218,7 @@ fn parse_setup(deck: &str, stake: &str) -> PyResult<Setup> {
             let names: Vec<String> = Stake::all().iter().map(|s| norm_name(s.name(), "stake")).collect();
             pyo3::exceptions::PyValueError::new_err(format!("unknown stake {stake:?}; expected one of {names:?}"))
         })?;
-    Ok(Setup { deck: deck_t, stake: stake_t })
+    Ok(Setup { deck: deck_t, stake: stake_t, endless })
 }
 
 /// 單一環境一步的完整結果（在 rayon 工作執行緒內產生）
@@ -399,13 +402,13 @@ fn to_2d<'py, T: numpy::Element>(py: Python<'py>, v: Vec<T>, cols: usize) -> PyR
 
 #[pymethods]
 impl BatchEnv {
-    /// BatchEnv(n_envs, seed=None, compact=False, reward_config=None, deck="standard", stake="white")
-    /// seed=None 時每局用 OS entropy；deck / stake 用名稱（例如 "red"、"gold"）
+    /// BatchEnv(n_envs, seed=None, compact=False, reward_config=None, deck="standard", stake="white", endless=False)
+    /// seed=None 時每局用 OS entropy；deck / stake 用名稱（例如 "red"、"gold"）；endless=True 開啟 Ante 8 後無盡模式
     #[new]
-    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None, deck="standard", stake="white"))]
-    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>, deck: &str, stake: &str) -> PyResult<Self> {
+    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None, deck="standard", stake="white", endless=false))]
+    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>, deck: &str, stake: &str, endless: bool) -> PyResult<Self> {
         let reward_cfg = parse_reward_config(reward_config)?;
-        let setup = parse_setup(deck, stake)?;
+        let setup = parse_setup(deck, stake, endless)?;
         let mut rng = seed.map(StdRng::seed_from_u64);
         let states = (0..n_envs)
             .map(|_| {
