@@ -34,12 +34,12 @@ def test_sizes_match_the_engine_release():
     assert TOTAL_OBS_SIZE == FULL_SIZE == 4343
     assert COMPACT_SIZE == 608
     assert ACTION_MASK_SIZE == 78
-    assert ACTION_PARAM_SIZES == [18, *([2] * 12), 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]
+    assert ACTION_PARAM_SIZES == [19, *([2] * 12), 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]
     assert (HAND_SIZE, JOKER_SLOTS) == (12, 8)
     # 與 Rust mask_offsets 相同
     assert MASK_OFFSETS == {
-        "types": 0, "select": 18, "blind": 42, "buy": 45, "sell": 49, "reroll": 57, "skip": 58,
-        "use": 59, "voucher": 63, "pack": 66, "pick": 68, "sell_c": 73,
+        "types": 0, "select": 19, "blind": 43, "buy": 46, "sell": 50, "reroll": 58, "skip": 59,
+        "use": 60, "voucher": 64, "pack": 67, "pick": 69, "sell_c": 74,
     }
 
 
