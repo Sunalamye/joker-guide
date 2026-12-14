@@ -1,6 +1,6 @@
 # White 失敗診斷與針對性訓練
 
-**狀態：5,000 局診斷與 50 局決策反事實檢查完成；已保存前三個訓練終點，並在經授權的暫用 T4 接續其餘工作。** 最終保留集尚未評估，本文件不宣稱訓練提升。
+**狀態：5,000 局診斷、50 局反事實檢查、六次訓練及七個模型的固定保留集評估全部完成。** 錯題重播平均勝率 68.22%，一般續訓 68.73%；主要差值為 **−0.51 個百分點**，共同遊戲 bootstrap 95% 區間為 **−1.73 至 +0.69 個百分點**。本輪未證明 25% 全局失敗種子重播優於一般續訓，不據此替換正式發布模型。
 
 ## 診斷對象與成績
 
@@ -8,7 +8,7 @@
 
 實際完成 **5,000 局，3,413 勝、1,587 敗，勝率 68.26%**；Wilson 95% 信賴區間為 **66.96%–69.54%**，平均 Ante 7.2638。所有敗局的可觀察終局條件都是「出牌次數耗盡且分數未達標」，沒有觀察到步數上限結束。這是終局現象，尚未回答哪個先前決策造成失敗。
 
-資料與版本雜湊見 [診斷摘要](../results/2026-12-14_white_failure_replay/diagnosis_summary.json)。[診斷工具](../scripts/diagnose_seeded_failures.py) 逐局保存 seed、動作與資源變化；約 144 MB 的完整逐局紀錄將另提供壓縮檔。
+資料與版本雜湊見 [診斷摘要](../results/2026-12-14_white_failure_replay/diagnosis_summary.json)。[診斷工具](../scripts/diagnose_seeded_failures.py) 逐局保存 seed、動作與資源變化；約 144 MB 的完整逐局紀錄已保存為獨立壓縮檔。
 
 ## 失敗集中在哪裡
 
@@ -21,6 +21,7 @@
 | Amber Acorn | 116／912 | 12.72% |
 | Crimson Heart | 86／591 | 14.55% |
 | The Mouth | 86／1,321 | 6.51% |
+| The Wall | 82／1,305 | 6.28% |
 
 「遭遇後失敗率」的分母是實際進入該 Boss 的次數，不是全部 5,000 局，也不是敗局總數。跳過的 Blind 不算遭遇，因降 Ante 等機制再次進入的關卡會重新計數。因此需要同時看失敗數與條件失敗率，不能只挑百分比最高的小樣本。
 
@@ -55,20 +56,36 @@
 
 完整設定與判定規則見 [protocol.json](../results/2026-12-14_white_failure_replay/protocol.json)、[失敗種子清單](../results/2026-12-14_white_failure_replay/failure_seeds.json)；實作見 [trainer](../python-env/src/joker_env/fast_ppo.py) 與 [起局抽樣](../rust-engine/py/src/lib.rs)。
 
-## 技術驗證與待填結果
+## 技術驗證與完整結果
 
 已通過引擎 **437 項測試＋2 項文件測試**，既有忽略項為 6 項單元與 3 項文件測試；PyO3 起局抽樣 4 項、診斷 8 項、GAE 邊界 2 項也通過。另用相同明確 seed 比對 20 局，診斷與正式評估的每局勝負、Ante、長度完全一致。這些驗證支持程式與評估一致性，不證明訓練必然有效。
 
-| 結果 | 狀態 |
-|---|---|
-| 對照組與重播組共 6 次訓練 | 已完成 3 次，各 9,994,240 步；合計 29,982,720 步 |
-| 已完成的配對 | seed 2026121411 的 fresh 與 replay；seed 2026121421 的 replay |
-| 完成終點數值檢查 | 3 個模型的 model／optimizer／reward normalizer 均為有限值 |
-| 失敗種子實際重播 | 兩個 replay 終點分別 14,383 與 14,736 次，共 29,119 次 |
-| 新保留集的逐訓練 seed 勝率及配對差 | 0／7 個模型已評估，保留集結果尚未讀取 |
-| 整體通關率／早期生存是否改善 | 尚無正式結果 |
+六次訓練各完成 **9,994,240 步**，總計 **59,965,440 步**；所有 model、optimizer、reward normalizer 均為有限值。三個 replay 終點實際重播失敗起局 **14,383／14,736／14,618 次，共 43,737 次**。全部訓練結束後才開始評估。
 
-接續狀態見 [pilot_status.json](../results/2026-12-14_white_failure_replay/pilot_status.json)。第三次訓練完成後，runner 偵測到另一個訓練程序並退出；已完成的三份 checkpoint 與其紀錄均已保存並核對 SHA256。既有 Runtime 的另一條 Phase 3 排程合計要求 290M 步。
+原始模型在本次相同 **3,000 個新遊戲 seed** 上為 **2,038 勝／3,000 局，67.93%**，Wilson 95% 區間 **66.24%–69.58%**。這是本次保留集的 base，不能以診斷集的 68.26% 或歷史發布成績代替同 panel 對照。
+
+| 訓練 seed | 一般續訓 fresh（勝／3,000；勝率） | 錯題重播 replay（勝／3,000；勝率） | replay−fresh | 配對差 95% 區間 |
+|---|---:|---:|---:|---:|
+| 2026121411 | 2,069；68.97% | 2,060；68.67% | −0.30 pp | −2.33 至 +1.83 pp |
+| 2026121421 | 2,071；69.03% | 2,020；67.33% | −1.70 pp | −3.73 至 +0.37 pp |
+| 2026121431 | 2,046；68.20% | 2,060；68.67% | +0.47 pp | −1.60 至 +2.63 pp |
+| 三組平均 | **68.73%** | **68.22%** | **−0.51 pp** | **共同遊戲 bootstrap：−1.73 至 +0.69 pp** |
+
+三組只有一組的 replay 勝率較高；目前證據不足以支持這個 replay 設定能提高新局通關率，也不足以斷言它必然有害或兩種方法等效。兩臂相對 base 的平均差分別為 fresh **+0.80 pp**、replay **+0.29 pp**，但兩臂共同包含一般續訓與 GAE 邊界修正，不能把 replay 相對 base 的 +0.29 pp 解讀成錯題訓練的獨立收益。
+
+配對分歧亦完整保留：三組分別有 fresh-only／replay-only 勝局 **510／501、531／480、516／530**，exact McNemar p 值為 **0.8014、0.1158、0.6877**。每組都按相同的 3,000 個遊戲 seed 比較。CI 描述固定這三對模型下的遊戲抽樣不確定性，不包括訓練 seed 族群的不確定性；沒有把共同的 3,000 局當成 9,000 個獨立遊戲。
+
+[完整統計摘要](../results/2026-12-14_white_failure_replay/pilot_summary.json) 同時保存勝率 Wilson 區間、平均 Ante、配對差、計時與來源 hash。摘要檢查確認 **13／13 jobs 完成、七組遊戲 ID 與順序一致、45 個 ledger 產物大小與 hash 已核對、六份 checkpoint 的本機 bytes 已驗證**，且所有訓練結束時間早於第一次保留集評估。
+
+### 這輪結論與下一個實驗
+
+這一輪完成了可重現的診斷與訓練管線，但沒有得到可以升級發布的 replay 模型。保留全部六個終點及負向／不確定結果，不用保留集挑出一個最好看 checkpoint，也不自動擴大本次 60M 步預算。
+
+下一輪應先把已證實可改變當關結果的決策擴成訓練資料：在 Needle、Violet／Wall 及近失敗案例保存出牌前完整狀態，對合法棄牌／消耗品方案做同狀態分支，持續追蹤整局結果；明確區分可學的時機決策、前期構築與巨集無法表示的選牌。只有 13／50 當關救回，不足以直接把所有「最後一手先棄牌」標成正確動作。若再測局部課程或不同 replay 比例，應另登記新的訓練預算與新保留集；本次 3,000 局已被查看，不能再當作完全未見的最終考試。
+
+## Runtime 遷移與成果保存
+
+執行與保存狀態見 [pilot_status.json](../results/2026-12-14_white_failure_replay/pilot_status.json)。第三次訓練完成後，runner 偵測到另一個訓練程序並退出；已完成的三份 checkpoint 與其紀錄均已保存並核對 SHA256。當時既有 Runtime 的另一條 Phase 3 排程合計要求 290M 步。
 
 使用者已授權暫用 T4 及成果保存後刪除。High-Mem 配置的新建請求被 Colab 拒絕，因此接續使用 Standard T4：GPU 型號、VRAM、driver、Python、Torch、CUDA、NumPy、native／source hashes 及所有訓練／評估參數一致，CPU 配額由 8 變成 2。這項差異已在讀取任何保留集結果前登記為 [protocol_amendment_001.json](../results/2026-12-14_white_failure_replay/protocol_amendment_001.json)，不稱為硬體完全相同。
 
@@ -76,6 +93,10 @@
 
 遷移程式預設拒絕 CPU 差異，只有明示 `--acknowledge-cpu-8-to-2` 才接受這個確切變更；保留原 ledger、每個已完成工作的 GPU／命令／時間／hash，並新增修訂紀錄。只執行三個從未開始的 pending 訓練，總預算仍為 59,965,440 步。
 
-完成後使用 [summarize_failure_replay_pilot.py](../scripts/summarize_failure_replay_pilot.py) 檢查全部 13 個工作，再輸出三組 replay−fresh 配對差。共同遊戲 bootstrap 會保持三組模型對相同 3,000 個 seed 的相關性，不把它們當成 9,000 個獨立遊戲；區間只描述這三對固定模型下的遊戲抽樣不確定性。
+三組配對的硬體來源亦保留：seed 2026121411 的兩組皆在原 8-CPU Runtime；seed 2026121421 的 replay 在原 8-CPU Runtime、fresh 在新 2-CPU Runtime；seed 2026121431 的兩組皆在新 2-CPU Runtime。主分析仍包含全部三對，不因遷移而事後排除中間一對；跨 Runtime 的一對須連同此限制解讀。
+
+已使用 [summarize_failure_replay_pilot.py](../scripts/summarize_failure_replay_pilot.py) 檢查全部 13 個工作並輸出三組 replay−fresh 配對差。共同遊戲 bootstrap 會保持三組模型對相同 3,000 個 seed 的相關性，不把它們當成 9,000 個獨立遊戲；區間只描述這三對固定模型下的遊戲抽樣不確定性。
 
 另觀察到原先獨立的 Plasma Endless 150M 工作在 125,566,976 個已記錄步數後因 dynamic loss scale 數值溢位停止，仍有 50M／100M checkpoint；這不屬於本實驗，也未被列為完成結果。見[原工作狀態紀錄](../results/2026-12-14_white_failure_replay/preexisting_plasma_job_observation.json)。
+
+完整逐局紀錄與六個訓練終點以獨立壓縮檔交付；來源碼、診斷摘要、實驗協定及本報告保存在本研究分支。暫用 Runtime 的最後保存與清理狀態以 [pilot_status.json](../results/2026-12-14_white_failure_replay/pilot_status.json) 為準。

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "snapshot_utc": "2026-12-14T07:05:30.515851+00:00",
-  "status": "resumed_on_authorized_temporary_t4",
-  "active_pilot_process": true,
+  "snapshot_utc": "2026-12-14T07:19:02.885835+00:00",
+  "status": "complete_artifacts_verified_cleanup_pending",
+  "active_pilot_process": false,
   "training_runs": [
     {
       "training_seed": 2026121411,
@@ -34,31 +34,54 @@
     {
       "training_seed": 2026121421,
       "mode": "fresh",
-      "status": "running",
-      "steps": 0
+      "status": "complete",
+      "steps": 9994240,
+      "checkpoint_sha256": "8e7f0985a7f45a9eeb8531f0a52ca13192c41b97fb103e7e737d9ff3ad3ff459",
+      "finite_model_optimizer_reward_norm": true,
+      "replayed_resets": 0
     },
     {
       "training_seed": 2026121431,
       "mode": "fresh",
-      "status": "pending",
-      "steps": 0
+      "status": "complete",
+      "steps": 9994240,
+      "checkpoint_sha256": "ef6e47d4035f804dcd8aaccc7404dfa31874976d53c4ff62cb379bb705723091",
+      "finite_model_optimizer_reward_norm": true,
+      "replayed_resets": 0
     },
     {
       "training_seed": 2026121431,
       "mode": "failure-replay",
-      "status": "pending",
-      "steps": 0
+      "status": "complete",
+      "steps": 9994240,
+      "checkpoint_sha256": "b83d8f551d6591cfa3fa51ebcd8cac79b14095a0b0ccb89ff448f197038b4952",
+      "finite_model_optimizer_reward_norm": true,
+      "replayed_resets": 14618
     }
   ],
-  "completed_training_steps": 29982720,
+  "completed_training_steps": 59965440,
   "registered_total_training_steps": 59965440,
-  "evaluated_holdout_models": 0,
-  "holdout_results_unread": true,
-  "runtime_action": "Restored three complete endpoints to the user-authorized Standard T4, verified hashes and software, recorded explicit CPU allocation 8-to-2 amendment, and invoked the unchanged runner with --resume-work.",
+  "evaluated_holdout_models": 7,
+  "holdout_results_unread": false,
+  "runtime_action": "All six training and seven fixed-holdout evaluation jobs completed. All 45 ledger artifacts and six checkpoint byte streams verified locally. Durable archive readback and authorized temporary-runtime deletion pending.",
   "new_runtime_permission": "explicitly_granted_by_user",
-  "statistical_claim": "No holdout improvement claim is available; the matched experiment is incomplete.",
+  "statistical_claim": "No demonstrated improvement from 25% whole-game failure-seed replay: mean replay-minus-fresh -0.5111 percentage points, conditional common-game bootstrap 95% CI [-1.7333, +0.6889] percentage points.",
   "temporary_runtime": "jg-white-replay-t4s-20261214",
   "temporary_runtime_deletion_authorized": true,
   "blocker_resolved_by": "protocol_amendment_001.json",
-  "previous_blocker": "Another project orchestration (run_v010_phase3.py; four stages totaling 290M requested steps) began on the sole available runtime. Runner stopped before launching the fourth job."
+  "previous_blocker": "Another project orchestration (run_v010_phase3.py; four stages totaling 290M requested steps) began on the sole available runtime. Runner stopped before launching the fourth job.",
+  "temporary_runtime_deleted": false,
+  "published_model_replaced": false,
+  "validation": {
+    "checkpoint_hashes_match_ledger": true,
+    "complete_jobs": 13,
+    "evaluated_models": 7,
+    "exact_seed_ids_and_order_verified": true,
+    "json_artifact_hashes_verified": true,
+    "local_checkpoint_bytes_verified": 6,
+    "training_before_holdout_verified_from_timestamps": true,
+    "training_runs": 6
+  },
+  "ledger_sha256": "77b15f57721296ab8388e331556e09552c574c2bd47553ab0eae9fbc5afa07c3",
+  "summary_sha256": "f5047082568d174c88690b54c91ac72f873151a01a34dd6e699cf0759922d3da"
 }

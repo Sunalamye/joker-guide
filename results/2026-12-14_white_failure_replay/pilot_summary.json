@@ -1,0 +1,241 @@
+{
+  "aggregate": {
+    "common_game_bootstrap": {
+      "ci95": [
+        -0.01733333333333333,
+        0.00688888888888889
+      ],
+      "conditions_on_trained_model_pairs": 3,
+      "includes_training_seed_population_uncertainty": false,
+      "independent_game_seeds": 3000,
+      "mean_delta_win_rate": -0.00511111111111111,
+      "replicates": 5000,
+      "rng_seed": 20261214,
+      "sampling_unit": "one common holdout game seed, shared across all three model pairs"
+    },
+    "mean_fresh_win_rate": 0.6873333333333332,
+    "mean_replay_minus_fresh": -0.005111111111111111,
+    "mean_replay_win_rate": 0.6822222222222222,
+    "pair_delta_range": [
+      -0.017,
+      0.004666666666666667
+    ],
+    "positive_pairs": 1
+  },
+  "base": {
+    "checkpoint_sha256": "282e7bd5aa291cb74ecf639651a0fa0fffc1393dc264f934afebe8b6f883c09b",
+    "evaluation_elapsed_seconds": 42.22864,
+    "holdout_episodes": 3000,
+    "holdout_wins": 2038,
+    "mean_ante": 7.306333333333333,
+    "win_rate": 0.6793333333333333,
+    "win_rate_ci95": [
+      0.6624112718092261,
+      0.6957966976123307
+    ]
+  },
+  "elapsed_seconds": {
+    "evaluation_jobs_sum": 304.408036,
+    "training_jobs_sum": 873.948592
+  },
+  "holdout": {
+    "deterministic_policy": true,
+    "episodes": 3000,
+    "independent_game_seeds": 3000,
+    "n_envs": 100,
+    "pool_overlap": 0,
+    "seed": 2026121403,
+    "seed_panel_sha256": "0beb1fc7e9cc5c7ce8c9ab220616812d8f2fd8d1c5e4be6e67af726a8a0baf15",
+    "shared_across_all_models": true,
+    "trained_model_pairs": 3
+  },
+  "interpretation": {
+    "base_comparison_caveat": "both training arms include continuation and the common GAE boundary fix",
+    "bootstrap_scope": "game-sampling uncertainty conditional on these three fixed trained model pairs",
+    "no_pseudoreplication": "the same 3,000 games are shared; this is not 9,000 independent games",
+    "not_estimated": "uncertainty over the population of training seeds; three seeds remain a pilot",
+    "primary_comparison": "matched failure-replay minus fresh continuation, averaged over three training seeds",
+    "rate_units": "fractions; multiply differences by 100 for percentage points"
+  },
+  "pairs": [
+    {
+      "failure_replay": {
+        "checkpoint_bytes_verified_locally": true,
+        "checkpoint_sha256": "ee57d862bb733b953fc68bc3099b364b608e8eb0a13f4dccafe03ff081632812",
+        "evaluation_elapsed_seconds": 43.847623,
+        "holdout_episodes": 3000,
+        "holdout_wins": 2060,
+        "mean_ante": 7.369,
+        "replayed_resets": 14383,
+        "training_elapsed_seconds": 105.60917,
+        "training_steps": 9994240,
+        "win_rate": 0.6866666666666666,
+        "win_rate_ci95": [
+          0.6698382288717287,
+          0.7030176500800774
+        ]
+      },
+      "fresh": {
+        "checkpoint_bytes_verified_locally": true,
+        "checkpoint_sha256": "5128e63db3515513e71dab18cb2179cbebf92ce2c92e05a58a18e7ad393d5ff2",
+        "evaluation_elapsed_seconds": 43.584322,
+        "holdout_episodes": 3000,
+        "holdout_wins": 2069,
+        "mean_ante": 7.335666666666667,
+        "replayed_resets": 0,
+        "training_elapsed_seconds": 101.351822,
+        "training_steps": 9994240,
+        "win_rate": 0.6896666666666667,
+        "win_rate_ci95": [
+          0.6728779107409518,
+          0.7059702948368657
+        ]
+      },
+      "replay_minus_fresh": {
+        "delta_mean_ante": 0.03333333333333333,
+        "delta_mean_ante_ci95": [
+          -0.02300833333333333,
+          0.08667499999999988
+        ],
+        "delta_win_rate": -0.003,
+        "delta_win_rate_ci95": [
+          -0.023333333333333334,
+          0.018333333333333333
+        ],
+        "mcnemar_exact_p": 0.8013636087248801,
+        "mcnemar_fresh_only_wins": 510,
+        "mcnemar_replay_only_wins": 501,
+        "n_paired": 3000,
+        "seed_aligned": true
+      },
+      "training_seed": 2026121411
+    },
+    {
+      "failure_replay": {
+        "checkpoint_bytes_verified_locally": true,
+        "checkpoint_sha256": "6e200852fcb3e2c4811fd16138e94e15d3378e4a15ec69640c5bbce3afd51f3b",
+        "evaluation_elapsed_seconds": 44.088355,
+        "holdout_episodes": 3000,
+        "holdout_wins": 2020,
+        "mean_ante": 7.292,
+        "replayed_resets": 14736,
+        "training_elapsed_seconds": 159.663487,
+        "training_steps": 9994240,
+        "win_rate": 0.6733333333333333,
+        "win_rate_ci95": [
+          0.6563381865786796,
+          0.6898851295908549
+        ]
+      },
+      "fresh": {
+        "checkpoint_bytes_verified_locally": true,
+        "checkpoint_sha256": "8e7f0985a7f45a9eeb8531f0a52ca13192c41b97fb103e7e737d9ff3ad3ff459",
+        "evaluation_elapsed_seconds": 43.08467,
+        "holdout_episodes": 3000,
+        "holdout_wins": 2071,
+        "mean_ante": 7.316,
+        "replayed_resets": 0,
+        "training_elapsed_seconds": 171.450894,
+        "training_steps": 9994240,
+        "win_rate": 0.6903333333333334,
+        "win_rate_ci95": [
+          0.67355350555699,
+          0.7066263281599411
+        ]
+      },
+      "replay_minus_fresh": {
+        "delta_mean_ante": -0.024,
+        "delta_mean_ante_ci95": [
+          -0.07668333333333333,
+          0.028341666666666543
+        ],
+        "delta_win_rate": -0.017,
+        "delta_win_rate_ci95": [
+          -0.037333333333333336,
+          0.0036666666666666666
+        ],
+        "mcnemar_exact_p": 0.11578723810310172,
+        "mcnemar_fresh_only_wins": 531,
+        "mcnemar_replay_only_wins": 480,
+        "n_paired": 3000,
+        "seed_aligned": true
+      },
+      "training_seed": 2026121421
+    },
+    {
+      "failure_replay": {
+        "checkpoint_bytes_verified_locally": true,
+        "checkpoint_sha256": "b83d8f551d6591cfa3fa51ebcd8cac79b14095a0b0ccb89ff448f197038b4952",
+        "evaluation_elapsed_seconds": 44.162525,
+        "holdout_episodes": 3000,
+        "holdout_wins": 2060,
+        "mean_ante": 7.29,
+        "replayed_resets": 14618,
+        "training_elapsed_seconds": 168.087987,
+        "training_steps": 9994240,
+        "win_rate": 0.6866666666666666,
+        "win_rate_ci95": [
+          0.6698382288717287,
+          0.7030176500800774
+        ]
+      },
+      "fresh": {
+        "checkpoint_bytes_verified_locally": true,
+        "checkpoint_sha256": "ef6e47d4035f804dcd8aaccc7404dfa31874976d53c4ff62cb379bb705723091",
+        "evaluation_elapsed_seconds": 43.411901,
+        "holdout_episodes": 3000,
+        "holdout_wins": 2046,
+        "mean_ante": 7.306666666666667,
+        "replayed_resets": 0,
+        "training_elapsed_seconds": 167.785232,
+        "training_steps": 9994240,
+        "win_rate": 0.682,
+        "win_rate_ci95": [
+          0.6651114326040193,
+          0.698423049373992
+        ]
+      },
+      "replay_minus_fresh": {
+        "delta_mean_ante": -0.016666666666666666,
+        "delta_mean_ante_ci95": [
+          -0.07366666666666667,
+          0.042666666666666665
+        ],
+        "delta_win_rate": 0.004666666666666667,
+        "delta_win_rate_ci95": [
+          -0.016,
+          0.026333333333333334
+        ],
+        "mcnemar_exact_p": 0.687736886327767,
+        "mcnemar_fresh_only_wins": 516,
+        "mcnemar_replay_only_wins": 530,
+        "n_paired": 3000,
+        "seed_aligned": true
+      },
+      "training_seed": 2026121431
+    }
+  ],
+  "provenance": {
+    "engine_version": "0.10.0",
+    "evaluation_source_sha256": "f370dfe414051ca8e32f5bfcb00e021edea66ec701463d8cb45a8cc94670f9ca",
+    "ledger_sha256": "77b15f57721296ab8388e331556e09552c574c2bd47553ab0eae9fbc5afa07c3",
+    "numpy_version": "2.5.5",
+    "plan_sha256": "974228b3f8b462a9f63489921fd44fb7336800bcf167ecd4522e474a5f7654b0",
+    "summarizer_sha256": "efaef764d009e9cd974587be803823f4462c3c9d43ddb755558dde84dfb611b9"
+  },
+  "schema_version": 1,
+  "training_budget": {
+    "steps_per_run": 9994240,
+    "total_steps": 59965440
+  },
+  "validation": {
+    "checkpoint_hashes_match_ledger": true,
+    "complete_jobs": 13,
+    "evaluated_models": 7,
+    "exact_seed_ids_and_order_verified": true,
+    "json_artifact_hashes_verified": true,
+    "local_checkpoint_bytes_verified": 6,
+    "training_before_holdout_verified_from_timestamps": true,
+    "training_runs": 6
+  }
+}
