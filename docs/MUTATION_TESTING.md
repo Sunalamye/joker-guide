@@ -106,6 +106,28 @@ mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.
 
 0.5 的差異是觀測的 Boss 牌型限制（`observation::boss_hand_rules`、`obs_hand_index`）。只跑 `service::observation` 的測試：20 個異變全部抓到，沒有等價異變。
 
+## 結果（0.7.0–0.9.0）
+
+0.7.0–0.9.0 的 Rust 差異（`v0.6.0..exp/engine-09`）在 Colab 高記憶體 CPU 環境上以 `cargo-mutants 27.1.0` 分兩組實測（`CARGO_INCREMENTAL=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=1 -j 4`）：
+
+| 組 | 範圍 | 測試篩選 | 異變數 | 第一輪漏網 | 補測試／重構後 |
+|---|---|---|---|---|---|
+| 核心引擎 | `scoring.rs`、`action_mask.rs`、`info.rs`、`state.rs`、`step.rs`（`classify_feats_pub`、`DISCARD_BEST` 遮罩與執行、`smart_consumable_target` / `Aura`、無盡模式 Ante 38 通關線與 `MAX_STEPS * 4`） | 全套非 proptest 單元＋稽核測試（406 個） | 82 | 21（58 抓到、2 逾時、1 編不過） | **78 抓到、2 逾時、1 編不過、1 漏網（等價：0.3 既有 `Ankh` 行）→ 非等價 80/80 全部擊殺** |
+| 巨集結構函式 | `play_best.rs`：`is_xmult_slot`、`optimize_joker_order`、`next_k_subset`、`smart_discard_best_mask` | `v09_`、`play_best`、`v06_tests`、`phase_machine` | 99 → 97 | 38（58 抓到、3 逾時） | **77 抓到、3 逾時（80/97）、17 漏網（見下，皆為等價或啟發權重尺度異變）** |
+
+漏網處置與重構：
+- **補齊規格測試（`src/service/v09_tests.rs`，10 組測試，全套 Rust 測試增至 425 個）**：
+  - `classify_feats_pub` 改回傳 `HighCard` 未被抓到：補「同時持有 Lv.10 Flush 與 Lv.1 Full House 時必須選 Flush」測試，直接驗證候選搜尋路徑。
+  - `DISCARD_BEST` 在 `action_mask.rs`、`step.rs`、`info.rs` 共 12 個漏網：補齊 `discards_left` 為 0/1/2+ 遮罩邊界、`Stage::Shop`／開卡包／空手牌 no-op、與 `EnvInfo.last_action_type` 對 `DISCARD_BEST`（回報 `DISCARD`）與 `PLAY`（不誤覆寫）的驗證。
+  - `smart_consumable_target` 在 `action_mask.rs` 與 `step.rs` 的 3 個漏網：補空手牌、`Aura` 全手已有版本時必為 `false`、`smart_consumable_target=false` 時不得自動選牌、以及手動 `selected_mask != 0` 必須被尊重。
+  - 無盡模式 `state.rs`（`ante_num() >= 38`）與 `step.rs`（`MAX_STEPS * 4`）共 4 個漏網：補 Ante 7/8/37/38 遞進測試與 `episode_step = MAX_STEPS + 10` 存活／`MAX_STEPS * 4` 截斷測試。
+  - `play_best.rs` 結構函式補齊動態 `ab.x_mult > 1.0`、`Brainstorm`、雙 `Blueprint` 排序、4 張同花聽牌 + `Wild`、`Blue Seal`、`Baron` K、`ShootTheMoon` Q、`debuffed` 與 `Cerulean Bell` 強制牌棄牌保護測試，另補齊 18 種 Tarot/Spectral 自動選牌目標、`Baron+Mime+Steel King`、Plasma 平衡公式與 Stone 附加行為測試。
+- **重構清除死碼**：
+  - `smart_discard_best_mask` 尾端的 `if mask == 0 { mask = 1u32 << scored[0].1; }` 在 `n > 0` 且第一輪 `cnt == 0` 必選一張的前提下永不觸發（被 `<<` → `>>` 異變抓出），已刪除（99 → 97 異變）。
+- **殘留等價／啟發尺度異變紀錄**：
+  - 核心引擎唯一殘留：`action_mask.rs:49`（0.3 既有 `Ankh` 行）`effective_joker_slot_limit() > 1` → `>= 1`；前方已有 `!jokers.is_empty() && len < limit`，數學上恆推得 `limit >= 2`，屬範圍外既有等價異變。
+  - `play_best.rs` 結構函式 17 個殘留：`optimize_joker_order` 4 個（`bp_count > 0` early-exit 優化與同分 tie-break）、`next_k_subset` 1 個（`|` → `^`，與 0.4.0 同為互不重疊位元等價異變）、`smart_discard_best_mask` 1 個合法花色範圍等價（`< 4` → `<= 4`）與 11 個單調啟發權重算子異變（如 `+= 350` → `*= 350` 在正基底分上仍保持 `>= 100` 保護門檻）。
+
 ## 狀態機
 
 異變測試也讓我們回頭檢查所有狀態機。結果見 [STATE_MACHINE_AUDIT.md](STATE_MACHINE_AUDIT.md) 的 0.3 一節，包括轉移表測試、隱藏狀態生命週期和遮罩自身一致性。
