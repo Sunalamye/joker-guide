@@ -56,6 +56,15 @@ fn write_action_mask_bool_matches_f32_across_all_stages() {
     assert_eq!(s.stage, Stage::Shop);
     assert_mask_parity(&s, false);
 
+    // Shop after Boss (upcoming_blind == Small while !in_pre_blind: kills action_mask && -> || mutant)
+    s.stage = Stage::Shop;
+    s.blind_type = Some(BlindType::Boss);
+    assert_mask_parity(&s, false);
+    const SELECT_SMALL_SLOT: usize = ACTION_TYPE_COUNT as usize + HAND_SIZE * 2;
+    let mut bmask = [false; ACTION_MASK_SIZE as usize];
+    write_action_mask_bool(&s, false, &mut bmask);
+    assert!(!bmask[SELECT_SMALL_SLOT], "SELECT_BLIND Small slot must be false outside PreBlind");
+
     // OpenPack
     open_pack(&mut s, BoosterPackType::Arcana, PackSize::Normal);
     assert!(s.open_pack.is_some());
@@ -97,6 +106,7 @@ fn step_env_info_fast_matches_full_and_skips_zero_weight_fields() {
     assert_eq!(fast_shop.best_shop_joker_cost, 0);
     assert_eq!(fast_shop.money, full_shop.money);
     assert_eq!(fast_shop.ante, full_shop.ante);
+    assert_eq!(fast_shop.boss_blind_id, -1);
     assert_eq!(fast_shop.joker_xmult_contrib, full_shop.joker_xmult_contrib);
     assert_eq!(fast_shop.last_action_type, full_shop.last_action_type);
 }
@@ -295,6 +305,53 @@ fn phase_switch_burglar_perkeo_dna_only_when_smart_enabled() {
         .filter(|c| c.rank == 13 && c.enhancement == Enhancement::Steel && c.seal == Seal::Red)
         .count();
     assert_eq!(cloned_kings, 3, "DNA + Blueprint should turn 1 Red-Seal Steel King into 3");
+
+    // 4. Multi-card PLAY_BEST must NOT redirect Blueprint onto DNA
+    let mut sd2 = EnvState::new(604);
+    sd2.smart_consumable_target = true;
+    sd2.stage = Stage::Blind;
+    sd2.blind_type = Some(BlindType::Small);
+    sd2.plays_left = 4;
+    sd2.hands_played_this_blind = 0;
+    sd2.jokers = vec![
+        JokerSlot::new(JokerId::Cavendish),
+        JokerSlot::new(JokerId::Blueprint),
+        JokerSlot::new(JokerId::DNA),
+    ];
+    sd2.hand = vec![
+        Card::new(10, 0),
+        Card::new(10, 1),
+        Card::new(4, 2),
+        Card::new(7, 3),
+    ];
+    execute_step_logic(&mut sd2, ACTION_TYPE_PLAY_BEST, 0, &[]);
+    // Blueprint stays left of Cavendish (not DNA) because 2 cards (Pair 10-10) were played
+    let bp_i = sd2.jokers.iter().position(|j| j.id == JokerId::Blueprint).unwrap();
+    assert_eq!(sd2.jokers[bp_i + 1].id, JokerId::Cavendish);
+
+    // 5. DISCARD_BEST on first discard aims Blueprint at BurntJoker (upgrades hand by +2 levels)
+    let mut sb = EnvState::new(605);
+    sb.smart_consumable_target = true;
+    sb.stage = Stage::Blind;
+    sb.blind_type = Some(BlindType::Small);
+    sb.discards_left = 3;
+    sb.discards_used_this_blind = 0;
+    sb.jokers = vec![
+        JokerSlot::new(JokerId::Joker),
+        JokerSlot::new(JokerId::Blueprint),
+        JokerSlot::new(JokerId::BurntJoker),
+    ];
+    sb.hand = vec![
+        Card::new(2, 0),
+        Card::new(4, 1),
+        Card::new(7, 2),
+        Card::new(9, 3),
+        Card::new(11, 0),
+    ];
+    let lvl_before = sb.hand_levels.get(HandId::HighCard.to_index());
+    execute_step_logic(&mut sb, ACTION_TYPE_DISCARD_BEST, 0, &[]);
+    let lvl_after = sb.hand_levels.get(HandId::HighCard.to_index());
+    assert_eq!(lvl_after, lvl_before + 2, "BurntJoker + Blueprint must upgrade discarded hand twice");
 }
 
 #[test]

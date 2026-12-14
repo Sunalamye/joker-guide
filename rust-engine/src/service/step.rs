@@ -227,12 +227,7 @@ fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, r
             let m = play_best_mask(state);
             if m != 0 {
                 let m = super::play_best::optimize_hand_order_for_mask(state, m);
-                if state.smart_consumable_target
-                    && m.count_ones() == 1
-                    && state.hands_played_this_blind == 0
-                    && state.plays_left > 1
-                    && state.has_joker(JokerId::DNA)
-                {
+                if m.count_ones() == 1 {
                     super::play_best::optimize_joker_order_for_phase(
                         state,
                         super::play_best::JokerPhase::PlayDna,
@@ -246,12 +241,10 @@ fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, r
     }
     if action_type == crate::game::ACTION_TYPE_DISCARD_BEST {
         if state.stage == Stage::Blind && state.open_pack.is_none() && state.discards_left > 0 {
-            if state.smart_consumable_target && state.discards_used_this_blind == 0 {
-                super::play_best::optimize_joker_order_for_phase(
-                    state,
-                    super::play_best::JokerPhase::FirstDiscard,
-                );
-            }
+            super::play_best::optimize_joker_order_for_phase(
+                state,
+                super::play_best::JokerPhase::FirstDiscard,
+            );
             let m = discard_best_mask(state);
             if m != 0 {
                 state.selected_mask = m;
