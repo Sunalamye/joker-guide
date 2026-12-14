@@ -1416,7 +1416,7 @@ def train(a: argparse.Namespace) -> None:
                     sel = valid_rows
                 f_h = model.encoder(f_obs_[sel])
                 h_v = model._hidden(model.vf_net, f_h, f_h.is_cuda)
-                logits_h = model.hazard_head(h_v).float()
+                logits_h = model.hazard_head(h_v.float())
                 tgt_h = passed[sel].float()
                 msk_h = valid[sel].float()
                 bce = nn.functional.binary_cross_entropy_with_logits(logits_h, tgt_h, reduction="none")
