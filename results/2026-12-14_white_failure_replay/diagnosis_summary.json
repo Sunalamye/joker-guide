@@ -1,0 +1,723 @@
+{
+  "metadata": {
+    "created_utc": "2026-12-14T06:19:26.695195+00:00",
+    "script_sha256": "2283a053ff0bac24428645ee849a1eef784f24cfe52216403413821bf5305b37",
+    "source_commit": "c2566c3889b76a4fd1b9d1494a7625f58c89f721",
+    "checkpoint": "white_v090_150M.pt",
+    "checkpoint_sha256": "282e7bd5aa291cb74ecf639651a0fa0fffc1393dc264f934afebe8b6f883c09b",
+    "checkpoint_steps": 150011904,
+    "engine_version": "0.10.0",
+    "checkpoint_engine_version": "0.9.0",
+    "checkpoint_layout": "265dac9e1887e044",
+    "environment_flags": {
+      "deck": "red",
+      "stake": "white",
+      "compact_obs": true,
+      "smart_tarot": true,
+      "auto_forced": false,
+      "endless": false,
+      "disable_action_types": [
+        0,
+        1,
+        2
+      ]
+    },
+    "deterministic": true,
+    "torch_sampling_seed": 2026121401,
+    "seed_source": {
+      "kind": "numpy.default_rng.integers",
+      "base_seed": 2026121401,
+      "low_inclusive": 1,
+      "high_exclusive": 4611686018427387904
+    },
+    "requested_episodes": 5000,
+    "actual_episodes": 5000,
+    "n_envs": 100,
+    "device": "cpu",
+    "threads": 2,
+    "max_engine_steps": 1500,
+    "actions_recorded": true,
+    "action_type_names": [
+      "SELECT",
+      "PLAY",
+      "DISCARD",
+      "SELECT_BLIND",
+      "CASH_OUT",
+      "BUY_JOKER",
+      "NEXT_ROUND",
+      "REROLL",
+      "SELL_JOKER",
+      "SKIP_BLIND",
+      "USE_CONSUMABLE",
+      "BUY_VOUCHER",
+      "BUY_PACK",
+      "PICK_PACK_CARD",
+      "SKIP_PACK",
+      "REROLL_BOSS",
+      "SELL_CONSUMABLE",
+      "PLAY_BEST",
+      "DISCARD_BEST"
+    ],
+    "int_fields": [
+      "episode_step",
+      "chips",
+      "mult",
+      "blind_target",
+      "ante",
+      "stage",
+      "blind_type",
+      "plays_left",
+      "discards_left",
+      "money",
+      "score_delta",
+      "money_delta",
+      "last_action_type",
+      "last_action_cost",
+      "joker_count",
+      "joker_slot_limit",
+      "game_end",
+      "blind_cleared",
+      "cards_played",
+      "cards_discarded",
+      "hand_type",
+      "tag_id",
+      "consumable_id",
+      "joker_sold_id",
+      "best_shop_joker_cost",
+      "boss_blind_id",
+      "shop_item_bought",
+      "joker_bought_id"
+    ],
+    "float_fields": [
+      "flush_potential",
+      "straight_potential",
+      "pairs_potential",
+      "joker_chip_contrib",
+      "joker_mult_contrib",
+      "joker_xmult_contrib",
+      "score_efficiency",
+      "shop_quality_score",
+      "reroll_count_this_shop"
+    ],
+    "notes": [
+      "Observed failure signals are descriptive, not causal explanations.",
+      "Hazard denominators count actual Blind encounters; skips are not encounters and repeated Antes count again.",
+      "step_limit_reached is inferred from the terminal step counter; no explicit Rust termination-reason enum is exported.",
+      "Terminal EnvInfo is not a cloneable full game/RNG snapshot.",
+      "Matching observation layouts do not prove matching engine game behavior; compare recorded engine versions."
+    ]
+  },
+  "summary": {
+    "games": 5000,
+    "wins": 3413,
+    "losses": 1587,
+    "win_rate": 0.6826,
+    "win_rate_ci95": [
+      0.6695622273205541,
+      0.6953574079291109
+    ],
+    "mean_ante": 7.2638,
+    "terminal_categories": {
+      "win": 3413,
+      "hands_exhausted_below_target": 1587
+    },
+    "losses_by_ante": {
+      "1": 148,
+      "2": 130,
+      "3": 62,
+      "4": 100,
+      "5": 139,
+      "6": 221,
+      "7": 296,
+      "8": 491
+    },
+    "losses_by_location": {
+      "ante 8 boss": 460,
+      "ante 7 boss": 260,
+      "ante 1 boss": 80,
+      "ante 4 boss": 88,
+      "ante 6 boss": 204,
+      "ante 3 boss": 51,
+      "ante 1 big": 63,
+      "ante 2 boss": 96,
+      "ante 7 big": 35,
+      "ante 6 big": 16,
+      "ante 2 big": 17,
+      "ante 5 boss": 120,
+      "ante 5 small": 6,
+      "ante 6 small": 1,
+      "ante 5 big": 13,
+      "ante 3 big": 8,
+      "ante 2 small": 17,
+      "ante 4 big": 9,
+      "ante 8 big": 25,
+      "ante 1 small": 5,
+      "ante 3 small": 3,
+      "ante 8 small": 6,
+      "ante 4 small": 3,
+      "ante 7 small": 1
+    },
+    "hazard_by_ante_blind": {
+      "ante 1 small": {
+        "encounters": 3753,
+        "cleared": 3748,
+        "lost": 5,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3677,
+        "losses_per_encounter": 0.001332267519317879
+      },
+      "ante 1 big": {
+        "encounters": 4321,
+        "cleared": 4258,
+        "lost": 63,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4165,
+        "losses_per_encounter": 0.014579958342976164
+      },
+      "ante 1 boss": {
+        "encounters": 5211,
+        "cleared": 5131,
+        "lost": 80,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4932,
+        "losses_per_encounter": 0.01535213970447131
+      },
+      "ante 2 boss": {
+        "encounters": 5116,
+        "cleared": 5020,
+        "lost": 96,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4818,
+        "losses_per_encounter": 0.018764659890539485
+      },
+      "ante 3 small": {
+        "encounters": 3895,
+        "cleared": 3892,
+        "lost": 3,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3724,
+        "losses_per_encounter": 0.0007702182284980744
+      },
+      "ante 3 big": {
+        "encounters": 4261,
+        "cleared": 4253,
+        "lost": 8,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4059,
+        "losses_per_encounter": 0.0018774935461159353
+      },
+      "ante 3 boss": {
+        "encounters": 4966,
+        "cleared": 4915,
+        "lost": 51,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4711,
+        "losses_per_encounter": 0.01026983487716472
+      },
+      "ante 4 small": {
+        "encounters": 3754,
+        "cleared": 3751,
+        "lost": 3,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3632,
+        "losses_per_encounter": 0.0007991475759190197
+      },
+      "ante 4 big": {
+        "encounters": 4145,
+        "cleared": 4136,
+        "lost": 9,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3991,
+        "losses_per_encounter": 0.0021712907117008443
+      },
+      "ante 4 boss": {
+        "encounters": 4857,
+        "cleared": 4769,
+        "lost": 88,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4648,
+        "losses_per_encounter": 0.018118179946469012
+      },
+      "ante 5 small": {
+        "encounters": 3584,
+        "cleared": 3578,
+        "lost": 6,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3476,
+        "losses_per_encounter": 0.0016741071428571428
+      },
+      "ante 5 big": {
+        "encounters": 3882,
+        "cleared": 3869,
+        "lost": 13,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3753,
+        "losses_per_encounter": 0.0033487892838742917
+      },
+      "ante 5 boss": {
+        "encounters": 4718,
+        "cleared": 4598,
+        "lost": 120,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4541,
+        "losses_per_encounter": 0.02543450614667232
+      },
+      "ante 6 small": {
+        "encounters": 3256,
+        "cleared": 3255,
+        "lost": 1,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3176,
+        "losses_per_encounter": 0.0003071253071253071
+      },
+      "ante 6 big": {
+        "encounters": 3397,
+        "cleared": 3381,
+        "lost": 16,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3327,
+        "losses_per_encounter": 0.0047100382690609364
+      },
+      "ante 6 boss": {
+        "encounters": 4529,
+        "cleared": 4325,
+        "lost": 204,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4405,
+        "losses_per_encounter": 0.045043055862221244
+      },
+      "ante 7 small": {
+        "encounters": 3012,
+        "cleared": 3011,
+        "lost": 1,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 2955,
+        "losses_per_encounter": 0.00033200531208499334
+      },
+      "ante 7 big": {
+        "encounters": 2834,
+        "cleared": 2799,
+        "lost": 35,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 2810,
+        "losses_per_encounter": 0.012350035285815103
+      },
+      "ante 7 boss": {
+        "encounters": 4207,
+        "cleared": 3947,
+        "lost": 260,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4164,
+        "losses_per_encounter": 0.061801758973140004
+      },
+      "ante 8 small": {
+        "encounters": 2362,
+        "cleared": 2356,
+        "lost": 6,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 2351,
+        "losses_per_encounter": 0.002540220152413209
+      },
+      "ante 8 boss": {
+        "encounters": 3876,
+        "cleared": 3416,
+        "lost": 460,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3873,
+        "losses_per_encounter": 0.11867905056759546
+      },
+      "ante 2 small": {
+        "encounters": 4071,
+        "cleared": 4054,
+        "lost": 17,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 3842,
+        "losses_per_encounter": 0.004175878162613608
+      },
+      "ante 2 big": {
+        "encounters": 4414,
+        "cleared": 4397,
+        "lost": 17,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4144,
+        "losses_per_encounter": 0.003851381966470322
+      },
+      "ante 8 big": {
+        "encounters": 1862,
+        "cleared": 1837,
+        "lost": 25,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1859,
+        "losses_per_encounter": 0.01342642320085929
+      },
+      "ante 0 boss": {
+        "encounters": 56,
+        "cleared": 56,
+        "lost": 0,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 52,
+        "losses_per_encounter": 0.0
+      },
+      "ante 0 big": {
+        "encounters": 4,
+        "cleared": 4,
+        "lost": 0,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 4,
+        "losses_per_encounter": 0.0
+      }
+    },
+    "boss_hazard": {
+      "Violet Vessel": {
+        "encounters": 534,
+        "cleared": 330,
+        "lost": 204,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 534,
+        "losses_per_encounter": 0.38202247191011235
+      },
+      "The Needle": {
+        "encounters": 1301,
+        "cleared": 1167,
+        "lost": 134,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1301,
+        "losses_per_encounter": 0.10299769408147579
+      },
+      "Amber Acorn": {
+        "encounters": 912,
+        "cleared": 796,
+        "lost": 116,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 912,
+        "losses_per_encounter": 0.12719298245614036
+      },
+      "Crimson Heart": {
+        "encounters": 591,
+        "cleared": 505,
+        "lost": 86,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 591,
+        "losses_per_encounter": 0.1455160744500846
+      },
+      "The Mouth": {
+        "encounters": 1321,
+        "cleared": 1235,
+        "lost": 86,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1321,
+        "losses_per_encounter": 0.06510219530658592
+      },
+      "The Wall": {
+        "encounters": 1305,
+        "cleared": 1223,
+        "lost": 82,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1305,
+        "losses_per_encounter": 0.06283524904214559
+      },
+      "The Fish": {
+        "encounters": 1458,
+        "cleared": 1397,
+        "lost": 61,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1458,
+        "losses_per_encounter": 0.04183813443072702
+      },
+      "The Water": {
+        "encounters": 1376,
+        "cleared": 1317,
+        "lost": 59,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1376,
+        "losses_per_encounter": 0.042877906976744186
+      },
+      "The House": {
+        "encounters": 1444,
+        "cleared": 1389,
+        "lost": 55,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1444,
+        "losses_per_encounter": 0.038088642659279776
+      },
+      "The Eye": {
+        "encounters": 1174,
+        "cleared": 1122,
+        "lost": 52,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1174,
+        "losses_per_encounter": 0.044293015332197615
+      },
+      "The Mark": {
+        "encounters": 1483,
+        "cleared": 1432,
+        "lost": 51,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1483,
+        "losses_per_encounter": 0.03438975050573163
+      },
+      "Verdant Leaf": {
+        "encounters": 922,
+        "cleared": 880,
+        "lost": 42,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 922,
+        "losses_per_encounter": 0.0455531453362256
+      },
+      "The Manacle": {
+        "encounters": 1888,
+        "cleared": 1847,
+        "lost": 41,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1888,
+        "losses_per_encounter": 0.021716101694915255
+      },
+      "The Wheel": {
+        "encounters": 1464,
+        "cleared": 1425,
+        "lost": 39,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1464,
+        "losses_per_encounter": 0.02663934426229508
+      },
+      "The Flint": {
+        "encounters": 1396,
+        "cleared": 1364,
+        "lost": 32,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1396,
+        "losses_per_encounter": 0.022922636103151862
+      },
+      "The Ox": {
+        "encounters": 435,
+        "cleared": 410,
+        "lost": 25,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 435,
+        "losses_per_encounter": 0.05747126436781609
+      },
+      "The Psychic": {
+        "encounters": 1855,
+        "cleared": 1830,
+        "lost": 25,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1855,
+        "losses_per_encounter": 0.013477088948787063
+      },
+      "The Goad": {
+        "encounters": 1876,
+        "cleared": 1853,
+        "lost": 23,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1876,
+        "losses_per_encounter": 0.012260127931769723
+      },
+      "The Pillar": {
+        "encounters": 1920,
+        "cleared": 1898,
+        "lost": 22,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1920,
+        "losses_per_encounter": 0.011458333333333333
+      },
+      "The Club": {
+        "encounters": 1832,
+        "cleared": 1811,
+        "lost": 21,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1832,
+        "losses_per_encounter": 0.01146288209606987
+      },
+      "Cerulean Bell": {
+        "encounters": 942,
+        "cleared": 924,
+        "lost": 18,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 942,
+        "losses_per_encounter": 0.01910828025477707
+      },
+      "The Arm": {
+        "encounters": 1465,
+        "cleared": 1449,
+        "lost": 16,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1465,
+        "losses_per_encounter": 0.010921501706484642
+      },
+      "The Window": {
+        "encounters": 1928,
+        "cleared": 1912,
+        "lost": 16,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1928,
+        "losses_per_encounter": 0.008298755186721992
+      },
+      "The Head": {
+        "encounters": 1889,
+        "cleared": 1875,
+        "lost": 14,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1889,
+        "losses_per_encounter": 0.007411328745367919
+      },
+      "The Hook": {
+        "encounters": 1890,
+        "cleared": 1878,
+        "lost": 12,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1890,
+        "losses_per_encounter": 0.006349206349206349
+      },
+      "The Plant": {
+        "encounters": 959,
+        "cleared": 949,
+        "lost": 10,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 959,
+        "losses_per_encounter": 0.010427528675703858
+      },
+      "The Serpent": {
+        "encounters": 764,
+        "cleared": 754,
+        "lost": 10,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 764,
+        "losses_per_encounter": 0.013089005235602094
+      },
+      "The Tooth": {
+        "encounters": 1212,
+        "cleared": 1205,
+        "lost": 7,
+        "other_exit": 0,
+        "active": 0,
+        "games_encountered": 1212,
+        "losses_per_encounter": 0.005775577557755775
+      }
+    },
+    "observed_failure_signals": {
+      "losses_inside_blinds": 1587,
+      "losses_outside_blinds": 0,
+      "score_fraction_of_target": {
+        "n": 1587,
+        "mean": 0.7690141045935092,
+        "median": 0.8152,
+        "min": 0.0,
+        "max": 0.9997727272727273
+      },
+      "shortfall_fraction_buckets": {
+        "(10%,25%]": 490,
+        "(0%,10%]": 489,
+        ">50%": 170,
+        "(25%,50%]": 438
+      },
+      "remaining_discards": {
+        "0": 862,
+        "1": 122,
+        "2": 174,
+        "3": 200,
+        "4": 190,
+        "5": 30,
+        "6": 6,
+        "7": 3
+      },
+      "terminal_money_at_least_25": 793,
+      "terminal_jokers_below_3": 172,
+      "terminal_resource_summary": {
+        "money": {
+          "n": 1587,
+          "mean": 43.109010712035285,
+          "median": 24,
+          "min": -5,
+          "max": 368
+        },
+        "joker_count": {
+          "n": 1587,
+          "mean": 4.7958412098298675,
+          "median": 5,
+          "min": 0,
+          "max": 8
+        },
+        "plays_left": {
+          "n": 1587,
+          "mean": 0.0,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "discards_left": {
+          "n": 1587,
+          "mean": 1.283553875236295,
+          "median": 0,
+          "min": 0,
+          "max": 7
+        },
+        "episode_step": {
+          "n": 1587,
+          "mean": 147.18147448015122,
+          "median": 161,
+          "min": 9,
+          "max": 317
+        }
+      }
+    }
+  },
+  "losses_by_blind": {
+    "boss": 1359,
+    "big": 186,
+    "small": 42
+  },
+  "complete_diagnosis_sha256": "3e84766b440c658d3784d0a1c6385fe01b7476658fee9e560f180e12c3d514ca"
+}

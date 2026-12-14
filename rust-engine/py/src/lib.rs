@@ -150,6 +150,7 @@ struct BatchEnv {
 ///   的機率改從存檔接著玩（重設 RNG，未來不同）。by_level 時依 Ante 分桶、先均勻挑一個 Ante 再挑存檔（多層分裂）。
 /// - plr（Prioritized Level Replay）：以 rho 的機率重玩分數高的開局種子（分數 = 該種子最近一局回報與平均的差距）。
 /// - reuse（共同隨機數 CRN）：每個開局種子連續用 reuse 次。
+/// - failure-replay：以固定機率從外部失敗種子池選一個種子，從 Ante 1 重玩；其餘維持全新局。
 #[derive(Default)]
 struct StartControl {
     mode: String,
@@ -168,8 +169,38 @@ struct StartControl {
     reuse: u32,
     reuse_seed: u64,
     reuse_left: u32,
+    failure_seeds: Vec<u64>,
+    failure_replay_p: f64,
     rng: Option<StdRng>,
     restarts: u64,
+}
+
+fn validate_failure_replay(seeds: &[u64], replay_p: f64) -> Result<(), &'static str> {
+    if !replay_p.is_finite() || !(0.0..=1.0).contains(&replay_p) {
+        return Err("failure_replay_p must be finite and between 0 and 1");
+    }
+    if seeds.is_empty() {
+        return Err("failure-replay requires a non-empty seed pool");
+    }
+    let mut seen = std::collections::HashSet::with_capacity(seeds.len());
+    for &seed in seeds {
+        // EnvState uses zero as the request for an unseeded random game.
+        if seed == 0 {
+            return Err("failure seeds must be non-zero u64 values");
+        }
+        if !seen.insert(seed) {
+            return Err("failure seeds must be unique");
+        }
+    }
+    Ok(())
+}
+
+fn sample_failure_seed(seeds: &[u64], replay_p: f64, rng: &mut StdRng) -> Option<u64> {
+    if replay_p > 0.0 && rng.gen::<f64>() < replay_p {
+        Some(seeds[rng.gen_range(0..seeds.len())])
+    } else {
+        None
+    }
 }
 
 /// 每局的牌組與難度；預設（Standard + White）走 EnvState::new，與舊版逐位元相同
@@ -437,6 +468,14 @@ impl BatchEnv {
                     sc.reuse_left -= 1;
                     replace = Some(setup.new_state(sc.reuse_seed));
                 }
+                "failure-replay" => {
+                    if let Some(seed) = sample_failure_seed(&sc.failure_seeds, sc.failure_replay_p, rng) {
+                        // step_one already reset the finished slot and its reward tracker.
+                        // Replace only that new game; continuing slots and their trajectories are untouched.
+                        replace = Some(setup.new_state(seed));
+                        sc.restarts += 1;
+                    }
+                }
                 _ => {}
             }
             if let Some(st) = replace {
@@ -497,19 +536,34 @@ impl BatchEnv {
         })
     }
 
-    /// 方法篩選：設定新局的起點（見 StartControl）。mode = "fresh" | "archive" | "plr" | "reuse"
-    #[pyo3(signature = (mode, store_p=0.05, restart_p=0.5, min_ante=3, capacity=4096, by_level=false, rho=0.5, plr_cap=2048, reuse=2, seed=0))]
+    /// 設定訓練的新局起點；failure-replay 只重玩指定種子的完整遊戲，不匯入中途狀態。
+    #[pyo3(signature = (mode, store_p=0.05, restart_p=0.5, min_ante=3, capacity=4096, by_level=false, rho=0.5, plr_cap=2048, reuse=2, seed=0, failure_seeds=None, failure_replay_p=0.25))]
     #[allow(clippy::too_many_arguments)]
     fn set_start_mode(&mut self, mode: &str, store_p: f64, restart_p: f64, min_ante: i32, capacity: usize, by_level: bool,
-                      rho: f64, plr_cap: usize, reuse: u32, seed: u64) -> PyResult<()> {
-        if !["fresh", "archive", "plr", "reuse"].contains(&mode) {
+                      rho: f64, plr_cap: usize, reuse: u32, seed: u64,
+                      failure_seeds: Option<Vec<u64>>, failure_replay_p: f64) -> PyResult<()> {
+        if !["fresh", "archive", "plr", "reuse", "failure-replay"].contains(&mode) {
             return Err(pyo3::exceptions::PyValueError::new_err(format!("unknown start mode {mode:?}")));
         }
+        let failure_seeds = if mode == "failure-replay" {
+            let pool = failure_seeds.unwrap_or_default();
+            validate_failure_replay(&pool, failure_replay_p)
+                .map_err(pyo3::exceptions::PyValueError::new_err)?;
+            pool
+        } else {
+            if failure_seeds.is_some() {
+                return Err(pyo3::exceptions::PyValueError::new_err(
+                    "failure_seeds is only valid with mode='failure-replay'",
+                ));
+            }
+            Vec::new()
+        };
         let n = self.states.len();
         self.start = StartControl {
             mode: mode.into(), store_p, restart_p, min_ante, capacity, by_level,
             archive: vec![Vec::new(); 40], last_key: vec![(0, -1); n], rho, plr_cap,
             ep_seed: vec![0; n], reuse: reuse.max(1),
+            failure_seeds, failure_replay_p,
             rng: Some(StdRng::seed_from_u64(seed ^ 0x5eed_5eed)), ..Default::default()
         };
         Ok(())
@@ -901,4 +955,125 @@ fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("SHOP_PACK_SLOTS", joker_env::game::SHOP_PACK_COUNT)?;
     m.add("PACK_SLOTS", joker_env::game::PACK_SLOTS)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod failure_replay_tests {
+    use super::*;
+
+    fn fixture(pool: Vec<u64>, replay_p: f64) -> BatchEnv {
+        validate_failure_replay(&pool, replay_p).unwrap();
+        let setup = Setup {
+            deck: DeckType::Red,
+            stake: Stake::White,
+            endless: false,
+            smart_tarot: true,
+            auto_forced: false,
+        };
+        BatchEnv {
+            states: (10..13).map(|seed| setup.new_state(seed)).collect(),
+            tracks: vec![Track::default(); 3],
+            rng: Some(StdRng::seed_from_u64(321)),
+            width: COMPACT_OBS_SIZE,
+            reward_cfg: RewardConfig::default(),
+            setup,
+            start: StartControl {
+                mode: "failure-replay".into(),
+                failure_seeds: pool,
+                failure_replay_p: replay_p,
+                rng: Some(StdRng::seed_from_u64(123)),
+                ..StartControl::default()
+            },
+        }
+    }
+
+    fn observations(env: &BatchEnv) -> (Vec<f32>, Vec<bool>) {
+        let mut obs = vec![0.0; env.states.len() * env.width];
+        let mut mask = vec![false; env.states.len() * MASK];
+        for (i, state) in env.states.iter().enumerate() {
+            write_obs(state, false, &mut obs[i * env.width..(i + 1) * env.width],
+                      &mut mask[i * MASK..(i + 1) * MASK]);
+        }
+        (obs, mask)
+    }
+
+    #[test]
+    fn rejects_invalid_seed_pools_and_probabilities() {
+        assert!(validate_failure_replay(&[], 0.25).is_err());
+        assert!(validate_failure_replay(&[0], 0.25).is_err());
+        assert!(validate_failure_replay(&[1, 1], 0.25).is_err());
+        for p in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.01, 1.01] {
+            assert!(validate_failure_replay(&[1], p).is_err());
+        }
+        assert!(validate_failure_replay(&[1, u64::MAX], 0.0).is_ok());
+        assert!(validate_failure_replay(&[1, u64::MAX], 1.0).is_ok());
+    }
+
+    #[test]
+    fn sampler_respects_probability_endpoints_and_pool_membership() {
+        let pool = [7, 19, u64::MAX];
+        let mut rng = StdRng::seed_from_u64(5);
+        for _ in 0..100 {
+            assert_eq!(sample_failure_seed(&pool, 0.0, &mut rng), None);
+        }
+        let mut selected = std::collections::HashSet::new();
+        for _ in 0..1000 {
+            let seed = sample_failure_seed(&pool, 1.0, &mut rng).unwrap();
+            assert!(pool.contains(&seed));
+            selected.insert(seed);
+        }
+        assert_eq!(selected.len(), pool.len());
+        let replays = (0..4000).filter(|_| sample_failure_seed(&pool, 0.25, &mut rng).is_some()).count();
+        assert!((800..1200).contains(&replays), "unexpected replay share: {replays}/4000");
+    }
+
+    #[test]
+    fn zero_probability_keeps_fresh_states_observations_and_rng() {
+        let mut env = fixture(vec![99], 0.0);
+        let (mut obs, mut mask) = observations(&env);
+        let old_obs = obs.clone();
+        let old_mask = mask.clone();
+        let state_rngs: Vec<u64> = env.states.iter().map(|s| s.rng.clone().gen()).collect();
+        let next_fresh: u64 = env.rng.clone().unwrap().gen();
+        env.apply_start_control(&[(1, -1.0)], &[10, 11, 12], &mut obs, &mut mask);
+        assert_eq!(obs, old_obs);
+        assert_eq!(mask, old_mask);
+        assert_eq!(env.states.iter().map(|s| s.rng.clone().gen()).collect::<Vec<u64>>(), state_rngs);
+        assert_eq!(env.rng.clone().unwrap().gen::<u64>(), next_fresh);
+        assert_eq!(env.start.restarts, 0);
+    }
+
+    #[test]
+    fn replay_resets_only_done_slot_to_ante_one_and_preserves_setup() {
+        let mut env = fixture(vec![99], 1.0);
+        env.states[0].money = 123;
+        env.states[0].episode_step = 37;
+        env.states[2].money = 456;
+        env.tracks[0].ep_ret = 4.5;
+        env.tracks[0].ep_len = 37;
+        let (mut obs, mut mask) = observations(&env);
+        let old_obs = obs.clone();
+        let old_mask = mask.clone();
+        let old_rngs: Vec<u64> = env.states.iter().map(|s| s.rng.clone().gen()).collect();
+        env.apply_start_control(&[(1, -1.0)], &[10, 11, 12], &mut obs, &mut mask);
+        for i in [0, 2] {
+            assert_eq!(&obs[i * env.width..(i + 1) * env.width], &old_obs[i * env.width..(i + 1) * env.width]);
+            assert_eq!(&mask[i * MASK..(i + 1) * MASK], &old_mask[i * MASK..(i + 1) * MASK]);
+            assert_eq!(env.states[i].rng.clone().gen::<u64>(), old_rngs[i]);
+        }
+        assert_eq!(env.tracks[0].ep_ret, 4.5);
+        assert_eq!(env.tracks[0].ep_len, 37);
+        let expected = env.setup.new_state(99);
+        let mut expected_obs = vec![0.0; env.width];
+        let mut expected_mask = vec![false; MASK];
+        write_obs(&expected, false, &mut expected_obs, &mut expected_mask);
+        assert_eq!(&obs[env.width..2 * env.width], expected_obs.as_slice());
+        assert_eq!(&mask[MASK..2 * MASK], expected_mask.as_slice());
+        assert_eq!(env.states[1].rng.clone().gen::<u64>(), expected.rng.clone().gen::<u64>());
+        assert_eq!(env.states[1].ante_num(), 1);
+        assert_eq!(env.states[1].episode_step, 0);
+        assert!(env.states[1].smart_consumable_target);
+        assert!(obs.iter().all(|x| x.is_finite()));
+        assert_eq!(env.start.restarts, 1);
+    }
 }

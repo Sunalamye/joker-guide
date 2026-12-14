@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "registered_utc": "2026-12-14T06:21:52.841580+00:00",
+  "status": "planned_before_training_or_holdout",
+  "question": "Does 25% whole-game failure seed replay improve fresh-seed White win rate versus matched fresh continuation?",
+  "base_checkpoint_sha256": "282e7bd5aa291cb74ecf639651a0fa0fffc1393dc264f934afebe8b6f883c09b",
+  "base_checkpoint_engine": "0.9.0",
+  "evaluation_engine": "0.10.0",
+  "diagnostic_panel": {
+    "base_seed": 2026121401,
+    "episodes": 5000,
+    "role": "training_and_diagnosis_only"
+  },
+  "holdout_panel": {
+    "base_seed": 2026121403,
+    "episodes": 3000,
+    "role": "final_evaluation_only",
+    "overlap_with_diagnostic_panel": 0
+  },
+  "train_seeds": [
+    2026121411,
+    2026121421,
+    2026121431
+  ],
+  "arms": [
+    "fresh",
+    "failure-replay"
+  ],
+  "failure_replay_p": 0.25,
+  "failure_pool_count": 1587,
+  "requested_steps_per_run": 10000000,
+  "effective_steps_per_run": 9994240,
+  "total_training_step_cap": 60000000,
+  "actual_total_target_steps": 59965440,
+  "model_and_environment": {
+    "net_arch": [
+      256,
+      256
+    ],
+    "activation": "silu",
+    "value_mode": "mse",
+    "gamma": 0.997,
+    "gae_lambda": 0.95,
+    "hazard_coef": 0.0,
+    "smart_tarot": true,
+    "auto_forced": false,
+    "endless": false,
+    "deck": "red",
+    "stake": "white",
+    "disable_action_types": [
+      0,
+      1,
+      2
+    ],
+    "reward": "checkpoint terminal_focus"
+  },
+  "common_training": {
+    "n_envs": 2048,
+    "n_steps": 16,
+    "batch_size": 4096,
+    "n_epochs": 3,
+    "learning_rate": 2e-05,
+    "lr_final": 5e-06,
+    "lr_schedule": "cosine",
+    "ent_coef": 0.005,
+    "ent_final": 0.002,
+    "critic_warmup_iters": 10,
+    "cuda_graph": true,
+    "epoch_graph": false,
+    "amp": true,
+    "dynamic_loss_scale": true,
+    "double_buffer": true,
+    "zero_copy": true,
+    "pinned_rollout": true
+  },
+  "decision_rule": "Evaluate every prespecified final checkpoint after all training; report per-training-seed paired replay-minus-fresh win-rate differences and their mean. No checkpoint selection on holdout. Do not replace a published model on inconclusive or negative results. Three seeds are a pilot, not a robust population-wide superiority proof.",
+  "common_fix": "All arms use corrected double-buffer episode boundaries. Improvement versus the untrained base cannot be attributed solely to failure replay.",
+  "limitations": [
+    "Observed terminal failure signals are not causal diagnoses.",
+    "Different engine and fresh exact-seed panel from historical published evaluation.",
+    "Training game seeds are new except specified failure-replay pool."
+  ]
+}

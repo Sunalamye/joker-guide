@@ -18,6 +18,8 @@ clip / value clip / target_kl / GAE、所有動作頭 log-prob 相加），但�
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import math
 import os
 import signal
@@ -988,9 +990,74 @@ class RewardNormalizer:
 # ============================================================================
 # 訓練
 # ============================================================================
+def load_failure_seed_pool(path: str) -> Tuple[List[int], Dict[str, Any]]:
+    """Load a seed list or a {schema_version: 1, seeds: [...]} manifest.
+
+    Sorting gives the same sampling order and pool hash for equivalent manifests.
+    The original file hash is kept separately; only its basename enters checkpoints.
+    """
+    raw = Path(path).read_bytes()
+    data = json.loads(raw)
+    if isinstance(data, dict):
+        if type(data.get("schema_version", 1)) is not int or data.get("schema_version", 1) != 1:
+            raise ValueError("failure seed manifest schema_version must be 1")
+        seeds = data.get("seeds")
+    else:
+        seeds = data
+    if not isinstance(seeds, list) or not seeds:
+        raise ValueError("failure seeds must be a non-empty JSON list, or a manifest with a non-empty 'seeds' list")
+    if any(type(s) is not int or not 1 <= s <= (1 << 64) - 1 for s in seeds):
+        raise ValueError("failure seeds must be integers in [1, 2**64 - 1]; zero requests a random game")
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("failure seeds must be unique")
+    seeds = sorted(seeds)
+    canonical = json.dumps(seeds, separators=(",", ":")).encode("utf-8")
+    return seeds, {
+        "schema_version": 1,
+        "file_name": Path(path).name,
+        "file_sha256": hashlib.sha256(raw).hexdigest(),
+        "seed_pool_sha256": hashlib.sha256(canonical).hexdigest(),
+        "seed_count": len(seeds),
+    }
+
+
+def failure_replay_config(a: argparse.Namespace) -> Tuple[Optional[List[int]], Optional[Dict[str, Any]]]:
+    """Validate curriculum arguments before allocating an environment or GPU buffers."""
+    path = getattr(a, "failure_seeds_file", None)
+    replay_p = getattr(a, "failure_replay_p", 0.25)
+    if a.start_mode != "failure-replay":
+        if path or replay_p != 0.25:
+            raise SystemExit("--failure-seeds-file / --failure-replay-p require --start-mode failure-replay")
+        return None, None
+    if not path:
+        raise SystemExit("--start-mode failure-replay requires --failure-seeds-file")
+    if not math.isfinite(replay_p) or not 0.0 <= replay_p <= 1.0:
+        raise SystemExit("--failure-replay-p must be finite and between 0 and 1")
+    if not a.double_buffer or not a.zero_copy or not torch.cuda.is_available():
+        raise SystemExit("--start-mode failure-replay requires CUDA, --double-buffer and --zero-copy")
+    if a.backend not in ("auto", "pyo3"):
+        raise SystemExit("--start-mode failure-replay requires the pyo3 backend")
+    try:
+        seeds, metadata = load_failure_seed_pool(path)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Invalid failure seed manifest: {exc}") from exc
+    metadata.update({"mode": "failure-replay", "replay_p": replay_p, "starts_at": "ante_1"})
+    return seeds, metadata
+
+
 def train(a: argparse.Namespace) -> None:
     a.deck = a.deck or "red"  # 存進 checkpoint（vars(a)），評估時沿用
     a.stake = a.stake or "white"
+    failure_seeds, failure_metadata = failure_replay_config(a)
+    if failure_metadata is not None:
+        print(f"failure-replay: {failure_metadata['seed_count']} seeds, "
+              f"p={a.failure_replay_p}, pool_sha256={failure_metadata['seed_pool_sha256']}", flush=True)
+    # Also seed policy/minibatch sampling. Use positive seeds for paired runs:
+    # the existing double-buffer environment path treats seed=0 as unseeded.
+    # This does not promise bitwise reproduction across devices or resumed runs.
+    if a.seed is not None:
+        torch.manual_seed(a.seed)
+    a.torch_seed = a.seed
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     out_dir = Path(a.out)
@@ -1018,9 +1085,12 @@ def train(a: argparse.Namespace) -> None:
             if not zc:
                 raise SystemExit("--start-mode 需要 --zero-copy（只在 step_fast_into 路徑實作）")
             for k, e in enumerate(env_halves):
-                e.core.set_start_mode(a.start_mode, store_p=a.archive_store_p, restart_p=a.archive_restart_p,
-                                      min_ante=a.archive_min_ante, by_level=a.archive_by_level, rho=a.plr_rho,
-                                      reuse=a.seed_reuse, seed=(a.seed or 0) * 2 + k + 1)
+                start_kwargs = dict(store_p=a.archive_store_p, restart_p=a.archive_restart_p,
+                                    min_ante=a.archive_min_ante, by_level=a.archive_by_level, rho=a.plr_rho,
+                                    reuse=a.seed_reuse, seed=(a.seed or 0) * 2 + k + 1)
+                if failure_seeds is not None:
+                    start_kwargs.update(failure_seeds=failure_seeds, failure_replay_p=a.failure_replay_p)
+                e.core.set_start_mode(a.start_mode, **start_kwargs)
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
                        reward_config=reward_text, deck=a.deck, stake=a.stake, endless=a.endless,
@@ -1043,6 +1113,12 @@ def train(a: argparse.Namespace) -> None:
     ckpt_path = Path(a.resume) if a.resume else (out_dir / "ckpt_latest.pt")
     if ckpt_path.exists():
         ck = torch.load(ckpt_path, map_location=dev, weights_only=False)
+        saved_curriculum = ck.get("training_curriculum")
+        if saved_curriculum is not None or failure_metadata is not None:
+            keys = ("mode", "seed_pool_sha256", "replay_p")
+            if (saved_curriculum is None or failure_metadata is None or
+                    any(saved_curriculum.get(k) != failure_metadata.get(k) for k in keys)):
+                raise SystemExit("Resume curriculum differs from the checkpoint; use --init-weights and a new --out for a changed curriculum")
         check_engine_compatible(ck, f"resume {ckpt_path}")
         model.load_state_dict(ck["model"])
         opt.load_state_dict(match_optimizer_state(opt, ck["optim"]))
@@ -1196,10 +1272,16 @@ def train(a: argparse.Namespace) -> None:
         bad = [n for n, p in model.named_parameters() if not torch.isfinite(p).all()]
         if bad:
             raise RuntimeError(f"Refusing to save non-finite checkpoint at {num_steps:,} steps (bad params: {bad[:5]})")
+        checkpoint_args = vars(a).copy()
+        if failure_metadata is not None:
+            checkpoint_args["failure_seeds_file"] = failure_metadata["file_name"]
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
-              "num_timesteps": num_steps, "args": vars(a),
+              "num_timesteps": num_steps, "args": checkpoint_args,
               "reward_config": reward_text, "engine_version": engine_version(),
               "layout": layout_fingerprint()}
+        if failure_metadata is not None:
+            ck["training_curriculum"] = failure_metadata.copy()
+            ck["training_curriculum"]["replayed_resets_this_process"] = sum(e.core.start_stats[1] for e in env_halves)
         tmp = out_dir / "ckpt_tmp.pt"
         torch.save(ck, tmp)
         os.replace(tmp, out_dir / "ckpt_latest.pt")
@@ -1243,7 +1325,6 @@ def train(a: argparse.Namespace) -> None:
             o, m = halves_state[k]
             obs_b[t, sl[k]] = o
             mask_b[t, sl[k]] = m
-            done_b[t, sl[k]] = next_done[sl[k]]
             act_, lp_, v_, packed_ = policy_half(o, m)
             act_b[t, sl[k]] = act_
             logp_b[t, sl[k]] = lp_
@@ -1268,6 +1349,9 @@ def train(a: argparse.Namespace) -> None:
         acts[0] = infer(0, 0)
         fut_a = pool.submit(env_halves[0].step_packed, acts[0][:, 0], acts[0][:, 1])
         for t in range(t_steps):
+            # A(t) was inferred early, before the previous full step updated next_done.
+            # Store both boundary flags here, after both previous halves have finished.
+            done_b[t] = next_done
             rew_full = np.zeros(N, dtype=np.float32)
             dones_full = np.zeros(N, dtype=bool)
             acts[1] = infer(1, t)                      # GPU：B 半邊（與 A 半邊的 Rust 步進重疊）
@@ -1700,7 +1784,7 @@ def main() -> None:
     p.add_argument("--smart-tarot", action="store_true",
                    help="0.9/0.10：無選牌時自動為手牌目標型 Tarot/Spectral 挑最佳目標，並於進盲注/棄牌/離店自動合法切換 Blueprint/Brainstorm")
     p.add_argument("--auto-forced", action="store_true",
-                   help="0.10：自動推進唯一合法強制動作（PostBlind CASH_OUT、不可重抽 Boss SELECT_BLIND），減少約 25% 無效步數")
+                   help="0.10：自動推進唯一合法強制動作（PostBlind CASH_OUT、不可重抽 Boss SELECT_BLIND），減少約 25%% 無效步數")
     p.add_argument("--hazard-coef", type=float, default=0.0,
                    help="0.10：離散時間存活風險輔助頭係數（右設限 Ante 1..8 BCE 損失；0 = 關）")
     p.add_argument("--reward-config", default=None,
@@ -1769,8 +1853,12 @@ def main() -> None:
     p.add_argument("--cem-coef", type=float, default=0.0, help="CEM 式菁英複製：對 return 最高的樣本做行為複製（0 = 關）")
     p.add_argument("--cem-elite", type=float, default=0.1)
     p.add_argument("--ppg-aux-epochs", type=int, default=0, help="PPG：每輪多做幾個只訓練 value 的 epoch")
-    p.add_argument("--start-mode", choices=["fresh", "archive", "plr", "reuse"], default="fresh",
-                   help="新局起點：archive = Go-Explore 存檔重開、plr = 優先重玩開局種子、reuse = 每個種子用多次（CRN）")
+    p.add_argument("--start-mode", choices=["fresh", "archive", "plr", "reuse", "failure-replay"], default="fresh",
+                   help="新局起點：archive = 存檔重開、plr = 優先重玩種子、reuse = 多次重玩、failure-replay = 混合失敗種子與全新局")
+    p.add_argument("--failure-seeds-file", default=None,
+                   help="failure-replay 專用：JSON seed list 或 {schema_version: 1, seeds: [...]}；種子不可為 0 或重複")
+    p.add_argument("--failure-replay-p", type=float, default=0.25,
+                   help="failure-replay 時新局取自失敗種子池的機率（0..1；其餘正常開新局，預設 0.25）")
     p.add_argument("--archive-store-p", type=float, default=0.05)
     p.add_argument("--archive-restart-p", type=float, default=0.5)
     p.add_argument("--archive-min-ante", type=int, default=3)
