@@ -1,0 +1,22 @@
+{
+  "observed_at_utc": "2026-12-14T06:29:45+00:00",
+  "scope": "pre-existing unrelated Plasma Endless job; not part of White failure replay pilot",
+  "runtime": "jg-v010-t4",
+  "training_name": "v010_endless_plasma_ams_150M",
+  "requested_steps": 150000000,
+  "last_completed_logged_steps": 125566976,
+  "error": "RuntimeError: value cannot be converted to type float without overflow",
+  "source_file": "/content/joker-guide/python-env/src/joker_env/fast_ppo.py",
+  "function": "GraphedUpdate.step",
+  "expression": "self.inv_scale.fill_(1.0 / self.scale_value)",
+  "source_log": "/content/v010_runs/v010_endless_plasma_ams_150M.log",
+  "checkpoints_observed": [
+    "ckpt_50003968.pt",
+    "ckpt_100007936.pt",
+    "ckpt_latest.pt"
+  ],
+  "checkpoint_finiteness_verified_in_this_observation": false,
+  "trainer_and_master_processes_absent": true,
+  "gpu_compute_processes_empty": true,
+  "action_taken": "Recorded existing failure; no restart or change to its runtime checkout or global engine."
+}
