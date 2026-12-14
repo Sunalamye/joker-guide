@@ -4,9 +4,25 @@ use crate::game::{calculate_shop_quality, GameEnd, Stage};
 use crate::proto::EnvInfo;
 use crate::service::{calculate_hand_potential, EnvState, StepResult};
 
-/// 單步結果 → EnvInfo
+/// 單步結果 → EnvInfo（完整版）
 pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) -> EnvInfo {
-    let (flush_pot, straight_pot, pairs_pot) = calculate_hand_potential(&state.hand);
+    step_env_info_fast(state, result, action_type, true, true)
+}
+
+/// 0.10 快速版：當獎勵設定不啟用 discard / shop / skip_blind 塑形時，直接跳過高耗時的
+/// calculate_hand_potential 與 calculate_shop_quality（與完整版在零權重通道下逐位元相同）
+pub fn step_env_info_fast(
+    state: &EnvState,
+    result: &StepResult,
+    action_type: i32,
+    need_hand_pot: bool,
+    need_shop_qual: bool,
+) -> EnvInfo {
+    let (flush_pot, straight_pot, pairs_pot) = if need_hand_pot {
+        calculate_hand_potential(&state.hand)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     // proto 是 int64：f64 轉整數時飽和（無限大 → i64::MAX）
     let blind_target = state.required_score() as i64;
     let expected_per_play = blind_target as f32 / 4.0;
@@ -61,14 +77,18 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
         consumable_id: state.last_consumable_id,
         joker_sold_id: state.last_sold_joker_id,
         joker_bought_id: state.last_bought_joker_id,
-        best_shop_joker_cost: state
-            .shop
-            .items
-            .iter()
-            .filter(|item| item.is_joker())
-            .map(|item| item.cost as i32)
-            .max()
-            .unwrap_or(0),
+        best_shop_joker_cost: if need_shop_qual {
+            state
+                .shop
+                .items
+                .iter()
+                .filter(|item| item.is_joker())
+                .map(|item| item.cost as i32)
+                .max()
+                .unwrap_or(0)
+        } else {
+            0
+        },
         flush_potential: flush_pot,
         straight_potential: straight_pot,
         pairs_potential: pairs_pot,
@@ -77,7 +97,11 @@ pub fn step_env_info(state: &EnvState, result: &StepResult, action_type: i32) ->
         joker_xmult_contrib: result.joker_xmult_contrib,
         score_efficiency,
         boss_blind_id: state.boss_blind.map(|b| b.to_int()).unwrap_or(-1),
-        shop_quality_score: calculate_shop_quality(&state.shop, &state.jokers),
+        shop_quality_score: if need_shop_qual {
+            calculate_shop_quality(&state.shop, &state.jokers)
+        } else {
+            0.0
+        },
         reroll_count_this_shop: state.shop.reroll_count,
         shop_item_bought: state.last_bought as i32,
     }

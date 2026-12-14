@@ -10,13 +10,18 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 
-use joker_env::game::{DeckType, Stake, ACTION_MASK_SIZE, MAX_STEPS, OBS_SIZE};
+use joker_env::game::{
+    BlindType, DeckType, Stage, Stake, ACTION_MASK_SIZE, ACTION_TYPE_CASH_OUT,
+    ACTION_TYPE_SELECT_BLIND, MAX_STEPS, OBS_SIZE,
+};
 use joker_env::reward::{RewardCalculator as RustReward, RewardConfig, StepInfo};
 use pyo3::types::PyDict;
 use joker_env::proto::EnvInfo;
-use joker_env::service::info::{reset_env_info, step_env_info};
+use joker_env::service::action_mask::write_action_mask_bool;
+use joker_env::service::info::{reset_env_info, step_env_info, step_env_info_fast};
 use joker_env::service::observation::{write_compact_observation, COMPACT_OBS_SIZE};
-use joker_env::service::{action_mask_from_state, execute_step_logic, observation_from_state, EnvState};
+use joker_env::service::step::can_reroll_boss;
+use joker_env::service::{execute_step_logic, observation_from_state, EnvState};
 
 const OBS: usize = OBS_SIZE as usize;
 const MASK: usize = ACTION_MASK_SIZE as usize;
@@ -125,9 +130,7 @@ fn write_obs(state: &EnvState, done: bool, obs: &mut [f32], mask: &mut [bool]) {
     } else {
         obs.copy_from_slice(&observation_from_state(state).data);
     }
-    for (m, v) in mask.iter_mut().zip(action_mask_from_state(state, done).data) {
-        *m = v > 0.5;
-    }
+    write_action_mask_bool(state, done, mask); // 0.10：零配置直接寫 bool slice
 }
 
 #[pyclass]
@@ -176,6 +179,8 @@ struct Setup {
     stake: Stake,
     endless: bool,
     smart_tarot: bool,
+    /// 0.10：自動推進確定性強制過渡（PostBlind -> CASH_OUT、無 Boss Reroll 時的 Boss PreBlind -> SELECT_BLIND）
+    auto_forced: bool,
 }
 
 impl Setup {
@@ -200,7 +205,7 @@ fn norm_name(s: &str, suffix: &str) -> String {
     n.strip_suffix(suffix).map(str::to_string).unwrap_or(n)
 }
 
-fn parse_setup(deck: &str, stake: &str, endless: bool, smart_tarot: bool) -> PyResult<Setup> {
+fn parse_setup(deck: &str, stake: &str, endless: bool, smart_tarot: bool, auto_forced: bool) -> PyResult<Setup> {
     // "standard"：舊版的自創牌組，0.3 版起對應遊戲的預設 Red Deck
     let mut want_deck = norm_name(deck, "deck");
     if want_deck == "standard" {
@@ -223,7 +228,7 @@ fn parse_setup(deck: &str, stake: &str, endless: bool, smart_tarot: bool) -> PyR
             let names: Vec<String> = Stake::all().iter().map(|s| norm_name(s.name(), "stake")).collect();
             pyo3::exceptions::PyValueError::new_err(format!("unknown stake {stake:?}; expected one of {names:?}"))
         })?;
-    Ok(Setup { deck: deck_t, stake: stake_t, endless, smart_tarot })
+    Ok(Setup { deck: deck_t, stake: stake_t, endless, smart_tarot, auto_forced })
 }
 
 /// 單一環境一步的完整結果（在 rayon 工作執行緒內產生）
@@ -249,20 +254,62 @@ fn step_one(
     m: &mut [bool],
     info_out: Option<(&mut [i64], &mut [f32])>,
 ) -> StepOut {
-    let result = execute_step_logic(st, a_type, a_id, &[]);
-    let info = step_env_info(st, &result, a_type);
+    let need_full_info = info_out.is_some();
+    let cfg = &tr.reward.config;
+    let need_hand_pot = need_full_info || cfg.discard != 0.0;
+    let need_shop_qual = need_full_info || cfg.shop != 0.0 || cfg.skip_blind != 0.0;
+    let step_cap = if setup.endless { (MAX_STEPS * 4) as i64 } else { MAX_STEPS as i64 };
+
+    let mut result = execute_step_logic(st, a_type, a_id, &[]);
+    let info = step_env_info_fast(st, &result, a_type, need_hand_pot, need_shop_qual);
     if let Some((ii, ff)) = info_out {
         write_info(&info, ii, ff);
     }
     let mut si = step_info(&info);
     // HSM-13：步數上限結束視為時間截斷（不給失敗懲罰），與 env.apply_step_limit_truncation 相同
-    let truncated = result.done && si.game_end == 2 && si.episode_step >= MAX_STEPS as i64;
+    let mut truncated = result.done && si.game_end == 2 && si.episode_step >= step_cap;
     if truncated {
         si.game_end = 0;
     }
-    let r = tr.reward.calculate(&si) as f32;
+    let mut r = tr.reward.calculate(&si) as f32;
     tr.ep_ret += r as f64;
     tr.ep_len += 1;
+
+    // 0.10 auto_forced：在無分支強制過渡點自動推進（CASH_OUT 與無法重抽的 Boss SELECT_BLIND），
+    // 減少 ~25% 冗餘步數並收緊 γ 折扣視野（預設關閉，維持與既有測試逐位元相同）
+    if setup.auto_forced && !result.done {
+        for _ in 0..4 {
+            let forced_act = if st.open_pack.is_none() && st.stage == Stage::PostBlind {
+                Some((ACTION_TYPE_CASH_OUT, 0u32))
+            } else if st.open_pack.is_none()
+                && st.stage == Stage::PreBlind
+                && st.next_blind() == BlindType::Boss
+                && !can_reroll_boss(st)
+            {
+                Some((ACTION_TYPE_SELECT_BLIND, 2u32))
+            } else {
+                None
+            };
+            let Some((ft, fid)) = forced_act else { break };
+            let r2 = execute_step_logic(st, ft, fid, &[]);
+            let info2 = step_env_info_fast(st, &r2, ft, need_hand_pot, need_shop_qual);
+            let mut si2 = step_info(&info2);
+            let trunc2 = r2.done && si2.game_end == 2 && si2.episode_step >= step_cap;
+            if trunc2 {
+                si2.game_end = 0;
+            }
+            let rew2 = tr.reward.calculate(&si2) as f32;
+            r += rew2;
+            tr.ep_ret += rew2 as f64;
+            si = si2;
+            result = r2;
+            truncated = trunc2;
+            if result.done {
+                break;
+            }
+        }
+    }
+
     let mut finished = None;
     let mut terminal = None;
     if result.done {
@@ -304,7 +351,8 @@ impl BatchEnv {
                 let entered = !is_done[i] && key != sc.last_key[i] && st.stage == joker_env::game::Stage::Blind;
                 sc.last_key[i] = key;
                 if entered && key.0 >= sc.min_ante && rng.gen::<f64>() < sc.store_p {
-                    let bucket = if sc.by_level { (key.0 as usize).min(9) } else { 0 };
+                    let max_b = sc.archive.len().saturating_sub(1);
+                    let bucket = if sc.by_level { (key.0 as usize).min(max_b) } else { 0 };
                     let arch = &mut sc.archive[bucket];
                     if arch.len() < sc.capacity {
                         arch.push(st.clone());
@@ -322,7 +370,22 @@ impl BatchEnv {
                 "archive" => {
                     let nonempty: Vec<usize> = (0..sc.archive.len()).filter(|&b| !sc.archive[b].is_empty()).collect();
                     if !nonempty.is_empty() && rng.gen::<f64>() < sc.restart_p {
-                        let b = nonempty[rng.gen_range(0..nonempty.len())];
+                        // 0.10 AMS 前沿加權抽樣：by_level 時偏向最高 Ante 前沿桶（權重 ∝ (rank+1)^2），把算力集中到最新突破斷崖
+                        let b = if sc.by_level && nonempty.len() > 1 {
+                            let tot: f64 = (1..=nonempty.len()).map(|r| (r * r) as f64).sum();
+                            let mut u = rng.gen::<f64>() * tot;
+                            let mut picked = *nonempty.last().unwrap();
+                            for (idx, &bk) in nonempty.iter().enumerate() {
+                                u -= ((idx + 1) * (idx + 1)) as f64;
+                                if u <= 0.0 {
+                                    picked = bk;
+                                    break;
+                                }
+                            }
+                            picked
+                        } else {
+                            nonempty[rng.gen_range(0..nonempty.len())]
+                        };
                         let mut st = sc.archive[b][rng.gen_range(0..sc.archive[b].len())].clone();
                         st.rng = StdRng::seed_from_u64(rng.gen_range(1..u64::MAX)); // 同一個存檔，之後的隨機事件不同
                         replace = Some(st);
@@ -407,13 +470,13 @@ fn to_2d<'py, T: numpy::Element>(py: Python<'py>, v: Vec<T>, cols: usize) -> PyR
 
 #[pymethods]
 impl BatchEnv {
-    /// BatchEnv(n_envs, seed=None, compact=False, reward_config=None, deck="standard", stake="white", endless=False, smart_tarot=False)
+    /// BatchEnv(n_envs, seed=None, compact=False, reward_config=None, deck="standard", stake="white", endless=False, smart_tarot=False, auto_forced=False)
     #[new]
-    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None, deck="standard", stake="white", endless=false, smart_tarot=false))]
+    #[pyo3(signature = (n_envs, seed=None, compact=false, reward_config=None, deck="standard", stake="white", endless=false, smart_tarot=false, auto_forced=false))]
     #[allow(clippy::too_many_arguments)]
-    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>, deck: &str, stake: &str, endless: bool, smart_tarot: bool) -> PyResult<Self> {
+    fn new(n_envs: usize, seed: Option<u64>, compact: bool, reward_config: Option<&str>, deck: &str, stake: &str, endless: bool, smart_tarot: bool, auto_forced: bool) -> PyResult<Self> {
         let reward_cfg = parse_reward_config(reward_config)?;
-        let setup = parse_setup(deck, stake, endless, smart_tarot)?;
+        let setup = parse_setup(deck, stake, endless, smart_tarot, auto_forced)?;
         let mut rng = seed.map(StdRng::seed_from_u64);
         let states = (0..n_envs)
             .map(|_| {
@@ -444,7 +507,7 @@ impl BatchEnv {
         let n = self.states.len();
         self.start = StartControl {
             mode: mode.into(), store_p, restart_p, min_ante, capacity, by_level,
-            archive: vec![Vec::new(); 10], last_key: vec![(0, -1); n], rho, plr_cap,
+            archive: vec![Vec::new(); 40], last_key: vec![(0, -1); n], rho, plr_cap,
             ep_seed: vec![0; n], reuse: reuse.max(1),
             rng: Some(StdRng::seed_from_u64(seed ^ 0x5eed_5eed)), ..Default::default()
         };

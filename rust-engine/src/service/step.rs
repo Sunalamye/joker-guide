@@ -220,11 +220,24 @@ pub fn discard_best_mask(state: &EnvState) -> u32 {
 
 fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, result: &mut StepResult) {
     if action_type == crate::game::ACTION_TYPE_PLAY_BEST {
-        // 巨集：先在所有 Joker 正面朝上時排好 +Mult 在 xMult 左側，再選最佳合法高分牌並照一般 PLAY 處理
+        // 巨集：先在所有 Joker 正面朝上時排好 Joker（含 Brainstorm / Blueprint），挑最佳合法高分牌，
+        // 再合法調整出牌／留手順序（Photograph+Chad、+Mult 左於 Glass/Steel），最後照一般 PLAY 處理
         if state.stage == Stage::Blind && state.open_pack.is_none() && state.plays_left > 0 {
             super::play_best::optimize_joker_order(state);
             let m = play_best_mask(state);
             if m != 0 {
+                let m = super::play_best::optimize_hand_order_for_mask(state, m);
+                if state.smart_consumable_target
+                    && m.count_ones() == 1
+                    && state.hands_played_this_blind == 0
+                    && state.plays_left > 1
+                    && state.has_joker(JokerId::DNA)
+                {
+                    super::play_best::optimize_joker_order_for_phase(
+                        state,
+                        super::play_best::JokerPhase::PlayDna,
+                    );
+                }
                 state.selected_mask = m;
                 execute_stage_logic(state, ACTION_TYPE_PLAY, 0, result);
             }
@@ -233,6 +246,12 @@ fn execute_stage_logic(state: &mut EnvState, action_type: i32, action_id: u32, r
     }
     if action_type == crate::game::ACTION_TYPE_DISCARD_BEST {
         if state.stage == Stage::Blind && state.open_pack.is_none() && state.discards_left > 0 {
+            if state.smart_consumable_target && state.discards_used_this_blind == 0 {
+                super::play_best::optimize_joker_order_for_phase(
+                    state,
+                    super::play_best::JokerPhase::FirstDiscard,
+                );
+            }
             let m = discard_best_mask(state);
             if m != 0 {
                 state.selected_mask = m;
@@ -373,6 +392,10 @@ fn execute_select_blind_logic(state: &mut EnvState) {
     }
 
     state.update_jokers(JokerId::ChaosTheClown, |j| j.reset_chaos_free_reroll());
+
+    // 0.10：在 smart_consumable_target 開啟時，進盲注前合法拖曳 Blueprint/Brainstorm 複製 Burglar/RiffRaff/Cartomancer，
+    // 並確保 Ceremonial 在最右側避免誤吞新買的 Joker
+    super::play_best::optimize_joker_order_for_phase(state, super::play_best::JokerPhase::SelectBlind);
 
     // 遊戲 setting_blind：Madness、Riff-raff、Cartomancer、Ceremonial Dagger、Marble Joker、Chicot（見 joker_events）
     let is_boss_blind = next_blind == BlindType::Boss;
@@ -1430,7 +1453,9 @@ fn execute_shop_action(
         }
 
         ACTION_TYPE_NEXT_ROUND => {
-            // 離開商店：Perkeo（可被 Blueprint 複製）
+            // 0.10：離開商店前合法切換 Blueprint/Brainstorm 複製 Perkeo（僅 smart_consumable_target 開啟時）
+            super::play_best::optimize_joker_order_for_phase(state, super::play_best::JokerPhase::ShopEnd);
+            // 離開商店：Perkeo（可被 Blueprint / Brainstorm 複製）
             super::joker_events::shop_ended(state);
 
             let current_blind = state.blind_type.unwrap_or(BlindType::Small);

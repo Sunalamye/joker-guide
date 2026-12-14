@@ -52,6 +52,8 @@ mod v06_tests;
 #[cfg(test)]
 mod v09_tests;
 #[cfg(test)]
+mod v010_tests;
+#[cfg(test)]
 mod observation_spec_tests;
 #[cfg(test)]
 mod reward_golden_tests;
