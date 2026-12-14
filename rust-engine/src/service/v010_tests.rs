@@ -38,6 +38,12 @@ fn write_action_mask_bool_matches_f32_across_all_stages() {
     assert_mask_parity(&s, false); // PreBlind
     assert_mask_parity(&s, true);  // done
 
+    const SELECT_SMALL_SLOT: usize = ACTION_TYPE_COUNT as usize + HAND_SIZE * 2;
+    let mut bmask = [false; ACTION_MASK_SIZE as usize];
+    write_action_mask_bool(&s, false, &mut bmask);
+    assert!(bmask[SELECT_SMALL_SLOT], "PreBlind with blind_type=None must enable Small slot");
+    assert!(!bmask[SELECT_SMALL_SLOT + 1], "PreBlind with blind_type=None must disable Big slot");
+
     execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
     assert_eq!(s.stage, Stage::Blind);
     assert_mask_parity(&s, false);
@@ -56,12 +62,10 @@ fn write_action_mask_bool_matches_f32_across_all_stages() {
     assert_eq!(s.stage, Stage::Shop);
     assert_mask_parity(&s, false);
 
-    // Shop after Boss (upcoming_blind == Small while !in_pre_blind: kills action_mask && -> || mutant)
+    // Shop with blind_type=None (upcoming_blind == Small while !in_pre_blind: kills action_mask && -> || mutant)
     s.stage = Stage::Shop;
-    s.blind_type = Some(BlindType::Boss);
+    s.blind_type = None;
     assert_mask_parity(&s, false);
-    const SELECT_SMALL_SLOT: usize = ACTION_TYPE_COUNT as usize + HAND_SIZE * 2;
-    let mut bmask = [false; ACTION_MASK_SIZE as usize];
     write_action_mask_bool(&s, false, &mut bmask);
     assert!(!bmask[SELECT_SMALL_SLOT], "SELECT_BLIND Small slot must be false outside PreBlind");
 
@@ -74,6 +78,12 @@ fn write_action_mask_bool_matches_f32_across_all_stages() {
 #[test]
 fn step_env_info_fast_matches_full_and_skips_zero_weight_fields() {
     let mut s = EnvState::new(202);
+    const SELECT_SMALL_SLOT: usize = ACTION_TYPE_COUNT as usize + HAND_SIZE * 2;
+    let mut bmask = [false; ACTION_MASK_SIZE as usize];
+    write_action_mask_bool(&s, false, &mut bmask);
+    assert!(bmask[SELECT_SMALL_SLOT], "PreBlind with blind_type=None must enable Small slot");
+    assert!(!bmask[SELECT_SMALL_SLOT + 1], "PreBlind with blind_type=None must disable Big slot");
+
     execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
     let r = StepResult {
         score_delta: 250,
