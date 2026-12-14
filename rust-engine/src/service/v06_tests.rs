@@ -63,7 +63,8 @@ fn play_best_is_select_best_then_play() {
         seen += 1;
         let mut manual = before.clone();
         super::play_best::optimize_joker_order(&mut manual);
-        manual.selected_mask = play_best_mask(&manual);
+        let pm = play_best_mask(&manual);
+        manual.selected_mask = super::play_best::optimize_hand_order_for_mask(&mut manual, pm);
         let r = execute_step_logic(&mut manual, ACTION_TYPE_PLAY, 0, &[]);
         assert!(same_state(after, &manual), "PLAY_BEST differs from SORT + SELECT(best) + PLAY");
         // EnvInfo 回報成 PLAY（獎勵照一般出牌算）

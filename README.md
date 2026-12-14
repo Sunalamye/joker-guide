@@ -11,7 +11,23 @@
 
 **A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in Rust; PPO trains against the engine through PyO3. The published Engine 0.8.0 runs reached **272k steps per second** on a Colab L4. Checkpoints, `safetensors` weights, logs, evaluations, and archive checksums are available on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints).
 
-**Published release: [v0.9.0](https://github.com/Sunalamye/joker-guide/releases/tag/v0.9.0).** Engine 0.9 adds optional smart consumable targeting and Endless training on the PyO3 fast path. Its weights and evaluation records are published under `v090_release/` on Hugging Face. All reported scores are simulator results; live-game replay validation has not been completed.
+**Published release: [v0.10.0](https://github.com/Sunalamye/joker-guide/releases/tag/v0.10.0).** Engine 0.10 adds zero-allocation action-mask/info fast paths, optional `--auto-forced` single-choice auto-advance, legal Balatro 1.0.1o Grandmaster micro rules (`Brainstorm` slot-0 + dual chaining, phase switching, pre-play hand ordering, `DNA`/`RideTheBus`/`Obelisk` guards), a 40-bucket AMS frontier archive, a PPG-detached 8-Ante survival hazard head (`--hazard-coef`), clamped dynamic FP16 loss scaling + a hard `torch.isfinite` save gate, and exact per-seed CRN evaluation (`--save-per-ep`, `--compare-to`). All 124 files (330 MB, 34/34 LFS SHA-256 verified; 563 Hub files total) are published under `v0100_release/` on Hugging Face. All reported scores are simulator results; live-game replay validation has not been completed.
+
+![Engine 0.10.0 Hero](docs/figures/progress_v0100_hero.svg)
+
+## Engine 0.10.0: published policies, ablations and evaluation scope
+
+| Published checkpoint (`v0100_release/`) | Evaluation | Recorded result |
+|---|---|---|
+| `v010_white_red_mse_100M` (Red/White, MSE, `--auto-forced`) | Five exact-CRN deterministic streams, 1,000 games each | **3,427 / 5,000 wins = 68.54%**; peak stream **704 / 1,000 (70.40%)** on `9999999`; mean len **145.3** (-13.6%); CRN vs 0.9.0 (`1000001`): `+1.40 pp` (`p=0.5049`) |
+| `v010_white_red_clean_100M` (Red/White, HL-Gauss + frozen Hazard `0.15`) | Five exact-CRN deterministic streams, 1,000 games each | **3,248 / 5,000 wins = 64.96%**; mean len **135.9** (-19.2%) — continuous MSE beats 51-bin HL-Gauss by **+3.58 pp** on Welford-bounded `terminal_focus` rewards |
+| Plasma 5-stage curriculum (`HL-Gauss + Hazard 0.15`, 100% NaN-free) | Exact-CRN `1000001` (1,000 games/stage; Stage 5 five streams = 5,000 games) | Black **14.20%** (142/1,000) → Blue **15.00%** (150/1,000) → Purple **4.00%** (40/1,000) → Gold AMS **0.70%** (7/1,000) → Gold Terminal **35 / 5,000 = 0.70%** (mean Ante **4.74**) |
+| Endless 40-bucket AMS (`HL-Gauss`, `1000001`, 1,024 games each) | Deterministic Endless (`--auto-forced`) | Red @150M: **6 / 1,024 (0.59%) reach Ante ≥ 12** (`max_hand 9,378,281`); Plasma @50M: **95 / 1,024 (9.28%) Ante ≥ 11**, **`5,499,025` max hand**; Plasma @100M: **`592,208` P95** |
+| Architecture audit (`DeepSets 512` vs `Entity Self-Attention` 2L Pre-LN) | Exact-CRN `1000001` (1,000 games each) | `DeepSets 512` (1.80M params): Blue `4.70%` → Gold **`0.00%`** (`p=0.0625`); `Entity Self-Attention` (0.81M params, Red/White **5M scratch probe**): **`mean_ante 4.78`**, **`97.5%` Ante ≥ 2**, **`0.30%` win** (~4× early sample efficiency vs MLP at ~11× step cost) |
+
+The five evaluation seeds are `1000001`, `20260707`, `7777777`, `9999999` and `20261211`. Multi-stream rows evaluate one trained checkpoint across five streams, not five independent training runs. Core 0.10.0 `cargo-mutants 27.1.0` diff audit (`action_mask.rs`, `info.rs`, `step.rs`): **53/53 core viable mutants killed (100.0%, 0 missed: 52 caught + 1 timeout)** with **437/437** Rust tests and **50/50** Python tests green.
+
+**[Engine 0.10 release, ablation & architecture audit guide](docs/RELEASE_0.10.0.md)** ([繁體中文](docs/RELEASE_0.10.0.zh-TW.md)) · [Standard-mode & curriculum records](results/2026-12-14_v0100_release.json) · [Endless records](results/2026-12-14_endless_v0100.json) · [0.10.0 Ablations & Architecture chart](docs/figures/v0100_ablation_and_arch.png) · [Cross-engine progression (0.3.1 → 0.10.0)](docs/figures/progress_all_engines.png)
 
 ## Engine 0.9.0: published policies and evaluation scope
 
@@ -162,7 +178,7 @@ import joker_env  # registers JokerGuide/Balatro-v0
 
 env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # optional: reward_config="configs/reward/minimal.json"
 obs, info = env.reset(seed=0)
-mask = info["action_mask"]           # 78 bools (engines 0.8–0.9): 19 action types across 23 heads; also env.action_masks()
+mask = info["action_mask"]           # 78 bools (engines 0.8–0.10): 19 action types across 23 heads; also env.action_masks()
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 
@@ -189,6 +205,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | every experiment (including failures), findings, how to add a record |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | historical engine 0.4 behavior report |
 | [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior & boss-hazard analysis, with one won game ([繁體中文](docs/BEHAVIOR_V060_1B.zh-TW.md)) |
+| [docs/RELEASE_0.10.0.md](docs/RELEASE_0.10.0.md) | engine 0.10: `--auto-forced`, Grandmaster 1.0.1o legal rules, MSE vs HL-Gauss ablation, 5-stage Plasma curriculum, 40-bucket Endless AMS, exact CRN & architecture audit ([繁體中文](docs/RELEASE_0.10.0.zh-TW.md)) |
 | [docs/RELEASE_0.9.0.md](docs/RELEASE_0.9.0.md) | engine 0.9: five-stream evaluations, checkpoint-specific Endless results, Gold policies, loading commands and mutation-testing limits ([繁體中文](docs/RELEASE_0.9.0.zh-TW.md)) |
 | [docs/RELEASE_0.8.0.md](docs/RELEASE_0.8.0.md) | engine 0.8 release, 69.68% over 4,096 evaluation games, from-scratch results & Endless Mode ([繁體中文](docs/RELEASE_0.8.0.zh-TW.md)) |
 | [docs/RELEASE_0.7.0.md](docs/RELEASE_0.7.0.md) | engine 0.7 release, 69.7% champion reproduction, multi-seed audit & behavior analysis ([繁體中文](docs/RELEASE_0.7.0.zh-TW.md)) |

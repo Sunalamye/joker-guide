@@ -9,7 +9,7 @@ use crate::game::cards::{Card, Edition, Enhancement, Seal};
 use crate::game::constants::{HAND_SIZE, MAX_SELECTED};
 use crate::game::hand_types::HandId;
 use crate::game::joker::JokerId;
-use crate::game::jokers::nominal;
+use crate::game::jokers::{is_suit, nominal};
 use crate::game::poker::{evaluate, PokerRules};
 use crate::game::scoring::{best_hand_scoring_mask, CardFeat};
 use crate::game::{BossBlind, Consumable, JokerRules, SpectralId, TarotId};
@@ -65,6 +65,15 @@ fn is_xmult_slot(j: &crate::game::JokerSlot) -> bool {
     )
 }
 
+/// 0.10：需要動態切換 Blueprint / Brainstorm 複製目標的合法玩家操作時機
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JokerPhase {
+    SelectBlind,
+    FirstDiscard,
+    PlayDna,
+    ShopEnd,
+}
+
 /// 估計這張 Joker 被 Blueprint/Brainstorm 複製時的優先強度（越大越值得複製）
 fn copy_priority(state: &EnvState, j: &crate::game::JokerSlot) -> f64 {
     if !j.is_active() || matches!(j.id, JokerId::Blueprint | JokerId::Brainstorm | JokerId::Ceremonial) {
@@ -87,14 +96,88 @@ fn copy_priority(state: &EnvState, j: &crate::game::JokerSlot) -> f64 {
         JokerId::Bootstraps => score += 2.0 * (state.money.max(0) / 5 * 2) as f64,
         JokerId::AbstractJoker => score += 6.0 * state.jokers.len() as f64,
         JokerId::Stuntman => score += 50.0,
-        JokerId::Baron | JokerId::Mime | JokerId::HangingChad | JokerId::SockAndBuskin => score += 250.0,
+        JokerId::Triboulet | JokerId::TheIdol => score += 320.0,
+        JokerId::Baron | JokerId::Mime | JokerId::HangingChad | JokerId::SockAndBuskin | JokerId::Photograph => {
+            score += 260.0;
+        }
+        JokerId::Bloodstone | JokerId::AncientJoker | JokerId::Cavendish | JokerId::Blackboard | JokerId::Card_Sharp => {
+            score += 230.0;
+        }
         _ => {}
     }
     score
 }
 
+/// 把所有啟用中的 Blueprint / Brainstorm 合法拖曳以複製 `target_i`（Ceremonial 永遠放最右）：
+/// - 若持有啟用中的 Brainstorm：將 `target_i` 移至 slot 0，並把所有啟用中的 Blueprint 緊貼在 Brainstorm 左側
+///   （讓 Blueprint → Brainstorm → slot 0 鏈式雙重複製，且都在 +Mult 之後觸發！）。
+/// - 否則若持有啟用中的 Blueprint：將所有啟用中的 Blueprint 緊貼在 `target_i` 正左側。
+fn aim_copiers_at(state: &mut EnvState, target_i: usize) {
+    if target_i >= state.jokers.len() {
+        return;
+    }
+    let has_bs = state.jokers.iter().any(|j| j.id == JokerId::Brainstorm && j.is_active());
+    let has_bp = state.jokers.iter().any(|j| j.id == JokerId::Blueprint && j.is_active());
+    if !has_bs && !has_bp {
+        return;
+    }
+
+    if has_bs {
+        let mut target_slot = None;
+        let mut bps = Vec::new();
+        let mut bss = Vec::new();
+        let mut ceremonials = Vec::new();
+        let mut others = Vec::new();
+        for (i, j) in state.jokers.drain(..).enumerate() {
+            if i == target_i {
+                target_slot = Some(j);
+            } else if j.id == JokerId::Ceremonial {
+                ceremonials.push(j);
+            } else if j.id == JokerId::Blueprint && j.is_active() {
+                bps.push(j);
+            } else if j.id == JokerId::Brainstorm && j.is_active() {
+                bss.push(j);
+            } else {
+                others.push(j);
+            }
+        }
+        let mut out = Vec::with_capacity(1 + others.len() + bps.len() + bss.len() + ceremonials.len());
+        if let Some(t) = target_slot {
+            out.push(t);
+        }
+        out.extend(others);
+        out.extend(bps);
+        out.extend(bss);
+        out.extend(ceremonials);
+        state.jokers = out;
+    } else {
+        let mut bps = Vec::new();
+        let mut rest = Vec::with_capacity(state.jokers.len());
+        let mut new_target_pos = None;
+        for (i, j) in state.jokers.drain(..).enumerate() {
+            if j.id == JokerId::Blueprint && j.is_active() {
+                bps.push(j);
+            } else {
+                if i == target_i {
+                    new_target_pos = Some(rest.len());
+                }
+                rest.push(j);
+            }
+        }
+        if let Some(pos) = new_target_pos {
+            for (k, bp) in bps.into_iter().enumerate() {
+                rest.insert(pos + k, bp);
+            }
+        } else {
+            rest.extend(bps);
+        }
+        state.jokers = rest;
+    }
+}
+
 /// 合法玩家免費拖曳排序 Joker（+Chips/+Mult 在左、Polychrome +Mult 在中、×Mult 在右、Ceremonial 最右；
-/// Blueprint 緊貼最強可複製 Joker 左側）。若有任一張 Joker 面朝下（Amber Acorn），完全不動。
+/// 0.10：同時支援 Brainstorm 移目標至 slot 0 與 Blueprint+Brainstorm 鏈式複製）。
+/// 若有任一張 Joker 面朝下（Amber Acorn），完全不動。
 pub fn optimize_joker_order(state: &mut EnvState) {
     let n = state.jokers.len();
     if n <= 1 || state.jokers.iter().any(|j| j.face_down) {
@@ -120,9 +203,11 @@ pub fn optimize_joker_order(state: &mut EnvState) {
     // 穩定排序，保留同層相對順序
     state.jokers.sort_by_key(tier);
 
-    // 若持有 Blueprint，把每張 Blueprint 放到最強可複製 Joker 的正左側
-    let bp_count = state.jokers.iter().filter(|j| j.id == JokerId::Blueprint && j.is_active()).count();
-    if bp_count > 0 {
+    let has_copier = state
+        .jokers
+        .iter()
+        .any(|j| j.is_active() && matches!(j.id, JokerId::Blueprint | JokerId::Brainstorm));
+    if has_copier {
         let mut best_idx = None;
         let mut best_p = 0.0f64;
         for (i, j) in state.jokers.iter().enumerate() {
@@ -133,26 +218,221 @@ pub fn optimize_joker_order(state: &mut EnvState) {
             }
         }
         if let Some(target_i) = best_idx {
-            let target_id = state.jokers[target_i].id;
-            let mut bps = Vec::with_capacity(bp_count);
-            let mut rest = Vec::with_capacity(state.jokers.len());
-            for j in state.jokers.drain(..) {
-                if j.id == JokerId::Blueprint && j.is_active() {
-                    bps.push(j);
-                } else {
-                    rest.push(j);
-                }
-            }
-            if let Some(pos) = rest.iter().rposition(|j| j.id == target_id && j.is_active()) {
-                for (k, bp) in bps.into_iter().enumerate() {
-                    rest.insert(pos + k, bp);
-                }
-            } else {
-                rest.extend(bps);
-            }
-            state.jokers = rest;
+            aim_copiers_at(state, target_i);
         }
     }
+}
+
+/// 0.10：合法的非出牌／特定階段 Blueprint & Brainstorm 站位切換（只在 `smart_consumable_target` 開啟且全正面朝上時作用）：
+/// - `SelectBlind`：把 Ceremonial 移至最右防誤吞，並優先複製 Burglar > RiffRaff(有空位) > Cartomancer(有空位) > MarbleJoker
+/// - `FirstDiscard`：優先複製 BurntJoker（第一次棄牌升級兩次以上）
+/// - `PlayDna`：第一手打單張時複製 DNA（一次複製多張紅封鋼鐵 K！）
+/// - `ShopEnd`：離開商店時複製 Perkeo（有消耗品時一次生成多張負片消耗品！）
+pub fn optimize_joker_order_for_phase(state: &mut EnvState, phase: JokerPhase) {
+    let n = state.jokers.len();
+    if !state.smart_consumable_target || n <= 1 || state.jokers.iter().any(|j| j.face_down) {
+        return;
+    }
+    // 進盲注前永遠先把 Ceremonial 移到最右側，避免誤吞剛買的新 Joker
+    if phase == JokerPhase::SelectBlind && state.jokers.iter().any(|j| j.id == JokerId::Ceremonial) {
+        let mut cers = Vec::new();
+        let mut rest = Vec::with_capacity(n);
+        for j in state.jokers.drain(..) {
+            if j.id == JokerId::Ceremonial {
+                cers.push(j);
+            } else {
+                rest.push(j);
+            }
+        }
+        rest.extend(cers);
+        state.jokers = rest;
+    }
+
+    let has_copier = state
+        .jokers
+        .iter()
+        .any(|j| j.is_active() && matches!(j.id, JokerId::Blueprint | JokerId::Brainstorm));
+    if !has_copier {
+        return;
+    }
+
+    let find_active = |state: &EnvState, id: JokerId| -> Option<usize> {
+        state.jokers.iter().position(|j| j.is_active() && j.id == id)
+    };
+
+    let target = match phase {
+        JokerPhase::SelectBlind => {
+            let has_joker_room = state.jokers.len() < state.effective_joker_slot_limit();
+            let has_cons_room = !state.consumables.is_full();
+            find_active(state, JokerId::Burglar)
+                .or_else(|| if has_joker_room { find_active(state, JokerId::RiffRaff) } else { None })
+                .or_else(|| if has_cons_room { find_active(state, JokerId::Cartomancer) } else { None })
+                .or_else(|| find_active(state, JokerId::MarbleJoker))
+        }
+        JokerPhase::FirstDiscard => {
+            if state.discards_used_this_blind == 0 {
+                find_active(state, JokerId::BurntJoker)
+            } else {
+                None
+            }
+        }
+        JokerPhase::PlayDna => {
+            if state.hands_played_this_blind == 0 && state.plays_left > 1 {
+                find_active(state, JokerId::DNA)
+            } else {
+                None
+            }
+        }
+        JokerPhase::ShopEnd => {
+            if !state.consumables.items().is_empty() {
+                find_active(state, JokerId::Perkeo)
+            } else {
+                None
+            }
+        }
+    };
+
+    if let Some(ti) = target {
+        aim_copiers_at(state, ti);
+    }
+}
+
+/// 0.10：出牌前合法免費拖曳手牌排序（不改動 `mask` 位元，原地對「出牌集合」與「留手集合」分別排序）：
+/// - 出牌區：
+///   1. 持有 Photograph / HangingChad 時，把最強計分人頭牌（或最強計分牌）放到最左側第 1 張；
+///   2. 其餘計分牌將 `+Chips / +Mult` 放左側、`Glass / Polychrome / Triboulet / Bloodstone` 等 `×Mult` 放右側。
+/// - 留手區：
+///   - 將 `ShootTheMoon` Q 與 `RaisedFist` 等 `+Mult` 牌放左側、`Steel / Baron K` 等 `×Mult` 放右側。
+/// 若任一張手牌面朝下，完全不改動。
+pub fn optimize_hand_order_for_mask(state: &mut EnvState, mask: u32) -> u32 {
+    let n = state.hand.len().min(HAND_SIZE);
+    if n <= 1 || mask == 0 || state.hand.iter().any(|c| c.face_down) {
+        return mask;
+    }
+
+    let mut played_slots = Vec::with_capacity(MAX_SELECTED);
+    let mut held_slots = Vec::with_capacity(HAND_SIZE);
+    for i in 0..n {
+        if ((mask >> i) & 1) == 1 {
+            played_slots.push(i);
+        } else {
+            held_slots.push(i);
+        }
+    }
+
+    let has_photo = state.has_joker(JokerId::Photograph);
+    let has_chad = state.has_joker(JokerId::HangingChad);
+    let has_trib = state.has_joker(JokerId::Triboulet);
+    let has_blood = state.has_joker(JokerId::Bloodstone);
+    let pareidolia = state.has_joker(JokerId::Pareidolia);
+    let smeared = state.has_joker(JokerId::Smeared);
+    let has_baron = state.has_joker(JokerId::Baron);
+    let has_shoot = state.has_joker(JokerId::ShootTheMoon);
+    let has_raised = state.has_joker(JokerId::RaisedFist);
+
+    // 1. 計算出牌區最佳順序
+    let mut played_order = played_slots.clone();
+    if played_order.len() > 1 {
+        let rules = JokerRules::from_jokers(&state.jokers);
+        let pr = PokerRules {
+            four_fingers: rules.four_fingers,
+            shortcut: rules.shortcut,
+            smeared: rules.smeared,
+        };
+        let played_cards: Vec<Card> = played_order.iter().map(|&i| state.hand[i]).collect();
+        let res = evaluate(&played_cards, &pr);
+        let splash = state.has_joker(JokerId::Splash);
+        let mut is_scoring = [false; MAX_SELECTED];
+        for pos in 0..played_cards.len().min(MAX_SELECTED) {
+            if splash || played_cards[pos].enhancement == Enhancement::Stone {
+                is_scoring[pos] = true;
+            }
+        }
+        if !splash {
+            for &si in &res.scoring {
+                if si < played_cards.len().min(MAX_SELECTED) {
+                    is_scoring[si] = true;
+                }
+            }
+        }
+
+        // 若持有 Photograph / HangingChad，挑出最強計分牌放在第 0 格
+        let mut start_rest = 0usize;
+        if has_photo || has_chad {
+            let mut best_pos: Option<usize> = None;
+            let mut best_key: (u8, u8, u8, u8, u8, u8, u8) = (0, 0, 0, 0, 0, 0, 0);
+            for (pos, &hi) in played_order.iter().enumerate() {
+                if !is_scoring[pos] {
+                    continue;
+                }
+                let c = &state.hand[hi];
+                if c.debuffed {
+                    continue;
+                }
+                let is_face = pareidolia || matches!(c.rank, 11..=13);
+                let face_prio = if has_photo && is_face { 2 } else if is_face { 1 } else { 0 };
+                let glass_p = u8::from(c.enhancement == Enhancement::Glass);
+                let poly_p = u8::from(c.edition == Edition::Polychrome);
+                let red_p = u8::from(c.seal == Seal::Red);
+                let trib_p = u8::from(has_trib && matches!(c.rank, 12 | 13));
+                let blood_p = u8::from(has_blood && is_suit(c, 2, smeared));
+                let r_val = if c.rank == 1 { 14 } else { c.rank };
+                let key = (face_prio, glass_p + poly_p + trib_p, red_p, blood_p, u8::from(c.enhancement == Enhancement::Mult), u8::from(c.edition == Edition::Holographic), r_val);
+                if best_pos.is_none() || key > best_key {
+                    best_key = key;
+                    best_pos = Some(pos);
+                }
+            }
+            if let Some(bp) = best_pos {
+                if bp > 0 {
+                    let chosen = played_order.remove(bp);
+                    played_order.insert(0, chosen);
+                }
+                start_rest = 1;
+            }
+        }
+
+        // 其餘牌：純加分牌（+Chips/+Mult）在左，×Mult 牌（Glass/Polychrome/Triboulet/Bloodstone）在右
+        if played_order.len() > start_rest + 1 {
+            played_order[start_rest..].sort_by_key(|&hi| {
+                let c = &state.hand[hi];
+                let is_xmult = !c.debuffed
+                    && (c.enhancement == Enhancement::Glass
+                        || c.edition == Edition::Polychrome
+                        || (has_trib && matches!(c.rank, 12 | 13))
+                        || (has_blood && is_suit(c, 2, smeared)));
+                u8::from(is_xmult)
+            });
+        }
+    }
+
+    // 2. 計算留手區最佳順序（+Mult 在左、Steel/Baron ×Mult 在右）
+    let mut held_order = held_slots.clone();
+    if held_order.len() > 1
+        && (has_baron
+            || has_shoot
+            || has_raised
+            || held_order.iter().any(|&i| state.hand[i].enhancement == Enhancement::Steel))
+    {
+        held_order.sort_by_key(|&hi| {
+            let c = &state.hand[hi];
+            let is_xmult = !c.debuffed && (c.enhancement == Enhancement::Steel || (has_baron && c.rank == 13));
+            u8::from(is_xmult)
+        });
+    }
+
+    if played_order == played_slots && held_order == held_slots {
+        return mask;
+    }
+
+    let snapshot = state.hand.clone();
+    for (&dst, &src) in played_slots.iter().zip(played_order.iter()) {
+        state.hand[dst] = snapshot[src];
+    }
+    for (&dst, &src) in held_slots.iter().zip(held_order.iter()) {
+        state.hand[dst] = snapshot[src];
+    }
+    mask
 }
 
 #[inline]
@@ -231,25 +511,45 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
     let has_dusk = state.has_joker(JokerId::DuskJoker) && state.plays_left == 1;
     let has_blood = state.has_joker(JokerId::Bloodstone);
     let pareidolia = state.has_joker(JokerId::Pareidolia);
+    let smeared = pr.smeared;
     let mut first_scoring = true;
     let mut first_face_done = false;
+    let mut has_scoring_face = false;
+
+    // 0.10：若有 Photograph + HangingChad，出牌前合法排序會把最強人頭牌放到計分最左格
+    let mut chad_used = false;
+    let photo_chad_has_face = has_photo
+        && has_chad
+        && (0..plen).any(|i| {
+            is_scoring[i]
+                && !played[i].debuffed
+                && (pareidolia || matches!(played[i].rank, 11..=13))
+        });
 
     for i in 0..plen {
         if !is_scoring[i] {
             continue;
         }
         let c = &played[i];
+        let is_face = pareidolia || matches!(c.rank, 11..=13);
+        if is_face {
+            has_scoring_face = true;
+        }
         if c.debuffed {
             first_scoring = false;
             continue;
         }
-        let is_face = pareidolia || matches!(c.rank, 11..=13);
+        let is_first_face = is_face && !first_face_done;
+        if is_first_face {
+            first_face_done = true;
+        }
         let mut reps = 1usize;
         if c.seal == Seal::Red {
             reps += 1;
         }
-        if first_scoring && has_chad {
+        if has_chad && !chad_used && (if photo_chad_has_face { is_first_face } else { first_scoring }) {
             reps += 2;
+            chad_used = true;
         }
         if is_face && has_sock {
             reps += 1;
@@ -288,16 +588,15 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
                 if has_smiley {
                     mult += 5.0;
                 }
-                if has_photo && !first_face_done {
+                if has_photo && is_first_face {
                     mult *= 2.0;
-                    first_face_done = true;
                 }
             }
             if has_trib && matches!(c.rank, 12 | 13) {
                 mult *= 2.0;
             }
-            if has_blood && (c.suit == 1 || c.enhancement == Enhancement::Wild) {
-                mult *= 1.25; // 50% ×1.5 期望
+            if has_blood && is_suit(c, 2, smeared) {
+                mult *= 1.25; // 50% ×1.5 期望（紅心 = suit 2）
             }
             if has_even && matches!(c.rank, 2 | 4 | 6 | 8 | 10) {
                 mult += 4.0;
@@ -329,8 +628,8 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
         if c.debuffed {
             continue;
         }
-        if c.enhancement != Enhancement::Wild && !matches!(c.suit, 0 | 2) {
-            // 0 = Spades, 2 = Clubs（Balatro Blackboard 判定）
+        // Balatro Blackboard：全手留牌必須是黑桃 (0) 或梅花 (3)（Wild/Smeared 透過 is_suit 判定）
+        if !is_suit(c, 0, smeared) && !is_suit(c, 3, smeared) {
             all_held_black = false;
         }
         if c.enhancement != Enhancement::Stone {
@@ -351,6 +650,14 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
         }
     }
 
+    // 0.10：預先檢查 RideTheBus / Obelisk 是否會被這手重置
+    let mut resets_bus = false;
+    let mut resets_obelisk = false;
+    let me_played_after = state.hand_type_counts.get(hand_idx).copied().unwrap_or(0) + 1;
+    let obelisk_would_reset = !(0..13)
+        .filter(|&h| h != hand_idx && h != 9)
+        .any(|h| state.hand_type_counts[h] >= me_played_after);
+
     // Joker 由左到右快速估算
     let contains = &res.contains;
     for j in &state.jokers {
@@ -362,11 +669,19 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
             Edition::Holographic => mult += 10.0,
             _ => {}
         }
-        // 累積型數值
+        // 累積型數值（RideTheBus 打人頭牌會先歸零！）
         if j.ab.chips > 0.0 {
             chips += j.ab.chips;
         }
-        if j.ab.mult > 0.0 {
+        if j.id == JokerId::RideTheBus {
+            if has_scoring_face {
+                if j.ab.mult >= 4.0 {
+                    resets_bus = true;
+                }
+            } else {
+                mult += j.ab.mult + 1.0;
+            }
+        } else if j.ab.mult > 0.0 {
             mult += j.ab.mult;
         }
         match j.id {
@@ -402,6 +717,15 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
             JokerId::Blackboard if all_held_black => mult *= 3.0,
             JokerId::Cavendish => mult *= 3.0,
             JokerId::Throwback => mult *= 1.0 + 0.25 * state.blinds_skipped as f64,
+            JokerId::Obelisk => {
+                if obelisk_would_reset {
+                    if j.ab.x_mult >= 1.4 {
+                        resets_obelisk = true;
+                    }
+                } else {
+                    mult *= (j.ab.x_mult + 0.2).max(1.0);
+                }
+            }
             JokerId::Stencil => {
                 let empty = (state.joker_slot_limit as i32 - state.jokers.len() as i32).max(0)
                     + state.jokers.iter().filter(|x| x.id == JokerId::Stencil).count() as i32;
@@ -426,9 +750,22 @@ pub fn estimate_play_score(state: &EnvState, mask: u32, pr: &PokerRules) -> (f64
     } else {
         (chips * mult).floor()
     };
+    let remaining = (state.required_score() - state.score).max(0.0);
     // 避開 The Ox 歸零現金的牌型（只有在持有現金 >= $15 時給予輕微偏好，若其他牌型過不了仍會選最高分）
     if boss_now == Some(BossBlind::TheOx) && hand_idx == state.ox_hand && state.money >= 15 {
         total *= 0.65;
+    }
+    // 0.10：保護養成中的 RideTheBus（非最後一手或非唯一必殺時避免打人頭牌歸零）
+    if resets_bus && (state.plays_left > 1 || total < remaining) {
+        total *= 0.45;
+    }
+    // 0.10：保護養成中的 Obelisk（避免打最常打牌型歸 1）
+    if resets_obelisk && (state.plays_left > 1 || total < remaining) {
+        total *= 0.50;
+    }
+    // 0.10：The Tooth（每張牌 -$1）：在已達標或分數接近時偏好少出不必要墊牌
+    if boss_now == Some(BossBlind::TheTooth) && plen > 1 && total >= remaining {
+        total *= 1.0 - 0.02 * (plen - 1) as f64;
     }
     (total, hand_idx)
 }
@@ -554,6 +891,68 @@ pub fn smart_play_best_mask(state: &EnvState) -> u32 {
     }
     if let Some((_, li)) = low_sac {
         push_cand(1u32 << li);
+    }
+    // 0.10：RideTheBus 養成中時，額外生成「無臉牌安全候選」（最高非人頭單張與最高非人頭對子）
+    let protect_bus = state
+        .jokers
+        .iter()
+        .any(|j| j.is_active() && j.id == JokerId::RideTheBus && j.ab.mult >= 4.0)
+        && !state.has_joker(JokerId::Pareidolia);
+    if protect_bus {
+        for &r in &[1usize, 10, 9, 8, 7, 6, 5, 4, 3, 2] {
+            if let Some(&i) = by_rank[r].first() {
+                push_cand(1u32 << i);
+                if by_rank[r].len() >= 2 {
+                    push_cand((1u32 << by_rank[r][0]) | (1u32 << by_rank[r][1]));
+                }
+                break;
+            }
+        }
+    }
+    // 0.10：Blackboard 出紅牌清空留手候選（若手上紅心/方塊只有 1..=5 張，打出全部紅牌可立刻觸發 ×3！）
+    if state.has_joker(JokerId::Blackboard) {
+        let mut red_mask = 0u32;
+        let mut red_cnt = 0usize;
+        for k in 0..m {
+            let i = vis_idx[k];
+            let c = &state.hand[i];
+            if !is_suit(c, 0, pr.smeared) && !is_suit(c, 3, pr.smeared) {
+                red_mask |= 1u32 << i;
+                red_cnt += 1;
+            }
+        }
+        if (1..=MAX_SELECTED).contains(&red_cnt) {
+            push_cand(red_mask);
+        }
+    }
+    // 0.10：DNA 第一手單張複製候選（還有 >= 2 手且非 The Psychic 時，把最有牌組價值的強化/紅封/人頭牌放入候選）
+    let mut dna_clone_mask: Option<u32> = None;
+    if state.has_joker(JokerId::DNA)
+        && state.hands_played_this_blind == 0
+        && state.plays_left > 1
+        && !need_five
+        && boss_now != Some(BossBlind::TheEye)
+        && boss_now != Some(BossBlind::TheMouth)
+    {
+        let has_trib = state.has_joker(JokerId::Triboulet);
+        let mut best_dna: Option<(i32, usize)> = None;
+        for k in 0..m {
+            let i = vis_idx[k];
+            let c = &state.hand[i];
+            let v = card_deck_value(c, has_baron, has_trib);
+            if best_dna.map_or(true, |(bv, _)| v > bv) {
+                best_dna = Some((v, i));
+            }
+        }
+        if let Some((v, di)) = best_dna {
+            if v >= 120 {
+                let dm = state.apply_forced_selection(1u32 << di);
+                if dm.count_ones() == 1 {
+                    push_cand(dm);
+                    dna_clone_mask = Some(dm);
+                }
+            }
+        }
     }
     // Pair / Two Pair / Three of a Kind / Four of a Kind / Five of a Kind / Full House
     let mut pairs = Vec::new();
@@ -705,6 +1104,17 @@ pub fn smart_play_best_mask(state: &EnvState) -> u32 {
         }
     }
 
+    // 0.10：DNA 第一手複製高價值核心牌（前提：還有 >= 2 手，且即使扣掉第 1 手仍有機會過關）
+    if let Some(dm) = dna_clone_mask {
+        let (dna_sc, _) = estimate_play_score(state, dm, &pr);
+        let rem = (state.required_score() - state.score).max(1.0);
+        // 若這張高價值牌值得複製，且剩下手數 (plays_left - 1) 依目前戰力足夠過關，則優先執行 DNA 複製！
+        let can_still_clear = best_score * (state.plays_left - 1) as f64 >= rem * 0.85 || dna_sc >= rem;
+        if can_still_clear {
+            best_mask = dm;
+        }
+    }
+
     if best_mask != 0 {
         best_mask
     } else if base_mask != 0 {
@@ -725,6 +1135,8 @@ pub fn smart_discard_best_mask(state: &EnvState) -> u32 {
     }
     let has_baron = state.has_joker(JokerId::Baron);
     let has_stm = state.has_joker(JokerId::ShootTheMoon);
+    let has_blackboard = state.has_joker(JokerId::Blackboard);
+    let smeared = state.has_joker(JokerId::Smeared);
 
     let mut rank_cnt = [0u8; 14];
     let mut suit_cnt = [0u8; 4];
@@ -779,6 +1191,9 @@ pub fn smart_discard_best_mask(state: &EnvState) -> u32 {
             }
             if has_stm && c.rank == 12 {
                 k += 250;
+            }
+            if has_blackboard && !is_suit(c, 0, smeared) && !is_suit(c, 3, smeared) {
+                k -= 240; // Blackboard：優先棄掉紅心／方塊以觸發留手全黑 ×3！
             }
             if c.seal == crate::game::cards::Seal::Purple {
                 k -= 500; // 紫封：棄牌直接免費送塔羅，最高優先棄掉！

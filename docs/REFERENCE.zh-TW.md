@@ -20,7 +20,26 @@
 
 ## 各引擎版本的成績
 
-### 目前發布版本：Engine 0.9.0
+### 目前發布版本：Engine 0.10.0
+
+Engine 0.10.0（`v0100_release/`，零配置 `write_action_mask_bool`、`step_env_info_fast`、`--auto-forced`、1.0.1o 大師級合法微操、40 桶 AMS、PPG 凍結 `--hazard-coef`、鉗位 `--dynamic-loss-scale` + 硬性 `torch.isfinite` 存檔門禁、嚴格逐種子 CRN、核心 `cargo-mutants` 53/53 擊殺、437/437 Rust 與 50/50 Python 測試）記錄以下**嚴格 CRN 模擬器確定性評估**（[0.10 發布結果](../results/2026-12-14_v0100_release.json)、[0.10 Endless 結果](../results/2026-12-14_endless_v0100.json)、[RELEASE_0.10.0.zh-TW.md](RELEASE_0.10.0.zh-TW.md)）：
+
+| `v0100_release/` 下的 checkpoint | 牌組／Stake | 評估組數 | 勝局／實際局數 | 合併勝率 | 合併平均 Ante |
+|---|---|---:|---:|---:|---:|
+| `v010_white_red_mse_100M/ckpt_100007936.pt` | Red / White | 5 | 3,427 / 5,000 | **68.54%**（`9999999` 單組新高 704/1,000） | 7.2782 |
+| `v010_white_red_clean_100M/ckpt_100007936.pt` | Red / White | 5 | 3,248 / 5,000 | **64.96%** | 7.2898 |
+| `v010_curr_plasma_s1_black_60M/ckpt_60030976.pt` | Plasma / Black | 1 | 142 / 1,000 | **14.20%** | 5.9850 |
+| `v010_curr_plasma_s2_blue_60M/ckpt_60030976.pt` | Plasma / Blue | 1 | 150 / 1,000 | **15.00%** | 5.8220 |
+| `v010_curr_plasma_s3_purple_80M_v2/ckpt_80019456.pt` | Plasma / Purple | 1 | 40 / 1,000 | **4.00%** | 5.2820 |
+| `v010_curr_plasma_s4_gold_ams_120M/ckpt_120061952.pt` | Plasma / Gold | 1 | 7 / 1,000 | **0.70%** | 4.6040 |
+| `v010_curr_plasma_s5_gold_term_100M/ckpt_100007936.pt` | Plasma / Gold | 5 | 35 / 5,000 | **0.70%** | 4.7400 |
+| `v010_deepsets512_plasma_blue_30M/ckpt_30015488.pt` | Plasma / Blue | 1 | 47 / 1,000 | **4.70%** | 5.1710 |
+| `v010_deepsets512_plasma_gold_60M/ckpt_60030976.pt` | Plasma / Gold | 1 | 0 / 1,000 | **0.00%** | 4.5480 |
+| `v010_entity_attn_probe_5M/ckpt_5013504.pt` | Red / White（5M 從零） | 1 | 3 / 1,000 | **0.30%** | 4.7810 |
+
+無盡模式 40 桶 AMS（每組 1,024 局，`seed=1000001`）：Red `v010_endless_red_ams_150M` @150M 達 **6 / 1,024 Ante ≥ 12（0.59%）**、單手最高 **9,378,281**；Plasma `v010_endless_plasma_ams_150M` @50M 達 **95 / 1,024 Ante ≥ 11（9.28%）**、單手最高 **5,499,025**；@100M 達 P95 **592,208**。
+
+### Engine 0.9.0
 
 Engine 0.9.0 已合併到 main，並發布 `v0.9.0`。[0.9 發布結果](../results/2026-12-14_v090_release.json) 記錄以下已選 checkpoint 的**模擬器確定性評估**：
 
@@ -231,7 +250,9 @@ Balatro 1.0.1o 的 150 張 Joker、28 個 Boss Blind、15 種牌組、8 種難�
 | `--ent-coef` → `--ent-final` | 0.06 → 0.025 | 依絕對訓練進度計算的 cosine entropy 排程 |
 | `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
 | `--cuda-graph`、`--amp`、`--compile-update`、`--compile-policy`、`--double-buffer`、`--compact-obs`、`--zero-copy` | 關 | 上方速度表用到的加速選項（緊湊觀測與 zero-copy 需要 `pyo3`） |
-| `--epoch-graph`、`--dynamic-loss-scale` | 關 | 選用：整個 epoch（含 optimizer step）錄成一個 CUDA Graph（需 `--cuda-graph`）；FP16 的 GradScaler 式動態 loss scale |
+| `--epoch-graph`、`--dynamic-loss-scale` | 關 | 選用：整個 epoch（含 optimizer step）錄成一個 CUDA Graph（需 `--cuda-graph`）；FP16 的 GradScaler 式動態 loss scale（0.10.0 鉗位於 `[1.0, 2^24]`） |
+| `--auto-forced` / `--hazard-coef` | 關／0.0 | 引擎 0.10.0：自動推進單一合法動作（`CASH_OUT`、不可跳過 Boss 的 `SELECT_BLIND`）；PPG 凍結編碼器之 8-Ante 右設限存活風險輔助頭 |
+| `--save-per-ep` / `--compare-to` | — | `eval_compare.py`（0.10.0）：儲存／讀取逐局嚴格對齊種子紀錄，計算 Paired Bootstrap 95% CI 與精確雙尾 McNemar 檢定 |
 | `--timing` | 關 | 每輪耗時細項 |
 | `--deck` / `--stake` | red / white | 起始牌組與難度名稱（`red`、`blue` 等 / `white` 到 `gold`）；會存進 checkpoint；需要 `pyo3` |
 | `--endless` / `--smart-tarot` | 關／關 | 0.9 Endless 模式／消耗品手牌目標自動選牌；使用 `pyo3` 後端 |

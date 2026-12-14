@@ -20,7 +20,26 @@ The game runs in a Rust engine; training runs in Python. There are two ways to c
 
 ## Results by engine version
 
-### Current release: Engine 0.9.0
+### Current release: Engine 0.10.0
+
+Engine 0.10.0 (`v0100_release/`, zero-alloc `write_action_mask_bool`, `step_env_info_fast`, `--auto-forced`, legal Balatro 1.0.1o Grandmaster micro rules, 40-bucket AMS, PPG-detached `--hazard-coef`, clamped `--dynamic-loss-scale` + hard `torch.isfinite` save gate, exact per-seed CRN, 53/53 core `cargo-mutants` killed, 437/437 Rust & 50/50 Python tests) records these **exact-CRN deterministic simulator evaluations** ([0.10 release results](../results/2026-12-14_v0100_release.json), [0.10 Endless results](../results/2026-12-14_endless_v0100.json), [RELEASE_0.10.0.md](RELEASE_0.10.0.md)):
+
+| Checkpoint under `v0100_release/` | Deck / stake | Evaluation groups | Wins / actual games | Pooled win rate | Pooled mean Ante |
+|---|---|---:|---:|---:|---:|
+| `v010_white_red_mse_100M/ckpt_100007936.pt` | Red / White | 5 | 3,427 / 5,000 | **68.54%** (peak 704/1,000 on `9999999`) | 7.2782 |
+| `v010_white_red_clean_100M/ckpt_100007936.pt` | Red / White | 5 | 3,248 / 5,000 | **64.96%** | 7.2898 |
+| `v010_curr_plasma_s1_black_60M/ckpt_60030976.pt` | Plasma / Black | 1 | 142 / 1,000 | **14.20%** | 5.9850 |
+| `v010_curr_plasma_s2_blue_60M/ckpt_60030976.pt` | Plasma / Blue | 1 | 150 / 1,000 | **15.00%** | 5.8220 |
+| `v010_curr_plasma_s3_purple_80M_v2/ckpt_80019456.pt` | Plasma / Purple | 1 | 40 / 1,000 | **4.00%** | 5.2820 |
+| `v010_curr_plasma_s4_gold_ams_120M/ckpt_120061952.pt` | Plasma / Gold | 1 | 7 / 1,000 | **0.70%** | 4.6040 |
+| `v010_curr_plasma_s5_gold_term_100M/ckpt_100007936.pt` | Plasma / Gold | 5 | 35 / 5,000 | **0.70%** | 4.7400 |
+| `v010_deepsets512_plasma_blue_30M/ckpt_30015488.pt` | Plasma / Blue | 1 | 47 / 1,000 | **4.70%** | 5.1710 |
+| `v010_deepsets512_plasma_gold_60M/ckpt_60030976.pt` | Plasma / Gold | 1 | 0 / 1,000 | **0.00%** | 4.5480 |
+| `v010_entity_attn_probe_5M/ckpt_5013504.pt` | Red / White (5M scratch) | 1 | 3 / 1,000 | **0.30%** | 4.7810 |
+
+Endless 40-bucket AMS (1,024 games each, `seed=1000001`): Red `v010_endless_red_ams_150M` @150M reaches **6 / 1,024 Ante ≥ 12 (0.59%)**, max hand **9,378,281**; Plasma `v010_endless_plasma_ams_150M` @50M reaches **95 / 1,024 Ante ≥ 11 (9.28%)** and max hand **5,499,025**; @100M reaches P95 **592,208**.
+
+### Engine 0.9.0
 
 Engine 0.9.0 is merged into main and published as `v0.9.0`. The [0.9 release results](../results/2026-12-14_v090_release.json) contain these **deterministic simulator evaluations** of selected checkpoints:
 
@@ -231,7 +250,9 @@ Per-step reward ranges depend on the selected config and state. Consult `RewardC
 | `--ent-coef` → `--ent-final` | 0.06 → 0.025 | Cosine entropy schedule based on absolute training progress |
 | `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
 | `--cuda-graph`, `--amp`, `--compile-update`, `--compile-policy`, `--double-buffer`, `--compact-obs`, `--zero-copy` | off | speed options used in the table above (compact obs and zero-copy need `pyo3`) |
-| `--epoch-graph`, `--dynamic-loss-scale` | off | optional: whole epoch incl. optimizer step in one CUDA graph (needs `--cuda-graph`); GradScaler-style dynamic loss scale for FP16 |
+| `--epoch-graph`, `--dynamic-loss-scale` | off | optional: whole epoch incl. optimizer step in one CUDA graph (needs `--cuda-graph`); GradScaler-style dynamic loss scale for FP16 (clamped to `[1.0, 2^24]` in 0.10.0) |
+| `--auto-forced` / `--hazard-coef` | off / 0.0 | engine 0.10.0: auto-advance single-legal-choice transitions (`CASH_OUT`, unskippable Boss `SELECT_BLIND`); PPG-detached 8-Ante right-censored survival hazard auxiliary head |
+| `--save-per-ep` / `--compare-to` | — | `eval_compare.py` (0.10.0): save/load exact per-episode seed-aligned records for Paired Bootstrap 95% CI and exact two-sided McNemar's test |
 | `--timing` | off | per-iteration timing breakdown |
 | `--deck` / `--stake` | red / white | starting deck and stake by name (`red`, `blue`, ... / `white` ... `gold`); stored in the checkpoint; needs `pyo3` |
 | `--endless` / `--smart-tarot` | off / off | 0.9 Endless mode / automatic hand targeting for consumables; use the `pyo3` backend |

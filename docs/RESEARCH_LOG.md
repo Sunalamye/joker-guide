@@ -419,6 +419,8 @@ Each finding applies to the named engine, configuration and measured seeds. Earl
 | `2026-12-13_v070_zeroshot.json`, `2026-12-13_hazard_v070_zeroshot.json` | public on GitHub (`results/`); zero-shot eval of 0.6.0 checkpoints on Engine 0.7.0 |
 | `2026-12-13_v070_stage2_stage3.json`, `2026-12-13_behavior_v070_champion.json`, `2026-12-13_hazard_v070_champion.json` | public on GitHub (`results/`) and Hub (`v070_stage2_stage3/`, 54 files, 22/22 LFS SHA-256 verified, 311 total `SHA256SUMS` entries) |
 | `2026-12-14_v080_release.json`, `2026-12-14_endless_v080.json`, `2026-12-14_behavior_v080_champion.json`, `2026-12-14_hazard_v080_champion.json` | public on GitHub (`results/`) and Hub (`v080_release/`, 56 files, 24/24 LFS SHA-256 verified, 367 total `SHA256SUMS` entries) |
+| `2026-12-14_v090_release.json`, `2026-12-14_endless_v090.json` | public on GitHub (`results/`) and Hub (`v090_release/`, 72 files, 45/45 LFS SHA-256 verified, 439 total `SHA256SUMS` entries) |
+| `2026-12-14_v0100_release.json`, `2026-12-14_endless_v0100.json` | public on GitHub (`results/`) and Hub (`v0100_release/`, 124 files / 330 MB, 34/34 LFS SHA-256 verified, 563 total `SHA256SUMS` entries) |
 
 The log archives (training logs, TensorBoard events, every eval JSON) are 8.4 MB and 6.4 MB; the curves CSV in `results/curves/` carries what the figures need.
 
@@ -495,3 +497,25 @@ Source and artifacts are now published as [v0.9.0](https://github.com/Sunalamye/
 - **Mutation-testing scope:** the recorded selected core run has 78 caught mutants, 2 timeouts, 1 unviable mutant and 1 survivor classified as equivalent in the original report. Selected `play_best` functions have 77 caught, 3 timeouts and 17 survivors. Those survivors do not have a complete equivalence proof; see [MUTATION_TESTING.md](MUTATION_TESTING.md). No new mutation execution is claimed by this documentation correction.
 
 The 0.9 hero and charts remain archived assets. Their old four-stream, memorization, multiplier and mixed-checkpoint captions are superseded by these corrected descriptions. Numeric experiment observations, model weights and training code are unchanged by the documentation update.
+
+
+## 2026-12-14 — Engine 0.10.0 Release: Zero-Alloc Speedups, Grandmaster Legal Rules, Exact CRN, 5-Stage Curriculum & Architecture Audit
+
+- **Engine 0.10.0 experiments** ([results/2026-12-14_v0100_release.json](../results/2026-12-14_v0100_release.json), [results/2026-12-14_endless_v0100.json](../results/2026-12-14_endless_v0100.json), archived on Hub under `v0100_release/`, **124 files / 330.0 MB**, 34/34 LFS SHA-256 verified, `SHA256SUMS` updated to **563 entries**, Hub `config.json` `latest_policy` & `README.md` updated to `0.10.0`):
+  - **Engine & protocol upgrades**: zero-alloc `write_action_mask_bool`, `step_env_info_fast`, optional `--auto-forced` (-13.6% to -19.2% decision steps/episode; ~110–120k decision-steps/s ≈ 155–168k raw steps/s on T4), legal Balatro 1.0.1o Grandmaster rules (`Brainstorm` slot-0 + dual `Blueprint+Brainstorm` chaining, `JokerPhase` switching, pre-play legal hand ordering for `Photograph+HangingChad` / `Glass` / `Steel` / `Baron`, `DNA` Hand-1 clone, `RideTheBus`/`Obelisk`/`TheOx`/`TheTooth` guards, `Blackboard`/`Bloodstone` suit-index fixes), 40-bucket quadratic AMS frontier archive, PPG-detached 8-Ante right-censored survival hazard head (`--hazard-coef`), dynamic FP16 loss scale clamped to `[1.0, 2^24]`, hard `torch.isfinite` checkpoint save gate, and exact per-episode explicit-seed CRN pairing in `eval_compare.py` (`--save-per-ep`, `--compare-to`).
+  - **White Stake value-head ablation (Red Deck, 100M decision steps ≈ 140M raw, 5-stream 5,000-game exact CRN of one trained checkpoint per row)**:
+    - `v010_white_red_mse_100M` (`256×2 MLP`, **MSE**, `γ=0.997`): **3,427 / 5,000 = `68.54%`** (`684 / 667 / 691 / 681 / 704` per 1,000 games; peak stream `70.40%` on `9999999`, `mean_len 145.3`), exact CRN vs 0.9.0 (`1000001`): `Δwin = +1.40 pp` (`[-2.40, +5.20]`, McNemar `p=0.5049`).
+    - `v010_white_red_clean_100M` (`HL-Gauss + frozen-encoder Hazard 0.15`): **3,248 / 5,000 = `64.96%`** (`mean_len 135.9`, CRN vs 0.9.0 `-2.90 pp`, `p=0.1567`). Unfrozen-encoder `v010_white_red_100M`: `3,257 / 5,000 = 65.14%`. **Finding (negative control)**: on Welford-bounded `terminal_focus` rewards (`[-0.3, +1.8]`), continuous MSE beats 51-bin HL-Gauss by **+3.58 pp**.
+  - **5-Stage Plasma Stake Curriculum (`HL-Gauss + Hazard 0.15`, 100% NaN-free after replacing static-FP16 Purple run)**:
+    - Stage 1 Black (`60M`): **142 / 1,000 = 14.20%** (`ante 5.985`, `A>=2 99.8%`).
+    - Stage 2 Blue (`60M`, AMS): **150 / 1,000 = 15.00%** (`ante 5.822`, `A>=2 98.2%`).
+    - Stage 3 Purple (`80M`, AMS, `v2` clean `--dynamic-loss-scale` restart after initial static `--epoch-graph` run hit FP16 NaN at 38.4M steps): **40 / 1,000 = 4.00%** (`ante 5.282`, `A>=2 98.2%`).
+    - Stage 4 Gold AMS (`120M`): **7 / 1,000 = 0.70%** (`ante 4.604`, CRN vs 0.9.0 `+0.20 pp`, `p=0.7539`).
+    - Stage 5 Gold Terminal (`100M`, fresh): **35 / 5,000 = 0.70%** across 5 evaluation streams (`5 / 7 / 6 / 9 / 8` per 1,000, `ante 4.740`, `A>=2 98.3%`).
+  - **Endless Mode 40-Bucket AMS (`HL-Gauss`, 1,024 games det, `seed=1000001`)**:
+    - Red (`v010_endless_red_ams_150M` @150M): **6 / 1,024 (`0.59%`) reach Ante ≥ 12** (`max_hand 9,378,281`, `p95 849,469`, `mean_ante 8.736`).
+    - Plasma (`v010_endless_plasma_ams_150M` @50M / @100M): @50M **95 / 1,024 (`9.28%`) reach Ante ≥ 11**, max hand **`5,499,025`**; @100M P95 **`592,208`**.
+  - **Architecture audit (`DeepSets 512` vs `Entity Self-Attention Transformer`)**:
+    - `DeepSets 512×2` (`1.80M` params, 48.1k dec-steps/s): Plasma Blue `47 / 1,000 (4.70%)` (30M scratch) → Plasma Gold **`0 / 1,000 (0.00%)`** (60M AMS, CRN `-0.50 pp`, `p=0.0625`) — additive sum-pooling loses pairwise shop-vs-joker identity on Gold Stake.
+    - `Entity Self-Attention Transformer` (2L Pre-LN, `810,698` params, 10.7k dec-steps/s): Red White **5M scratch probe** reaches **`mean_ante 4.781`**, **`Ante>=2 97.5%`**, **`3 / 1,000 (0.30%)` win** (~4× early sample efficiency vs MLP at ~11× higher step cost → motivates an **Event-Driven Shop/Pack/Boss-Only Entity Transformer** in Engine `0.11.0`).
+- **Mutation testing (`cargo-mutants 27.1.0` on Colab High-RAM CPU `jg-v010-cpu`)**: 53 core viable mutants across `v0.9.0..exp/engine-010` (`action_mask.rs`, `info.rs`, `step.rs`) → **53/53 killed (100.0%, 0 missed: 52 caught + 1 timeout)** after pruning 7 redundant guards in `step.rs` and adding `v010_tests.rs` (**437/437** Rust tests & **50/50** Python tests green). See [MUTATION_TESTING.md](MUTATION_TESTING.md) and [RELEASE_0.10.0.md](RELEASE_0.10.0.md).

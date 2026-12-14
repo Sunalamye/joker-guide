@@ -11,7 +11,23 @@
 
 **快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 裡執行，PPO 透過 PyO3 同行程訓練。已發布的引擎 0.8.0 實驗在 Colab L4 達到每秒約 **27.2 萬步**。Checkpoint、`safetensors` 權重、訓練 log、評估與封存校驗碼可在 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) 取得。
 
-**目前正式發布版：[v0.9.0](https://github.com/Sunalamye/joker-guide/releases/tag/v0.9.0)。** 引擎 0.9 在 PyO3 高速路徑加入可選的智慧消耗品選目標與無盡模式訓練；權重及評估紀錄已發布於 Hugging Face 的 `v090_release/`。所有分數來自模擬器，尚未完成原版遊戲重播驗證。
+**目前正式發布版：[v0.10.0](https://github.com/Sunalamye/joker-guide/releases/tag/v0.10.0)。** 引擎 0.10 新增零配置動作遮罩／資訊快路徑、可選 `--auto-forced` 唯一合法動作自動推進、100% 合法 Balatro 1.0.1o 大師級微操（`Brainstorm` 最左格與雙連鎖複製、跨階段切換、出牌前合法手牌排序、`DNA`/`RideTheBus`/`Obelisk` 保護）、40 桶 AMS 前沿快照庫、PPG 凍結編碼器之 8-Ante 存活風險頭（`--hazard-coef`）、鉗位動態 FP16 loss scale + 硬性 `torch.isfinite` 存檔門禁，以及嚴格逐種子對齊 CRN 評估（`--save-per-ep`、`--compare-to`）。全部 124 個檔案（330 MB，34/34 LFS SHA-256 驗證；Hub 總計 563 檔）已封存於 Hugging Face 的 `v0100_release/`。所有分數來自模擬器，尚未完成原版遊戲重播驗證。
+
+![引擎 0.10.0 主視覺](docs/figures/progress_v0100_hero.svg)
+
+## 引擎 0.10.0：發布模型、消融與評估範圍
+
+| 發布 checkpoint（`v0100_release/`） | 評估方式 | 記錄結果 |
+|---|---|---|
+| `v010_white_red_mse_100M`（Red/White，MSE，`--auto-forced`） | 五組嚴格 CRN 確定性策略，每組 1,000 局 | **3,427 / 5,000 勝＝68.54%**；單組新高 **704 / 1,000（70.40%）**（`9999999`）；平均步數 **145.3**（-13.6%）；`1000001` 嚴格 CRN 對比 0.9.0 `+1.40 pp`（`p=0.5049`） |
+| `v010_white_red_clean_100M`（Red/White，HL-Gauss + 凍結 Hazard `0.15`） | 五組嚴格 CRN 確定性策略，每組 1,000 局 | **3,248 / 5,000 勝＝64.96%**；平均步數 **135.9**（-19.2%）— 於 Welford 有界 `terminal_focus` 獎勵上，連續型 MSE 領先 51 桶 HL-Gauss **+3.58 pp** |
+| Plasma 五階段課程（`HL-Gauss + Hazard 0.15`，100% 零 NaN） | 嚴格 CRN `1000001`（每階段 1,000 局；階段 5 五組共 5,000 局） | Black **14.20%**（142/1,000）→ Blue **15.00%**（150/1,000）→ Purple **4.00%**（40/1,000）→ Gold AMS **0.70%**（7/1,000）→ Gold Terminal **35 / 5,000＝0.70%**（平均 Ante **4.74**） |
+| 無盡模式 40 桶 AMS（`HL-Gauss`，`1000001`，每組 1,024 局） | 確定性無盡模式（`--auto-forced`） | Red @150M：**6 / 1,024（0.59%）達 Ante ≥ 12**（單手 `9,378,281`）；Plasma @50M：**95 / 1,024（9.28%）達 Ante ≥ 11**、單手 **`5,499,025`**；Plasma @100M：P95 **`592,208`** |
+| 架構稽核（`DeepSets 512` vs 2 層 Pre-LN `Entity Self-Attention`） | 嚴格 CRN `1000001`（每組 1,000 局） | `DeepSets 512`（180 萬參數）：Blue `4.70%` → Gold **`0.00%`**（`p=0.0625`）；`Entity Self-Attention`（81 萬參數，Red/White **5M 從零探測**）：**平均 Ante `4.78`**、**Ante ≥ 2 `97.5%`**、**`0.30%` 勝**（早期樣本效率約 MLP 的 4×，每步成本約 11×） |
+
+五組評估種子為 `1000001`、`20260707`、`7777777`、`9999999`、`20261211`；多組列皆為單一已訓練 checkpoint 之跨組評估，非五次獨立訓練。0.10.0 核心 `cargo-mutants 27.1.0` 差異稽核（`action_mask.rs`、`info.rs`、`step.rs`）：**53/53 可行異變全數擊殺（100.0%，0 漏網：52 抓到 + 1 逾時）**，全套 **437/437** Rust 測試與 **50/50** Python 測試全綠。
+
+**[引擎 0.10 發布、消融與架構稽核指南](docs/RELEASE_0.10.0.zh-TW.md)**（[English](docs/RELEASE_0.10.0.md)）· [一般模式與課程紀錄](results/2026-12-14_v0100_release.json) · [無盡模式紀錄](results/2026-12-14_endless_v0100.json) · [0.10.0 消融與架構圖](docs/figures/v0100_ablation_and_arch.png) · [跨引擎進展（0.3.1 → 0.10.0）](docs/figures/progress_all_engines.png)
 
 ## 引擎 0.9.0：發布模型與評估範圍
 
@@ -162,7 +178,7 @@ import joker_env  # 註冊 JokerGuide/Balatro-v0
 
 env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # 可選：reward_config="configs/reward/minimal.json"
 obs, info = env.reset(seed=0)
-mask = info["action_mask"]           # 78 個布林值（引擎 0.8–0.9）：19 種動作、23 個頭的遮罩串接；也可用 env.action_masks()
+mask = info["action_mask"]           # 78 個布林值（引擎 0.8–0.10）：19 種動作、23 個頭的遮罩串接；也可用 env.action_masks()
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 
@@ -189,6 +205,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | 每次實驗（含失敗的）、發現、如何新增紀錄 |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | 引擎 0.4 歷史行為報告 |
 | [docs/BEHAVIOR_V060_1B.zh-TW.md](docs/BEHAVIOR_V060_1B.zh-TW.md) | 引擎 0.6 行為與 Boss 陣亡率分析及勝利戰報（[English](docs/BEHAVIOR_V060_1B.md)） |
+| [docs/RELEASE_0.10.0.zh-TW.md](docs/RELEASE_0.10.0.zh-TW.md) | 引擎 0.10：`--auto-forced`、1.0.1o 大師級合法微操、MSE vs HL-Gauss 消融、Plasma 五階段課程、40 桶無盡 AMS、嚴格 CRN 與架構稽核（[English](docs/RELEASE_0.10.0.md)） |
 | [docs/RELEASE_0.9.0.zh-TW.md](docs/RELEASE_0.9.0.zh-TW.md) | 引擎 0.9：五組評估、依 checkpoint 區分的無盡紀錄、金籌碼、載入命令及異變測試限制（[English](docs/RELEASE_0.9.0.md)） |
 | [docs/RELEASE_0.8.0.zh-TW.md](docs/RELEASE_0.8.0.zh-TW.md) | 引擎 0.8 發布指南、4,096 局評估 69.68%、從零訓練與無盡模式（[English](docs/RELEASE_0.8.0.md)） |
 | [docs/RELEASE_0.7.0.zh-TW.md](docs/RELEASE_0.7.0.zh-TW.md) | 引擎 0.7 發布與重現指南、69.7% 冠軍多種子驗證與行為分析（[English](docs/RELEASE_0.7.0.md)） |

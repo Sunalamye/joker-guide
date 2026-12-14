@@ -96,11 +96,12 @@ pub const fn mask_offsets() -> MaskOffsets {
     MaskOffsets { select, blind, buy, sell, reroll, skip, use_c, voucher, pack, pick, sell_c }
 }
 
-/// 從遊戲狀態構建 action mask tensor（0.3 版的版面，見 constants.rs 的 ACTION_MASK_SIZE）
-pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
-    let mut data = vec![0.0; ACTION_MASK_SIZE as usize];
+/// 0.10 零配置寫入 bool 遮罩（PyO3 熱路徑直接寫入輸出 slice，省去每步配置 Vec<f32>）
+pub fn write_action_mask_bool(state: &EnvState, done: bool, data: &mut [bool]) {
+    debug_assert_eq!(data.len(), ACTION_MASK_SIZE as usize);
     if done {
-        return Tensor { data, shape: vec![ACTION_MASK_SIZE] };
+        data.fill(false);
+        return;
     }
 
     let in_pack = state.open_pack.is_some();
@@ -159,58 +160,64 @@ pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
     let sell_c_ok = |i: usize| alive && i < state.consumables.items().len();
 
     // ---- action types ----
-    data[0] = if can_select { 1.0 } else { 0.0 }; // SELECT
-    data[1] = if in_blind && core_play { 1.0 } else { 0.0 }; // PLAY
-    data[2] = if in_blind && core_discard { 1.0 } else { 0.0 }; // DISCARD
-    data[3] = if in_pre_blind { 1.0 } else { 0.0 }; // SELECT_BLIND
-    data[4] = if in_post_blind { 1.0 } else { 0.0 }; // CASH_OUT
-    data[5] = if in_shop && state.shop.items.iter().any(|it| can_buy_item(it)) { 1.0 } else { 0.0 }; // BUY（商店卡片）
-    data[6] = if in_shop { 1.0 } else { 0.0 }; // NEXT_ROUND
+    data[0] = can_select; // SELECT
+    data[1] = in_blind && core_play; // PLAY
+    data[2] = in_blind && core_discard; // DISCARD
+    data[3] = in_pre_blind; // SELECT_BLIND
+    data[4] = in_post_blind; // CASH_OUT
+    data[5] = in_shop && state.shop.items.iter().any(|it| can_buy_item(it)); // BUY（商店卡片）
+    data[6] = in_shop; // NEXT_ROUND
     let can_reroll = in_shop && state.can_afford(state.current_reroll_cost());
-    data[7] = if can_reroll { 1.0 } else { 0.0 }; // REROLL
-    data[8] = if (0..JOKER_SLOTS).any(sellable) { 1.0 } else { 0.0 }; // SELL_JOKER（任何時候都能賣）
-    data[9] = if can_skip { 1.0 } else { 0.0 }; // SKIP_BLIND
-    data[10] = if (0..CONSUMABLE_SLOT_COUNT).any(usable) { 1.0 } else { 0.0 }; // USE_CONSUMABLE
-    data[11] = if (0..SHOP_VOUCHER_COUNT).any(voucher_ok) { 1.0 } else { 0.0 }; // BUY_VOUCHER
-    data[12] = if (0..SHOP_PACK_COUNT).any(pack_ok) { 1.0 } else { 0.0 }; // BUY_PACK
-    data[13] = if (0..PACK_SLOTS).any(pick_ok) { 1.0 } else { 0.0 }; // PICK_PACK_CARD
-    data[14] = if in_pack { 1.0 } else { 0.0 }; // SKIP_PACK
-    data[15] = if !in_pack && super::step::can_reroll_boss(state) { 1.0 } else { 0.0 }; // REROLL_BOSS
-    data[16] = if (0..CONSUMABLE_SLOT_COUNT).any(sell_c_ok) { 1.0 } else { 0.0 }; // SELL_CONSUMABLE
-    data[17] = if in_blind && state.plays_left > 0 && !state.hand.is_empty() { 1.0 } else { 0.0 }; // PLAY_BEST（0.6+；手牌非空必有合法出牌，省去每步重算）
-    data[18] = if in_blind && state.discards_left > 0 && !state.hand.is_empty() { 1.0 } else { 0.0 }; // DISCARD_BEST（0.8）
+    data[7] = can_reroll; // REROLL
+    data[8] = (0..JOKER_SLOTS).any(sellable); // SELL_JOKER（任何時候都能賣）
+    data[9] = can_skip; // SKIP_BLIND
+    data[10] = (0..CONSUMABLE_SLOT_COUNT).any(usable); // USE_CONSUMABLE
+    data[11] = (0..SHOP_VOUCHER_COUNT).any(voucher_ok); // BUY_VOUCHER
+    data[12] = (0..SHOP_PACK_COUNT).any(pack_ok); // BUY_PACK
+    data[13] = (0..PACK_SLOTS).any(pick_ok); // PICK_PACK_CARD
+    data[14] = in_pack; // SKIP_PACK
+    data[15] = !in_pack && super::step::can_reroll_boss(state); // REROLL_BOSS
+    data[16] = (0..CONSUMABLE_SLOT_COUNT).any(sell_c_ok); // SELL_CONSUMABLE
+    data[17] = in_blind && state.plays_left > 0 && !state.hand.is_empty(); // PLAY_BEST（0.6+；手牌非空必有合法出牌）
+    data[18] = in_blind && state.discards_left > 0 && !state.hand.is_empty(); // DISCARD_BEST（0.8）
     let mut offset = ACTION_TYPE_COUNT as usize;
 
     // ---- 選牌（HAND_SIZE × 2）----
     for i in 0..HAND_SIZE {
-        data[offset] = 1.0; // 不選（永遠合法：非選牌步時此動作頭為確定值，不貢獻梯度雜訊）
-        data[offset + 1] = if can_select && i < state.hand.len() { 1.0 } else { 0.0 };
+        data[offset] = true; // 不選（永遠合法：非選牌步時此動作頭為確定值，不貢獻梯度雜訊）
+        data[offset + 1] = can_select && i < state.hand.len();
         offset += 2;
     }
 
     // ---- 選 Blind（3）：嚴格對應 upcoming_blind ----
-    data[offset] = if in_pre_blind && upcoming_blind == BlindType::Small { 1.0 } else { 0.0 };
-    data[offset + 1] = if in_pre_blind && upcoming_blind == BlindType::Big { 1.0 } else { 0.0 };
-    data[offset + 2] = if in_pre_blind && upcoming_blind == BlindType::Boss { 1.0 } else { 0.0 };
+    data[offset] = in_pre_blind && upcoming_blind == BlindType::Small;
+    data[offset + 1] = in_pre_blind && upcoming_blind == BlindType::Big;
+    data[offset + 2] = in_pre_blind && upcoming_blind == BlindType::Boss;
     offset += 3;
 
-    let put = |n: usize, ok: &dyn Fn(usize) -> bool, data: &mut Vec<f32>, offset: &mut usize| {
+    let mut put = |n: usize, ok: &dyn Fn(usize) -> bool| {
         for i in 0..n {
-            data[*offset + i] = if ok(i) { 1.0 } else { 0.0 };
+            data[offset + i] = ok(i);
         }
-        *offset += n;
+        offset += n;
     };
-    put(SHOP_JOKER_COUNT, &|i| in_shop && state.shop.items.get(i).map(|it| can_buy_item(it)).unwrap_or(false), &mut data, &mut offset);
-    put(JOKER_SLOTS, &sellable, &mut data, &mut offset);
-    put(1, &|_| can_reroll, &mut data, &mut offset); // 參數頭與類型同一個條件
-    put(1, &|_| can_skip, &mut data, &mut offset);
-    put(CONSUMABLE_SLOT_COUNT, &usable, &mut data, &mut offset);
-    put(SHOP_VOUCHER_COUNT, &voucher_ok, &mut data, &mut offset);
-    put(SHOP_PACK_COUNT, &pack_ok, &mut data, &mut offset);
-    put(PACK_SLOTS, &pick_ok, &mut data, &mut offset);
-    put(CONSUMABLE_SLOT_COUNT, &sell_c_ok, &mut data, &mut offset);
+    put(SHOP_JOKER_COUNT, &|i| in_shop && state.shop.items.get(i).map(|it| can_buy_item(it)).unwrap_or(false));
+    put(JOKER_SLOTS, &sellable);
+    put(1, &|_| can_reroll); // 參數頭與類型同一個條件
+    put(1, &|_| can_skip);
+    put(CONSUMABLE_SLOT_COUNT, &usable);
+    put(SHOP_VOUCHER_COUNT, &voucher_ok);
+    put(SHOP_PACK_COUNT, &pack_ok);
+    put(PACK_SLOTS, &pick_ok);
+    put(CONSUMABLE_SLOT_COUNT, &sell_c_ok);
     debug_assert_eq!(offset, ACTION_MASK_SIZE as usize);
+}
 
+/// 從遊戲狀態構建 action mask tensor（0.3 版的版面，見 constants.rs 的 ACTION_MASK_SIZE）
+pub fn action_mask_from_state(state: &EnvState, done: bool) -> Tensor {
+    let mut bits = [false; ACTION_MASK_SIZE as usize];
+    write_action_mask_bool(state, done, &mut bits);
+    let data = bits.iter().map(|&b| if b { 1.0 } else { 0.0 }).collect();
     Tensor { data, shape: vec![ACTION_MASK_SIZE] }
 }
 

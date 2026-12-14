@@ -230,7 +230,7 @@ def _mlp(inp: int, arch: List[int], pad: int = 0, act: str = "tanh") -> Tuple[nn
 class ActorCritic(nn.Module):
     def __init__(self, net_arch: List[int], compact: bool = False, shared_trunk: bool = False, align: int = 0,
                  activation: str = "tanh", value_mode: str = "mse", embed_small: bool = False, deep_sets: bool = False,
-                 entity_attention: bool = False):
+                 entity_attention: bool = False, hazard_head: bool = False):
         super().__init__()
         self.value_mode = value_mode
         self.compact = compact
@@ -254,10 +254,15 @@ class ActorCritic(nn.Module):
             self.register_buffer("hl_edges", self.hl.edges.clone(), persistent=False)
             self.register_buffer("hl_centers", self.hl.centers.clone(), persistent=False)
         self.popart = M.PopArt() if value_mode == "popart" else None
+        # 0.10：離散時間存活風險輔助頭（預測 Ante 1..8 的條件存活機率；不影響推論路徑與 CUDA Graph）
+        self.hazard_head = nn.Linear(d2, 8) if hazard_head else None
         nn.init.orthogonal_(self.action_head.weight, 0.01)
         nn.init.zeros_(self.action_head.bias)
         nn.init.orthogonal_(self.value_head.weight, 1.0)
         nn.init.zeros_(self.value_head.bias)
+        if self.hazard_head is not None:
+            nn.init.orthogonal_(self.hazard_head.weight, 0.5)
+            nn.init.zeros_(self.hazard_head.bias)
         self.register_buffer("gather", torch.as_tensor(_gather))
         self.register_buffer("real", torch.as_tensor(_real))
         self.register_buffer("head_owner", torch.as_tensor(_HEAD_OWNER))
@@ -300,7 +305,8 @@ class ActorCritic(nn.Module):
                    align=int(args.get("align_dims", 0) or 0), activation=args.get("activation", "tanh") or "tanh",
                    value_mode=args.get("value_mode", "mse") or "mse", embed_small=bool(args.get("embed_small", False)),
                    deep_sets=bool(args.get("deep_sets", False)),
-                   entity_attention=bool(args.get("entity_attention", False)))
+                   entity_attention=bool(args.get("entity_attention", False)),
+                   hazard_head=float(args.get("hazard_coef", 0.0) or 0.0) > 0.0)
 
     def _autocast(self, on_cuda: bool):
         return torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and on_cuda)
@@ -491,7 +497,7 @@ class GraphedUpdate:
         self.inv_scale.fill_(1.0 / self.scale_value)
         self.dynamic = bool(model.amp and getattr(a, "dynamic_loss_scale", False))
         self.good_steps = 0
-        self.params = [p for p in model.parameters() if p.requires_grad]
+        self.params = [p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("hazard_head.")]
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
         epoch_mode = isinstance(self, GraphedEpoch)
@@ -577,8 +583,8 @@ class GraphedUpdate:
             return "early", out
         if getattr(self.a, "ess_stop", 0.0) > 0 and out[5] < self.a.ess_stop:  # Kish ESS 太低就停（取代 / 搭配 KL）
             return "early", out
-        if out[6] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生）
-            self.scale_value = max(1.0, self.scale_value / 2) if not self.dynamic else self.scale_value / 2
+        if out[6] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生；夾在 [1, 2^24] 防 1/scale 溢位）
+            self.scale_value = max(1.0, self.scale_value * 0.5)
             self.inv_scale.fill_(1.0 / self.scale_value)
             self.good_steps = 0
             return "skip", out
@@ -586,7 +592,7 @@ class GraphedUpdate:
         if self.dynamic:
             self.good_steps += 1
             if self.good_steps >= 2000:
-                self.scale_value *= 2.0
+                self.scale_value = min(2.0 ** 24, self.scale_value * 2.0)
                 self.inv_scale.fill_(1.0 / self.scale_value)
                 self.good_steps = 0
         return "ok", out
@@ -845,14 +851,16 @@ class RustBatchEnv:
 
     def __init__(self, n_envs: int, seed: Optional[int] = None, compact: bool = False, zero_copy: bool = False,
                  reward_config: Optional[str] = None, deck: str = "red", stake: str = "white",
-                 disable_types: Sequence[int] = (), endless: bool = False, smart_tarot: bool = False):
+                 disable_types: Sequence[int] = (), endless: bool = False, smart_tarot: bool = False,
+                 auto_forced: bool = False):
         import joker_core
 
         self.n = n_envs
         # 消融用：把這些動作類型從遮罩拿掉（例如 0.6 的 PLAY_BEST = 17）；訓練與評估都照 checkpoint 的設定
         self.disable_types = sorted({int(t) for t in disable_types})
         self.core = joker_core.BatchEnv(n_envs, seed=seed, compact=compact, reward_config=reward_config,
-                                        deck=deck, stake=stake, endless=endless, smart_tarot=smart_tarot)
+                                        deck=deck, stake=stake, endless=endless, smart_tarot=smart_tarot,
+                                        auto_forced=auto_forced)
         self.width = self.core.obs_width
         assert self.width == (COMPACT_OBS_SIZE if compact else TOTAL_OBS_SIZE)
         self.zero_copy = zero_copy
@@ -916,7 +924,7 @@ def to_device(x, dev: torch.device) -> torch.Tensor:
 
 def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact: bool = False, zero_copy: bool = False,
              reward_config: Optional[str] = None, deck: str = "red", stake: str = "white",
-             endless: bool = False, smart_tarot: bool = False):
+             endless: bool = False, smart_tarot: bool = False, auto_forced: bool = False):
     """reward_config：JSON 文字（configs/reward/*.json）。Rust 獎勵直接收；Python 獎勵（pyo3-pyreward / grpc）
     經由 JOKER_REWARD_CONFIG 環境變數讀同一份檔案（train() 會設定）"""
     if backend == "auto":
@@ -929,7 +937,8 @@ def make_env(backend: str, port: int, n_envs: int, seed: Optional[int], compact:
     print(f"env backend: {backend}", flush=True)
     if backend == "pyo3":
         return RustBatchEnv(n_envs, seed=seed, compact=compact, zero_copy=zero_copy, reward_config=reward_config,
-                            deck=deck, stake=stake, endless=endless, smart_tarot=smart_tarot)
+                            deck=deck, stake=stake, endless=endless, smart_tarot=smart_tarot,
+                            auto_forced=auto_forced)
     if backend == "pyo3-pyreward":
         return CoreBatchEnv(n_envs, seed=seed, deck=deck, stake=stake)
     assert deck in ("red", "standard") and stake == "white", "gRPC 後端只支援預設牌組與難度（--deck/--stake 需要 pyo3 後端）"
@@ -1001,7 +1010,8 @@ def train(a: argparse.Namespace) -> None:
         half = a.n_envs // 2
         env_halves = [RustBatchEnv(half, seed=(a.seed * 2 + k) if a.seed else None, compact=a.compact_obs, zero_copy=zc,
                                    reward_config=reward_text, deck=a.deck, stake=a.stake,
-                                   disable_types=a.disable_action_types, endless=a.endless, smart_tarot=a.smart_tarot)
+                                   disable_types=a.disable_action_types, endless=a.endless,
+                                   smart_tarot=a.smart_tarot, auto_forced=a.auto_forced)
                       for k in range(2)]
         env = None
         if a.start_mode != "fresh":
@@ -1013,7 +1023,8 @@ def train(a: argparse.Namespace) -> None:
                                       reuse=a.seed_reuse, seed=(a.seed or 0) * 2 + k + 1)
     else:
         env = make_env("pyo3" if a.compact_obs else a.backend, a.port, a.n_envs, a.seed, compact=a.compact_obs, zero_copy=zc,
-                       reward_config=reward_text, deck=a.deck, stake=a.stake, endless=a.endless, smart_tarot=a.smart_tarot)
+                       reward_config=reward_text, deck=a.deck, stake=a.stake, endless=a.endless,
+                       smart_tarot=a.smart_tarot, auto_forced=a.auto_forced)
         if a.disable_action_types:
             assert isinstance(env, RustBatchEnv), "--disable-action-types 需要 pyo3 後端"
             env.disable_types = sorted(set(a.disable_action_types))
@@ -1021,7 +1032,8 @@ def train(a: argparse.Namespace) -> None:
             raise SystemExit("--start-mode 目前需要 --double-buffer --zero-copy")
     model = ActorCritic(a.net_arch, compact=a.compact_obs, shared_trunk=a.shared_trunk, align=a.align_dims,
                         activation=a.activation, value_mode=a.value_mode, embed_small=a.embed_small,
-                        deep_sets=a.deep_sets, entity_attention=a.entity_attention).to(dev)
+                        deep_sets=a.deep_sets, entity_attention=a.entity_attention,
+                        hazard_head=a.hazard_coef > 0.0).to(dev)
     model.amp = bool(a.amp and dev.type == "cuda")
     opt = torch.optim.Adam(model.parameters(), lr=a.learning_rate, eps=1e-5, fused=dev.type == "cuda",
                            capturable=bool(a.epoch_graph and dev.type == "cuda"))
@@ -1060,8 +1072,25 @@ def train(a: argparse.Namespace) -> None:
         else:
             if iw_path.suffix != ".safetensors":
                 check_engine_compatible(ck, f"init-weights {iw_path}")
-            model.load_state_dict(sd, strict=True)
-            print(f"initialized model weights from {iw_path} (fresh optimizer, reward_norm, step=0)", flush=True)
+            # 0.10：允許跨 value_mode（如 mse→hlgauss）或新增 hazard_head 時平滑遷移主幹與策略頭
+            sd = dict(sd)
+            cur_sd = model.state_dict()
+            dropped = []
+            for k in list(sd.keys()):
+                if k in cur_sd and sd[k].shape != cur_sd[k].shape:
+                    if k.startswith("value_head.") or k.startswith("hazard_head."):
+                        sd.pop(k)
+                        dropped.append(k)
+            missing_ok = [k for k in cur_sd if k not in sd and (k.startswith("value_head.") or k.startswith("hazard_head."))]
+            if dropped or missing_ok:
+                model.load_state_dict(sd, strict=False)
+                print(
+                    f"initialized model weights from {iw_path} (re-init heads: {sorted(set(dropped + missing_ok))})",
+                    flush=True,
+                )
+            else:
+                model.load_state_dict(sd, strict=True)
+                print(f"initialized model weights from {iw_path} (fresh optimizer, reward_norm, step=0)", flush=True)
     start_steps = num_steps
     policy_step = torch.compile(model) if a.compile else model
     use_graph = a.cuda_graph and dev.type == "cuda"
@@ -1163,6 +1192,10 @@ def train(a: argparse.Namespace) -> None:
     signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__("flag", True))
 
     def save(tag: str) -> None:
+        # 0.10 數值安全門禁：拒絕寫出含 NaN/Inf 權重的損毀 checkpoint
+        bad = [n for n, p in model.named_parameters() if not torch.isfinite(p).all()]
+        if bad:
+            raise RuntimeError(f"Refusing to save non-finite checkpoint at {num_steps:,} steps (bad params: {bad[:5]})")
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
               "num_timesteps": num_steps, "args": vars(a),
               "reward_config": reward_text, "engine_version": engine_version(),
@@ -1278,6 +1311,15 @@ def train(a: argparse.Namespace) -> None:
     vf_params = list(model.vf_net.parameters()) + list(model.value_head.parameters())
     aux_opt = (torch.optim.Adam(vf_params, lr=a.learning_rate, eps=1e-5) if a.ppg_aux_epochs > 0 and not a.shared_trunk
                else None)
+    hazard_params = (
+        list(model.vf_net.parameters()) + list(model.hazard_head.parameters())
+        if model.hazard_head is not None else []
+    )
+    hazard_opt = (
+        torch.optim.Adam(hazard_params, lr=a.learning_rate, eps=1e-5)
+        if model.hazard_head is not None else None
+    )
+    ante_ks = torch.arange(1, 9, device=dev, dtype=torch.float32).view(1, 8) if model.hazard_head is not None else None
     if a.critic_warmup_iters > 0 and a.shared_trunk:
         raise SystemExit("--critic-warmup-iters 不支援 --shared-trunk（需要獨立的 vf_net）")
     warmup_opt = (torch.optim.Adam(vf_params, lr=max(a.learning_rate, 3e-4), eps=1e-5)
@@ -1347,6 +1389,47 @@ def train(a: argparse.Namespace) -> None:
                     loss.backward()
                     nn.utils.clip_grad_norm_(vf_params, a.max_grad_norm)
                     aux_opt.step()
+        if hazard_opt is not None and model.hazard_head is not None:
+            # 0.10 離散時間存活風險率（Right-Censored Discrete-Time Survival Hazard）：
+            # 從 obs[:, 1] (= ante/8) 與 rollout 結束標記反向傳播「本段軌跡最終到達 Ante 與是否死亡」，
+            # 對尚未通過且非右設限的 Ante k∈{1..8} 計算 BCE，強化死亡斷崖表徵且零干擾 CUDA Graph。
+            antes_tn = (obs_b[:, :, 1] * 8.0).round().clamp(1.0, 8.0)  # (T, N)
+            done_next = torch.cat([done_b[1:], next_done.unsqueeze(0)], dim=0)  # (T, N): 1 if step t ended episode
+            final_ante = torch.zeros_like(antes_tn)
+            died_at_end = torch.zeros_like(antes_tn)
+            cur_final = antes_tn[-1].clone()
+            cur_died = (done_next[-1] > 0.5) & (antes_tn[-1] < 8.0)
+            for t_ in range(T - 1, -1, -1):
+                ended_here = done_next[t_] > 0.5
+                cur_final = torch.where(ended_here, antes_tn[t_], torch.maximum(cur_final, antes_tn[t_]))
+                cur_died = torch.where(ended_here, antes_tn[t_] < 8.0, cur_died)
+                final_ante[t_] = cur_final
+                died_at_end[t_] = cur_died.float()
+            f_cur = antes_tn.reshape(-1, 1)       # (B, 1)
+            f_fin = final_ante.reshape(-1, 1)     # (B, 1)
+            f_died = died_at_end.reshape(-1, 1)   # (B, 1)
+            # 通過 Ante k：k < final_ante（或 k == 8 且未死於 Ante<8 且已完成）
+            passed = (ante_ks < f_fin)
+            failed = (ante_ks == f_fin) & (f_died > 0.5)
+            valid = (ante_ks >= f_cur) & (passed | failed)
+            valid_rows = valid.any(dim=1).nonzero(as_tuple=False).squeeze(-1)
+            if valid_rows.numel() >= 256:
+                if valid_rows.numel() > a.batch_size:
+                    sel = valid_rows[torch.randperm(valid_rows.numel(), device=dev)[: a.batch_size]]
+                else:
+                    sel = valid_rows
+                with torch.no_grad():
+                    f_h = model.encoder(f_obs_[sel])  # 輔助頭只更新 vf_net + hazard_head，不擾動策略共用 encoder
+                h_v = model._hidden(model.vf_net, f_h, f_h.is_cuda)
+                logits_h = model.hazard_head(h_v.float())
+                tgt_h = passed[sel].float()
+                msk_h = valid[sel].float()
+                bce = nn.functional.binary_cross_entropy_with_logits(logits_h, tgt_h, reduction="none")
+                h_loss = a.hazard_coef * (bce * msk_h).sum() / msk_h.sum().clamp_min(1.0)
+                _zero_grads()
+                h_loss.backward()
+                nn.utils.clip_grad_norm_(hazard_params, a.max_grad_norm)
+                hazard_opt.step()
 
     next_save = (num_steps // a.save_interval + 1) * a.save_interval
     t_start = time.time()
@@ -1565,7 +1648,8 @@ def evaluate(a: argparse.Namespace) -> Dict[str, Any]:
     stake = a.stake or ck["args"].get("stake") or "white"
     env = make_env("pyo3" if compact else a.backend, a.port, a.n_envs, a.seed or 12345, compact=compact,
                    deck=deck, stake=stake, endless=bool(a.endless or ck["args"].get("endless", False)),
-                   smart_tarot=bool(a.smart_tarot or ck["args"].get("smart_tarot", False)))
+                   smart_tarot=bool(a.smart_tarot or ck["args"].get("smart_tarot", False)),
+                   auto_forced=bool(a.auto_forced or ck["args"].get("auto_forced", False)))
     if ck["args"].get("disable_action_types"):
         env.disable_types = sorted(set(ck["args"]["disable_action_types"]))
     obs, mask = env.reset()
@@ -1614,7 +1698,11 @@ def main() -> None:
     p.add_argument("--endless", action="store_true",
                    help="0.9：開啟無盡模式（Ante 8 之後繼續打至 Ante 38/39 naneinf）")
     p.add_argument("--smart-tarot", action="store_true",
-                   help="0.9：無選牌時自動為手牌目標型 Tarot / Spectral 挑最佳合法手牌目標（配合純巨集模式）")
+                   help="0.9/0.10：無選牌時自動為手牌目標型 Tarot/Spectral 挑最佳目標，並於進盲注/棄牌/離店自動合法切換 Blueprint/Brainstorm")
+    p.add_argument("--auto-forced", action="store_true",
+                   help="0.10：自動推進唯一合法強制動作（PostBlind CASH_OUT、不可重抽 Boss SELECT_BLIND），減少約 25% 無效步數")
+    p.add_argument("--hazard-coef", type=float, default=0.0,
+                   help="0.10：離散時間存活風險輔助頭係數（右設限 Ante 1..8 BCE 損失；0 = 關）")
     p.add_argument("--reward-config", default=None,
                    help="獎勵設定 JSON（configs/reward/*.json）；不給 = 預設（與舊版逐位元相同）")
     p.add_argument("--timesteps", type=int, default=10_000_000)

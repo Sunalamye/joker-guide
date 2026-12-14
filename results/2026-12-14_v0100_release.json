@@ -1,0 +1,987 @@
+{
+  "experiment": "v0100_release",
+  "date": "2026-12-14",
+  "engine_version": "0.10.0",
+  "git_commit": "230df2c (exp/engine-010)",
+  "hardware": "Colab T4 HighMem (jg-v010-t4) + Colab High-RAM CPU (jg-v010-cpu)",
+  "artifacts": "https://huggingface.co/Soane/joker-guide-checkpoints/tree/main/v0100_release",
+  "common": "fast_ppo --backend pyo3 --n-envs 4096 --n-steps 16 --n-epochs 3 --batch-size 8192 --net-arch 256 256 --activation silu --cuda-graph --amp --dynamic-loss-scale --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --disable-action-types 0 1 2 --relevant-heads --smart-tarot --auto-forced",
+  "eval": "Exact per-seed CRN 1,000-game deterministic JG-Eval v1 (seed=1000001 paired against Engine 0.9.0 baselines + 5-seed 5,000-game generalization audits on seeds 1000001, 20261211, 20260707, 7777777, 9999999) & 1,024-game Endless Mode evaluations across Red & Plasma decks. Mutation-tested with cargo-mutants 27.1.0 (53/53 core non-equivalent mutants killed; 437/437 Rust tests & 50/50 Python tests green). Archived on Hugging Face under Soane/joker-guide-checkpoints :: v0100_release/ (124 files, 330 MB, 100% SHA-256 verified).",
+  "configs": {
+    "v010_white_red_mse_100M": "Red/White --auto-forced --smart-tarot, terminal_focus, MSE critic, gamma=0.997, cosine LR 5e-5->5e-6, init v090_white_smart_tarot_200M",
+    "v010_white_red_clean_100M": "Red/White --auto-forced --smart-tarot, terminal_focus, HL-Gauss 51-bin + frozen-encoder Hazard 0.15, gamma=0.997, init v090_white_smart_tarot_200M",
+    "v010_curr_plasma_s1_black_60M": "Plasma/Black Stage 1 curriculum, --auto-forced --smart-tarot, gold_climb, HL-Gauss + Hazard 0.15, gamma=0.995, init v090_endless_plasma_300M",
+    "v010_curr_plasma_s2_blue_60M": "Plasma/Blue Stage 2 curriculum, --auto-forced --smart-tarot, gold_climb + 40-bucket AMS (p=0.25), HL-Gauss + Hazard 0.15, init s1_black_60M",
+    "v010_curr_plasma_s3_purple_80M_v2": "Plasma/Purple Stage 3 curriculum (clean dynamic-loss-scale restart), --auto-forced --smart-tarot, gold_climb + 40-bucket AMS (p=0.25), init s2_blue_60M",
+    "v010_curr_plasma_s4_gold_ams_120M": "Plasma/Gold Stage 4 curriculum, --auto-forced --smart-tarot, gold_climb + 40-bucket AMS (p=0.25), HL-Gauss + Hazard 0.15, init s3_purple_80M_v2",
+    "v010_curr_plasma_s5_gold_term_100M": "Plasma/Gold Stage 5 terminal polish (fresh-start, no archive), --auto-forced --smart-tarot, terminal_focus, gamma=0.997, init s4_gold_ams_120M",
+    "v010_endless_red_ams_150M": "Red/White --endless --auto-forced --smart-tarot, endless_climb + 40-bucket AMS (ante>=8, p=0.25), HL-Gauss, gamma=0.997, init v090_endless_red_250M",
+    "v010_endless_plasma_ams_150M": "Plasma/White --endless --auto-forced --smart-tarot, endless_climb + 40-bucket AMS (ante>=8, p=0.25), HL-Gauss, gamma=0.997, init v090_endless_plasma_300M (100M best archived)",
+    "v010_deepsets512_plasma_blue_30M": "Plasma/Blue DeepSets 512x2 (1.80M params) from-scratch ablation, --auto-forced --smart-tarot, gold_climb, HL-Gauss + Hazard 0.15",
+    "v010_deepsets512_plasma_gold_60M": "Plasma/Gold DeepSets 512x2 (1.80M params) AMS ablation, --auto-forced --smart-tarot, gold_climb + 40-bucket AMS, init deepsets512_plasma_blue_30M",
+    "v010_entity_attn_probe_5M": "Red/White 2-layer Pre-LN Entity Self-Attention Transformer (810,698 params) 5M sample-efficiency probe from scratch, --auto-forced --smart-tarot, terminal_focus"
+  },
+  "runs": [
+    {
+      "cfg": "v010_white_red_mse_100M",
+      "seed": 1001,
+      "run": "v010_white_red_mse_100M",
+      "deck": "red",
+      "stake": "white",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 89856,
+      "best_checkpoint": "ckpt_100007936.pt",
+      "best_checkpoint_sha256": "15687c3f480ac9012834edddd23af7e111347bf2bcb7ee006619d1d73d680ac5",
+      "model_safetensors": "v010_white_red_mse_100M/model.safetensors",
+      "model_safetensors_sha256": "0dc19cff3ac2646f0a41b28c4ba2e5363dc86a6aaa09d106958a9313382e0d80"
+    },
+    {
+      "cfg": "v010_white_red_clean_100M",
+      "seed": 1002,
+      "run": "v010_white_red_clean_100M",
+      "deck": "red",
+      "stake": "white",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 116901,
+      "best_checkpoint": "ckpt_100007936.pt",
+      "best_checkpoint_sha256": "87a4981724f2bbaeeb8d1253ffe297c5a81d1bade9680e47685e37763ba4d2be",
+      "model_safetensors": "v010_white_red_clean_100M/model.safetensors",
+      "model_safetensors_sha256": "10846f5906150092b226f81be83dd7838ff62b71b95850f665ff4ddc58a6c53e"
+    },
+    {
+      "cfg": "v010_curr_plasma_s1_black_60M",
+      "seed": 1011,
+      "run": "v010_curr_plasma_s1_black_60M",
+      "deck": "plasma",
+      "stake": "black",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 119745,
+      "best_checkpoint": "ckpt_60030976.pt",
+      "best_checkpoint_sha256": "ab3fb0212fce64032cf1894ea67bbf65515ffdd48c7c68278c1891f5da29f143",
+      "model_safetensors": "v010_curr_plasma_s1_black_60M/model.safetensors",
+      "model_safetensors_sha256": "318fddda85a4901ad47874c64a9eb8e4501674b34626bc9c536405f09f9995d2"
+    },
+    {
+      "cfg": "v010_curr_plasma_s2_blue_60M",
+      "seed": 1012,
+      "run": "v010_curr_plasma_s2_blue_60M",
+      "deck": "plasma",
+      "stake": "blue",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 117522,
+      "best_checkpoint": "ckpt_60030976.pt",
+      "best_checkpoint_sha256": "a40ed53b8f09987a302504343cf8758c8da2eda848c72ab484828a194d75875f",
+      "model_safetensors": "v010_curr_plasma_s2_blue_60M/model.safetensors",
+      "model_safetensors_sha256": "ef42a1d09fbc75ef5c86882714568886bb2c007f4be3da0bc8b94b43fd82e486"
+    },
+    {
+      "cfg": "v010_curr_plasma_s3_purple_80M_v2",
+      "seed": 1013,
+      "run": "v010_curr_plasma_s3_purple_80M_v2",
+      "deck": "plasma",
+      "stake": "purple",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 114125,
+      "best_checkpoint": "ckpt_80019456.pt",
+      "best_checkpoint_sha256": "1fa91442e4944cb2c41501e6254e0a692fad58affab17d2bf10c36fe62b68d2f",
+      "model_safetensors": "v010_curr_plasma_s3_purple_80M_v2/model.safetensors",
+      "model_safetensors_sha256": "7fcc317da300bb4b30c79a259624608d27ec738c7b686cc0ddab451655a1985d"
+    },
+    {
+      "cfg": "v010_curr_plasma_s4_gold_ams_120M",
+      "seed": 1014,
+      "run": "v010_curr_plasma_s4_gold_ams_120M",
+      "deck": "plasma",
+      "stake": "gold",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 111703,
+      "best_checkpoint": "ckpt_120061952.pt",
+      "best_checkpoint_sha256": "17d1ec75fdda9e8d122c6d0248b5ba6a8c09b7cb4c25e57b78d1824e259bbec7",
+      "model_safetensors": "v010_curr_plasma_s4_gold_ams_120M/model.safetensors",
+      "model_safetensors_sha256": "6b7066cd65b55ddcbda23bd2c55d6290b92b46953f72c249abd97699725649b4"
+    },
+    {
+      "cfg": "v010_curr_plasma_s5_gold_term_100M",
+      "seed": 1015,
+      "run": "v010_curr_plasma_s5_gold_term_100M",
+      "deck": "plasma",
+      "stake": "gold",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 118426,
+      "best_checkpoint": "ckpt_100007936.pt",
+      "best_checkpoint_sha256": "36298c9904fb2ff91f9569147cbf78a7978e312abf6c4a5489027c8b38473687",
+      "model_safetensors": "v010_curr_plasma_s5_gold_term_100M/model.safetensors",
+      "model_safetensors_sha256": "5d9b66d90f10658eb77f14bc71b7727f9f195b27c2f5295e9f65ae51f63e25de"
+    },
+    {
+      "cfg": "v010_endless_red_ams_150M",
+      "seed": 1021,
+      "run": "v010_endless_red_ams_150M",
+      "deck": "red",
+      "stake": "white",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 118277,
+      "best_checkpoint": "ckpt_150011904.pt",
+      "best_checkpoint_sha256": "26e2f11008a292773e6236cf877c12daf8db6b18ec20386a3765be21b1360579",
+      "model_safetensors": "v010_endless_red_ams_150M/model.safetensors",
+      "model_safetensors_sha256": "db638c4ee094b3711827243d390e7bba16da436a5c28181dc9a8c91ebd0c9f9b"
+    },
+    {
+      "cfg": "v010_endless_plasma_ams_150M",
+      "seed": 1022,
+      "run": "v010_endless_plasma_ams_150M",
+      "deck": "plasma",
+      "stake": "white",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 115846,
+      "best_checkpoint": "ckpt_100007936.pt",
+      "best_checkpoint_sha256": "d497f5c2a621b87567b935dbf8743a7b985ef66cbeb68d8b0fb6d9c936c5ed94",
+      "model_safetensors": "v010_endless_plasma_ams_150M/model.safetensors",
+      "model_safetensors_sha256": "d74f08530c397cef90a6603043f77987aa45840ba19ab75537d4265ff8e6403d"
+    },
+    {
+      "cfg": "v010_deepsets512_plasma_blue_30M",
+      "seed": 1031,
+      "run": "v010_deepsets512_plasma_blue_30M",
+      "deck": "plasma",
+      "stake": "blue",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 48098,
+      "best_checkpoint": "ckpt_30015488.pt",
+      "best_checkpoint_sha256": "5abda1f5da7b9f0bd5bfde25b352b2b614f7fd5a161ef1420ba610f15d49f1b7",
+      "model_safetensors": "v010_deepsets512_plasma_blue_30M/model.safetensors",
+      "model_safetensors_sha256": "25788097a2cf0eab02c9ffd7c1b89c86213870aee7ab5e1bd4d4a971bdb672eb"
+    },
+    {
+      "cfg": "v010_deepsets512_plasma_gold_60M",
+      "seed": 1032,
+      "run": "v010_deepsets512_plasma_gold_60M",
+      "deck": "plasma",
+      "stake": "gold",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 48043,
+      "best_checkpoint": "ckpt_60030976.pt",
+      "best_checkpoint_sha256": "6878b8ead8b0cace45763750f53eac14c1cd72c731f9a025387b6be86821869e",
+      "model_safetensors": "v010_deepsets512_plasma_gold_60M/model.safetensors",
+      "model_safetensors_sha256": "a15db6f2b9b1a98aba019f853fda85cc59f72c04ac1e05368f16755f4945eb3b"
+    },
+    {
+      "cfg": "v010_entity_attn_probe_5M",
+      "seed": 1033,
+      "run": "v010_entity_attn_probe_5M",
+      "deck": "red",
+      "stake": "white",
+      "hardware": "Colab T4 HighMem",
+      "runtime": "jg-v010-t4",
+      "final_sps": 10687,
+      "best_checkpoint": "ckpt_5013504.pt",
+      "best_checkpoint_sha256": "e71d8b1f6ee1f66e720240437d25797a4ca298d6e55858ddb7be7657759a8d82",
+      "model_safetensors": "v010_entity_attn_probe_5M/model.safetensors",
+      "model_safetensors_sha256": "2eaac84c7338b6b094a8829951139efb2556ba378c01f805fd9f6de878f7a336"
+    }
+  ],
+  "points": [
+    {
+      "cfg": "v010_white_red_mse_100M",
+      "seed": 1001,
+      "steps": 100007936,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 43.724261246897086,
+      "mean_ante": 7.292,
+      "ante>=2": 0.971,
+      "ante>=3": 0.946,
+      "win_rate": 0.684,
+      "win_rate_ci95": [
+        0.6545268222727973,
+        0.7120648790474111
+      ],
+      "mean_len": 146.058,
+      "crn_paired_vs_v090": {
+        "n_paired": 1000,
+        "seed_aligned": true,
+        "delta_win_rate": 0.014,
+        "delta_win_rate_ci95": [
+          -0.024,
+          0.052
+        ],
+        "delta_mean_ante": 0.036,
+        "delta_mean_ante_ci95": [
+          -0.085,
+          0.157
+        ],
+        "mcnemar_base_only_wins": 183,
+        "mcnemar_new_only_wins": 197,
+        "mcnemar_exact_p": 0.5048972337619657
+      }
+    },
+    {
+      "cfg": "v010_white_red_clean_100M",
+      "seed": 1002,
+      "steps": 100007936,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 41.46354113865504,
+      "mean_ante": 7.293,
+      "ante>=2": 0.969,
+      "ante>=3": 0.949,
+      "win_rate": 0.641,
+      "win_rate_ci95": [
+        0.6107798878280525,
+        0.6701409267705855
+      ],
+      "mean_len": 135.894,
+      "crn_paired_vs_v090": {
+        "n_paired": 1000,
+        "seed_aligned": true,
+        "delta_win_rate": -0.029,
+        "delta_win_rate_ci95": [
+          -0.067,
+          0.009
+        ],
+        "delta_mean_ante": 0.037,
+        "delta_mean_ante_ci95": [
+          -0.092,
+          0.162
+        ],
+        "mcnemar_base_only_wins": 210,
+        "mcnemar_new_only_wins": 181,
+        "mcnemar_exact_p": 0.1566807076669564
+      }
+    },
+    {
+      "cfg": "v010_curr_plasma_s1_black_60M",
+      "seed": 1011,
+      "steps": 60030976,
+      "deck": "plasma",
+      "stake": "black",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 29.797245177136407,
+      "mean_ante": 5.985,
+      "ante>=2": 0.998,
+      "ante>=3": 0.955,
+      "win_rate": 0.142,
+      "win_rate_ci95": [
+        0.12173369457141411,
+        0.16500636481644151
+      ],
+      "mean_len": 119.116
+    },
+    {
+      "cfg": "v010_curr_plasma_s2_blue_60M",
+      "seed": 1012,
+      "steps": 60030976,
+      "deck": "plasma",
+      "stake": "blue",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 28.75390656566534,
+      "mean_ante": 5.822,
+      "ante>=2": 0.982,
+      "ante>=3": 0.935,
+      "win_rate": 0.15,
+      "win_rate_ci95": [
+        0.1292097149821607,
+        0.1734691140283127
+      ],
+      "mean_len": 112.743
+    },
+    {
+      "cfg": "v010_curr_plasma_s3_purple_80M_v2",
+      "seed": 1013,
+      "steps": 80019456,
+      "deck": "plasma",
+      "stake": "purple",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 23.881927337691362,
+      "mean_ante": 5.282,
+      "ante>=2": 0.982,
+      "ante>=3": 0.939,
+      "win_rate": 0.04,
+      "win_rate_ci95": [
+        0.02951080927390945,
+        0.05400993742556984
+      ],
+      "mean_len": 102.517
+    },
+    {
+      "cfg": "v010_curr_plasma_s4_gold_ams_120M",
+      "seed": 1014,
+      "steps": 120061952,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 18.01984502180319,
+      "mean_ante": 4.604,
+      "ante>=2": 0.984,
+      "ante>=3": 0.931,
+      "win_rate": 0.007,
+      "win_rate_ci95": [
+        0.0033948250792319975,
+        0.01437849692694906
+      ],
+      "mean_len": 82.001,
+      "crn_paired_vs_v090": {
+        "n_paired": 1000,
+        "seed_aligned": true,
+        "delta_win_rate": 0.002,
+        "delta_win_rate_ci95": [
+          -0.004,
+          0.008
+        ],
+        "delta_mean_ante": -0.219,
+        "delta_mean_ante_ci95": [
+          -0.319,
+          -0.12197500000000036
+        ],
+        "mcnemar_base_only_wins": 4,
+        "mcnemar_new_only_wins": 6,
+        "mcnemar_exact_p": 0.7539062499999989
+      }
+    },
+    {
+      "cfg": "v010_curr_plasma_s5_gold_term_100M",
+      "seed": 1015,
+      "steps": 100007936,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 19.741886976038977,
+      "mean_ante": 4.722,
+      "ante>=2": 0.983,
+      "ante>=3": 0.919,
+      "win_rate": 0.005,
+      "win_rate_ci95": [
+        0.0021375039957652504,
+        0.011651125604761368
+      ],
+      "mean_len": 101.762,
+      "crn_paired_vs_v090": {
+        "n_paired": 1000,
+        "seed_aligned": true,
+        "delta_win_rate": 0.0,
+        "delta_win_rate_ci95": [
+          -0.006,
+          0.006
+        ],
+        "delta_mean_ante": -0.101,
+        "delta_mean_ante_ci95": [
+          -0.203,
+          2.4999999999636204e-05
+        ],
+        "mcnemar_base_only_wins": 5,
+        "mcnemar_new_only_wins": 5,
+        "mcnemar_exact_p": 1.0
+      }
+    },
+    {
+      "cfg": "v010_deepsets512_plasma_blue_30M",
+      "seed": 1031,
+      "steps": 30015488,
+      "deck": "plasma",
+      "stake": "blue",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 22.75798318745798,
+      "mean_ante": 5.171,
+      "ante>=2": 0.973,
+      "ante>=3": 0.907,
+      "win_rate": 0.047,
+      "win_rate_ci95": [
+        0.03552692265984565,
+        0.06194024745942417
+      ],
+      "mean_len": 93.417
+    },
+    {
+      "cfg": "v010_deepsets512_plasma_gold_60M",
+      "seed": 1032,
+      "steps": 60030976,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 16.903287125114105,
+      "mean_ante": 4.548,
+      "ante>=2": 0.986,
+      "ante>=3": 0.922,
+      "win_rate": 0.0,
+      "win_rate_ci95": [
+        0.0,
+        0.003826898586390522
+      ],
+      "mean_len": 80.223,
+      "crn_paired_vs_v090": {
+        "n_paired": 1000,
+        "seed_aligned": true,
+        "delta_win_rate": -0.005,
+        "delta_win_rate_ci95": [
+          -0.01,
+          -0.001
+        ],
+        "delta_mean_ante": -0.275,
+        "delta_mean_ante_ci95": [
+          -0.381025,
+          -0.171
+        ],
+        "mcnemar_base_only_wins": 5,
+        "mcnemar_new_only_wins": 0,
+        "mcnemar_exact_p": 0.0625
+      }
+    },
+    {
+      "cfg": "v010_entity_attn_probe_5M",
+      "seed": 1033,
+      "steps": 5013504,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 17.899355377566977,
+      "mean_ante": 4.781,
+      "ante>=2": 0.975,
+      "ante>=3": 0.907,
+      "win_rate": 0.003,
+      "win_rate_ci95": [
+        0.0010207654054443255,
+        0.008783171789427854
+      ],
+      "mean_len": 105.546,
+      "crn_paired_vs_v090": {
+        "n_paired": 1000,
+        "seed_aligned": true,
+        "delta_win_rate": -0.667,
+        "delta_win_rate_ci95": [
+          -0.696,
+          -0.637
+        ],
+        "delta_mean_ante": -2.475,
+        "delta_mean_ante_ci95": [
+          -2.611025,
+          -2.336
+        ],
+        "mcnemar_base_only_wins": 667,
+        "mcnemar_new_only_wins": 0,
+        "mcnemar_exact_p": 3.266050441575674e-201
+      }
+    }
+  ],
+  "exact_crn_v090_baselines": {
+    "base_white_red_1000001": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 42.40199770449193,
+      "mean_ante": 7.256,
+      "ante>=2": 0.97,
+      "ante>=3": 0.942,
+      "win_rate": 0.67,
+      "win_rate_ci95": [
+        0.6402538859604785,
+        0.6984449685201488
+      ],
+      "mean_len": 167.113
+    },
+    "base_gold_plasma_1000001": {
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 20.549998553990754,
+      "mean_ante": 4.823,
+      "ante>=2": 0.985,
+      "ante>=3": 0.913,
+      "win_rate": 0.005,
+      "win_rate_ci95": [
+        0.0021375039957652504,
+        0.011651125604761368
+      ],
+      "mean_len": 125.74
+    },
+    "base_gold_red_1000001": {
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "exact_crn": true,
+      "mean_return": 17.96960506745808,
+      "mean_ante": 4.503,
+      "ante>=2": 0.945,
+      "ante>=3": 0.877,
+      "win_rate": 0.011,
+      "win_rate_ci95": [
+        0.006153110089114165,
+        0.01958959672837577
+      ],
+      "mean_len": 113.131
+    }
+  },
+  "zero_shot_v090_on_v010": {
+    "gold_plasma_s1000001": {
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 20.732180719739905,
+      "mean_ante": 4.829,
+      "ante>=2": 0.98,
+      "ante>=3": 0.917,
+      "win_rate": 0.01,
+      "win_rate_ci95": [
+        0.005440695309270557,
+        0.01830966530539216
+      ],
+      "mean_len": 126.281
+    },
+    "gold_red_s1000001": {
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 14.955573168505332,
+      "mean_ante": 4.319,
+      "ante>=2": 0.931,
+      "ante>=3": 0.859,
+      "win_rate": 0.003,
+      "win_rate_ci95": [
+        0.0010207654054443255,
+        0.008783171789427854
+      ],
+      "mean_len": 90.534
+    },
+    "white_red_s1000001": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 42.03990940643451,
+      "mean_ante": 7.213,
+      "ante>=2": 0.966,
+      "ante>=3": 0.945,
+      "win_rate": 0.642,
+      "win_rate_ci95": [
+        0.6117942411746614,
+        0.6711189196268038
+      ],
+      "mean_len": 168.118
+    }
+  },
+  "multi_seed_5000_audits": {
+    "v010_white_red_mse_100M": {
+      "total_episodes": 5000,
+      "seeds": [
+        1000001,
+        20261211,
+        20260707,
+        7777777,
+        9999999
+      ],
+      "mean_win_rate": 0.6854,
+      "min_win_rate": 0.667,
+      "max_win_rate": 0.704,
+      "mean_ante": 7.2782,
+      "mean_len": 145.3424,
+      "per_seed": {
+        "1000001": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 43.724261246897086,
+          "mean_ante": 7.292,
+          "ante>=2": 0.971,
+          "ante>=3": 0.946,
+          "win_rate": 0.684,
+          "win_rate_ci95": [
+            0.6545268222727973,
+            0.7120648790474111
+          ],
+          "mean_len": 146.058
+        },
+        "20261211": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 42.46077653020818,
+          "mean_ante": 7.152,
+          "ante>=2": 0.962,
+          "ante>=3": 0.935,
+          "win_rate": 0.667,
+          "win_rate_ci95": [
+            0.6371992085584995,
+            0.6955226073136461
+          ],
+          "mean_len": 141.631
+        },
+        "20260707": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 43.72850201789402,
+          "mean_ante": 7.296,
+          "ante>=2": 0.969,
+          "ante>=3": 0.947,
+          "win_rate": 0.691,
+          "win_rate_ci95": [
+            0.6616744854525756,
+            0.7188636392874233
+          ],
+          "mean_len": 146.199
+        },
+        "7777777": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 43.37233598114683,
+          "mean_ante": 7.263,
+          "ante>=2": 0.967,
+          "ante>=3": 0.946,
+          "win_rate": 0.681,
+          "win_rate_ci95": [
+            0.6514658436712889,
+            0.7091488190404379
+          ],
+          "mean_len": 145.207
+        },
+        "9999999": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 44.51486813267129,
+          "mean_ante": 7.388,
+          "ante>=2": 0.983,
+          "ante>=3": 0.958,
+          "win_rate": 0.704,
+          "win_rate_ci95": [
+            0.6749691107828159,
+            0.7314695145939368
+          ],
+          "mean_len": 147.617
+        }
+      }
+    },
+    "v010_white_red_clean_100M": {
+      "total_episodes": 5000,
+      "seeds": [
+        1000001,
+        20261211,
+        20260707,
+        7777777,
+        9999999
+      ],
+      "mean_win_rate": 0.6496000000000001,
+      "min_win_rate": 0.625,
+      "max_win_rate": 0.671,
+      "mean_ante": 7.2898,
+      "mean_len": 136.1112,
+      "per_seed": {
+        "1000001": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 41.46354113865504,
+          "mean_ante": 7.293,
+          "ante>=2": 0.969,
+          "ante>=3": 0.949,
+          "win_rate": 0.641,
+          "win_rate_ci95": [
+            0.6107798878280525,
+            0.6701409267705855
+          ],
+          "mean_len": 135.894
+        },
+        "20261211": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 41.145089544415896,
+          "mean_ante": 7.22,
+          "ante>=2": 0.966,
+          "ante>=3": 0.942,
+          "win_rate": 0.625,
+          "win_rate_ci95": [
+            0.5945690386793249,
+            0.6544742366740776
+          ],
+          "mean_len": 136.039
+        },
+        "20260707": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 41.815478756183815,
+          "mean_ante": 7.318,
+          "ante>=2": 0.974,
+          "ante>=3": 0.956,
+          "win_rate": 0.65,
+          "win_rate_ci95": [
+            0.6199141210754642,
+            0.6789378093486187
+          ],
+          "mean_len": 137.784
+        },
+        "7777777": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 41.36289037388026,
+          "mean_ante": 7.249,
+          "ante>=2": 0.966,
+          "ante>=3": 0.944,
+          "win_rate": 0.661,
+          "win_rate_ci95": [
+            0.6310938159758938,
+            0.6896739226792886
+          ],
+          "mean_len": 133.886
+        },
+        "9999999": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 42.30315911895097,
+          "mean_ante": 7.369,
+          "ante>=2": 0.979,
+          "ante>=3": 0.955,
+          "win_rate": 0.671,
+          "win_rate_ci95": [
+            0.6412724074667483,
+            0.6994187932167063
+          ],
+          "mean_len": 136.953
+        }
+      }
+    },
+    "v010_white_red_unfrozen_hazard_100M": {
+      "total_episodes": 5000,
+      "seeds": [
+        1000001,
+        20261211,
+        20260707,
+        7777777,
+        9999999
+      ],
+      "mean_win_rate": 0.6514,
+      "min_win_rate": 0.642,
+      "max_win_rate": 0.662,
+      "mean_ante": 7.2356,
+      "mean_len": 133.6578,
+      "per_seed": {
+        "1000001": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "mean_return": 41.646311374999414,
+          "mean_ante": 7.282,
+          "ante>=2": 0.978,
+          "ante>=3": 0.959,
+          "win_rate": 0.66,
+          "win_rate_ci95": [
+            0.6300767604052682,
+            0.6886986320470869
+          ],
+          "mean_len": 133.877
+        },
+        "20261211": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "mean_return": 41.932504623350276,
+          "mean_ante": 7.315,
+          "ante>=2": 0.972,
+          "ante>=3": 0.955,
+          "win_rate": 0.662,
+          "win_rate_ci95": [
+            0.6321110166938316,
+            0.690649068164178
+          ],
+          "mean_len": 134.46
+        },
+        "20260707": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "mean_return": 41.331533117880696,
+          "mean_ante": 7.22,
+          "ante>=2": 0.968,
+          "ante>=3": 0.944,
+          "win_rate": 0.642,
+          "win_rate_ci95": [
+            0.6117942411746614,
+            0.6711189196268038
+          ],
+          "mean_len": 134.593
+        },
+        "7777777": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "mean_return": 41.039505912640934,
+          "mean_ante": 7.211,
+          "ante>=2": 0.977,
+          "ante>=3": 0.954,
+          "win_rate": 0.646,
+          "win_rate_ci95": [
+            0.6158530546713419,
+            0.675029490941432
+          ],
+          "mean_len": 134.055
+        },
+        "9999999": {
+          "deck": "red",
+          "stake": "white",
+          "episodes": 1000,
+          "mean_return": 40.634949785125244,
+          "mean_ante": 7.15,
+          "ante>=2": 0.97,
+          "ante>=3": 0.94,
+          "win_rate": 0.647,
+          "win_rate_ci95": [
+            0.6168681093891878,
+            0.6760067824264134
+          ],
+          "mean_len": 131.304
+        }
+      }
+    },
+    "v010_curr_plasma_s5_gold_term_100M": {
+      "total_episodes": 5000,
+      "seeds": [
+        1000001,
+        20261211,
+        20260707,
+        7777777,
+        9999999
+      ],
+      "mean_win_rate": 0.007000000000000001,
+      "min_win_rate": 0.005,
+      "max_win_rate": 0.009,
+      "mean_ante": 4.74,
+      "mean_len": 102.2042,
+      "per_seed": {
+        "1000001": {
+          "deck": "plasma",
+          "stake": "gold",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 19.741886976038977,
+          "mean_ante": 4.722,
+          "ante>=2": 0.983,
+          "ante>=3": 0.919,
+          "win_rate": 0.005,
+          "win_rate_ci95": [
+            0.0021375039957652504,
+            0.011651125604761368
+          ],
+          "mean_len": 101.762
+        },
+        "20261211": {
+          "deck": "plasma",
+          "stake": "gold",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 19.781873149742804,
+          "mean_ante": 4.744,
+          "ante>=2": 0.979,
+          "ante>=3": 0.926,
+          "win_rate": 0.006,
+          "win_rate_ci95": [
+            0.0027526315709082315,
+            0.013028344232445605
+          ],
+          "mean_len": 103.099
+        },
+        "20260707": {
+          "deck": "plasma",
+          "stake": "gold",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 19.77706567919122,
+          "mean_ante": 4.739,
+          "ante>=2": 0.98,
+          "ante>=3": 0.917,
+          "win_rate": 0.007,
+          "win_rate_ci95": [
+            0.0033948250792319975,
+            0.01437849692694906
+          ],
+          "mean_len": 101.827
+        },
+        "7777777": {
+          "deck": "plasma",
+          "stake": "gold",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 20.0899594903966,
+          "mean_ante": 4.767,
+          "ante>=2": 0.988,
+          "ante>=3": 0.925,
+          "win_rate": 0.009,
+          "win_rate_ci95": [
+            0.004742006589011481,
+            0.017016007822824013
+          ],
+          "mean_len": 102.526
+        },
+        "9999999": {
+          "deck": "plasma",
+          "stake": "gold",
+          "episodes": 1000,
+          "exact_crn": true,
+          "mean_return": 19.91397475535715,
+          "mean_ante": 4.728,
+          "ante>=2": 0.986,
+          "ante>=3": 0.914,
+          "win_rate": 0.008,
+          "win_rate_ci95": [
+            0.004059147003819634,
+            0.01570652120518864
+          ],
+          "mean_len": 101.807
+        }
+      }
+    }
+  },
+  "mutation_testing": {
+    "tool": "cargo-mutants 27.1.0",
+    "diff_range": "v0.9.0..exp/engine-010",
+    "core_files": [
+      "rust-engine/src/service/action_mask.rs",
+      "rust-engine/src/service/info.rs",
+      "rust-engine/src/service/step.rs"
+    ],
+    "viable_mutants": 53,
+    "caught": 52,
+    "timeout_infinite_recursion": 1,
+    "missed": 0,
+    "kill_rate": 1.0,
+    "redundant_guards_pruned": 7,
+    "rust_tests_passed": 437,
+    "python_tests_passed": 50
+  }
+}

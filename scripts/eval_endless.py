@@ -41,9 +41,10 @@ def main() -> None:
     stake = a.stake or ck["args"].get("stake") or "white"
     disable_types = sorted(set(ck["args"].get("disable_action_types") or []))
     smart_tarot = bool(ck["args"].get("smart_tarot", False))
+    auto_forced = bool(ck["args"].get("auto_forced", False))
 
     core = joker_core.BatchEnv(a.n_envs, seed=a.seed, compact=compact, deck=deck, stake=stake,
-                               endless=True, smart_tarot=smart_tarot)
+                               endless=True, smart_tarot=smart_tarot, auto_forced=auto_forced)
     obs, mask, _, _ = core.reset()
     mask = np.asarray(mask, dtype=bool)
     if disable_types:
