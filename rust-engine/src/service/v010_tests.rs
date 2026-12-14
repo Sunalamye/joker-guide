@@ -18,10 +18,11 @@ use crate::game::*;
 
 fn assert_mask_parity(state: &EnvState, done: bool) {
     let f32_mask = action_mask_from_state(state, done);
-    let mut bool_mask = [false; ACTION_MASK_SIZE];
+    const M: usize = ACTION_MASK_SIZE as usize;
+    let mut bool_mask = [false; M];
     write_action_mask_bool(state, done, &mut bool_mask);
-    assert_eq!(f32_mask.data.len(), ACTION_MASK_SIZE);
-    for i in 0..ACTION_MASK_SIZE {
+    assert_eq!(f32_mask.data.len(), M);
+    for i in 0..M {
         assert_eq!(
             bool_mask[i],
             f32_mask.data[i] > 0.5,
