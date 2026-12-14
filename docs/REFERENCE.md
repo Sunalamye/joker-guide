@@ -28,7 +28,11 @@ The game runs in a Rust engine; training runs in Python. There are two ways to c
 ## Results by engine version
 
 - Training speed (engine 0.3.1): **about 130k env-steps/s end to end on a Colab T4**, about 178× the SB3 + gRPC baseline on the same machine (731 env-steps/s). Engine 0.2 reached 189k; 0.3 is slower because its observation and network input are 2.5× wider and its rules do more work per step (details below).
-- **Latest engine 0.9.0** (`v090_release/`, `--smart-tarot` + `--endless` + 80/80 core `cargo-mutants` killed, 425/425 Rust tests):
+- **Latest engine 0.10.0** (`v0100_release/`, zero-alloc `write_action_mask_bool`, `step_env_info_fast`, `--auto-forced`, Grandmaster 1.0.1o legal rules, 40-bucket AMS, `--hazard-coef`, clamped `--dynamic-loss-scale` + hard `torch.isfinite` save gate, exact per-seed CRN, 53/53 core `cargo-mutants` killed, 437/437 Rust & 50/50 Python tests):
+  - White Stake (`v010_white_red_mse_100M`): **70.40% all-time JG-Eval v1 single-seed peak** (`seed=9999999`, `mean_ante 7.388`), **68.54%** 5-seed 5,000-game mean (`mean_len 145.3`, -13.6% via `--auto-forced`), beating 51-bin HL-Gauss (`64.96%`) by **+3.58 pp** on Welford-bounded `terminal_focus` rewards.
+  - Endless Mode 40-Bucket AMS: Red Deck (`v010_endless_red_ams_150M` @150M) reaches **`0.6%` Ante ≥ 12 (6× vs 0.9.0)** (`max_hand 9,378,281`); Plasma Deck (`v010_endless_plasma_ams_150M`) sets new Plasma records of **`5,499,025` max hand**, **`9.3%` Ante ≥ 11**, and **`592,208` P95**.
+  - 5-Stage Plasma Curriculum & Architecture Audit: Black **14.20%** → Blue **15.00%** → Purple **4.00%** → Gold **0.70%** 5-seed mean (`mean_ante 4.74`); `DeepSets 512` reaches `0.00%` Gold, while 2-layer Pre-LN `Entity Self-Attention` (0.81M params) reaches `mean_ante 4.78` / `97.5%` Ante ≥ 2 in 5M scratch steps ([results/2026-12-14_v0100_release.json](../results/2026-12-14_v0100_release.json), [RELEASE_0.10.0.md](RELEASE_0.10.0.md)).
+- **Engine 0.9.0** (`v090_release/`, `--smart-tarot` + `--endless` + 80/80 core `cargo-mutants` killed, 425/425 Rust tests):
   - White Stake (`v090_white_smart_tarot_200M` @150M): **70.2% JG-Eval v1 peak** (`seed=1000001`, `mean_ante 7.397`), **68.8% stochastic record** (+1.8 pp vs 0.8.0), **68.76%** 5-seed 5,000-game mean.
   - Endless Mode: Red Deck (`v090_endless_red_250M`) reaches **Ante 12**, **20.4% Ante ≥ 11** (2.5× 0.8.0), **14,889,985 max single-hand score** (@100M, **130.5M total**); Plasma Deck (`v090_endless_plasma_300M`) reaches **80.9% Ante ≥ 8**, **65.2% Ante ≥ 9**, and **Ante 12** (@250M, beating 28.8M Ante 11 Boss).
   - Gold Stake (hardest difficulty): Plasma (`v090_plasma_gold_terminal_100M`) **0.86%** 5-seed mean (**mean Ante 4.83**, **98.1% Ante ≥ 2**); Red (`v090_gold_terminal_200M`) **0.82%** 5-seed mean (peak **1.3%**, **mean Ante 4.45**) — **8.2×–8.6×** over 0.8.0's 0.1% stalled run ([results/2026-12-14_v090_release.json](../results/2026-12-14_v090_release.json), [RELEASE_0.9.0.md](RELEASE_0.9.0.md)).
@@ -208,7 +212,9 @@ Keys: `win_reward`, `lose_base`, `lose_progress`, and `scale` for `blind_clear`,
 | `--ent-coef` → `--ent-final` | 0.06 → 0.025 | entropy schedule (continues correctly on resume) |
 | `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
 | `--cuda-graph`, `--amp`, `--compile-update`, `--compile-policy`, `--double-buffer`, `--compact-obs`, `--zero-copy` | off | speed options used in the table above (compact obs and zero-copy need `pyo3`) |
-| `--epoch-graph`, `--dynamic-loss-scale` | off | optional: whole epoch incl. optimizer step in one CUDA graph (needs `--cuda-graph`); GradScaler-style dynamic loss scale for FP16 |
+| `--epoch-graph`, `--dynamic-loss-scale` | off | optional: whole epoch incl. optimizer step in one CUDA graph (needs `--cuda-graph`); GradScaler-style dynamic loss scale for FP16 (clamped to `[1.0, 2^24]` in 0.10.0) |
+| `--auto-forced`, `--hazard-coef` | off / 0.0 | engine 0.10.0: auto-advance single-legal-choice transitions (`CASH_OUT`, unskippable Boss `SELECT_BLIND`); PPG-detached 8-Ante right-censored survival hazard auxiliary head |
+| `--save-per-ep`, `--compare-to` | — | `eval_compare.py` (0.10.0): save/load exact per-episode seed-aligned records for Paired Bootstrap 95% CI and exact two-sided McNemar's test |
 | `--timing` | off | per-iteration timing breakdown |
 | `--deck` / `--stake` | red / white | starting deck and stake by name (`red`, `blue`, ... / `white` ... `gold`); stored in the checkpoint; needs `pyo3` |
 | `--reward-config` | none | reward config JSON |

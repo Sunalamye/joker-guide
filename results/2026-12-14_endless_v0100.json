@@ -1,0 +1,749 @@
+{
+  "experiment": "endless_v0100",
+  "date": "2026-12-14",
+  "engine_version": "0.10.0",
+  "eval_seed": 1000001,
+  "episodes": 1024,
+  "auto_forced": true,
+  "summary": {
+    "endless_red_v090_on_v010": {
+      "checkpoint": "/content/v090/v090_release/v090_endless_red_250M/ckpt_250019840.pt",
+      "engine_version": "0.10.0",
+      "deck": "red",
+      "stake": "white",
+      "endless": true,
+      "episodes": 1024,
+      "seed": 20261211,
+      "deterministic": false,
+      "mean_ante": 8.7705078125,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 8994119,
+      "p95_single_hand_score": 850836.4499999995,
+      "median_single_hand_score": 106470.0,
+      "mean_single_hand_score": 240579.76171875,
+      "reach_rates": {
+        "ante>=8": 0.77734375,
+        "ante>=9": 0.6669921875,
+        "ante>=10": 0.5615234375,
+        "ante>=11": 0.18359375,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 24,
+        "2": 17,
+        "3": 14,
+        "4": 10,
+        "5": 24,
+        "6": 67,
+        "7": 72,
+        "8": 113,
+        "9": 108,
+        "10": 387,
+        "11": 187,
+        "12": 1
+      },
+      "top10_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 8994119,
+          "total_score": 65757237,
+          "steps": 174
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 4562253,
+          "total_score": 41883507,
+          "steps": 227
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 4197521,
+          "total_score": 21146632,
+          "steps": 268
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 3260642,
+          "total_score": 44404867,
+          "steps": 205
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 3258040,
+          "total_score": 15060700,
+          "steps": 242
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2430492,
+          "total_score": 14859153,
+          "steps": 157
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2289090,
+          "total_score": 14816885,
+          "steps": 231
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2242016,
+          "total_score": 14220204,
+          "steps": 217
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2217510,
+          "total_score": 34032381,
+          "steps": 209
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1945944,
+          "total_score": 8239850,
+          "steps": 309
+        }
+      ]
+    },
+    "endless_plasma_v090_on_v010": {
+      "checkpoint": "/content/v090/v090_release/v090_endless_plasma_300M/ckpt_300023808.pt",
+      "engine_version": "0.10.0",
+      "deck": "plasma",
+      "stake": "white",
+      "endless": true,
+      "episodes": 1024,
+      "seed": 20261211,
+      "deterministic": false,
+      "mean_ante": 8.642578125,
+      "median_ante": 9.0,
+      "max_ante": 12,
+      "max_single_hand_score": 2122849,
+      "p95_single_hand_score": 555845.9499999996,
+      "median_single_hand_score": 112225.0,
+      "mean_single_hand_score": 181506.681640625,
+      "reach_rates": {
+        "ante>=8": 0.7919921875,
+        "ante>=9": 0.6328125,
+        "ante>=10": 0.4091796875,
+        "ante>=11": 0.0830078125,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 3,
+        "2": 16,
+        "3": 8,
+        "4": 21,
+        "5": 24,
+        "6": 41,
+        "7": 100,
+        "8": 163,
+        "9": 229,
+        "10": 334,
+        "11": 84,
+        "12": 1
+      },
+      "top10_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 1552516,
+          "total_score": 60223388,
+          "steps": 192
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2122849,
+          "total_score": 18732635,
+          "steps": 143
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2102500,
+          "total_score": 23739279,
+          "steps": 167
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1605289,
+          "total_score": 28700566,
+          "steps": 242
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1452025,
+          "total_score": 8490970,
+          "steps": 152
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1390041,
+          "total_score": 18591759,
+          "steps": 152
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1299600,
+          "total_score": 16133376,
+          "steps": 210
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1290496,
+          "total_score": 18607656,
+          "steps": 155
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1288225,
+          "total_score": 19216723,
+          "steps": 218
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1205604,
+          "total_score": 16813437,
+          "steps": 199
+        }
+      ]
+    },
+    "v010_endless_red_ckpt_50003968_s1000001": {
+      "checkpoint": "/content/v010_runs/v010_endless_red_ams_150M/ckpt_50003968.pt",
+      "engine_version": "0.10.0",
+      "deck": "red",
+      "stake": "white",
+      "endless": true,
+      "episodes": 1024,
+      "seed": 1000001,
+      "deterministic": true,
+      "mean_ante": 8.5458984375,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 2454165,
+      "p95_single_hand_score": 590805.8499999987,
+      "median_single_hand_score": 83868.0,
+      "mean_single_hand_score": 156454.1181640625,
+      "reach_rates": {
+        "ante>=8": 0.7548828125,
+        "ante>=9": 0.62890625,
+        "ante>=10": 0.498046875,
+        "ante>=11": 0.12890625,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 23,
+        "2": 22,
+        "3": 14,
+        "4": 17,
+        "5": 35,
+        "6": 51,
+        "7": 89,
+        "8": 129,
+        "9": 134,
+        "10": 378,
+        "11": 132
+      },
+      "top10_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 2454165,
+          "total_score": 9312549,
+          "steps": 127
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2349908,
+          "total_score": 11967279,
+          "steps": 230
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1876263,
+          "total_score": 11573921,
+          "steps": 283
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1701850,
+          "total_score": 6281201,
+          "steps": 157
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1458756,
+          "total_score": 10186670,
+          "steps": 289
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1394971,
+          "total_score": 7637350,
+          "steps": 220
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1283164,
+          "total_score": 9056547,
+          "steps": 159
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1225289,
+          "total_score": 9053709,
+          "steps": 226
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1067567,
+          "total_score": 6631083,
+          "steps": 191
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1054053,
+          "total_score": 7380426,
+          "steps": 198
+        }
+      ]
+    },
+    "v010_endless_red_ckpt_100007936_s1000001": {
+      "checkpoint": "/content/v010_runs/v010_endless_red_ams_150M/ckpt_100007936.pt",
+      "engine_version": "0.10.0",
+      "deck": "red",
+      "stake": "white",
+      "endless": true,
+      "episodes": 1024,
+      "seed": 1000001,
+      "deterministic": true,
+      "mean_ante": 8.4892578125,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 7085272,
+      "p95_single_hand_score": 608803.1999999995,
+      "median_single_hand_score": 85680.0,
+      "mean_single_hand_score": 175321.2958984375,
+      "reach_rates": {
+        "ante>=8": 0.7412109375,
+        "ante>=9": 0.6220703125,
+        "ante>=10": 0.5126953125,
+        "ante>=11": 0.1201171875,
+        "ante>=12": 0.001953125,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 28,
+        "2": 20,
+        "3": 11,
+        "4": 18,
+        "5": 51,
+        "6": 53,
+        "7": 84,
+        "8": 122,
+        "9": 112,
+        "10": 402,
+        "11": 121,
+        "12": 2
+      },
+      "top10_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 7085272,
+          "total_score": 49754083,
+          "steps": 148
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 1381663,
+          "total_score": 11056570,
+          "steps": 158
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2392486,
+          "total_score": 10436539,
+          "steps": 149
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2286513,
+          "total_score": 11326065,
+          "steps": 199
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2240784,
+          "total_score": 11939082,
+          "steps": 160
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1800930,
+          "total_score": 9412835,
+          "steps": 142
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1631566,
+          "total_score": 11535801,
+          "steps": 117
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1615075,
+          "total_score": 9486727,
+          "steps": 173
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1558729,
+          "total_score": 8229329,
+          "steps": 185
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1519815,
+          "total_score": 7184822,
+          "steps": 147
+        }
+      ]
+    },
+    "v010_endless_red_ckpt_latest_s1000001": {
+      "checkpoint": "/content/v010_runs/v010_endless_red_ams_150M/ckpt_latest.pt",
+      "engine_version": "0.10.0",
+      "deck": "red",
+      "stake": "white",
+      "endless": true,
+      "episodes": 1024,
+      "seed": 1000001,
+      "deterministic": true,
+      "mean_ante": 8.736328125,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 9378281,
+      "p95_single_hand_score": 849468.6,
+      "median_single_hand_score": 94817.0,
+      "mean_single_hand_score": 224470.625,
+      "reach_rates": {
+        "ante>=8": 0.76953125,
+        "ante>=9": 0.650390625,
+        "ante>=10": 0.55078125,
+        "ante>=11": 0.16796875,
+        "ante>=12": 0.005859375,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 21,
+        "2": 15,
+        "3": 13,
+        "4": 15,
+        "5": 37,
+        "6": 46,
+        "7": 89,
+        "8": 122,
+        "9": 102,
+        "10": 392,
+        "11": 166,
+        "12": 6
+      },
+      "top10_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 9378281,
+          "total_score": 59226205,
+          "steps": 165
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 5456137,
+          "total_score": 22806455,
+          "steps": 194
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 5180602,
+          "total_score": 39278109,
+          "steps": 157
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 4030399,
+          "total_score": 59824636,
+          "steps": 172
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 3163071,
+          "total_score": 21719162,
+          "steps": 187
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 1331859,
+          "total_score": 10166312,
+          "steps": 249
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2875432,
+          "total_score": 10842094,
+          "steps": 134
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2426684,
+          "total_score": 22665344,
+          "steps": 174
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2245092,
+          "total_score": 11514611,
+          "steps": 158
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2239488,
+          "total_score": 8933054,
+          "steps": 227
+        }
+      ]
+    },
+    "v010_endless_plasma_ckpt_50003968_s1000001": {
+      "checkpoint": "/content/v010_runs/v010_endless_plasma_ams_150M/ckpt_50003968.pt",
+      "engine_version": "0.10.0",
+      "deck": "plasma",
+      "stake": "white",
+      "endless": true,
+      "episodes": 1024,
+      "seed": 1000001,
+      "deterministic": true,
+      "mean_ante": 8.5283203125,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 5499025,
+      "p95_single_hand_score": 507728.6499999996,
+      "median_single_hand_score": 97656.5,
+      "mean_single_hand_score": 176898.109375,
+      "reach_rates": {
+        "ante>=8": 0.7568359375,
+        "ante>=9": 0.591796875,
+        "ante>=10": 0.376953125,
+        "ante>=11": 0.0927734375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 2,
+        "2": 16,
+        "3": 12,
+        "4": 19,
+        "5": 22,
+        "6": 56,
+        "7": 122,
+        "8": 169,
+        "9": 220,
+        "10": 291,
+        "11": 95
+      },
+      "top10_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 5499025,
+          "total_score": 57034410,
+          "steps": 173
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2825761,
+          "total_score": 26482352,
+          "steps": 109
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2627641,
+          "total_score": 29925488,
+          "steps": 105
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2073600,
+          "total_score": 21783186,
+          "steps": 142
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1557504,
+          "total_score": 21894555,
+          "steps": 116
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1456849,
+          "total_score": 13819421,
+          "steps": 176
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1347921,
+          "total_score": 12864117,
+          "steps": 154
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1329409,
+          "total_score": 24998603,
+          "steps": 121
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1234321,
+          "total_score": 12088192,
+          "steps": 178
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1188100,
+          "total_score": 13682988,
+          "steps": 108
+        }
+      ]
+    },
+    "v010_endless_plasma_ckpt_100007936_s1000001": {
+      "checkpoint": "/content/v010_runs/v010_endless_plasma_ams_150M/ckpt_100007936.pt",
+      "engine_version": "0.10.0",
+      "deck": "plasma",
+      "stake": "white",
+      "endless": true,
+      "episodes": 1024,
+      "seed": 1000001,
+      "deterministic": true,
+      "mean_ante": 8.404296875,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 2108304,
+      "p95_single_hand_score": 592208.3499999996,
+      "median_single_hand_score": 90601.0,
+      "mean_single_hand_score": 166622.009765625,
+      "reach_rates": {
+        "ante>=8": 0.73046875,
+        "ante>=9": 0.5439453125,
+        "ante>=10": 0.3544921875,
+        "ante>=11": 0.0859375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 2,
+        "2": 16,
+        "3": 19,
+        "4": 14,
+        "5": 31,
+        "6": 46,
+        "7": 148,
+        "8": 191,
+        "9": 194,
+        "10": 275,
+        "11": 88
+      },
+      "top10_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 2108304,
+          "total_score": 74143251,
+          "steps": 143
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2016400,
+          "total_score": 33363069,
+          "steps": 227
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1597696,
+          "total_score": 20314370,
+          "steps": 168
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1595169,
+          "total_score": 15793302,
+          "steps": 118
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1483524,
+          "total_score": 18757021,
+          "steps": 209
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1375929,
+          "total_score": 14418902,
+          "steps": 136
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1313316,
+          "total_score": 15068827,
+          "steps": 156
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1261129,
+          "total_score": 8335936,
+          "steps": 124
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1151329,
+          "total_score": 16065338,
+          "steps": 117
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1117249,
+          "total_score": 12645605,
+          "steps": 144
+        }
+      ]
+    }
+  }
+}

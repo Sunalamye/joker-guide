@@ -9,21 +9,38 @@
 
 > **非官方粉絲專案。** 與 LocalThunk、Playstack 無關，也未經其認可。Balatro 是他們的遊戲；本 repo 為研究目的重新實作遊戲規則，不含任何遊戲程式碼或素材。請支持正版。
 
-**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，Colab L4 上最快每秒約 **28.1 萬步**。引擎 0.6.0、0.7.0、0.8.0 與 0.9.0 全部 checkpoint、單檔 `safetensors` 權重、無盡模式與 Gold Stake 實驗、篩選／消融模型、評測與訓練 log 均已上傳並於 Hub 完成 SHA-256 驗證。
+**快速、規則經過稽核的 Balatro 強化學習基座。** 遊戲規則在 Rust 引擎裡執行，PPO 在同一個行程裡對它訓練，Colab L4 上最快每秒約 **28.1 萬步**。引擎 0.6.0、0.7.0、0.8.0、0.9.0 與 0.10.0 全部 checkpoint、單檔 `safetensors` 權重、無盡模式與 Gold Stake 實驗、篩選／消融模型、嚴格 CRN 評測、訓練 log 與圖表均已上傳並於 Hub 完成 SHA-256 驗證。
 
-![Joker Guide RL v0.9.0：70.2% 智慧塔羅新高 · 無盡 Ante 12 / 單手 1,489 萬分 · Gold Stake 8.25× · 核心異變 100% 擊殺](docs/figures/progress_v090_hero.svg)
+![Joker Guide RL v0.10.0：70.40% 白籌碼單組新高 · 無盡 Ante ≥ 12 六倍躍升與 Plasma 550 萬分 · 五階段課程 · 嚴格 CRN · 核心異變 100% 擊殺](docs/figures/progress_v0100_hero.svg)
 
-[跨引擎進展（0.3.1 → 0.9.0）](docs/figures/progress_all_engines.png) · [無盡模式紅牌組 vs Plasma（Ante 12 / 1,489 萬分）](docs/figures/v090_endless_red_vs_plasma.png) · [Gold Stake 最難難度突破（8.25×）](docs/figures/v090_gold_stake_comparison.png) · [40× 從零速成對比](docs/figures/v080_speedrun_vs_1B.png) · [Boss 致死率劇降](docs/figures/boss_hazard_v070_champion.png)
+[跨引擎進展（0.3.1 → 0.10.0）](docs/figures/progress_all_engines.png) · [0.10.0 消融與架構稽核](docs/figures/v0100_ablation_and_arch.png) · [無盡模式紅牌組 vs Plasma（Ante 12 / 1,489 萬分）](docs/figures/v090_endless_red_vs_plasma.png) · [Gold Stake 最難難度突破（8.25×）](docs/figures/v090_gold_stake_comparison.png) · [40× 從零速成對比](docs/figures/v080_speedrun_vs_1B.png)
 
 | 最強 AI | 速度與樣本效率 | 正確性 | 可重現 |
 |---|---|---|---|
-| 引擎 0.9.0 `--smart-tarot` **JG-Eval v1 單組歷史新高 70.2%**（**隨機策略 68.8%**、5 種子均值 68.76%；0.8.0 四種子均值 **69.65%**）；**無盡模式首破 Ante 12／單手 1,489 萬分**（紅牌組 20.4% Ante ≥ 11、Plasma 80.9% Ante ≥ 8）；**Gold Stake 最難難度 8.25×–8.6×**（5 種子均值 0.86% Plasma / 0.82% Red、單組最高 1.3%） | **40× 從零速成**：25M 步（2.5 分鐘）達 **20.5%**、100M（10 分鐘）達 **47.9%**；L4 端到端 **258–272k FPS** | 對照遊戲 1.0.1o 稽核 **393** 項規則；150 張 Joker 全實作；**425/425** Rust 測試；**`cargo-mutants` 核心引擎 80/80 非等價異變 100% 擊殺** | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）、5 種子 5,000 局驗證、[研究紀錄](docs/RESEARCH_LOG.md)、**439** 檔 SHA-256 封存於 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| 引擎 0.10.0 **JG-Eval v1 單組歷史新高 70.40%**（`v010_white_red_mse_100M`，5 種子均值 68.54%，`--auto-forced` 省 13.6% 步數；0.9.0 **70.2%**／**隨機 68.8%**；0.8.0 四種子 **69.65%**）；**無盡模式紅牌組 Ante ≥ 12 達 0.6%（0.9.0 的 6×）**、**Plasma 單手 550 萬分／Ante ≥ 11 達 9.3%**（0.9.0 紅牌組 **1,489 萬分**）；**Plasma 五階段難度課程**（Black 14.2% → Blue 15.0% → Purple 4.0% → Gold 0.70%–0.86%） | **40× 從零速成**（25M **20.5%**／100M **47.9%**）；L4 **258–281k FPS**；`--auto-forced` 縮減單局步數 **13.6%–19.2%**（T4 等效 **~155–168k 原始步/秒**） | 對照遊戲 1.0.1o 稽核 **393** 項規則；150 張 Joker 全實作；**437/437** Rust 測試與 **50/50** Python 測試；**`cargo-mutants` 0.10.0 核心 53/53 與 0.7–0.9 核心 80/80 全部 100% 擊殺** | 固定評估規範（[JG-Eval v1](docs/EVALUATION.md)）＋**嚴格逐種子 CRN Paired Bootstrap 與 McNemar 檢定**、5 種子 5,000 局驗證、[研究紀錄](docs/RESEARCH_LOG.md)、**563** 檔 SHA-256 封存於 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 馬上試試：點 **Open in Colab** 徽章會在 Colab GPU 上編譯引擎並開始訓練；[Hugging Face 頁面](https://huggingface.co/Soane/joker-guide-checkpoints)有幾行就能載入最強 AI 的範例。
 
 Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端進行。兩邊可以在同一個行程裡接（PyO3 擴充 `joker_core`，`fast_ppo.py` 用的）或透過 gRPC 接（Stable-Baselines3）；見 [docs/REFERENCE.zh-TW.md](docs/REFERENCE.zh-TW.md#架構)。
 
 規則照遊戲 1.0.1o 的程式重新實作並逐項稽核；每次訓練（包括失敗的）都記錄了指令、commit、硬體、雜湊與固定的評估（JG-Eval v1）。
+
+## 引擎 0.10.0 發布：零配置提速、大師級合法微操、嚴格 CRN、五階段課程與架構稽核
+
+- **零配置熱路徑與強制單選自動推進（`--auto-forced`）**：`write_action_mask_bool` 與 `step_env_info_fast` 消除 Rust 每步記憶體配置與零權重塑形計算，`--auto-forced` 自動推進唯一合法動作（`CASH_OUT`、不可跳過的 Boss `SELECT_BLIND`），將單局平均決策步數縮減 **13.6%–19.2%**。
+- **100% 合法 Balatro 1.0.1o 大師級規則（`play_best.rs` 與 `step.rs`）**：`Brainstorm` 最左格與雙 `Blueprint+Brainstorm` 連鎖複製、跨階段複製切換（`Burglar`、`Riff-Raff`、`Cartomancer`、`Marble Joker`、`Burnt Joker`、`DNA`、`Perkeo`）、出牌前合法手牌排序（`Photograph+HangingChad`、`+Mult` 在 `Glass`/`Polychrome` 左側、留手 `ShootTheMoon`/`RaisedFist` 在 `Steel`/`Baron` 左側）、`DNA` 第 1 手複製、`RideTheBus`/`Obelisk`/`TheOx`/`TheTooth` 保護，以及 `Blackboard`/`Bloodstone` 花色索引修正。
+- **白籌碼價值頭控制變因消融（`MSE` vs `HL-Gauss + Hazard`，5,000 局未見牌局）**：
+  - `v010_white_red_mse_100M`（`256×2 MLP`、**MSE**、`γ=0.997`）：締造 **JG-Eval v1 單組歷史新高 `70.40%`**（`seed=9999999`，平均 Ante **7.39**、Ante ≥ 2 **98.3%**），5 種子均值 **68.54%**（平均步數 `145.3`），嚴格 CRN 對比 0.9.0 `+1.40 pp`（`p=0.5049`）。
+  - 消融證實：在 Welford 有界 `terminal_focus` 獎勵上，連續型 **MSE** 勝過 51 桶 **HL-Gauss**（`64.96%`）達 **+3.58 pp**；而 HL-Gauss 則於重尾無界的無盡模式與多難度課程顯著提升穩定度。
+- **無盡模式 40 桶 AMS（`HL-Gauss`，1,024 局確定性，`seed=1000001`）**：
+  - **紅牌組（`v010_endless_red_ams_150M`）**：**Ante ≥ 12 達 `0.6%`（0.9.0 `0.1%` 的 6 倍！）**，最高 Ante 12、單手最高 **9,378,281**、P95 **849,469**。
+  - **Plasma 牌組（`v010_endless_plasma_ams_150M`）**：連破三項 **Plasma 新高** — 單手最高 **`5,499,025`**（@50M）、Ante ≥ 11 達 **`9.3%`**（@50M）、P95 單手 **`592,208`**（@100M）。
+- **Plasma 五階段難度課程與架構實證（鉗位 `--dynamic-loss-scale` + 硬性 `torch.isfinite` 存檔門禁，100% 零 NaN）**：
+  - **Plasma 課程（`HL-Gauss + Hazard 0.15`）**：Black **14.20%** → Blue **15.00%** → Purple **4.00%** → Gold AMS **0.70%** → Gold Terminal **0.70%** 5 種子均值（平均 Ante **4.74**、Ante ≥ 2 **98.3%**）。
+  - **架構稽核**：`DeepSets 512×2`（180 萬參數）僅達 Blue `4.70%` / **Gold `0.00%`**（加總池化喪失商店與既有小丑之成對關聯）；而 2 層 Pre-LN **Entity Self-Attention Transformer**（81 萬參數）從零僅跑 **5M 步** 即衝上 **平均 Ante `4.78`／Ante ≥ 2 `97.5%`／`0.30%` 勝率**（早期樣本效率為 MLP 約 **4×**，但每步慢 ~11× → 明確確立 `0.11.0` 應打造**僅於商店／卡包／Boss 啟動的事件驅動 Entity Transformer**）。
+- **嚴格逐種子 CRN 與 100% 核心異變擊殺**：`eval_compare.py` 改採顯式逐局種子對齊計算 Paired Bootstrap 95% CI 與精確 McNemar 檢定；`cargo-mutants 27.1.0` 核心 0.10.0 **53/53（100.0%）** 異變全數擊殺，**437/437** Rust 測試與 **50/50** Python 測試全綠（[docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md)）。
+
+**[引擎 0.10.0 發布指南、消融、課程學習與架構稽核報告](docs/RELEASE_0.10.0.zh-TW.md)**（[English](docs/RELEASE_0.10.0.md)） · [results/2026-12-14_v0100_release.json](results/2026-12-14_v0100_release.json) · [results/2026-12-14_endless_v0100.json](results/2026-12-14_endless_v0100.json)
 
 ## 引擎 0.9.0 發布：智慧消耗品、無盡模式首破 Ante 12（單手 1,489 萬分）、Gold Stake 8.25× 與異變測試 100% 擊殺
 
@@ -65,7 +82,7 @@ Balatro 強化學習專案。遊戲在 Rust 引擎裡跑，訓練在 Python 端�
 ## 亮點
 
 - **單一改動中進步最多的：** 告訴模型哪幾張牌組成最佳牌型（引擎 0.4），1 億步的平均 ante 從 1.73 到 3.98，第一個 Blind 就輸的比例從 34% 降到 2% 以下。
-- **哪個引擎：** 引擎 **0.9.0**（`v090_release/`）締造白籌碼 JG-Eval v1 單組新高（**70.2%** 確定性／**68.8%** 隨機）、無盡模式新高（紅牌組 **Ante 12／單手 1,489 萬分**、Plasma **80.9% Ante ≥ 8／Ante 12**）與 Gold Stake 最難難度新高（**0.86% Plasma／0.82% Red** 五種子均值、單組 **1.3%**）；引擎 **0.8.0**（`v080_release/`）保有最高白籌碼四種子確定性均值（**69.65%**、單組 **70.1%**）。全部 **439** 個檔案（checkpoint、單檔 `safetensors`、訓練 log、診斷與圖表）均已於 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) 通過 SHA-256 驗證；Hub 根目錄 `config.json` 維持 0.4.0 向下相容，並將 `latest_policy` 指向 **0.9.0**。
+- **哪個引擎：** 引擎 **0.10.0**（`v0100_release/`）締造白籌碼 JG-Eval v1 單組歷史新高（**70.40%**、`seed=9999999`；5 種子均值 **68.54%** 且步數少 13.6%）、紅牌組無盡 Ante ≥ 12（**0.6%**，0.9.0 的 6×）、Plasma 無盡單手（**550 萬分**）、Ante ≥ 11（**9.3%**）與 P95（**59.2 萬分**）新高，並完成嚴格逐種子 CRN、五階段 Plasma 課程與架構稽核；引擎 **0.9.0**（`v090_release/`）保有白籌碼隨機策略（**68.8%**）、紅牌組無盡單手（**1,489 萬分**）與 Gold Stake 五種子均值（**0.86% Plasma／0.82% Red**、單組 **1.3%**）紀錄；引擎 **0.8.0**（`v080_release/`）保有最高白籌碼四種子確定性均值（**69.65%**）。全部 **563** 個檔案（checkpoint、單檔 `safetensors`、訓練 log、診斷與圖表）均已於 [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) 通過 SHA-256 驗證；Hub 根目錄 `config.json` 維持 0.4.0 向下相容，並將 `latest_policy` 指向 **0.10.0**。
 
 ## 0.6 AI 的實際打法
 
@@ -118,7 +135,7 @@ import joker_env  # 註冊 JokerGuide/Balatro-v0
 
 env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # 可選：reward_config="configs/reward/minimal.json"
 obs, info = env.reset(seed=0)
-mask = info["action_mask"]           # 78 個布林值（引擎 0.8–0.9）：23 個動作頭的遮罩串接；也可用 env.action_masks()
+mask = info["action_mask"]           # 78 個布林值（引擎 0.8–0.10）：23 個動作頭的遮罩串接；也可用 env.action_masks()
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 
@@ -145,6 +162,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | 每次實驗（含失敗的）、發現、如何新增紀錄 |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | 引擎 0.4 歷史行為報告 |
 | [docs/BEHAVIOR_V060_1B.zh-TW.md](docs/BEHAVIOR_V060_1B.zh-TW.md) | 引擎 0.6 行為與 Boss 陣亡率分析及勝利戰報（[English](docs/BEHAVIOR_V060_1B.md)） |
+| [docs/RELEASE_0.10.0.zh-TW.md](docs/RELEASE_0.10.0.zh-TW.md) | 引擎 0.10 發布指南：`--auto-forced`、大師級合法微操、70.40% 新高、無盡 6× Ante ≥ 12、五階段課程、嚴格 CRN 與架構稽核（[English](docs/RELEASE_0.10.0.md)） |
 | [docs/RELEASE_0.9.0.zh-TW.md](docs/RELEASE_0.9.0.zh-TW.md) | 引擎 0.9 發布指南：智慧消耗品（`--smart-tarot`）、70.2% 新高／68.8% 隨機、無盡 Ante 12（1,489 萬分）、Gold Stake 8.25× 與異變測試（[English](docs/RELEASE_0.9.0.md)） |
 | [docs/RELEASE_0.8.0.zh-TW.md](docs/RELEASE_0.8.0.zh-TW.md) | 引擎 0.8 發布指南、40× 從零速成、69.65% 四種子新高與無盡模式實測（[English](docs/RELEASE_0.8.0.md)） |
 | [docs/RELEASE_0.7.0.zh-TW.md](docs/RELEASE_0.7.0.zh-TW.md) | 引擎 0.7 發布與重現指南、69.7% 冠軍多種子驗證與行為分析（[English](docs/RELEASE_0.7.0.md)） |

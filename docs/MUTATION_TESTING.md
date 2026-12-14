@@ -128,6 +128,23 @@ mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.
   - 核心引擎唯一殘留：`action_mask.rs:49`（0.3 既有 `Ankh` 行）`effective_joker_slot_limit() > 1` → `>= 1`；前方已有 `!jokers.is_empty() && len < limit`，數學上恆推得 `limit >= 2`，屬範圍外既有等價異變。
   - `play_best.rs` 結構函式 17 個殘留：`optimize_joker_order` 4 個（`bp_count > 0` early-exit 優化與同分 tie-break）、`next_k_subset` 1 個（`|` → `^`，與 0.4.0 同為互不重疊位元等價異變）、`smart_discard_best_mask` 1 個合法花色範圍等價（`< 4` → `<= 4`）與 11 個單調啟發權重算子異變（如 `+= 350` → `*= 350` 在正基底分上仍保持 `>= 100` 保護門檻）。
 
+## 結果（0.10.0）
+
+0.10.0 的核心引擎差異（`v0.9.0..exp/engine-010`）在 Colab 高記憶體 CPU 環境（`jg-v010-cpu`）上以 `cargo-mutants 27.1.0` 針對三個核心檔案實測：
+
+| 範圍 | 測試篩選 | 異變數 | 第一輪漏網 | 補測試／重構後 |
+|---|---|---|---|---|
+| `action_mask.rs`（`write_action_mask_bool` 零配置遮罩寫入） | 全套單元＋稽核測試（437 個） | 12 | 1 | **12/12 擊殺（0 漏網）** |
+| `info.rs`（`step_env_info_fast` 零權重塑形快路徑） | 全套單元＋稽核測試（437 個） | 11 | 1 | **11/11 擊殺（0 漏網）** |
+| `step.rs`（`JokerPhase` 階段複製、`DNA`／`Brainstorm` 流程與守衛精簡） | 全套單元＋稽核測試（437 個） | 30（精簡 7 處重複守衛後） | 7 | **30/30 擊殺（29 抓到 + 1 無窮遞迴逾時，0 漏網）** |
+| **0.10.0 核心合計** | **437/437 Rust 測試 + 50/50 Python 測試** | **53** | **9** | **53/53 = 100.0% 擊殺（0 漏網）** |
+
+漏網處置與重構：
+- **清除 7 處冗餘重複守衛（`step.rs`）**：第一輪發現 7 個異變存活是因為 `step.rs` 在進入 `play_best`／`JokerPhase` 前重複檢查了函式內部已驗證的條件；精簡重複守衛後異變數縮減並 100% 被現有與新增測試覆蓋。
+- **補齊邊界測試（`src/service/v010_tests.rs`，全套 Rust 測試增至 437 個）**：
+  - `action_mask.rs:193`（`blind_type == None` 邊界）與 `info.rs:99`（`-1` 索引邊界）補齊專項測試，驗證零配置 `write_action_mask_bool` 與原版遮罩逐位元一致，且 `step_env_info_fast` 在塑形權重為 0 時跳過潛力計算而保留所有必要狀態欄位。
+  - 另覆蓋 `Brainstorm` slot-0 + 雙 `Blueprint+Brainstorm` 連鎖、`Photograph+HangingChad`／`Glass`／`Steel` 合法手牌排序、`DNA` 第 1 手單卡複製、`RideTheBus`／`Obelisk`／`TheTooth`／`TheOx` 保護，以及 `Blackboard`（黑桃 0／梅花 3）與 `Bloodstone`（紅心 2）花色索引回歸測試。
+
 ## 狀態機
 
 異變測試也讓我們回頭檢查所有狀態機。結果見 [STATE_MACHINE_AUDIT.md](STATE_MACHINE_AUDIT.md) 的 0.3 一節，包括轉移表測試、隱藏狀態生命週期和遮罩自身一致性。

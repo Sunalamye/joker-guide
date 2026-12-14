@@ -9,21 +9,38 @@
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
 
-**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to **281k steps per second** on a Colab L4. All Engine 0.6.0, 0.7.0, 0.8.0 & 0.9.0 checkpoints, single-file `safetensors` weights, Endless Mode & Gold Stake runs, screening/ablation runs, logs, and evaluations are published and SHA-256 verified on the Hub.
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to **281k steps per second** on a Colab L4. All Engine 0.6.0, 0.7.0, 0.8.0, 0.9.0 & 0.10.0 checkpoints, single-file `safetensors` weights, Endless Mode & Gold Stake runs, screening/ablation runs, exact-CRN evaluations, logs, and figures are published and SHA-256 verified on the Hub.
 
-![Joker Guide RL v0.9.0: 70.2% White Smart-Tarot · Endless Ante 12 / 14.89M Hand · Gold Stake 8.25× · 100% Core Mutation Audited](docs/figures/progress_v090_hero.svg)
+![Joker Guide RL v0.10.0: 70.40% White Peak · Endless 6× Ante ≥ 12 & 5.50M Plasma · 5-Stage Curriculum · Exact CRN · 100% Core Mutation Audited](docs/figures/progress_v0100_hero.svg)
 
-[Cross-engine progression (0.3.1 → 0.9.0)](docs/figures/progress_all_engines.png) · [Endless Mode Red vs Plasma (Ante 12 / 14.89M)](docs/figures/v090_endless_red_vs_plasma.png) · [Gold Stake Progression (8.25×)](docs/figures/v090_gold_stake_comparison.png) · [40× From-Scratch Speedrun](docs/figures/v080_speedrun_vs_1B.png) · [Boss hazard reduction](docs/figures/boss_hazard_v070_champion.png)
+[Cross-engine progression (0.3.1 → 0.10.0)](docs/figures/progress_all_engines.png) · [0.10.0 Ablations & Architecture Audit](docs/figures/v0100_ablation_and_arch.png) · [Endless Mode Red vs Plasma (Ante 12 / 14.89M)](docs/figures/v090_endless_red_vs_plasma.png) · [Gold Stake Progression (8.25×)](docs/figures/v090_gold_stake_comparison.png) · [40× From-Scratch Speedrun](docs/figures/v080_speedrun_vs_1B.png)
 
 | Best agent | Speed & Sample Efficiency | Fidelity | Reproducible |
 |---|---|---|---|
-| **70.2% JG-Eval v1 peak** (**68.8% stochastic**, 68.76% 5-seed mean) on Engine 0.9.0 `--smart-tarot` (**69.65%** 4-seed mean on 0.8.0); **Endless Mode Ante 12 / 14.89M single hand** (Red 20.4% Ante ≥ 11, Plasma 80.9% Ante ≥ 8); **Gold Stake 8.25×–8.6×** (0.86% Plasma / 0.82% Red 5-seed mean, peak 1.3%) | **40× faster from scratch**: **20.5%** in 25M steps (2.5 min) & **47.9%** in 100M (10 min); **258–272k FPS** end-to-end on L4 | **393** rules audited against 1.0.1o; all 150 jokers; **425/425** Rust tests; **`cargo-mutants` 80/80 core non-equivalent killed (100%)** | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), 5-seed 5,000-game unseen audits, [RESEARCH_LOG.md](docs/RESEARCH_LOG.md), **439** SHA-256 files on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| **70.40% all-time JG-Eval v1 peak** (`v010_white_red_mse_100M`, 68.54% 5-seed mean, -13.6% decision steps via `--auto-forced`; 0.9.0 **70.2%** / **68.8% stoch**; 0.8.0 **69.65%** 4-seed); **Endless Mode 0.6% Ante ≥ 12 (6× vs 0.9.0)** & **Plasma 5.50M hand / 9.3% Ante ≥ 11** (0.9.0 Red **14.89M**); **5-Stage Plasma Curriculum** (Black 14.2% → Blue 15.0% → Purple 4.0% → Gold 0.70%–0.86%) | **40× faster from scratch** (**20.5%** in 25M / **47.9%** in 100M); **258–281k FPS** on L4; `--auto-forced` cuts episode length **13.6%–19.2%** (**~155–168k raw steps/s** on T4) | **393** rules audited against 1.0.1o; all 150 jokers; **437/437** Rust tests & **50/50** Python tests; **`cargo-mutants` 53/53 core 0.10.0 & 80/80 0.7–0.9 killed (100%)** | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)) + **exact per-seed CRN Paired Bootstrap & McNemar**, 5-seed 5,000-game audits, [RESEARCH_LOG.md](docs/RESEARCH_LOG.md), **563** SHA-256 files on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 Try it: the **Open in Colab** badge builds the engine and trains on a Colab GPU; the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints) loads the strongest agent in a few lines.
 
 A reinforcement-learning project for Balatro. The game runs in a Rust engine; training runs in Python. They connect in-process (the `joker_core` PyO3 extension, used by `fast_ppo.py`) or over gRPC (Stable-Baselines3); see [docs/REFERENCE.md](docs/REFERENCE.md#architecture).
 
 Rules are re-implemented from the game's 1.0.1o code and audited item by item; every training run, including failed ones, is recorded with its command, commit, hardware, hashes and a fixed evaluation (JG-Eval v1).
+
+## Engine 0.10.0 Release: Zero-Alloc Speedups, Grandmaster Legal Rules, Exact CRN, 5-Stage Curriculum & Architecture Audit
+
+- **Zero-Allocation Fast Path & Forced-Action Auto-Advance (`--auto-forced`)**: `write_action_mask_bool` and `step_env_info_fast` remove per-step Rust allocations and unused shaping computations, while `--auto-forced` skips unambiguous single-choice transitions (`CASH_OUT`, unskippable Boss `SELECT_BLIND`), cutting mean episode decision length by **13.6%–19.2%**.
+- **100% Legal Balatro 1.0.1o Grandmaster Rules (`play_best.rs` & `step.rs`)**: `Brainstorm` slot-0 + dual `Blueprint+Brainstorm` chaining, phase-aware copying (`Burglar`, `Riff-Raff`, `Cartomancer`, `Marble Joker`, `Burnt Joker`, `DNA`, `Perkeo`), legal pre-play hand ordering (`Photograph+HangingChad`, `+Mult` left of `Glass`/`Polychrome`, `ShootTheMoon`/`RaisedFist` left of `Steel`/`Baron`), `DNA` Hand-1 clone, `RideTheBus`/`Obelisk`/`TheOx`/`TheTooth` protection, and `Blackboard`/`Bloodstone` suit-index fixes.
+- **White Stake Value-Head Ablation (`MSE` vs `HL-Gauss + Hazard`, 5,000 Unseen Games)**:
+  - `v010_white_red_mse_100M` (`256×2 MLP`, **MSE**, `γ=0.997`): **new all-time single-seed peak `70.40%`** (`seed=9999999`, `mean_ante 7.39`, `Ante≥2 98.3%`), **68.54%** 5-seed mean (`mean_len 145.3`), exact CRN vs 0.9.0 `+1.40 pp` (`p=0.5049`).
+  - Controlled comparison proves continuous **MSE** beats 51-bin **HL-Gauss** (`64.96%`) by **+3.58 pp** on Welford-bounded `terminal_focus` rewards, while HL-Gauss stabilizes unbounded Endless Mode and multi-stake curricula.
+- **Endless Mode 40-Bucket AMS (`HL-Gauss`, 1,024 Games, `seed=1000001`)**:
+  - **Red Deck (`v010_endless_red_ams_150M`)**: **`0.6%` reach Ante ≥ 12 (6× Engine 0.9.0's `0.1%`!)**, `max_ante 12`, `max_hand 9,378,281`, `P95 849,469`.
+  - **Plasma Deck (`v010_endless_plasma_ams_150M`)**: **new Plasma records** — **`5,499,025` max single-hand score** (@50M), **`9.3%` Ante ≥ 11** (@50M), and **`592,208` P95 single-hand** (@100M).
+- **5-Stage Plasma Stake Curriculum & Architecture Audit (100% NaN-Free via Clamped `--dynamic-loss-scale` & Hard `torch.isfinite` Save Gate)**:
+  - **Plasma Curriculum (`HL-Gauss + Hazard 0.15`)**: Black **14.20%** → Blue **15.00%** → Purple **4.00%** → Gold AMS **0.70%** → Gold Terminal **0.70%** 5-seed mean (`mean_ante 4.74`, `Ante≥2 98.3%`).
+  - **Architecture Audit**: `DeepSets 512×2` (1.80M params) hits `4.70%` Blue / **`0.00%` Gold** (sum-pooling loses pairwise shop-vs-joker identity), whereas a 2-layer Pre-LN **Entity Self-Attention Transformer** (0.81M params) reaches **`mean_ante 4.78` / `97.5%` Ante ≥ 2 / `0.30%` win in just 5M scratch steps** (~4× early sample efficiency vs MLP at ~11× step cost → concrete roadmap for an **Event-Driven Shop-Only Entity Transformer** in `0.11.0`).
+- **Exact Per-Seed CRN & 100% Core Mutation Kill Rate**: `eval_compare.py` strictly aligns episodes by explicit `seed` ID for Paired Bootstrap 95% CIs and exact McNemar's tests; `cargo-mutants 27.1.0` killed **53/53 (100.0%)** core 0.10.0 mutants with **437/437** Rust tests & **50/50** Python tests passing ([docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md)).
+
+**[Engine 0.10.0 Release, Ablation, Curriculum & Architecture Audit Guide](docs/RELEASE_0.10.0.md)** ([繁體中文](docs/RELEASE_0.10.0.zh-TW.md)) · [results/2026-12-14_v0100_release.json](results/2026-12-14_v0100_release.json) · [results/2026-12-14_endless_v0100.json](results/2026-12-14_endless_v0100.json)
 
 ## Engine 0.9.0 Release: Smart Consumables, Endless Mode Ante 12 (14.89M Hand), Gold Stake 8.25× & Mutation Audit
 
@@ -65,7 +82,7 @@ The recorded evaluation was 197/1,000 wins, Red Deck / White Stake, seed 0. See 
 ## Highlights
 
 - **Biggest single gain:** telling the agent which cards form the best hand (engine 0.4) took mean ante at 100M steps from 1.73 to 3.98 and first-blind deaths from 34% to under 2%.
-- **Which engine:** Engine **0.9.0** (`v090_release/`) holds the all-time JG-Eval v1 peak (**70.2%** det / **68.8%** stoch), Endless Mode (**Ante 12 / 14.89M single hand** on Red, **80.9% Ante ≥ 8 / Ante 12** on Plasma), and Gold Stake (**0.86% Plasma / 0.82% Red** 5-seed mean, peak **1.3%**) records; Engine **0.8.0** (`v080_release/`) holds the highest 4-seed White Stake deterministic mean (**69.65%**, peak **70.1%**). All **439** files (checkpoints, single-file `safetensors` weights, logs, diagnostics, and figures) are SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints); the Hub root `config.json` keeps legacy 0.4.0 weights for backwards compatibility and sets `latest_policy` to **0.9.0**.
+- **Which engine:** Engine **0.10.0** (`v0100_release/`) holds the all-time single-seed JG-Eval v1 peak (**70.40%** on `seed=9999999`, **68.54%** 5-seed mean with `-13.6%` fewer decision steps), Red Endless Ante ≥ 12 frequency (**0.6%**, 6× vs 0.9.0), Plasma Endless single-hand (**5.50M**), Ante ≥ 11 (**9.3%**), and P95 (**592k**) records, plus exact per-seed CRN evaluation and the 5-stage Plasma curriculum & architecture audit; Engine **0.9.0** (`v090_release/`) holds the highest stochastic White Stake (**68.8%**), Red Endless single-hand (**14.89M**), and Gold Stake 5-seed (**0.86% Plasma / 0.82% Red**, peak **1.3%**) records; Engine **0.8.0** (`v080_release/`) holds the highest 4-seed White Stake deterministic mean (**69.65%**). All **563** files (checkpoints, single-file `safetensors` weights, logs, diagnostics, and figures) are SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints); the Hub root `config.json` keeps legacy 0.4.0 weights for backwards compatibility and sets `latest_policy` to **0.10.0**.
 
 ## What the engine 0.6 agent does
 
@@ -118,7 +135,7 @@ import joker_env  # registers JokerGuide/Balatro-v0
 
 env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # optional: reward_config="configs/reward/minimal.json"
 obs, info = env.reset(seed=0)
-mask = info["action_mask"]           # 78 bools (engine 0.8–0.9): the 23 heads' masks concatenated; also env.action_masks()
+mask = info["action_mask"]           # 78 bools (engine 0.8–0.10): the 23 heads' masks concatenated; also env.action_masks()
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 
@@ -145,6 +162,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | every experiment (including failures), findings, how to add a record |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | historical engine 0.4 behavior report |
 | [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior & boss-hazard analysis, with one won game ([繁體中文](docs/BEHAVIOR_V060_1B.zh-TW.md)) |
+| [docs/RELEASE_0.10.0.md](docs/RELEASE_0.10.0.md) | engine 0.10 release: `--auto-forced`, Grandmaster legal rules, 70.40% peak, 6× Endless Ante ≥ 12, 5-stage curriculum, exact CRN & architecture audit ([繁體中文](docs/RELEASE_0.10.0.zh-TW.md)) |
 | [docs/RELEASE_0.9.0.md](docs/RELEASE_0.9.0.md) | engine 0.9 release: smart consumables (`--smart-tarot`), 70.2% peak / 68.8% stoch, Endless Ante 12 (14.89M), Gold Stake 8.25× & mutation audit ([繁體中文](docs/RELEASE_0.9.0.zh-TW.md)) |
 | [docs/RELEASE_0.8.0.md](docs/RELEASE_0.8.0.md) | engine 0.8 release, 40× from-scratch speedrun, 69.65% 4-seed champion & Endless Mode ([繁體中文](docs/RELEASE_0.8.0.zh-TW.md)) |
 | [docs/RELEASE_0.7.0.md](docs/RELEASE_0.7.0.md) | engine 0.7 release, 69.7% champion reproduction, multi-seed audit & behavior analysis ([繁體中文](docs/RELEASE_0.7.0.zh-TW.md)) |

@@ -28,7 +28,11 @@
 ## 各引擎版本的成績
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
-- **最新引擎 0.9.0**（`v090_release/`，`--smart-tarot` + `--endless` + 核心 `cargo-mutants` 80/80 擊殺、425/425 Rust 測試）：
+- **最新引擎 0.10.0**（`v0100_release/`，零配置 `write_action_mask_bool`、`step_env_info_fast`、`--auto-forced`、1.0.1o 大師級合法微操、40 桶 AMS、`--hazard-coef`、鉗位 `--dynamic-loss-scale` + 硬性 `torch.isfinite` 存檔門禁、嚴格逐種子 CRN、核心 `cargo-mutants` 53/53 擊殺、437/437 Rust 與 50/50 Python 測試）：
+  - 白籌碼（`v010_white_red_mse_100M`）：**JG-Eval v1 單組歷史新高 70.40%**（`seed=9999999`，平均 Ante 7.388）、5 種子 5,000 局均值 **68.54%**（`--auto-forced` 平均步數 `145.3`，縮減 13.6%），於 Welford 有界 `terminal_focus` 獎勵上領先 51 桶 HL-Gauss（`64.96%`）達 **+3.58 pp**。
+  - 無盡模式 40 桶 AMS：紅牌組（`v010_endless_red_ams_150M` @150M）**Ante ≥ 12 達 `0.6%`（0.9.0 的 6×）**（單手最高 `9,378,281`）；Plasma（`v010_endless_plasma_ams_150M`）創下 Plasma 新高單手 **`5,499,025`**、Ante ≥ 11 **`9.3%`** 與 P95 **`592,208`**。
+  - Plasma 五階段課程與架構稽核：Black **14.20%** → Blue **15.00%** → Purple **4.00%** → Gold 5 種子均值 **0.70%**（平均 Ante `4.74`）；`DeepSets 512` 於 Gold 僅 `0.00%`，而 2 層 Pre-LN `Entity Self-Attention`（81 萬參數）從零僅 5M 步即達平均 Ante `4.78`／Ante ≥ 2 `97.5%`（[results/2026-12-14_v0100_release.json](../results/2026-12-14_v0100_release.json)、[RELEASE_0.10.0.zh-TW.md](RELEASE_0.10.0.zh-TW.md)）。
+- **引擎 0.9.0**（`v090_release/`，`--smart-tarot` + `--endless` + 核心 `cargo-mutants` 80/80 擊殺、425/425 Rust 測試）：
   - 白籌碼（`v090_white_smart_tarot_200M` @150M）：**JG-Eval v1 單組新高 70.2%**（`seed=1000001`，平均 Ante 7.397）、**隨機策略新高 68.8%**（+1.8 pp）、5 種子 5,000 局均值 **68.76%**。
   - 無盡模式：紅牌組（`v090_endless_red_250M`）首破 **Ante 12**、**20.4% 抵達 Ante ≥ 11**（0.8.0 的 2.5×）、**單手最高 14,889,985 分**（@100M，總分 1.30 億）；Plasma 牌組（`v090_endless_plasma_300M`）達 **80.9% Ante ≥ 8**、**65.2% Ante ≥ 9**、**Ante 12**（@250M，擊穿 2,880 萬分 Ante 11 Boss）。
   - Gold Stake（最難難度）：Plasma（`v090_plasma_gold_terminal_100M`）5 種子均值 **0.86%**（平均 Ante **4.83**、Ante ≥ 2 **98.1%**）；紅牌組（`v090_gold_terminal_200M`）5 種子均值 **0.82%**（單組最高 **1.3%**、平均 Ante **4.45**），較 0.8.0 卡死基準提升 **8.2×–8.6×**（[results/2026-12-14_v090_release.json](../results/2026-12-14_v090_release.json)、[RELEASE_0.9.0.zh-TW.md](RELEASE_0.9.0.zh-TW.md)）。
@@ -208,7 +212,9 @@ Balatro 1.0.1o 的 150 張 Joker、28 個 Boss Blind、15 種牌組、8 種難�
 | `--ent-coef` → `--ent-final` | 0.06 → 0.025 | entropy 排程（resume 時正確接續） |
 | `--target-kl` / `--clip-range-vf` | 0.02 / 0.2 | |
 | `--cuda-graph`、`--amp`、`--compile-update`、`--compile-policy`、`--double-buffer`、`--compact-obs`、`--zero-copy` | 關 | 上方速度表用到的加速選項（緊湊觀測與 zero-copy 需要 `pyo3`） |
-| `--epoch-graph`、`--dynamic-loss-scale` | 關 | 選用：整個 epoch（含 optimizer step）錄成一個 CUDA Graph（需 `--cuda-graph`）；FP16 的 GradScaler 式動態 loss scale |
+| `--epoch-graph`、`--dynamic-loss-scale` | 關 | 選用：整個 epoch（含 optimizer step）錄成一個 CUDA Graph（需 `--cuda-graph`）；FP16 的 GradScaler 式動態 loss scale（0.10.0 鉗位於 `[1.0, 2^24]`） |
+| `--auto-forced`、`--hazard-coef` | 關 / 0.0 | 引擎 0.10.0：自動推進單一合法動作（`CASH_OUT`、不可跳過 Boss 的 `SELECT_BLIND`）；PPG 凍結共享編碼器之 8-Ante 右設限存活風險輔助頭 |
+| `--save-per-ep`、`--compare-to` | — | `eval_compare.py`（0.10.0）：儲存／讀取逐局嚴格對齊種子紀錄，計算 Paired Bootstrap 95% CI 與精確雙尾 McNemar 檢定 |
 | `--timing` | 關 | 每輪耗時細項 |
 | `--deck` / `--stake` | red / white | 起始牌組與難度名稱（`red`、`blue` 等 / `white` 到 `gold`）；會存進 checkpoint；需要 `pyo3` |
 | `--reward-config` | 無 | 獎勵設定 JSON |
