@@ -13,6 +13,8 @@
 
 **目前正式發布版：[v0.10.0](https://github.com/Sunalamye/joker-guide/releases/tag/v0.10.0)。** 引擎 0.10 新增零配置動作遮罩／資訊快路徑、可選 `--auto-forced` 唯一合法動作自動推進、100% 合法 Balatro 1.0.1o 大師級微操（`Brainstorm` 最左格與雙連鎖複製、跨階段切換、出牌前合法手牌排序、`DNA`/`RideTheBus`/`Obelisk` 保護）、40 桶 AMS 前沿快照庫、PPG 凍結編碼器之 8-Ante 存活風險頭（`--hazard-coef`）、鉗位動態 FP16 loss scale + 硬性 `torch.isfinite` 存檔門禁，以及嚴格逐種子對齊 CRN 評估（`--save-per-ep`、`--compare-to`）。全部 124 個檔案（330 MB，34/34 LFS SHA-256 驗證；Hub 總計 563 檔）已封存於 Hugging Face 的 `v0100_release/`。所有分數來自模擬器，尚未完成原版遊戲重播驗證。
 
+**0.11 開發候選：** [feat/engine-011](https://github.com/Sunalamye/joker-guide/tree/feat/engine-011) 已加入訓練邊界修正、明確原生事件、可選的 Entity／輔助任務與重現工具。本輪完整 Python／Rust suites、真 T4 CUDA gates 與 **110 個 production 異變**均通過；實際更新時間、來源雜湊與原始紀錄見 [工程驗收報告](docs/ENGINE_0.11_VALIDATION.md)。旗標與範圍見 [實作狀態](docs/ENGINE_0.11_STATUS.md)及 [0.11 路線圖](docs/ENGINE_0.11_ROADMAP.zh-TW.md)。多 training-seed 訓練與新 holdout 尚未執行，正式發布版仍為 **0.10.0**，原模型推薦維持不變。
+
 ![引擎 0.10.0 主視覺](docs/figures/progress_v0100_hero.svg)
 
 ## 引擎 0.10.0：發布模型、消融與評估範圍

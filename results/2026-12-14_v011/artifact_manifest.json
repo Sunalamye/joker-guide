@@ -1783,8 +1783,8 @@
     },
     {
       "path": "results/2026-12-14_v011/runtime_cleanup.json",
-      "bytes": 571,
-      "sha256": "140f870154b8d01f0bc9d5b19b2ab7619470f8ee0f9638b3f2e4eb7f9cb7745e"
+      "bytes": 1213,
+      "sha256": "53feb11df8126a52a76302181150149f9ca5c2db2d747175a3a53f3da912ca2e"
     },
     {
       "path": "results/2026-12-14_v011/rust_full_engine.txt",
@@ -1808,8 +1808,8 @@
     },
     {
       "path": "results/2026-12-14_v011/validation_summary.json",
-      "bytes": 5611,
-      "sha256": "cb6a8d7e0af970c16589c4d2e8ac4ace7d551a6ccad82e725620fbd2c55751da"
+      "bytes": 5677,
+      "sha256": "46f024bfdf222198f84cb475d2537c586d66ff7d5a2d5b0b19ee81ca8b20f687"
     }
   ]
 }

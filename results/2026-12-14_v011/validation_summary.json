@@ -140,5 +140,6 @@
     "Inference export cannot resume training; training resume restarts environments and drops auxiliary queues.",
     "auto_forced aggregation is decision-discounted, not duration-aware gamma^k; nonzero PBRS policy invariance is not established.",
     "K=6 horizon auxiliary and event routing/distillation are deferred per roadmap."
-  ]
+  ],
+  "runtime_cleanup_status": "deleted_after_verified_publication"
 }
