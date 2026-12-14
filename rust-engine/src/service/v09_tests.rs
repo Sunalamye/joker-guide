@@ -216,7 +216,7 @@ fn v09_endless_ante_38_clear_and_step_cap() {
     // 1) 一般模式：Ante 7 → 8 回傳 true，Ante 8 回傳 false
     let mut normal = EnvState::new(501);
     normal.endless_mode = false;
-    normal.ante = Ante::Ante7;
+    normal.ante = Ante::Seven;
     assert!(normal.advance_ante());
     assert_eq!(normal.ante_num(), 8);
     assert!(!normal.advance_ante());
@@ -224,7 +224,7 @@ fn v09_endless_ante_38_clear_and_step_cap() {
     // 2) 無盡模式：Ante 8 → 9 回傳 true，Ante 37 → 38 回傳 true，Ante 38 回傳 false（官方通關線 Ante 39 naneinf）
     let mut endless = EnvState::new(502);
     endless.endless_mode = true;
-    endless.ante = Ante::Ante8;
+    endless.ante = Ante::Eight;
     endless.endless_ante = 0;
     assert!(endless.advance_ante(), "endless must advance from Ante 8 to 9");
     assert_eq!(endless.ante_num(), 9);
