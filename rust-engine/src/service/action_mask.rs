@@ -24,7 +24,8 @@ pub fn consumable_usable(c: &Consumable, state: &EnvState, in_hand: bool) -> boo
     let joker_room = state.jokers.len() < state.effective_joker_slot_limit();
     // Negative 也是版本（引擎另存在 is_negative）
     let editionless = state.jokers.iter().any(|j| j.enabled && j.edition == Edition::Base && !j.is_negative);
-    let pick = |max: usize| in_hand && n >= 1 && n <= max;
+    let auto = state.smart_consumable_target && n == 0;
+    let pick = |max: usize| in_hand && ((n >= 1 && n <= max) || (auto && !state.hand.is_empty()));
     let whole_hand = in_hand && state.hand.len() > 1;
     match c {
         Consumable::Planet(_) => true,
@@ -33,7 +34,7 @@ pub fn consumable_usable(c: &Consumable, state: &EnvState, in_hand: bool) -> boo
             TarotId::TheFool => matches!(state.last_used_consumable, Some(c) if c != Consumable::Tarot(TarotId::TheFool)),
             TarotId::Judgement => joker_room,
             TarotId::TheWheelOfFortune => editionless,
-            TarotId::Death => in_hand && n == 2,
+            TarotId::Death => in_hand && (n == 2 || (auto && state.hand.len() >= 2)),
             TarotId::TheMagician | TarotId::TheEmpress | TarotId::TheHierophant | TarotId::Strength
             | TarotId::TheHangedMan => pick(2),
             TarotId::TheStar | TarotId::TheMoon | TarotId::TheSun | TarotId::TheWorld => pick(3),
@@ -46,7 +47,11 @@ pub fn consumable_usable(c: &Consumable, state: &EnvState, in_hand: bool) -> boo
             SpectralId::Wraith | SpectralId::TheSoul => joker_room,
             SpectralId::Ectoplasm | SpectralId::Hex => editionless,
             SpectralId::Ankh => !state.jokers.is_empty() && state.effective_joker_slot_limit() > 1 && joker_room,
-            SpectralId::Aura => in_hand && n == 1 && state.hand[selected[0]].edition == Edition::Base,
+            SpectralId::Aura => {
+                in_hand
+                    && ((n == 1 && state.hand[selected[0]].edition == Edition::Base)
+                        || (auto && state.hand.iter().any(|c| c.edition == Edition::Base)))
+            }
             SpectralId::Talisman | SpectralId::DejaVu | SpectralId::Trance | SpectralId::Medium | SpectralId::Cryptid => {
                 pick(1)
             }

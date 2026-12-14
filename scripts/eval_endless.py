@@ -40,8 +40,10 @@ def main() -> None:
     deck = a.deck or ck["args"].get("deck") or "red"
     stake = a.stake or ck["args"].get("stake") or "white"
     disable_types = sorted(set(ck["args"].get("disable_action_types") or []))
+    smart_tarot = bool(ck["args"].get("smart_tarot", False))
 
-    core = joker_core.BatchEnv(a.n_envs, seed=a.seed, compact=compact, deck=deck, stake=stake, endless=True)
+    core = joker_core.BatchEnv(a.n_envs, seed=a.seed, compact=compact, deck=deck, stake=stake,
+                               endless=True, smart_tarot=smart_tarot)
     obs, mask, _, _ = core.reset()
     mask = np.asarray(mask, dtype=bool)
     if disable_types:
@@ -93,7 +95,8 @@ def main() -> None:
     best_hands = [r["best_hand_score"] for r in records]
     hist = {str(k): int(v) for k, v in sorted(Counter(antes_all).items())}
     n = len(records)
-    reach = {f"ante>={k}": float(sum(x >= k for x in antes_all) / n) for k in (8, 9, 10, 11, 12, 13, 14, 15)}
+    reach = {f"ante>={k}": float(sum(x >= k for x in antes_all) / n) for k in (8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 39)}
+    wins_endless = sum(x >= 39 for x in antes_all)
     top10 = sorted(records, key=lambda r: (r["ante"], r["best_hand_score"]), reverse=True)[:10]
 
     summary = {

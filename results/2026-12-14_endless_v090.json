@@ -1,0 +1,639 @@
+{
+  "experiment": "endless_v090",
+  "date": "2026-12-14",
+  "engine_version": "0.9.0",
+  "summary": {
+    "eval_endless_plasma_ckpt_100007936": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.3603515625,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 1855044,
+      "p95_single_hand_score": 466489.0,
+      "median_single_hand_score": 94249.0,
+      "reach_rates": {
+        "ante>=8": 0.7607421875,
+        "ante>=9": 0.5732421875,
+        "ante>=10": 0.3388671875,
+        "ante>=11": 0.0576171875,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 5,
+        "2": 22,
+        "3": 14,
+        "4": 24,
+        "5": 33,
+        "6": 45,
+        "7": 102,
+        "8": 192,
+        "9": 240,
+        "10": 288,
+        "11": 59
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 1855044,
+          "total_score": 24356800,
+          "steps": 161
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1359556,
+          "total_score": 21665891,
+          "steps": 139
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1263376,
+          "total_score": 15254486,
+          "steps": 238
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_150011904": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.4501953125,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 2044900,
+      "p95_single_hand_score": 459684.0,
+      "median_single_hand_score": 102720.5,
+      "reach_rates": {
+        "ante>=8": 0.7734375,
+        "ante>=9": 0.599609375,
+        "ante>=10": 0.3681640625,
+        "ante>=11": 0.068359375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 5,
+        "2": 24,
+        "3": 18,
+        "4": 16,
+        "5": 27,
+        "6": 44,
+        "7": 98,
+        "8": 178,
+        "9": 237,
+        "10": 307,
+        "11": 70
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 2044900,
+          "total_score": 18935418,
+          "steps": 165
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1739761,
+          "total_score": 21395795,
+          "steps": 159
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1565001,
+          "total_score": 15273408,
+          "steps": 200
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_200015872": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5908203125,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 2772225,
+      "p95_single_hand_score": 529700.999999999,
+      "median_single_hand_score": 103362.5,
+      "reach_rates": {
+        "ante>=8": 0.7880859375,
+        "ante>=9": 0.6416015625,
+        "ante>=10": 0.38671875,
+        "ante>=11": 0.0771484375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 4,
+        "2": 23,
+        "3": 12,
+        "4": 9,
+        "5": 27,
+        "6": 42,
+        "7": 100,
+        "8": 150,
+        "9": 261,
+        "10": 317,
+        "11": 79
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 2772225,
+          "total_score": 33443216,
+          "steps": 180
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2119936,
+          "total_score": 28734954,
+          "steps": 190
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1988100,
+          "total_score": 23053137,
+          "steps": 186
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_250019840": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5029296875,
+      "median_ante": 9.0,
+      "max_ante": 12,
+      "max_single_hand_score": 2030625,
+      "p95_single_hand_score": 527076.0,
+      "median_single_hand_score": 100489.0,
+      "reach_rates": {
+        "ante>=8": 0.7724609375,
+        "ante>=9": 0.599609375,
+        "ante>=10": 0.376953125,
+        "ante>=11": 0.083984375,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 4,
+        "2": 25,
+        "3": 13,
+        "4": 12,
+        "5": 31,
+        "6": 40,
+        "7": 108,
+        "8": 177,
+        "9": 228,
+        "10": 300,
+        "11": 85,
+        "12": 1
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 1320201,
+          "total_score": 16305002,
+          "steps": 216
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2030625,
+          "total_score": 25716118,
+          "steps": 152
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1517824,
+          "total_score": 16254389,
+          "steps": 181
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_300023808": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.7021484375,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 1876900,
+      "p95_single_hand_score": 551980.949999999,
+      "median_single_hand_score": 113569.0,
+      "reach_rates": {
+        "ante>=8": 0.80859375,
+        "ante>=9": 0.65234375,
+        "ante>=10": 0.421875,
+        "ante>=11": 0.08984375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 1,
+        "2": 22,
+        "3": 14,
+        "4": 11,
+        "5": 17,
+        "6": 38,
+        "7": 93,
+        "8": 160,
+        "9": 236,
+        "10": 340,
+        "11": 92
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 1876900,
+          "total_score": 22178037,
+          "steps": 173
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1682209,
+          "total_score": 23149414,
+          "steps": 157
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1385329,
+          "total_score": 17410721,
+          "steps": 158
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_50003968": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.236328125,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 5026564,
+      "p95_single_hand_score": 522729.0,
+      "median_single_hand_score": 88209.0,
+      "reach_rates": {
+        "ante>=8": 0.69921875,
+        "ante>=9": 0.5302734375,
+        "ante>=10": 0.3408203125,
+        "ante>=11": 0.0654296875,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 2,
+        "2": 27,
+        "3": 16,
+        "4": 15,
+        "5": 40,
+        "6": 73,
+        "7": 135,
+        "8": 173,
+        "9": 194,
+        "10": 282,
+        "11": 67
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 5026564,
+          "total_score": 34209131,
+          "steps": 157
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 3115225,
+          "total_score": 13141323,
+          "steps": 321
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2819041,
+          "total_score": 18848774,
+          "steps": 261
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_100007936": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5517578125,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 14889985,
+      "p95_single_hand_score": 756167.2499999976,
+      "median_single_hand_score": 90704.0,
+      "reach_rates": {
+        "ante>=8": 0.7392578125,
+        "ante>=9": 0.6357421875,
+        "ante>=10": 0.5126953125,
+        "ante>=11": 0.1484375,
+        "ante>=12": 0.001953125,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 21,
+        "2": 30,
+        "3": 7,
+        "4": 18,
+        "5": 42,
+        "6": 56,
+        "7": 93,
+        "8": 106,
+        "9": 126,
+        "10": 373,
+        "11": 150,
+        "12": 2
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 14889985,
+          "total_score": 130554847,
+          "steps": 222
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 6218568,
+          "total_score": 63839920,
+          "steps": 160
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 6018694,
+          "total_score": 23638088,
+          "steps": 189
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_150011904": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.865234375,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 5001093,
+      "p95_single_hand_score": 907555.0499999986,
+      "median_single_hand_score": 111877.5,
+      "reach_rates": {
+        "ante>=8": 0.798828125,
+        "ante>=9": 0.67578125,
+        "ante>=10": 0.5712890625,
+        "ante>=11": 0.18359375,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 13,
+        "2": 19,
+        "3": 10,
+        "4": 23,
+        "5": 24,
+        "6": 44,
+        "7": 73,
+        "8": 126,
+        "9": 107,
+        "10": 397,
+        "11": 187,
+        "12": 1
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 1644692,
+          "total_score": 11141871,
+          "steps": 209
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 5001093,
+          "total_score": 16809536,
+          "steps": 273
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 4273534,
+          "total_score": 12608751,
+          "steps": 188
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_200015872": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.8681640625,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 5170995,
+      "p95_single_hand_score": 897087.749999998,
+      "median_single_hand_score": 104306.0,
+      "reach_rates": {
+        "ante>=8": 0.7978515625,
+        "ante>=9": 0.6845703125,
+        "ante>=10": 0.5703125,
+        "ante>=11": 0.1806640625,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 21,
+        "2": 14,
+        "3": 10,
+        "4": 11,
+        "5": 32,
+        "6": 42,
+        "7": 77,
+        "8": 116,
+        "9": 117,
+        "10": 399,
+        "11": 184,
+        "12": 1
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 3865318,
+          "total_score": 35887043,
+          "steps": 389
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 5170995,
+          "total_score": 41114949,
+          "steps": 200
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 4448859,
+          "total_score": 34483190,
+          "steps": 287
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_250019840": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.8134765625,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 8516123,
+      "p95_single_hand_score": 962347.7999999989,
+      "median_single_hand_score": 112424.0,
+      "reach_rates": {
+        "ante>=8": 0.775390625,
+        "ante>=9": 0.6845703125,
+        "ante>=10": 0.57421875,
+        "ante>=11": 0.2041015625,
+        "ante>=12": 0.001953125,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 23,
+        "2": 15,
+        "3": 12,
+        "4": 21,
+        "5": 29,
+        "6": 55,
+        "7": 75,
+        "8": 93,
+        "9": 113,
+        "10": 379,
+        "11": 207,
+        "12": 2
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 8516123,
+          "total_score": 64616743,
+          "steps": 244
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 5638933,
+          "total_score": 80704381,
+          "steps": 260
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 3857435,
+          "total_score": 16662381,
+          "steps": 269
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_50003968": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5263671875,
+      "median_ante": 10.0,
+      "max_ante": 11,
+      "max_single_hand_score": 5666905,
+      "p95_single_hand_score": 628982.9999999998,
+      "median_single_hand_score": 91177.5,
+      "reach_rates": {
+        "ante>=8": 0.759765625,
+        "ante>=9": 0.6328125,
+        "ante>=10": 0.51171875,
+        "ante>=11": 0.1162109375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 32,
+        "2": 21,
+        "3": 11,
+        "4": 20,
+        "5": 29,
+        "6": 47,
+        "7": 86,
+        "8": 130,
+        "9": 124,
+        "10": 405,
+        "11": 119
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 5666905,
+          "total_score": 25134985,
+          "steps": 360
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2875317,
+          "total_score": 16982461,
+          "steps": 296
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2509764,
+          "total_score": 16027420,
+          "steps": 252
+        }
+      ]
+    }
+  }
+}

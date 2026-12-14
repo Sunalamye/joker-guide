@@ -1,0 +1,20 @@
+{
+  "name": "gold_climb",
+  "description": "Gold Stake climb reward: strong terminal win (+15.0), flat loss (-1.0), clean blind_clear (0.4x) + ante_progress (0.8x), all shop/reroll/sell/cash-out penalties off",
+  "win_reward": 15.0,
+  "lose_base": -1.0,
+  "lose_progress": 0.0,
+  "scale": {
+    "blind_clear": 0.4,
+    "ante_progress": 0.8,
+    "play": 0.0,
+    "discard": 0.0,
+    "shop": 0.0,
+    "skip_blind": 0.0,
+    "consumable": 0.0,
+    "cash_out": 0.0,
+    "joker_shortage": 0.0,
+    "idle_penalty": 0.0,
+    "boss_tiebreak": 0.0
+  }
+}

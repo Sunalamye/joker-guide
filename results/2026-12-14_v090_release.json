@@ -1,0 +1,1540 @@
+{
+  "experiment": "v090_release",
+  "date": "2026-12-14",
+  "engine_version": "0.9.0",
+  "git_commit": "a80d19a (exp/engine-09)",
+  "hardware": "Colab L4 (jg-v090-l4-v2) + Colab High-RAM CPU (jg-mutants-cpu)",
+  "common": "fast_ppo --backend pyo3 --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 --net-arch 256 256 --activation silu --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --disable-action-types 0 1 2 --relevant-heads --smart-tarot",
+  "eval": "1,000-game deterministic JG-Eval v1 (seed=1000001 + canonical seed=20261211 + 4-seed 4,000-game generalization audits) & 1,024-game Endless Mode evaluations across Red & Plasma decks. Mutation-tested with cargo-mutants 27.1.0 (80/80 core non-equivalent mutants killed; 425/425 Rust tests green). Archived on Hugging Face under Soane/joker-guide-checkpoints :: v090_release/.",
+  "configs": {
+    "v090_white_smart_tarot_200M": "Red/White --smart-tarot, terminal_focus, gamma=0.997, cosine LR 5e-5->5e-6, init v080_champ_300M",
+    "v090_endless_red_250M": "Red/White --endless --smart-tarot, endless_climb, gamma=0.997, archive>=8 (p=0.25), init v080_champ_300M",
+    "v090_endless_plasma_300M": "Plasma/White --endless --smart-tarot, endless_climb, gamma=0.997, archive>=8 (p=0.25), init v080_champ_300M",
+    "v090_gold_climb_300M": "Red/Gold Stage-1 --smart-tarot, gold_climb, gamma=0.995, cosine LR 2e-4->2e-5, init v080_champ_300M",
+    "v090_gold_terminal_200M": "Red/Gold Stage-2 --smart-tarot, terminal_focus, gamma=0.997, archive>=5 (p=0.25), init gold_climb_300M",
+    "v090_plasma_gold_climb_250M": "Plasma/Gold Stage-1 --smart-tarot, gold_climb, gamma=0.995, high-exploration LR 3e-4->3e-5 ent 0.035->0.005, init endless_plasma_300M",
+    "v090_plasma_gold_terminal_100M": "Plasma/Gold Stage-2 --smart-tarot, terminal_focus, gamma=0.997, archive>=5 (p=0.25), init plasma_gold_climb_100M",
+    "v090_red_gold_scratch_200M": "Red/Gold from-scratch ablation --smart-tarot, gold_climb, LR 5e-4->3e-5, ent 0.04->0.005, PPG=2"
+  },
+  "runs": [
+    {
+      "cfg": "v090_white_smart_tarot_200M",
+      "seed": 905,
+      "run": "v090_white_smart_tarot_200M",
+      "deck": "red",
+      "stake": "white",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 265028,
+      "best_checkpoint": "ckpt_150011904.pt",
+      "best_checkpoint_sha256": "282e7bd5aa291cb74ecf639651a0fa0fffc1393dc264f934afebe8b6f883c09b",
+      "model_safetensors": "v090_white_smart_tarot_200M/model.safetensors",
+      "model_safetensors_sha256": "2699e10f741be30e1da3962cac6517896018070f04e7515afcddfb37df6e4add"
+    },
+    {
+      "cfg": "v090_endless_red_250M",
+      "seed": 903,
+      "run": "v090_endless_red_250M",
+      "deck": "red",
+      "stake": "white",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 257370,
+      "best_checkpoint": "ckpt_250019840.pt",
+      "best_checkpoint_sha256": "5d0fea9b5b86ea91ecdeb81cd8b30d054832be107196a5c3dd0acad9ffced907",
+      "model_safetensors": "v090_endless_red_250M/model.safetensors",
+      "model_safetensors_sha256": "6eb2cbf8366a7d0fdfdfe9f8c2bda2ac14f6561c3cff4d7287f13ed96eef8bdf"
+    },
+    {
+      "cfg": "v090_endless_plasma_300M",
+      "seed": 904,
+      "run": "v090_endless_plasma_300M",
+      "deck": "plasma",
+      "stake": "white",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 257641,
+      "best_checkpoint": "ckpt_300023808.pt",
+      "best_checkpoint_sha256": "7a8a5dd732bf07f77baed51db89810457884eccd56f0bfd57c1d78f89f2cc455",
+      "model_safetensors": "v090_endless_plasma_300M/model.safetensors",
+      "model_safetensors_sha256": "29addb545f0e35f666561a946ec9738f99195b34be394c3453334b66f134d172"
+    },
+    {
+      "cfg": "v090_gold_climb_300M",
+      "seed": 901,
+      "run": "v090_gold_climb_300M",
+      "deck": "red",
+      "stake": "gold",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 256607,
+      "best_checkpoint": "ckpt_50003968.pt",
+      "best_checkpoint_sha256": "6b98ffa5f78038893b43fb0d3d933c720d20fc4c3596ecfdbef88b8f7c179242"
+    },
+    {
+      "cfg": "v090_gold_terminal_200M",
+      "seed": 902,
+      "run": "v090_gold_terminal_200M",
+      "deck": "red",
+      "stake": "gold",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 255659,
+      "best_checkpoint": "ckpt_200015872.pt",
+      "best_checkpoint_sha256": "0fe54a315ec0909ae925d6acd6e9f0d4a73881ec92fb0b8d84ce32274e4817f4",
+      "model_safetensors": "v090_gold_terminal_200M/model.safetensors",
+      "model_safetensors_sha256": "adeb009bcac9ca34313fd9c60169dbb807cca56cec939ac2660367eb111d10cd"
+    },
+    {
+      "cfg": "v090_plasma_gold_climb_250M",
+      "seed": 906,
+      "run": "v090_plasma_gold_climb_250M",
+      "deck": "plasma",
+      "stake": "gold",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 254012,
+      "best_checkpoint": "ckpt_100007936.pt",
+      "best_checkpoint_sha256": "8dbd5a44e21f01c7faaa4612b87f6962db0d3e144f6eb3455e6d31493d2339fd"
+    },
+    {
+      "cfg": "v090_plasma_gold_terminal_100M",
+      "seed": 907,
+      "run": "v090_plasma_gold_terminal_100M",
+      "deck": "plasma",
+      "stake": "gold",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 253112,
+      "best_checkpoint": "ckpt_100007936.pt",
+      "best_checkpoint_sha256": "eefb5190960fe8a8af1b2e7b25987c13abf44429dbd4665ce9a868e3ff9def54",
+      "model_safetensors": "v090_plasma_gold_terminal_100M/model.safetensors",
+      "model_safetensors_sha256": "4e93a3187c20b874331c053c5c05b5293f5458e4f9d6841f039dd8b689dfa17e"
+    },
+    {
+      "cfg": "v090_red_gold_scratch_200M",
+      "seed": 908,
+      "run": "v090_red_gold_scratch_200M",
+      "deck": "red",
+      "stake": "gold",
+      "hardware": "Colab L4",
+      "runtime": "jg-v090-l4-v2",
+      "final_sps": 165145,
+      "best_checkpoint": "ckpt_150011904.pt",
+      "best_checkpoint_sha256": "55a94ed2ff4e6ea6a7053297ebd1a33a3f7ddf0dabde1178b68db328df60e4e3",
+      "model_safetensors": "v090_red_gold_scratch_200M/model.safetensors",
+      "model_safetensors_sha256": "7ab4474d3cd2c170d0ac3100eb3ce14c69d407ff9305f9f874bb78cca3637c8e"
+    }
+  ],
+  "points": [
+    {
+      "cfg": "v090_gold_climb_300M",
+      "seed": 901,
+      "steps": 50003968,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 15.301316152120034,
+      "mean_ante": 4.264,
+      "ante>=2": 0.928,
+      "ante>=3": 0.857,
+      "win_rate": 0.008,
+      "win_rate_ci95": [
+        0.004059147003819634,
+        0.01570652120518864
+      ],
+      "mean_len": 89.834
+    },
+    {
+      "cfg": "v090_gold_climb_300M",
+      "seed": 901,
+      "steps": 100007936,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 15.488746146496393,
+      "mean_ante": 4.281,
+      "ante>=2": 0.935,
+      "ante>=3": 0.849,
+      "win_rate": 0.001,
+      "win_rate_ci95": [
+        0.0001765418290572713,
+        0.0056427029601604705
+      ],
+      "mean_len": 91.014
+    },
+    {
+      "cfg": "v090_gold_climb_300M",
+      "seed": 901,
+      "steps": 150011904,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 16.065998774527987,
+      "mean_ante": 4.355,
+      "ante>=2": 0.937,
+      "ante>=3": 0.858,
+      "win_rate": 0.006,
+      "win_rate_ci95": [
+        0.0027526315709082315,
+        0.013028344232445605
+      ],
+      "mean_len": 93.513
+    },
+    {
+      "cfg": "v090_gold_climb_300M",
+      "seed": 901,
+      "steps": 200015872,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 16.03429478953791,
+      "mean_ante": 4.341,
+      "ante>=2": 0.922,
+      "ante>=3": 0.861,
+      "win_rate": 0.003,
+      "win_rate_ci95": [
+        0.0010207654054443255,
+        0.008783171789427854
+      ],
+      "mean_len": 95.104
+    },
+    {
+      "cfg": "v090_gold_climb_300M",
+      "seed": 901,
+      "steps": 250019840,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 16.138718837582648,
+      "mean_ante": 4.332,
+      "ante>=2": 0.911,
+      "ante>=3": 0.845,
+      "win_rate": 0.006,
+      "win_rate_ci95": [
+        0.0027526315709082315,
+        0.013028344232445605
+      ],
+      "mean_len": 95.564
+    },
+    {
+      "cfg": "v090_gold_climb_300M",
+      "seed": 901,
+      "steps": 300023808,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 16.61539128650907,
+      "mean_ante": 4.426,
+      "ante>=2": 0.919,
+      "ante>=3": 0.855,
+      "win_rate": 0.005,
+      "win_rate_ci95": [
+        0.0021375039957652504,
+        0.011651125604761368
+      ],
+      "mean_len": 96.584
+    },
+    {
+      "cfg": "v090_gold_terminal_200M",
+      "seed": 902,
+      "steps": 50003968,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 17.167197048664978,
+      "mean_ante": 4.396,
+      "ante>=2": 0.922,
+      "ante>=3": 0.853,
+      "win_rate": 0.0,
+      "win_rate_ci95": [
+        0.0,
+        0.003826898586390522
+      ],
+      "mean_len": 108.501
+    },
+    {
+      "cfg": "v090_gold_terminal_200M",
+      "seed": 902,
+      "steps": 100007936,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 17.34753092593814,
+      "mean_ante": 4.366,
+      "ante>=2": 0.912,
+      "ante>=3": 0.831,
+      "win_rate": 0.006,
+      "win_rate_ci95": [
+        0.0027526315709082315,
+        0.013028344232445605
+      ],
+      "mean_len": 110.618
+    },
+    {
+      "cfg": "v090_gold_terminal_200M",
+      "seed": 902,
+      "steps": 150011904,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 17.55059491661432,
+      "mean_ante": 4.397,
+      "ante>=2": 0.923,
+      "ante>=3": 0.854,
+      "win_rate": 0.007,
+      "win_rate_ci95": [
+        0.0033948250792319975,
+        0.01437849692694906
+      ],
+      "mean_len": 111.542
+    },
+    {
+      "cfg": "v090_gold_terminal_200M",
+      "seed": 902,
+      "steps": 200015872,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 17.377203000626732,
+      "mean_ante": 4.402,
+      "ante>=2": 0.923,
+      "ante>=3": 0.854,
+      "win_rate": 0.004,
+      "win_rate_ci95": [
+        0.0015565629678934295,
+        0.010239720429805971
+      ],
+      "mean_len": 110.465
+    },
+    {
+      "cfg": "v090_white_smart_tarot_200M",
+      "seed": 905,
+      "steps": 50003968,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 42.45645699265558,
+      "mean_ante": 7.239,
+      "ante>=2": 0.975,
+      "ante>=3": 0.951,
+      "win_rate": 0.658,
+      "win_rate_ci95": [
+        0.6280430834689386,
+        0.6867476165777622
+      ],
+      "mean_len": 168.638
+    },
+    {
+      "cfg": "v090_white_smart_tarot_200M",
+      "seed": 905,
+      "steps": 100007936,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 42.27599098940926,
+      "mean_ante": 7.276,
+      "ante>=2": 0.972,
+      "ante>=3": 0.949,
+      "win_rate": 0.669,
+      "win_rate_ci95": [
+        0.6392355125320964,
+        0.6974709957457036
+      ],
+      "mean_len": 165.479
+    },
+    {
+      "cfg": "v090_white_smart_tarot_200M",
+      "seed": 905,
+      "steps": 150011904,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 43.65375547983319,
+      "mean_ante": 7.397,
+      "ante>=2": 0.976,
+      "ante>=3": 0.955,
+      "win_rate": 0.702,
+      "win_rate_ci95": [
+        0.6729220295046439,
+        0.7295319034664542
+      ],
+      "mean_len": 170.568
+    },
+    {
+      "cfg": "v090_white_smart_tarot_200M",
+      "seed": 905,
+      "steps": 200015872,
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1000,
+      "mean_return": 42.536209773401346,
+      "mean_ante": 7.268,
+      "ante>=2": 0.971,
+      "ante>=3": 0.943,
+      "win_rate": 0.682,
+      "win_rate_ci95": [
+        0.6524860173381151,
+        0.7101209915764388
+      ],
+      "mean_len": 166.389
+    },
+    {
+      "cfg": "v090_plasma_gold_climb_250M",
+      "seed": 906,
+      "steps": 50003968,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 18.023881083972494,
+      "mean_ante": 4.594,
+      "ante>=2": 0.978,
+      "ante>=3": 0.917,
+      "win_rate": 0.005,
+      "win_rate_ci95": [
+        0.0021375039957652504,
+        0.011651125604761368
+      ],
+      "mean_len": 100.373
+    },
+    {
+      "cfg": "v090_plasma_gold_climb_250M",
+      "seed": 906,
+      "steps": 100007936,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 18.71218551730949,
+      "mean_ante": 4.671,
+      "ante>=2": 0.983,
+      "ante>=3": 0.92,
+      "win_rate": 0.009,
+      "win_rate_ci95": [
+        0.004742006589011481,
+        0.017016007822824013
+      ],
+      "mean_len": 104.82
+    },
+    {
+      "cfg": "v090_plasma_gold_climb_250M",
+      "seed": 906,
+      "steps": 150011904,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 19.56446228797105,
+      "mean_ante": 4.761,
+      "ante>=2": 0.983,
+      "ante>=3": 0.916,
+      "win_rate": 0.005,
+      "win_rate_ci95": [
+        0.0021375039957652504,
+        0.011651125604761368
+      ],
+      "mean_len": 109.092
+    },
+    {
+      "cfg": "v090_plasma_gold_climb_250M",
+      "seed": 906,
+      "steps": 200015872,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 19.941365589501718,
+      "mean_ante": 4.819,
+      "ante>=2": 0.985,
+      "ante>=3": 0.921,
+      "win_rate": 0.004,
+      "win_rate_ci95": [
+        0.0015565629678934295,
+        0.010239720429805971
+      ],
+      "mean_len": 111.736
+    },
+    {
+      "cfg": "v090_plasma_gold_climb_250M",
+      "seed": 906,
+      "steps": 250019840,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 19.52349186133502,
+      "mean_ante": 4.824,
+      "ante>=2": 0.986,
+      "ante>=3": 0.926,
+      "win_rate": 0.002,
+      "win_rate_ci95": [
+        0.000548632102457155,
+        0.007262958889587807
+      ],
+      "mean_len": 111.951
+    },
+    {
+      "cfg": "v090_plasma_gold_terminal_100M",
+      "seed": 907,
+      "steps": 50003968,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 20.966124693319315,
+      "mean_ante": 4.894,
+      "ante>=2": 0.991,
+      "ante>=3": 0.92,
+      "win_rate": 0.009,
+      "win_rate_ci95": [
+        0.004742006589011481,
+        0.017016007822824013
+      ],
+      "mean_len": 126.338
+    },
+    {
+      "cfg": "v090_plasma_gold_terminal_100M",
+      "seed": 907,
+      "steps": 100007936,
+      "deck": "plasma",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 20.790370318559713,
+      "mean_ante": 4.82,
+      "ante>=2": 0.985,
+      "ante>=3": 0.915,
+      "win_rate": 0.01,
+      "win_rate_ci95": [
+        0.005440695309270557,
+        0.01830966530539216
+      ],
+      "mean_len": 126.541
+    },
+    {
+      "cfg": "v090_red_gold_scratch_200M",
+      "seed": 908,
+      "steps": 50003968,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 10.732690441840788,
+      "mean_ante": 3.801,
+      "ante>=2": 0.912,
+      "ante>=3": 0.808,
+      "win_rate": 0.0,
+      "win_rate_ci95": [
+        0.0,
+        0.003826898586390522
+      ],
+      "mean_len": 70.051
+    },
+    {
+      "cfg": "v090_red_gold_scratch_200M",
+      "seed": 908,
+      "steps": 100007936,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 13.108517653071235,
+      "mean_ante": 4.129,
+      "ante>=2": 0.925,
+      "ante>=3": 0.843,
+      "win_rate": 0.001,
+      "win_rate_ci95": [
+        0.0001765418290572713,
+        0.0056427029601604705
+      ],
+      "mean_len": 82.191
+    },
+    {
+      "cfg": "v090_red_gold_scratch_200M",
+      "seed": 908,
+      "steps": 150011904,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 13.960002111477202,
+      "mean_ante": 4.137,
+      "ante>=2": 0.929,
+      "ante>=3": 0.837,
+      "win_rate": 0.001,
+      "win_rate_ci95": [
+        0.0001765418290572713,
+        0.0056427029601604705
+      ],
+      "mean_len": 85.493
+    },
+    {
+      "cfg": "v090_red_gold_scratch_200M",
+      "seed": 908,
+      "steps": 200015872,
+      "deck": "red",
+      "stake": "gold",
+      "episodes": 1000,
+      "mean_return": 14.614161902454999,
+      "mean_ante": 4.24,
+      "ante>=2": 0.93,
+      "ante>=3": 0.852,
+      "win_rate": 0.0,
+      "win_rate_ci95": [
+        0.0,
+        0.003826898586390522
+      ],
+      "mean_len": 89.314
+    }
+  ],
+  "generalization_audits": {
+    "white_smart_tarot_150M": {
+      "seed=1000001": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1000,
+        "mean_return": 43.65375547983319,
+        "mean_ante": 7.397,
+        "ante>=2": 0.976,
+        "ante>=3": 0.955,
+        "win_rate": 0.702,
+        "win_rate_ci95": [
+          0.6729220295046439,
+          0.7295319034664542
+        ],
+        "mean_len": 170.568
+      },
+      "seed=20260707": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1000,
+        "mean_return": 42.38882411728758,
+        "mean_ante": 7.24,
+        "ante>=2": 0.964,
+        "ante>=3": 0.948,
+        "win_rate": 0.678,
+        "win_rate_ci95": [
+          0.6484062333218128,
+          0.7062313907814324
+        ],
+        "mean_len": 165.19
+      },
+      "seed=7777777": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1000,
+        "mean_return": 43.083087912952195,
+        "mean_ante": 7.302,
+        "ante>=2": 0.976,
+        "ante>=3": 0.949,
+        "win_rate": 0.698,
+        "win_rate_ci95": [
+          0.6688297933190253,
+          0.7256547548407641
+        ],
+        "mean_len": 169.29
+      },
+      "seed=9999999": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1000,
+        "mean_return": 42.719142834785224,
+        "mean_ante": 7.236,
+        "ante>=2": 0.966,
+        "ante>=3": 0.942,
+        "win_rate": 0.674,
+        "win_rate_ci95": [
+          0.6443288638870206,
+          0.7023393754049156
+        ],
+        "mean_len": 169.542
+      },
+      "seed=1000001 STOCHASTIC": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1000,
+        "mean_return": 43.46947375370686,
+        "mean_ante": 7.394,
+        "ante>=2": 0.98,
+        "ante>=3": 0.962,
+        "win_rate": 0.688,
+        "win_rate_ci95": [
+          0.6586102734255813,
+          0.7159508127059359
+        ],
+        "mean_len": 170.163
+      },
+      "seed=20261211": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1000,
+        "mean_return": 43.17318954913749,
+        "mean_ante": 7.323,
+        "ante>=2": 0.969,
+        "ante>=3": 0.952,
+        "win_rate": 0.686,
+        "win_rate_ci95": [
+          0.6565682399199134,
+          0.7140081538059494
+        ],
+        "mean_len": 169.816
+      },
+      "seed=20261211 STOCHASTIC": {
+        "deck": "red",
+        "stake": "white",
+        "episodes": 1000,
+        "mean_return": 42.34220461900799,
+        "mean_ante": 7.229,
+        "ante>=2": 0.973,
+        "ante>=3": 0.937,
+        "win_rate": 0.661,
+        "win_rate_ci95": [
+          0.6310938159758938,
+          0.6896739226792886
+        ],
+        "mean_len": 169.135
+      }
+    },
+    "red_gold_terminal_200M": {
+      "seed=1000001": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 17.377203000626732,
+        "mean_ante": 4.402,
+        "ante>=2": 0.923,
+        "ante>=3": 0.854,
+        "win_rate": 0.004,
+        "win_rate_ci95": [
+          0.0015565629678934295,
+          0.010239720429805971
+        ],
+        "mean_len": 110.465
+      },
+      "seed=20260707": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 17.633640038010686,
+        "mean_ante": 4.427,
+        "ante>=2": 0.934,
+        "ante>=3": 0.851,
+        "win_rate": 0.013,
+        "win_rate_ci95": [
+          0.0076127471221297755,
+          0.022114652101014598
+        ],
+        "mean_len": 111.486
+      },
+      "seed=7777777": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 17.607716168942815,
+        "mean_ante": 4.423,
+        "ante>=2": 0.932,
+        "ante>=3": 0.85,
+        "win_rate": 0.009,
+        "win_rate_ci95": [
+          0.004742006589011481,
+          0.017016007822824013
+        ],
+        "mean_len": 110.177
+      },
+      "seed=9999999": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 18.40769596343085,
+        "mean_ante": 4.559,
+        "ante>=2": 0.946,
+        "ante>=3": 0.877,
+        "win_rate": 0.007,
+        "win_rate_ci95": [
+          0.0033948250792319975,
+          0.01437849692694906
+        ],
+        "mean_len": 114.041
+      },
+      "seed=20261211": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 17.86608687938113,
+        "mean_ante": 4.453,
+        "ante>=2": 0.924,
+        "ante>=3": 0.855,
+        "win_rate": 0.008,
+        "win_rate_ci95": [
+          0.004059147003819634,
+          0.01570652120518864
+        ],
+        "mean_len": 112.104
+      }
+    },
+    "plasma_gold_terminal_100M": {
+      "seed=1000001": {
+        "deck": "plasma",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 20.790370318559713,
+        "mean_ante": 4.82,
+        "ante>=2": 0.985,
+        "ante>=3": 0.915,
+        "win_rate": 0.01,
+        "win_rate_ci95": [
+          0.005440695309270557,
+          0.01830966530539216
+        ],
+        "mean_len": 126.541
+      },
+      "seed=20260707": {
+        "deck": "plasma",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 19.99996826823466,
+        "mean_ante": 4.725,
+        "ante>=2": 0.976,
+        "ante>=3": 0.902,
+        "win_rate": 0.006,
+        "win_rate_ci95": [
+          0.0027526315709082315,
+          0.013028344232445605
+        ],
+        "mean_len": 123.362
+      },
+      "seed=7777777": {
+        "deck": "plasma",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 20.764025758136906,
+        "mean_ante": 4.869,
+        "ante>=2": 0.984,
+        "ante>=3": 0.927,
+        "win_rate": 0.007,
+        "win_rate_ci95": [
+          0.0033948250792319975,
+          0.01437849692694906
+        ],
+        "mean_len": 126.38
+      },
+      "seed=9999999": {
+        "deck": "plasma",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 21.290345782334665,
+        "mean_ante": 4.903,
+        "ante>=2": 0.978,
+        "ante>=3": 0.925,
+        "win_rate": 0.01,
+        "win_rate_ci95": [
+          0.005440695309270557,
+          0.01830966530539216
+        ],
+        "mean_len": 129.132
+      },
+      "seed=20261211": {
+        "deck": "plasma",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 21.08374622614217,
+        "mean_ante": 4.881,
+        "ante>=2": 0.984,
+        "ante>=3": 0.91,
+        "win_rate": 0.01,
+        "win_rate_ci95": [
+          0.005440695309270557,
+          0.01830966530539216
+        ],
+        "mean_len": 128.177
+      }
+    },
+    "red_gold_scratch_150M": {
+      "seed=1000001": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 13.960002111477202,
+        "mean_ante": 4.137,
+        "ante>=2": 0.929,
+        "ante>=3": 0.837,
+        "win_rate": 0.001,
+        "win_rate_ci95": [
+          0.0001765418290572713,
+          0.0056427029601604705
+        ],
+        "mean_len": 85.493
+      },
+      "seed=20260707": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 13.392957768406715,
+        "mean_ante": 4.049,
+        "ante>=2": 0.909,
+        "ante>=3": 0.82,
+        "win_rate": 0.001,
+        "win_rate_ci95": [
+          0.0001765418290572713,
+          0.0056427029601604705
+        ],
+        "mean_len": 83.703
+      },
+      "seed=7777777": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 14.413830439955648,
+        "mean_ante": 4.217,
+        "ante>=2": 0.94,
+        "ante>=3": 0.851,
+        "win_rate": 0.001,
+        "win_rate_ci95": [
+          0.0001765418290572713,
+          0.0056427029601604705
+        ],
+        "mean_len": 88.284
+      },
+      "seed=9999999": {
+        "deck": "red",
+        "stake": "gold",
+        "episodes": 1000,
+        "mean_return": 14.153400143518963,
+        "mean_ante": 4.177,
+        "ante>=2": 0.931,
+        "ante>=3": 0.848,
+        "win_rate": 0.001,
+        "win_rate_ci95": [
+          0.0001765418290572713,
+          0.0056427029601604705
+        ],
+        "mean_len": 87.967
+      }
+    }
+  },
+  "endless_summary": {
+    "eval_endless_plasma_ckpt_100007936": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.3603515625,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 1855044,
+      "p95_single_hand_score": 466489.0,
+      "median_single_hand_score": 94249.0,
+      "reach_rates": {
+        "ante>=8": 0.7607421875,
+        "ante>=9": 0.5732421875,
+        "ante>=10": 0.3388671875,
+        "ante>=11": 0.0576171875,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 5,
+        "2": 22,
+        "3": 14,
+        "4": 24,
+        "5": 33,
+        "6": 45,
+        "7": 102,
+        "8": 192,
+        "9": 240,
+        "10": 288,
+        "11": 59
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 1855044,
+          "total_score": 24356800,
+          "steps": 161
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1359556,
+          "total_score": 21665891,
+          "steps": 139
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1263376,
+          "total_score": 15254486,
+          "steps": 238
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_150011904": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.4501953125,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 2044900,
+      "p95_single_hand_score": 459684.0,
+      "median_single_hand_score": 102720.5,
+      "reach_rates": {
+        "ante>=8": 0.7734375,
+        "ante>=9": 0.599609375,
+        "ante>=10": 0.3681640625,
+        "ante>=11": 0.068359375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 5,
+        "2": 24,
+        "3": 18,
+        "4": 16,
+        "5": 27,
+        "6": 44,
+        "7": 98,
+        "8": 178,
+        "9": 237,
+        "10": 307,
+        "11": 70
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 2044900,
+          "total_score": 18935418,
+          "steps": 165
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1739761,
+          "total_score": 21395795,
+          "steps": 159
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1565001,
+          "total_score": 15273408,
+          "steps": 200
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_200015872": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5908203125,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 2772225,
+      "p95_single_hand_score": 529700.999999999,
+      "median_single_hand_score": 103362.5,
+      "reach_rates": {
+        "ante>=8": 0.7880859375,
+        "ante>=9": 0.6416015625,
+        "ante>=10": 0.38671875,
+        "ante>=11": 0.0771484375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 4,
+        "2": 23,
+        "3": 12,
+        "4": 9,
+        "5": 27,
+        "6": 42,
+        "7": 100,
+        "8": 150,
+        "9": 261,
+        "10": 317,
+        "11": 79
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 2772225,
+          "total_score": 33443216,
+          "steps": 180
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2119936,
+          "total_score": 28734954,
+          "steps": 190
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1988100,
+          "total_score": 23053137,
+          "steps": 186
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_250019840": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5029296875,
+      "median_ante": 9.0,
+      "max_ante": 12,
+      "max_single_hand_score": 2030625,
+      "p95_single_hand_score": 527076.0,
+      "median_single_hand_score": 100489.0,
+      "reach_rates": {
+        "ante>=8": 0.7724609375,
+        "ante>=9": 0.599609375,
+        "ante>=10": 0.376953125,
+        "ante>=11": 0.083984375,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 4,
+        "2": 25,
+        "3": 13,
+        "4": 12,
+        "5": 31,
+        "6": 40,
+        "7": 108,
+        "8": 177,
+        "9": 228,
+        "10": 300,
+        "11": 85,
+        "12": 1
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 1320201,
+          "total_score": 16305002,
+          "steps": 216
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2030625,
+          "total_score": 25716118,
+          "steps": 152
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1517824,
+          "total_score": 16254389,
+          "steps": 181
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_300023808": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.7021484375,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 1876900,
+      "p95_single_hand_score": 551980.949999999,
+      "median_single_hand_score": 113569.0,
+      "reach_rates": {
+        "ante>=8": 0.80859375,
+        "ante>=9": 0.65234375,
+        "ante>=10": 0.421875,
+        "ante>=11": 0.08984375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 1,
+        "2": 22,
+        "3": 14,
+        "4": 11,
+        "5": 17,
+        "6": 38,
+        "7": 93,
+        "8": 160,
+        "9": 236,
+        "10": 340,
+        "11": 92
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 1876900,
+          "total_score": 22178037,
+          "steps": 173
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1682209,
+          "total_score": 23149414,
+          "steps": 157
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 1385329,
+          "total_score": 17410721,
+          "steps": 158
+        }
+      ]
+    },
+    "eval_endless_plasma_ckpt_50003968": {
+      "deck": "plasma",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.236328125,
+      "median_ante": 9.0,
+      "max_ante": 11,
+      "max_single_hand_score": 5026564,
+      "p95_single_hand_score": 522729.0,
+      "median_single_hand_score": 88209.0,
+      "reach_rates": {
+        "ante>=8": 0.69921875,
+        "ante>=9": 0.5302734375,
+        "ante>=10": 0.3408203125,
+        "ante>=11": 0.0654296875,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 2,
+        "2": 27,
+        "3": 16,
+        "4": 15,
+        "5": 40,
+        "6": 73,
+        "7": 135,
+        "8": 173,
+        "9": 194,
+        "10": 282,
+        "11": 67
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 5026564,
+          "total_score": 34209131,
+          "steps": 157
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 3115225,
+          "total_score": 13141323,
+          "steps": 321
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2819041,
+          "total_score": 18848774,
+          "steps": 261
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_100007936": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5517578125,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 14889985,
+      "p95_single_hand_score": 756167.2499999976,
+      "median_single_hand_score": 90704.0,
+      "reach_rates": {
+        "ante>=8": 0.7392578125,
+        "ante>=9": 0.6357421875,
+        "ante>=10": 0.5126953125,
+        "ante>=11": 0.1484375,
+        "ante>=12": 0.001953125,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 21,
+        "2": 30,
+        "3": 7,
+        "4": 18,
+        "5": 42,
+        "6": 56,
+        "7": 93,
+        "8": 106,
+        "9": 126,
+        "10": 373,
+        "11": 150,
+        "12": 2
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 14889985,
+          "total_score": 130554847,
+          "steps": 222
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 6218568,
+          "total_score": 63839920,
+          "steps": 160
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 6018694,
+          "total_score": 23638088,
+          "steps": 189
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_150011904": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.865234375,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 5001093,
+      "p95_single_hand_score": 907555.0499999986,
+      "median_single_hand_score": 111877.5,
+      "reach_rates": {
+        "ante>=8": 0.798828125,
+        "ante>=9": 0.67578125,
+        "ante>=10": 0.5712890625,
+        "ante>=11": 0.18359375,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 13,
+        "2": 19,
+        "3": 10,
+        "4": 23,
+        "5": 24,
+        "6": 44,
+        "7": 73,
+        "8": 126,
+        "9": 107,
+        "10": 397,
+        "11": 187,
+        "12": 1
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 1644692,
+          "total_score": 11141871,
+          "steps": 209
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 5001093,
+          "total_score": 16809536,
+          "steps": 273
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 4273534,
+          "total_score": 12608751,
+          "steps": 188
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_200015872": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.8681640625,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 5170995,
+      "p95_single_hand_score": 897087.749999998,
+      "median_single_hand_score": 104306.0,
+      "reach_rates": {
+        "ante>=8": 0.7978515625,
+        "ante>=9": 0.6845703125,
+        "ante>=10": 0.5703125,
+        "ante>=11": 0.1806640625,
+        "ante>=12": 0.0009765625,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 21,
+        "2": 14,
+        "3": 10,
+        "4": 11,
+        "5": 32,
+        "6": 42,
+        "7": 77,
+        "8": 116,
+        "9": 117,
+        "10": 399,
+        "11": 184,
+        "12": 1
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 3865318,
+          "total_score": 35887043,
+          "steps": 389
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 5170995,
+          "total_score": 41114949,
+          "steps": 200
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 4448859,
+          "total_score": 34483190,
+          "steps": 287
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_250019840": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.8134765625,
+      "median_ante": 10.0,
+      "max_ante": 12,
+      "max_single_hand_score": 8516123,
+      "p95_single_hand_score": 962347.7999999989,
+      "median_single_hand_score": 112424.0,
+      "reach_rates": {
+        "ante>=8": 0.775390625,
+        "ante>=9": 0.6845703125,
+        "ante>=10": 0.57421875,
+        "ante>=11": 0.2041015625,
+        "ante>=12": 0.001953125,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 23,
+        "2": 15,
+        "3": 12,
+        "4": 21,
+        "5": 29,
+        "6": 55,
+        "7": 75,
+        "8": 93,
+        "9": 113,
+        "10": 379,
+        "11": 207,
+        "12": 2
+      },
+      "top3_runs": [
+        {
+          "ante": 12,
+          "best_hand_score": 8516123,
+          "total_score": 64616743,
+          "steps": 244
+        },
+        {
+          "ante": 12,
+          "best_hand_score": 5638933,
+          "total_score": 80704381,
+          "steps": 260
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 3857435,
+          "total_score": 16662381,
+          "steps": 269
+        }
+      ]
+    },
+    "eval_endless_red_ckpt_50003968": {
+      "deck": "red",
+      "stake": "white",
+      "episodes": 1024,
+      "mean_ante": 8.5263671875,
+      "median_ante": 10.0,
+      "max_ante": 11,
+      "max_single_hand_score": 5666905,
+      "p95_single_hand_score": 628982.9999999998,
+      "median_single_hand_score": 91177.5,
+      "reach_rates": {
+        "ante>=8": 0.759765625,
+        "ante>=9": 0.6328125,
+        "ante>=10": 0.51171875,
+        "ante>=11": 0.1162109375,
+        "ante>=12": 0.0,
+        "ante>=13": 0.0,
+        "ante>=14": 0.0,
+        "ante>=15": 0.0,
+        "ante>=16": 0.0,
+        "ante>=20": 0.0,
+        "ante>=39": 0.0
+      },
+      "ante_hist": {
+        "1": 32,
+        "2": 21,
+        "3": 11,
+        "4": 20,
+        "5": 29,
+        "6": 47,
+        "7": 86,
+        "8": 130,
+        "9": 124,
+        "10": 405,
+        "11": 119
+      },
+      "top3_runs": [
+        {
+          "ante": 11,
+          "best_hand_score": 5666905,
+          "total_score": 25134985,
+          "steps": 360
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2875317,
+          "total_score": 16982461,
+          "steps": 296
+        },
+        {
+          "ante": 11,
+          "best_hand_score": 2509764,
+          "total_score": 16027420,
+          "steps": 252
+        }
+      ]
+    }
+  }
+}

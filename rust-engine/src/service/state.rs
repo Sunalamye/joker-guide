@@ -202,6 +202,8 @@ pub struct EnvState {
     // 無盡模式
     pub endless_mode: bool,
     pub endless_ante: i32, // Ante 8 之後的額外等級
+    /// 0.9：純巨集模式選配 —— 當 selected_mask == 0 時，手牌目標型 Tarot / Spectral 自動挑最佳合法手牌目標
+    pub smart_consumable_target: bool,
     /// Hieroglyph / Petroglyph 退回的 Ante（≤ 0），之後打過 Boss 時先補回
     pub ante_shift: i32,
 
@@ -413,6 +415,7 @@ impl EnvState {
             tags: Vec::new(),
             endless_mode: false,
             endless_ante: 0,
+            smart_consumable_target: false,
             ante_shift: 0,
             consumables: ConsumableSlots::new(),
             hand_levels: HandLevels::new(),
@@ -504,6 +507,7 @@ impl EnvState {
             tags: Vec::new(),
             endless_mode: false,
             endless_ante: 0,
+            smart_consumable_target: false,
             ante_shift: 0,
             consumables: ConsumableSlots::new(),
             hand_levels: HandLevels::new(),
@@ -792,6 +796,10 @@ impl EnvState {
     /// 要贏還是得打到 Ante 8）。回傳 false 代表這局贏了
     pub fn advance_ante(&mut self) -> bool {
         if self.ante_num() >= 8 && !self.endless_mode {
+            return false;
+        }
+        // 無盡模式官方通關線：打過 Ante 38 Boss（進入 Ante 39 naneinf）即判通關
+        if self.endless_mode && self.ante_num() >= 38 {
             return false;
         }
         if self.ante_shift < 0 {

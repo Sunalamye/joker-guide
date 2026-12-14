@@ -193,7 +193,8 @@ pub fn execute_step_logic(
     }
 
     state.episode_step += 1;
-    if !result.done && state.episode_step >= MAX_STEPS {
+    let step_cap = if state.endless_mode { MAX_STEPS * 4 } else { MAX_STEPS };
+    if !result.done && state.episode_step >= step_cap {
         state.open_pack = None;
         state.stage = Stage::End(GameEnd::Lose);
         result.done = true;
@@ -728,6 +729,11 @@ fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) -> b
     };
     state.last_consumable_id = consumable.to_global_index() as i32;
 
+    let auto_selected = state.smart_consumable_target && state.selected_mask == 0 && in_blind;
+    if auto_selected {
+        super::play_best::prepare_smart_consumable_selection(state, &consumable);
+    }
+
     match &consumable {
         Consumable::Planet(planet_id) => {
             let hand_type_idx = planet_id.hand_type_index();
@@ -745,6 +751,10 @@ fn use_consumable_inner(state: &mut EnvState, index: usize, in_blind: bool) -> b
         Consumable::Spectral(spectral_id) => {
             execute_spectral_effect(state, *spectral_id, &consumable);
         }
+    }
+
+    if auto_selected {
+        state.selected_mask = 0;
     }
 
     purge_destroyed_jokers(state);
