@@ -38,12 +38,23 @@ def mcnemar_exact_p(b: int, c: int) -> float:
 
 
 def crn_paired_compare(new_eps, base_eps, n_boot: int = 5000, seed: int = 20261214):
-    """Common Random Numbers (CRN) paired bootstrap 95% CI + exact McNemar's test."""
-    n = min(len(new_eps), len(base_eps))
-    nw = np.array([1.0 if r["win"] else 0.0 for r in new_eps[:n]])
-    bw = np.array([1.0 if r["win"] else 0.0 for r in base_eps[:n]])
-    na = np.array([float(r["ante"]) for r in new_eps[:n]])
-    ba = np.array([float(r["ante"]) for r in base_eps[:n]])
+    """Common Random Numbers (CRN) paired bootstrap 95% CI + exact McNemar's test.
+    Aligns episodes strictly by explicit initial RNG `seed` so episode completion order never corrupts pairing.
+    """
+    base_by_seed = {int(r["seed"]): r for r in base_eps if "seed" in r}
+    new_by_seed = {int(r["seed"]): r for r in new_eps if "seed" in r}
+    if base_by_seed and new_by_seed:
+        common_seeds = sorted(set(base_by_seed.keys()) & set(new_by_seed.keys()))
+        if not common_seeds:
+            raise ValueError("No overlapping explicit episode seeds between new and base evaluation files!")
+        nw = np.array([1.0 if new_by_seed[s]["win"] else 0.0 for s in common_seeds])
+        bw = np.array([1.0 if base_by_seed[s]["win"] else 0.0 for s in common_seeds])
+        na = np.array([float(new_by_seed[s]["ante"]) for s in common_seeds])
+        ba = np.array([float(base_by_seed[s]["ante"]) for s in common_seeds])
+        n = len(common_seeds)
+        seed_aligned = True
+    else:
+        raise ValueError("Both --save-per-ep files must include explicit per-episode 'seed' IDs for valid CRN pairing.")
     dw = nw - bw
     da = na - ba
     rng = np.random.default_rng(seed)
@@ -54,6 +65,7 @@ def crn_paired_compare(new_eps, base_eps, n_boot: int = 5000, seed: int = 202612
     c = int(((bw == 0.0) & (nw == 1.0)).sum())  # base lost, new won
     return {
         "n_paired": n,
+        "seed_aligned": seed_aligned,
         "delta_win_rate": float(dw.mean()),
         "delta_win_rate_ci95": [float(np.percentile(boot_dw, 2.5)), float(np.percentile(boot_dw, 97.5))],
         "delta_mean_ante": float(da.mean()),
@@ -64,25 +76,65 @@ def crn_paired_compare(new_eps, base_eps, n_boot: int = 5000, seed: int = 202612
     }
 
 
+def _make_eval_seeds(base_seed: int, episodes: int):
+    """Deterministically generate `episodes` distinct non-zero 63-bit Balatro game seeds from `base_seed`."""
+    rng = np.random.default_rng(base_seed)
+    return [int(x) for x in rng.integers(1, (1 << 62), size=episodes)]
+
+
+def _collect_exact_seeded_episodes(env: RustBatchEnv, policy_fn, ep_seeds):
+    """Run exact per-episode seeds in fixed batches of `env.n`, recording only the first completion of each seed.
+    Guarantees 100% seed-aligned CRN evaluation independent of completion order or auto_forced step counts.
+    """
+    n_envs = env.n
+    ordered = []
+    for start in range(0, len(ep_seeds), n_envs):
+        batch = ep_seeds[start : start + n_envs]
+        pad_n = n_envs - len(batch)
+        reset_seeds = batch + [batch[-1]] * pad_n
+        obs, mask = env.reset(seeds=reset_seeds)
+        done_slots = {}
+        while len(done_slots) < len(batch):
+            obs, mask, _, _, _, finished, _ = env.step(policy_fn(obs, mask))
+            for r in finished:
+                slot = int(r["env"])
+                if slot < len(batch) and slot not in done_slots:
+                    done_slots[slot] = {
+                        "seed": int(batch[slot]),
+                        "ante": int(r["ante"]),
+                        "win": bool(r["win"]),
+                        "ret": float(r["ret"]),
+                        "len": int(r["len"]),
+                    }
+        for slot in range(len(batch)):
+            ordered.append(done_slots[slot])
+    return ordered
+
+
 def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False, deck: str = "red",
         stake: str = "white", disable_types=(), smart_tarot: bool = False, auto_forced: bool = False,
-        return_per_ep: bool = False):
+        return_per_ep: bool = False, exact_crn: bool = False):
     env = RustBatchEnv(n_envs, seed=seed, compact=compact, deck=deck, stake=stake,
                        disable_types=disable_types, smart_tarot=smart_tarot, auto_forced=auto_forced)
-    obs, mask = env.reset()
+    if exact_crn or return_per_ep:
+        ep_seeds = _make_eval_seeds(seed, episodes)
+        res = _collect_exact_seeded_episodes(env, policy_fn, ep_seeds)
+    else:
+        obs, mask = env.reset()
 
-    def step_fn(obs, mask):
-        obs, mask, _, _, _, finished, _ = env.step(policy_fn(obs, mask))
-        return obs, mask, finished
+        def step_fn(obs, mask):
+            obs, mask, _, _, _, finished, _ = env.step(policy_fn(obs, mask))
+            return obs, mask, finished
 
-    # 每個環境恰好 episodes/n_envs 局（舊版取「最先結束的 N 局」，偏向短局＝輸局；2026-12-11 前的數字用舊方法）
-    res = collect_episodes(step_fn, obs, mask, episodes, n_envs)
+        # 每個環境恰好 episodes/n_envs 局（舊版取「最先結束的 N 局」，偏向短局＝輸局；2026-12-11 前的數字用舊方法）
+        res = collect_episodes(step_fn, obs, mask, episodes, n_envs)
     antes = np.array([r["ante"] for r in res])
     wins = int(sum(r["win"] for r in res))
     summary = {
         "deck": deck,
         "stake": stake,
         "episodes": len(res),
+        "exact_crn": bool(exact_crn or return_per_ep),
         "mean_return": float(np.mean([r["ret"] for r in res])),
         "mean_ante": float(antes.mean()),
         "ante>=2": float((antes >= 2).mean()),
@@ -92,9 +144,7 @@ def run(policy_fn, episodes: int, n_envs: int, seed: int, compact: bool = False,
         "mean_len": float(np.mean([r["len"] for r in res])),
     }
     if return_per_ep:
-        per_ep = [{"ante": int(r["ante"]), "win": bool(r["win"]), "ret": float(r["ret"]), "len": int(r["len"])}
-                  for r in res]
-        return summary, per_ep
+        return summary, res
     return summary
 
 

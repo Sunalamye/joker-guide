@@ -1192,6 +1192,10 @@ def train(a: argparse.Namespace) -> None:
     signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__("flag", True))
 
     def save(tag: str) -> None:
+        # 0.10 數值安全門禁：拒絕寫出含 NaN/Inf 權重的損毀 checkpoint
+        bad = [n for n, p in model.named_parameters() if not torch.isfinite(p).all()]
+        if bad:
+            raise RuntimeError(f"Refusing to save non-finite checkpoint at {num_steps:,} steps (bad params: {bad[:5]})")
         ck = {"model": model.state_dict(), "optim": opt.state_dict(), "reward_norm": rnorm.state_dict(),
               "num_timesteps": num_steps, "args": vars(a),
               "reward_config": reward_text, "engine_version": engine_version(),
