@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_utc": "2026-12-14T07:19:02.885835+00:00",
-  "status": "complete_artifacts_verified_cleanup_pending",
+  "snapshot_utc": "2026-12-14T07:23:46.538235+00:00",
+  "status": "complete_saved_and_temporary_runtime_deleted",
   "active_pilot_process": false,
   "training_runs": [
     {
@@ -63,14 +63,14 @@
   "registered_total_training_steps": 59965440,
   "evaluated_holdout_models": 7,
   "holdout_results_unread": false,
-  "runtime_action": "All six training and seven fixed-holdout evaluation jobs completed. All 45 ledger artifacts and six checkpoint byte streams verified locally. Durable archive readback and authorized temporary-runtime deletion pending.",
+  "runtime_action": "Both ZIP deliverables were saved and read back byte-identically. The user-authorized temporary T4 was idle and then deleted successfully. A subsequent runtime listing confirmed the temporary runtime absent and the original jg-v010-t4 still present.",
   "new_runtime_permission": "explicitly_granted_by_user",
   "statistical_claim": "No demonstrated improvement from 25% whole-game failure-seed replay: mean replay-minus-fresh -0.5111 percentage points, conditional common-game bootstrap 95% CI [-1.7333, +0.6889] percentage points.",
   "temporary_runtime": "jg-white-replay-t4s-20261214",
   "temporary_runtime_deletion_authorized": true,
   "blocker_resolved_by": "protocol_amendment_001.json",
   "previous_blocker": "Another project orchestration (run_v010_phase3.py; four stages totaling 290M requested steps) began on the sole available runtime. Runner stopped before launching the fourth job.",
-  "temporary_runtime_deleted": false,
+  "temporary_runtime_deleted": true,
   "published_model_replaced": false,
   "validation": {
     "checkpoint_hashes_match_ledger": true,
@@ -83,5 +83,10 @@
     "training_runs": 6
   },
   "ledger_sha256": "77b15f57721296ab8388e331556e09552c574c2bd47553ab0eae9fbc5afa07c3",
-  "summary_sha256": "f5047082568d174c88690b54c91ac72f873151a01a34dd6e699cf0759922d3da"
+  "summary_sha256": "f5047082568d174c88690b54c91ac72f873151a01a34dd6e699cf0759922d3da",
+  "temporary_runtime_deletion_confirmed_utc": "2026-12-14T07:23:46.538235+00:00",
+  "temporary_runtime_absence_confirmed": true,
+  "original_runtime_retained": true,
+  "artifact_verification": "artifact_verification.json",
+  "independent_statistical_recalculation": "passed: seven exact 3000-game panels, win counts, three paired deltas, and 5000-replicate common-game bootstrap"
 }

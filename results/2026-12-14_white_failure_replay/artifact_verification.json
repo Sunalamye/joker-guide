@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "verified_at_utc": "2026-12-14T07:22:58.100599+00:00",
+  "method": "Saved both ZIP artifacts, read the saved versions back into a distinct directory, and compared complete-file size and SHA-256 with the originals. Pilot ZIP integrity and internal file hashes were checked before saving.",
+  "artifacts": [
+    {
+      "file_name": "JokerGuide_White_Diagnostics_20261214.zip",
+      "size_bytes": 7225505,
+      "sha256": "c9317e163d5db060a06a3958c0665904e4e4492627148fedb22f4368ecd73871",
+      "saved_content_readback_sha256": "c9317e163d5db060a06a3958c0665904e4e4492627148fedb22f4368ecd73871",
+      "saved_content_readback_verified": true
+    },
+    {
+      "file_name": "JokerGuide_White_FailureReplay_Pilot_20261214.zip",
+      "size_bytes": 69445439,
+      "sha256": "ea2c53acfebccc60d9f719e450cf6d7a62966917b517b09a25c0243ac5aefc21",
+      "saved_content_readback_sha256": "ea2c53acfebccc60d9f719e450cf6d7a62966917b517b09a25c0243ac5aefc21",
+      "saved_content_readback_verified": true
+    }
+  ],
+  "pilot_archive_files": 57,
+  "pilot_ledger_artifacts_verified": 45,
+  "pilot_model_checkpoints_verified": 6,
+  "pilot_complete_jobs": 13,
+  "source_results_commit": "2689443b2546224e1ea5f6ad8395f2a9f4192dfd"
+}

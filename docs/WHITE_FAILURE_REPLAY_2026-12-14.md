@@ -99,4 +99,4 @@
 
 另觀察到原先獨立的 Plasma Endless 150M 工作在 125,566,976 個已記錄步數後因 dynamic loss scale 數值溢位停止，仍有 50M／100M checkpoint；這不屬於本實驗，也未被列為完成結果。見[原工作狀態紀錄](../results/2026-12-14_white_failure_replay/preexisting_plasma_job_observation.json)。
 
-完整逐局紀錄與六個訓練終點以獨立壓縮檔交付；來源碼、診斷摘要、實驗協定及本報告保存在本研究分支。暫用 Runtime 的最後保存與清理狀態以 [pilot_status.json](../results/2026-12-14_white_failure_replay/pilot_status.json) 為準。
+完整逐局紀錄與六個訓練終點已保存為兩個獨立壓縮檔，並從保存版本讀回，確認完整檔案的大小與 SHA-256 均與原件一致；見 [artifact_verification.json](../results/2026-12-14_white_failure_replay/artifact_verification.json)。來源碼、診斷摘要、實驗協定及本報告保存在本研究分支。暫用 `jg-white-replay-t4s-20261214` 已依使用者授權刪除，刪除後的 Runtime 清單確認它已不存在、原有 `jg-v010-t4` 仍保留。完整完成狀態見 [pilot_status.json](../results/2026-12-14_white_failure_replay/pilot_status.json)。
