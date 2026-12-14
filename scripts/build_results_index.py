@@ -117,7 +117,13 @@ def _rows_experiment(name: str, d: dict) -> list[dict]:
                 "timesteps": r.get("steps", _timesteps(common)),
                 "train_seconds": _num(r.get("train_seconds")),
                 "sps": _num(sps.get((r["cfg"], r["seed"]))),
-                "eval_games": 1000 if "JG-Eval v1" in d.get("eval", "") else "",
+                # Recorded counts take precedence over the legacy protocol label.
+                "eval_games": _num(
+                    r.get(
+                        "episodes",
+                        1000 if "JG-Eval v1" in d.get("eval", "") else None,
+                    )
+                ),
                 "win_rate": _num(r.get("win_rate")),
                 "win_rate_ci95_lo": "",
                 "win_rate_ci95_hi": "",
@@ -140,7 +146,9 @@ def build() -> str:
         elif "run" in d:
             rows += _rows_single(path.name, d)
         else:
-            print(f"skipped {path.name}: not a training-run record (no 'run' or 'experiment' + 'runs')")
+            print(
+                f"skipped {path.name}: not a training-run record (no 'run' or 'experiment' + 'runs')"
+            )
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n")
     w.writeheader()
@@ -150,12 +158,16 @@ def build() -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true", help="exit 1 if results/index.csv is stale")
+    ap.add_argument(
+        "--check", action="store_true", help="exit 1 if results/index.csv is stale"
+    )
     args = ap.parse_args()
     text = build()
     if args.check:
         if not INDEX.exists() or INDEX.read_text() != text:
-            sys.exit("results/index.csv is out of date: run python scripts/build_results_index.py")
+            sys.exit(
+                "results/index.csv is out of date: run python scripts/build_results_index.py"
+            )
         return
     INDEX.write_text(text)
     print(f"wrote {INDEX.relative_to(ROOT)} ({text.count(chr(10)) - 1} runs)")

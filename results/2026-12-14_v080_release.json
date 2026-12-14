@@ -5,7 +5,7 @@
   "git_commit": "31fe022 (exp/engine-08)",
   "hardware": "Colab L4 (jg-v080-l4)",
   "common": "fast_ppo --backend pyo3 --deck red --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 --net-arch 256 256 --activation silu --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --seed 0",
-  "eval": "JG-Eval v1 (1,000 games, Red Deck, deterministic, seed 20261211). Champion verified across 4 disjoint 1,000-game seeds (mean 69.65%, peak 70.1%, stochastic 67.0%) and 1,000-game Endless Mode (median Ante 10, max Ante 11, max single-hand 4,427,691 chips). Archived on Hugging Face under Soane/joker-guide-checkpoints :: v080_release/.",
+  "eval": "Published Engine 0.8.0 simulator evaluation: Red Deck, deterministic policy, 1,024 actual games per stream. The champion records 2,854 wins across 4,096 games from evaluation seeds 20261211, 42, 999999 and 7777777 (69.677734375% pooled; peak 718/1,024 = 70.1171875%). A separate stochastic stream records 686/1,024 = 66.9921875%. Endless Mode has 1,024 games per policy (champion median Ante 10, maximum Ante 11, maximum single-hand score 4,427,691). These are evaluation streams for one training seed, not four independent training runs. Archived on Hugging Face under Soane/joker-guide-checkpoints :: v080_release/.",
   "configs": {
     "v080_scratch_macro_100M": "From scratch (0 pretraining): pure macro (--disable-action-types 0 1 2 --relevant-heads), terminal_focus, gamma=0.995, cosine LR 5e-4->3e-5, PPG=2",
     "v080_champ_s4_300M": "Seamless 0.7.0->0.8.0 transfer + DISCARD_BEST, terminal_focus, gamma=0.997, cosine LR 3e-5->5e-6",

@@ -1,324 +1,118 @@
-# Joker Guide - Balatro RL Training Project
+# Joker Guide — 開發參考（Engine 0.9.0）
+
+目前 main 與已發布標籤 `v0.9.0` 的引擎版本為 **0.9.0**；版本以 [`rust-engine/src/lib.rs`](rust-engine/src/lib.rs) 的 `ENGINE_VERSION` 為準。Python／Cargo 套件的 `0.1.0` metadata 不是遊戲引擎版本。安裝見 [INSTALL.md](INSTALL.md)，模型與重現設定見 [0.9.0 發布說明](docs/RELEASE_0.9.0.zh-TW.md)，完整介面見 [技術參考](docs/REFERENCE.zh-TW.md)。
 
 ## Quick Reference
 
+以下指令從專案根目錄執行；先完成安裝並啟用虛擬環境。
+
 ```bash
-# 啟動訓練
+# 檢查 Python 擴充模組與目前原始碼的引擎版本
+python -c "import joker_core; from joker_env.obs_schema import ENGINE_VERSION; print(joker_core.ENGINE_VERSION, ENGINE_VERSION)"
+
+# 高速訓練器的完整參數（PyO3 + Rust reward；CUDA 最佳化可依硬體選用）
+python -m joker_env.fast_ppo --help
+
+# 舊 gRPC + SB3 路徑的簡短訓練範例
 ./train.sh 4 --timesteps 100000
 
-# Rust 測試
-cd rust-engine && cargo test
+# Rust / Python 測試
+cargo test --release --lib --manifest-path rust-engine/Cargo.toml
+PYTHONPATH=python-env/src pytest python-env/tests/
 
-# Python 測試
-cd python-env && pytest
-
-# 重新生成 proto
-cd python-env && python -m grpc_tools.protoc -I../proto --python_out=src/joker_env/proto --grpc_python_out=src/joker_env/proto ../proto/joker_guide.proto
+# 重新生成觀測規格與 proto
+python scripts/gen_obs_schema.py --check
+PYTHON_BIN=python ./scripts/gen_proto.sh
 ```
-
----
 
 ## Architecture Overview
 
-本專案採用 **Rust + Python 分離架構**，用於訓練 Balatro 遊戲的強化學習 AI。
+遊戲規則在 Rust，策略與 PPO 更新在 Python。三個後端共用遊戲引擎，但獎勵的執行位置不同：
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Training Loop                             │
-│  ┌──────────────┐    gRPC     ┌──────────────────────────────┐  │
-│  │  Rust Engine │◄───────────►│       Python Environment      │  │
-│  │              │             │                                │  │
-│  │ • Game State │  ────────►  │ • Reward Calculation          │  │
-│  │ • Action Mask│  StepResp   │ • Policy Network              │  │
-│  │ • Validation │             │ • Training Algorithm          │  │
-│  └──────────────┘             └──────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-```
+| 路徑 | 遊戲引擎 | RL 獎勵 | 訓練入口 |
+|---|---|---|---|
+| `pyo3`（高速路徑） | 同行程 `joker_core.BatchEnv`，rayon 平行環境、釋放 GIL | `rust-engine/src/reward.rs` | `fast_ppo.py`；可選 CUDA Graph、FP16、Inductor、雙緩衝與 zero-copy |
+| `pyo3-pyreward` | 同行程 `joker_core` | `python-env/src/joker_env/reward.py` | `fast_ppo.py`，供比較／診斷 |
+| `grpc`（原始路徑） | 獨立 `joker_env` 伺服器 | Python `reward.py`；gRPC `StepResponse.reward` 本身為 0 | `train_sb3.py`、`train.sh`，或 `fast_ppo --backend grpc` |
+
+Rust 與 Python 各有一份 `RewardCalculator`，對拍測試檢查兩者一致；共用設定是 [`configs/reward/`](configs/reward/)。不得把 gRPC 的 `reward = 0.0` 推廣為「所有 Rust 路徑都不算獎勵」。
 
 ---
 
 ## Claude 開發指南
 
 ### 代碼風格
+
 - **Rust**: 遵循 `cargo fmt` 格式
 - **Python**: 遵循 PEP 8，使用 black formatter
 - 中文註釋用於業務邏輯，英文用於 API 文件
 
 ### Commit 規範
+
 - `feat`: 新功能
 - `fix`: 修復錯誤
 - `docs`: 文件更新
 - `refactor`: 重構
 
 ### 測試要求
+
 - Rust 變更需通過 `cargo test`
 - 獎勵函數變更需通過 `pytest tests/`
 
 ### 禁止操作
+
 - 不可直接修改 `.proto` 而不更新 Rust/Python 兩端
 - 不可移除 EnvInfo 欄位（會破壞訓練兼容性）
 - 不可修改 `reward.py` 中的版本號而不更新相應邏輯
 
 ---
 
-## Rust Engine (`rust-engine/`)
+## 程式來源與責任
 
-**職責：純遊戲環境，不計算獎勵**
+| 來源 | 責任 |
+|---|---|
+| [`rust-engine/src/game/`](rust-engine/src/game/) | 卡牌、牌型、Joker、Blind、牌組、難度、商店、Voucher、消耗品與 Tag 規則 |
+| [`rust-engine/src/service/state.rs`](rust-engine/src/service/state.rs) | 遊戲狀態；一般模式與 Endless 模式 |
+| [`rust-engine/src/service/step.rs`](rust-engine/src/service/step.rs) | 狀態轉移、動作執行與終止條件 |
+| [`rust-engine/src/service/play_best.rs`](rust-engine/src/service/play_best.rs) | `PLAY_BEST` 候選選擇、Joker 排序、`DISCARD_BEST` 與 smart consumable 選牌 |
+| [`rust-engine/src/service/observation.rs`](rust-engine/src/service/observation.rs) / [`action_mask.rs`](rust-engine/src/service/action_mask.rs) | 觀測與合法動作遮罩 |
+| [`rust-engine/src/service/info.rs`](rust-engine/src/service/info.rs) / [`proto/joker_guide.proto`](proto/joker_guide.proto) | `EnvInfo` 建構與通訊欄位 |
+| [`rust-engine/py/src/lib.rs`](rust-engine/py/src/lib.rs) | PyO3 批次環境、Rust reward、快照與 zero-copy 介面 |
+| [`python-env/src/joker_env/fast_ppo.py`](python-env/src/joker_env/fast_ppo.py) | PPO、網路、正規化、CUDA 路徑、checkpoint 載入與儲存 |
+| [`python-env/src/joker_env/methods.py`](python-env/src/joker_env/methods.py) | 選用的價值頭、抽樣與輔助學習方法 |
+| [`python-env/src/joker_env/train_sb3.py`](python-env/src/joker_env/train_sb3.py) | 原始 SB3 MaskablePPO 路徑 |
 
-### 目錄結構
-```
-rust-engine/
-├── Cargo.toml          # 依賴：tokio, tonic, prost, rand
-├── build.rs            # tonic-build for proto compilation
-├── src/
-│   ├── lib.rs          # Proto module inclusion
-│   ├── main.rs         # gRPC 服務實現 (EnvService)
-│   ├── game/           # 核心遊戲邏輯 (13 模組)
-│   │   ├── constants.rs    # 槽位上限、動作類型（OBS_SIZE 4343、ACTION_MASK_SIZE 77）
-│   │   ├── obs_schema.rs   # 0.3 觀測版面（唯一來源，Python 由 scripts/gen_obs_schema.py 產生）
-│   │   ├── cards.rs        # Card, Enhancement, Seal, Edition
-│   │   ├── blinds.rs       # Stage, BlindType, BossBlind (28 types, game 1.0.1o)
-│   │   ├── hand_types.rs   # HandId, HandScore
-│   │   ├── scoring.rs      # JokerRules, score_hand_with_rules
-│   │   ├── joker.rs        # JokerId (150 jokers), JokerSlot
-│   │   ├── joker_def.rs    # 聲明式效果系統
-│   │   ├── shop.rs         # Shop, ShopItem
-│   │   ├── tags.rs         # Tag, TagId (24 types)
-│   │   ├── decks.rs        # DeckType (15 types)
-│   │   ├── stakes.rs       # Stake (8 difficulty levels)
-│   │   ├── vouchers.rs     # VoucherId (32 vouchers)
-│   │   ├── consumables.rs  # Tarot/Planet/Spectral
-│   │   └── packs.rs        # PackType, PackContents
-│   └── service/        # gRPC 服務層 (4 模組)
-│       ├── state.rs        # EnvState (game state container)
-│       ├── observation.rs  # Tensor 建構
-│       ├── action_mask.rs  # 合法動作計算
-│       └── scoring.rs      # 出牌評分計算
-```
+`EnvInfo` 包含分數／金錢 delta、牌型與 Joker 貢獻、Boss、購買成功種類等獎勵所需資訊。欄位定義以 proto 與 `info.rs` 為準，避免在文件中維護另一份不完整的 proto。
 
-### 核心功能
-- 遊戲狀態管理（牌組、手牌、Joker、商店）
-- 動作驗證與執行
-- Action Mask 生成（合法動作遮罩）
-- gRPC 服務端（Session-based 狀態管理）
+## 獎勵與正規化
 
-### 返回數據（EnvInfo）
-```protobuf
-message EnvInfo {
-  // 基本狀態
-  int32 episode_step = 1;
-  int64 chips = 2;           // 當前分數
-  int64 mult = 3;            // 預留給 mult 顯示
-  int64 blind_target = 4;    // 目標分數
+### 設定來源
 
-  // 遊戲階段
-  int32 ante = 5;            // 1-8
-  int32 stage = 6;           // 0=PreBlind, 1=Blind, 2=PostBlind, 3=Shop, 4=End
-  int32 blind_type = 7;      // 0=Small, 1=Big, 2=Boss, -1=None
-  int32 plays_left = 8;
-  int32 discards_left = 9;
-  int32 money = 10;
+獎勵邏輯以 [`reward.py`](python-env/src/joker_env/reward.py) 與 [`reward.rs`](rust-engine/src/reward.rs) 為準。`v10.1` 等獎勵設計版本與 Engine `0.9.0` 是不同版本序列；各通道範圍會受設定與狀態影響，不能把早期 shaping 表當作所有已發布模型的獎勵。
 
-  // Delta 追蹤（供 Python 計算獎勵）
-  int64 score_delta = 11;    // 這次動作獲得的分數
-  int32 money_delta = 12;    // 這次動作的金幣變化
-  int32 last_action_type = 13;
-  int32 last_action_cost = 14;
+| 設定 | 內容與用途 |
+|---|---|
+| [`default.json`](configs/reward/default.json) | `RewardConfig` 預設值與完整 shaping；沒有指定設定時採用此行為 |
+| [`terminal_focus.json`](configs/reward/terminal_focus.json) | 勝利 +10、失敗 −1；Blind／Ante 通道縮放為 0.1，其他 shaping 關閉；用於歷史 Stage-2/3、0.8 微調與 0.9 White／Gold terminal 訓練 |
+| [`endless_climb.json`](configs/reward/endless_climb.json) | 0.9 Endless 設定：勝利 +20、失敗 −1，Blind／Ante 通道縮放 0.3／2.0，其餘 shaping 關閉；設定本身不會啟用 Endless 模式 |
+| [`gold_climb.json`](configs/reward/gold_climb.json) | 0.9 Gold climb 設定：勝利 +15、失敗 −1，Blind／Ante 通道縮放 0.4／0.8，其餘 shaping 關閉；牌組與 Stake 另由環境參數指定 |
+| [`pure_win.json`](configs/reward/pure_win.json) | 勝利 +5，失敗與所有 shaping 為 0；實驗設定 |
+| [`minimal.json`](configs/reward/minimal.json) | 只保留終局、Blind 過關與 Ante 進度；歷史消融設定 |
+| [`e4_cap2.json`](configs/reward/e4_cap2.json) | 改變勝利終局值，保留其餘預設 shaping |
+| [`shop_fix.json`](configs/reward/shop_fix.json) | 在預設 shaping 上啟用 0.6 加入的商店修正 |
+| [`pbrs.json`](configs/reward/pbrs.json) | 終局獎勵加上位勢差 `γΦ(s′) − Φ(s)`；`potential_gamma` 必須與訓練折扣對齊，終止／截斷處理也需一致，才可援用策略不變性條件 |
 
-  // Joker 狀態
-  int32 joker_count = 15;
-  int32 joker_slot_limit = 16;
+`fast_ppo` 用 `--reward-config`；gRPC／SB3 路徑用 `JOKER_REWARD_CONFIG`。`RewardConfig.from_json` 拒絕未知欄位。Tag 價值、BuildTracker、Boss 難度、Joker 協同等預設 shaping 的具體係數應直接查兩份 reward 原始碼；它們不是遊戲規則，也不保證能提升勝率。
 
-  // 遊戲結束
-  int32 game_end = 17;       // 0=None, 1=Win, 2=Lose
-  bool blind_cleared = 18;
+### RewardNormalizer
 
-  // 動作細節（v5.0 新增）
-  int32 cards_played = 19;      // 這次出牌的卡片數量
-  int32 cards_discarded = 20;   // 這次棄牌的卡片數量
-  int32 hand_type = 21;         // 打出的牌型 ID (-1 = 無)
+`fast_ppo.py::RewardNormalizer` 預設使用 Welford 追蹤**折扣回報**的變異數，再用該標準差縮放單步 reward，並裁切到預設範圍；它不把 reward 減去均值，也不保證輸出服從標準常態。`--reward-norm quantile` 是另一個選用尺度估計。`--value-mode` 的 `mse`、`huber`、`symlog`、`hlgauss`、`popart` 是價值頭選項，不等於自動關閉 reward normalization。
 
-  // Skip Blind 相關
-  int32 tag_id = 22;            // 跳過 Blind 獲得的 Tag ID (-1 = 無)
+## 強化學習介面（Engine 0.9.0）
 
-  // 消耗品相關
-  int32 consumable_id = 23;     // 使用的消耗品 ID (-1 = 無)
+### 觀測：完整 4,343 維／緊湊 608 維
 
-  // Joker 交易相關
-  int32 joker_sold_id = 24;     // 賣出的 Joker ID (-1 = 無)
-  int32 best_shop_joker_cost = 25;  // 商店中最強 Joker 的成本 (0 = 無)
-
-  // v6.4: 手牌潛力指標
-  float flush_potential = 26;      // 同花潛力 [0, 1]
-  float straight_potential = 27;   // 順子潛力 [0, 1]
-  float pairs_potential = 28;      // 對子潛力 [0, 1]
-
-  // v6.9: Joker 貢獻追蹤
-  float joker_chip_contrib = 29;   // Joker chips 貢獻比例 [0, 1]
-  float joker_mult_contrib = 30;   // Joker mult 貢獻比例 [0, 1]
-  float joker_xmult_contrib = 31;  // Joker x_mult 正規化值 [0, 1]
-  float score_efficiency = 32;     // 分數效率
-
-  // v7.0: Boss Blind 識別
-  int32 boss_blind_id = 33;        // Boss Blind ID (0-27，28 個 Boss), -1 = 無 Boss
-
-  // v10.0: 商店品質評估（Reroll / Skip 用）
-  float shop_quality_score = 34;   // [0, 1]
-  int32 reroll_count_this_shop = 35;
-
-  // 0.3 / 0.3.1: 這步買到的商店格（獎勵用它判斷購買成功，免費的也算）
-  int32 shop_item_bought = 36;     // 0 沒買到、1 Joker、2 消耗品、3 撲克牌、4 卡包
-
-  // 0.6: 買到的 Joker（JokerId 編號，-1 = 沒買到 Joker；獎勵的 shop_fix 用）
-  int32 joker_bought_id = 37;
-}
-```
-
-### 設計原則
-- **reward 永遠返回 0.0** — 獎勵由 Python 端計算
-- 專注於遊戲規則正確性
-- 提供足夠的狀態信息供 Python 計算獎勵
-
----
-
-## Python Environment (`python-env/`)
-
-**職責：獎勵計算、訓練、策略優化**
-
-### 目錄結構
-```
-python-env/
-├── pyproject.toml          # 依賴：gymnasium, torch, sb3-contrib, grpcio
-├── src/joker_env/
-│   ├── __init__.py         # 導出 JokerGymEnv, JokerGymDictEnv
-│   ├── client.py           # gRPC 客戶端（JokerEnvClient）
-│   ├── env.py              # Gymnasium 環境包裝器
-│   ├── reward.py           # 獎勵計算模組 (v6.0)
-│   ├── train_sb3.py        # MaskablePPO 訓練腳本
-│   ├── callbacks.py        # SB3 callbacks（Metrics, Entropy Schedule）
-│   └── proto/              # gRPC 生成代碼
-├── tests/
-│   └── test_reward.py      # 獎勵函數測試
-└── models/                 # 模型檢查點
-```
-
-### 獎勵函數 (`reward.py` v7.0)
-
-| 函數 | 用途 | 觸發條件 | 獎勵範圍 |
-|------|------|----------|----------|
-| `play_reward()` | 出牌獎勵 | action_type == PLAY | +0.02 ~ +0.25 |
-| `hand_type_bonus()` | 牌型品質獎勵 | 出牌時 | -0.01 ~ +0.12 |
-| `discard_reward()` | 棄牌懲罰 | action_type == DISCARD | -0.05 ~ -0.02 |
-| `blind_clear_reward()` | 過關獎勵 | blind_cleared == true | +0.25 ~ +1.05 |
-| `boss_clear_difficulty_bonus()` | Boss 難度獎勵 (v7.0) | Boss 過關 | 0.0 ~ +0.15 |
-| `ante_progress_reward()` | Ante 進度獎勵 | Ante 提升時 | +0.56 ~ +2.56 |
-| `game_end_reward()` | 遊戲結束獎勵 | game_end != 0 | -2.0 ~ +5.0 |
-| `money_reward()` | 利息閾值獎勵 | CASH_OUT | 0.0 ~ +0.2 |
-| `joker_holding_bonus()` | Joker 持有獎勵 | CASH_OUT | -0.08 ~ +0.08 |
-| `joker_synergy_reward()` | Joker 協同獎勵 (v7.0) | CASH_OUT | 0.0 ~ +0.12 |
-| `joker_shortage_penalty()` | Joker 不足懲罰 | 商店階段 | -0.03 ~ 0.0 |
-| `joker_buy_reward()` | 購買 Joker | BUY_JOKER 成功 | -0.3 ~ +0.5 |
-| `sell_joker_reward()` | 賣出 Joker | action_type == SELL_JOKER | **-0.5 ~ +0.1** |
-| `skip_blind_reward_v2()` | 狀態感知 Skip (v10.0) | action_type == SKIP_BLIND | -0.25 ~ +0.30 |
-| `reroll_reward_v2()` | 商店品質感知 Reroll (v10.0) | action_type == REROLL | -0.15 ~ +0.05 |
-| `consumable_use_reward()` | 使用消耗品 | action_type == USE_CONSUMABLE | 0.0 ~ +0.25 |
-| `voucher_buy_reward()` | 購買 Voucher | BUY_VOUCHER 成功 | -0.25 ~ +0.3 |
-| `hand_type_targeting_reward()` | 牌型針對性 (v7.0) | PLAY（含匹配 Joker）| 0.0 ~ +0.10 |
-
-### 獎勵設計原則
-1. **終端獎勵主導** — Win=+5.0, Lose=-2.0~-0.5（依 Ante 進度縮放）
-2. **Joker 保護機制** — 低數量時嚴禁賣出 (-0.3~-0.5)，持有給予獎勵 (v6.0)
-3. **牌型品質獎勵** — Flush/Straight +0.03, Full House +0.04, Four Kind +0.06 (v6.0)
-4. **早期購買加倍** — 首 2 個 Joker 價值提升 2.5x (v6.0)
-5. **非線性經濟懲罰** — 使用 `log1p` 平滑懲罰
-6. **利息閾值獎勵** — $5/$10/$15/$20/$25 階梯獎勵
-7. **反作弊機制** — No-op 偵測 (-0.03)、空棄牌懲罰 (-0.05)
-8. **Boss 難度獎勵** — 困難 Boss (Wall, Needle, Violet) 過關額外 +0.10~0.15 (v7.0)
-9. **Joker 協同獎勵** — 持有協同群組 Joker 獲得額外獎勵 (v7.0)
-10. **商店品質感知 Reroll** — 早期低品質商店鼓勵 Reroll，高品質商店懲罰 (v10.0)
-11. **狀態感知 Skip** — 動態機會成本考慮商店品質和 Joker 數量 (v10.0)
-
-### Tag 價值系統
-
-Skip Blind 決策的關鍵，遊戲 1.0.1o 的 24 種 Tag 的價值映射（引擎 0.3 起沒有自創的 Celestial Tag）：
-
-| Tag 類型 | 價值 | 說明 |
-|----------|------|------|
-| TAG_NEGATIVE | 0.52 | 最高（額外 Joker 槽位）|
-| TAG_RARE | 0.40 | 免費 Rare Joker |
-| TAG_POLYCHROME | 0.35 | ×1.5 mult |
-| TAG_VOUCHER | 0.30 | 免費 Voucher |
-| ... | ... | ... |
-| TAG_SPEED | 0.06 | 最低（跳過商店風險）|
-
-**平均 Tag 價值 ≈ 0.20**
-
-### BuildTracker（Playstyle 追蹤）
-
-追蹤玩家風格以優化 Joker 購買決策：
-- 追蹤 pairs / straight / flush 三種 build
-- 當某 build 超過 60% 且樣本 >= 5 時，識別為 dominant build
-- 購買匹配 build 的 Joker 獲得 +0.02~0.03 獎勵
-
-### v7.0 Boss 難度系統
-
-Boss Blind 難度係數（用於 `boss_clear_difficulty_bonus()`）：
-
-| Boss 類型 | 難度 | 說明 |
-|-----------|------|------|
-| BOSS_HOOK (0) | 0.8 | Easy - 可預測的棄牌 |
-| BOSS_WALL (1) | 1.4 | Very Hard - 需要 4x 分數 |
-| BOSS_NEEDLE (20) | 1.4 | Very Hard - 只有 1 次出牌機會 |
-| BOSS_VIOLET (22) | 1.5 | Showdown - 需要 6x 分數 |
-| BOSS_FLINT (4) | 1.3 | Hard - 基礎分數減半 |
-
-難度 > 0.8 的 Boss 過關會獲得額外獎勵：`(difficulty - 0.8) × 0.2 × efficiency_mult`
-
-### v7.0 Joker 協同群組
-
-定義有協同效果的 Joker 組合：
-
-| 群組名稱 | Joker IDs | 說明 |
-|----------|-----------|------|
-| pair_power | 5, 10, 111, 6, 11, 112, 113 | 強化 Pair/Set 的 Joker |
-| straight_masters | 8, 13, 114, 29, 131 | 強化 Straight 的 Joker |
-| flush_kings | 9, 14, 115, 30 | 強化 Flush 的 Joker |
-| scaling_xmult | 97, 120, 129, 23, 64 | 累積乘法 Joker |
-| boss_killer | 68, 118 | 對抗 Boss 的 Joker (Chicot, Matador) |
-
-持有同群組 >= 2 個 Joker 時，每個額外匹配 +0.02 獎勵（在 CASH_OUT 時評估）。
-
-### 獎勵設定（`configs/reward/*.json`，Rust 與 Python 讀同一份、逐位元相同）
-
-| 設定 | 內容 |
-|------|------|
-| `default.json` | 預設（上面的所有 shaping） |
-| `e4_cap2.json` | 勝利終局 2.0 |
-| `minimal.json` | 稀疏：終局 + 過關 + Ante 進度（100M 步只到 mean ante 1.05，見 RESEARCH_LOG） |
-| `shop_fix.json` | 0.6：預設 + 商店修正（xMult Joker 購買 ×2、Ante ≥ 3 滿槽賣不扣分、錢 > $25 Reroll 不扣基礎/飽和懲罰） |
-| `pbrs.json` | 0.6：只有終局 + 位勢塑形 γΦ(s′) − Φ(s)（Φ = 過掉或跳過的 Blind 數 + Blind 中分數進度，終局 Φ = 0；不改變最佳策略） |
-
-### RewardCalculator 使用
-```python
-from joker_env.reward import RewardCalculator
-
-calculator = RewardCalculator()
-calculator.reset()  # 每個 episode 開始時
-
-# 每個 step
-reward = calculator.calculate(info_dict)
-```
-
----
-
-## 強化學習設計
-
-### 觀測空間（引擎 0.6：完整 4,343 維 / 緊湊 608 維，其中 605 維有用）
-
-版面只在 `rust-engine/src/game/obs_schema.rs` 定義一次（154 個欄位，每個是 dense 或 id）。
-Python 端的 `joker_env/obs_schema.py` 由 `scripts/gen_obs_schema.py` 產生（CI 以 `--check` 檢查），
-`joker_env/obs_layout.py` 由它推出偏移、Dict 分組、動作頭，`joker_env/encoder.py`（SchemaEncoder）依它編碼：
-Joker / 消耗品 / Voucher 的 id 查共用 embedding，小詞彙（點數、花色、牌型、Boss…）展開成 one-hot。
+`rust-engine/src/game/obs_schema.rs` 是唯一版面來源，`scripts/gen_obs_schema.py` 產生 Python `obs_schema.py`。`obs_layout.py` 推導偏移與動作頭，`encoder.py::SchemaEncoder` 編碼欄位。Schema 有 163 個欄位定義，緊湊版有 605 個欄位值，補齊至 608 維；0.9 與 0.8 的觀測／動作版面相同。
 
 | 組 | 形狀 | 內容 |
 |---|---|---|
@@ -338,67 +132,67 @@ Joker / 消耗品 / Voucher 的 id 查共用 embedding，小詞彙（點數、�
 
 緊湊觀測：同樣順序，id 欄位只佔一格（id+1，0 = 沒有）。
 
-### 動作空間（MultiDiscrete，23 個頭）
+### 動作：19 種類型、23 個 MultiDiscrete 頭、78 維遮罩
 
-`ACTION_PARAM_SIZES = [18, 2×12, 3, 4, 8, 1, 1, 4, 3, 2, 5, 4]`：action_type、每張手牌選或不選、Blind、
-買商店格、賣 Joker、Reroll、Skip、用消耗品、買 Voucher、買卡包、拿卡包裡的牌、賣消耗品。
+`ACTION_PARAM_SIZES = [19] + [2] * 12 + [3, 4, 8, 1, 1, 4, 3, 2, 5, 4]`。
+動作頭順序為類型、12 個選牌位元、Blind、購買商店格、賣 Joker、Reroll、Skip、用消耗品、Voucher、卡包、卡包卡片與賣消耗品。動作**種類數**與 MultiDiscrete **頭數**不可混用。
 
-### Action Mask（77 維度）
+遮罩偏移由 `obs_layout.MASK_OFFSETS` 與 Rust `action_mask::mask_offsets()` 推導：
 
-偏移與 Rust `action_mask::mask_offsets()` 相同：types 0、select 18、blind 42、buy 45、sell 49、reroll 57、
-skip 58、use 59、voucher 63、pack 66、pick 68、sell_c 73。卡包打開時只有卡包動作（選手牌、拿、跳過、賣、用）合法。
+| 區塊 | 起點 | 區塊 | 起點 |
+|---|---:|---|---:|
+| types | 0 | skip | 59 |
+| select | 19 | use | 60 |
+| blind | 43 | voucher | 64 |
+| buy | 46 | pack | 67 |
+| sell | 50 | pick | 69 |
+| reroll | 58 | sell_c | 74 |
 
-**重要**：PLAY/DISCARD 需要 `selected_mask > 0`（必須先用 SELECT 選卡）。0.6 的 PLAY_BEST 一步完成「選最佳牌型的計分牌 + 出牌」，EnvInfo 回報成 PLAY。
+| ID | 動作 | ID | 動作 |
+|---|---|---|---|
+| 0 | SELECT | 10 | USE_CONSUMABLE |
+| 1 | PLAY | 11 | BUY_VOUCHER |
+| 2 | DISCARD | 12 | BUY_PACK |
+| 3 | SELECT_BLIND | 13 | PICK_PACK_CARD |
+| 4 | CASH_OUT | 14 | SKIP_PACK |
+| 5 | BUY_JOKER（購買商店格） | 15 | REROLL_BOSS |
+| 6 | NEXT_ROUND | 16 | SELL_CONSUMABLE |
+| 7 | REROLL | 17 | PLAY_BEST |
+| 8 | SELL_JOKER | 18 | DISCARD_BEST |
+| 9 | SKIP_BLIND | | |
 
-### 訓練配置（PPO）
+一般 PLAY／DISCARD 作用在 SELECT 已選好的牌；`PLAY_BEST` 與 0.8 新增的 `DISCARD_BEST` 各自一步完成選牌和執行，`EnvInfo.last_action_type` 分別回報為 PLAY／DISCARD。`PLAY_BEST` 使用 Boss 合法且感知 Joker／牌型等級的候選評估；`DISCARD_BEST` 使用保留牌與棄牌優先規則。模型成績包含這些引擎動作輔助，不能視為純逐張選牌策略的成績。
 
-| 參數 | 值 | 說明 |
-|------|------|------|
-| `gamma` | 0.95 | ~200 step episodes 的適中 horizon |
-| `gae_lambda` | 0.92 | Advantage 估計的 bias-variance 平衡 |
-| `ent_coef` | 0.05 → 0.005 | 線性衰減（EntropyScheduleCallback）|
-| `learning_rate` | 3e-4 | 標準 PPO 學習率 |
-| `n_steps` | 256 | Rollout buffer 大小 |
-| `batch_size` | 64 | Mini-batch for SGD |
-| `target_kl` | 0.015 | Early stopping 閾值 |
-| `VecNormalize` | reward only | 獎勵標準化至 ~N(0,1) |
+0.9 的 `--smart-tarot`／`joker_core.BatchEnv(..., smart_tarot=True)` 預設關閉。啟用後，在 Blind 中沒有手動選牌時，`USE_CONSUMABLE` 會為需要手牌目標的 Tarot／Spectral 使用引擎選牌；手動選牌優先，動作結束後清除自動選牌。它改變動作執行語義，不新增 action type，也不是模型學會了逐張選牌。
 
----
+一般模式以完成 Ante 8 為通關目標；0.9 可用 `fast_ppo --backend pyo3 --endless` 或 `joker_core.BatchEnv(..., endless=True)` 訓練 Endless，評估入口為 [`scripts/eval_endless.py`](scripts/eval_endless.py)。目前 `make_env` 只在 `pyo3` 路徑傳遞 `endless`／`smart_tarot`，不要假定 `pyo3-pyreward`、gRPC 或 `core_env.BalatroEnv` 也有相同參數支援。
 
-## 通訊協議 (`proto/`)
+`state.rs` 在 Endless 完成 Ante 38 Boss 後回報通關；已發布模型的最高實測到達 Ante 為 12，不能把引擎終止邊界當作實測成績。`step.rs` 的步數上限為一般模式 1,500、Endless 6,000。PyO3 `step_one` 的 truncation 分類目前仍以「已結束的敗局且步數 ≥ `MAX_STEPS`（1,500）」判斷；分析長局的 reward／bootstrap 時須核對此實作，不能只由 6,000 的引擎上限推定截斷語義。
 
-### gRPC 服務
-```protobuf
-service JokerEnv {
-  rpc Reset(ResetRequest) returns (ResetResponse);
-  rpc Step(StepRequest) returns (StepResponse);
-  rpc GetSpec(GetSpecRequest) returns (GetSpecResponse);
-}
-```
+### PPO 的程式預設與實驗設定
 
-### Action Types
-| ID | 名稱 | 說明 |
-|----|------|------|
-| 0 | SELECT | 選擇手牌 |
-| 1 | PLAY | 出牌 |
-| 2 | DISCARD | 棄牌 |
-| 3 | SELECT_BLIND | 選擇進入 Blind |
-| 4 | CASH_OUT | 結算獎勵 |
-| 5 | BUY_JOKER | 購買商店格（Joker / 消耗品 / 撲克牌） |
-| 6 | NEXT_ROUND | 下一回合 |
-| 7 | REROLL | 重新整理商店 |
-| 8 | SELL_JOKER | 賣出 Joker |
-| 9 | SKIP_BLIND | 跳過 Blind |
-| 10 | USE_CONSUMABLE | 使用消耗品 |
-| 11 | BUY_VOUCHER | 購買 Voucher（action_id = 格） |
-| 12 | BUY_PACK | 購買卡包（買了就打開） |
-| 13 | PICK_PACK_CARD | 拿卡包裡的一張 |
-| 14 | SKIP_PACK | 跳過卡包 |
-| 15 | REROLL_BOSS | 重抽 Boss（Director's Cut / Retcon） |
-| 16 | SELL_CONSUMABLE | 賣消耗品 |
-| 17 | PLAY_BEST | 0.6 巨集：選好看得到的牌中最佳牌型的計分牌並出牌 |
+下表是 `fast_ppo.py` CLI 的**程式預設**，不是已發布模型的重現配方。0.9 實驗需使用 [results/2026-12-14_v090_release.json](results/2026-12-14_v090_release.json) 與 [發布說明](docs/RELEASE_0.9.0.zh-TW.md) 中的參數，並保留 deck／stake／Endless／smart tarot／action restrictions 的設定。
 
----
+| 參數 | fast_ppo 預設 |
+|---|---|
+| `n_envs`／`n_steps` | 128／256 |
+| `batch_size`／`n_epochs` | 4096／3 |
+| `gamma`／`gae_lambda` | 0.99／0.95 |
+| `learning_rate`／`lr_schedule` | 3e-4／constant；可選 cosine 與 `lr_final` |
+| `ent_coef`／`ent_final` | 0.06／0.025 |
+| `target_kl`／`clip_range_vf` | 0.02／0.2 |
+| `net_arch`／`activation` | 512 512 256／tanh |
+| `shared_trunk`／`relevant_heads` | 關／關 |
+| `value_mode`／`reward_norm` | mse／welford |
+| `endless`／`smart_tarot` | 關／關；已發布 0.9 訓練使用 `pyo3` 並明確選用 |
+
+原始 `train_sb3.py` 有獨立的預設與 `VecNormalize`；其 `gamma=0.95`、`gae_lambda=0.92` 不適用於上述 fast_ppo 預設。請查各自 `--help`，不要交叉套用。
+
+`--resume` 接續模型、optimizer、reward normalizer 與步數，並檢查版面相容性；`--init-weights` 只載入權重，建立新的 optimizer／normalizer。0.6／0.7 的 77 維輸出可經 `--init-weights` 的遷移分支擴成 0.8／0.9 的 78 維，但網路設定仍須匹配；它不是 `--resume`。0.8→0.9 的版面相同，但須檢查 checkpoint 指紋與網路設定，版面相容不代表遊戲行為或評估成績不變。若輸出目錄已有 `ckpt_latest.pt`，訓練器會優先接續該檔，因此新實驗應使用新的 `--out` 目錄。訓練環境依當次 CLI 建立；恢復 optimizer 不會自動還原所有環境旗標。
+
+## gRPC 協定
+
+[`proto/joker_guide.proto`](proto/joker_guide.proto) 定義 `Reset`、`Step`、`StepBatch`、`GetSpec` 與雙向 `TrainingStream`。介面保留 session ID；觀測／遮罩形狀應依引擎 schema 與 `GetSpec`，不要依 proto 中的歷史版面註解推定。
 
 ## Joker 系統架構（稽核 E/F 之後）
 
@@ -410,49 +204,49 @@ service JokerEnv {
 | `game/jokers.rs` | `Ability`：每張 Joker 會變動的數值（mult / x_mult / chips / n，全部 f64） |
 | `service/pipeline.rs` | 出牌計分流程（遊戲順序，f64），以及計分時的 Joker 效果（出牌前、單牌、重觸發、手上牌、主效果、Baseball、出牌後、毀牌） |
 | `service/joker_events.rs` | 其他時機：設定 Blind、棄牌（含 The Hook）、回合結束（含 Rental / Perishable）、結算的錢、商店事件、消耗品、加牌 / 毀牌、新 Joker 的建立設定 |
-| `game/joker_def.rs` | 舊的宣告式效果系統：計分與事件已不再使用，只剩部分中繼資料，版本化發布時移除 |
+| `game/joker_def.rs` | 歷史宣告式效果與中繼資料；修改實際計分／事件時須追蹤 pipeline.rs 與 joker_events.rs 的使用路徑 |
 
 新增 / 修改 Joker 效果時：照遊戲原始碼改 pipeline.rs 或 joker_events.rs，再用 `scripts/oracle` 重新產生 golden 並跑對拍。
 
 ## 開發指南
 
 ### 修改獎勵函數
-1. 編輯 `python-env/src/joker_env/reward.py`
-2. 無需重新編譯 Rust
-3. 立即生效
+
+1. 只調整設定支援的終局值或通道縮放時，修改對應 JSON 並記錄實驗使用的設定。
+2. 修改獎勵邏輯時，同步更新 `python-env/src/joker_env/reward.py` 與 `rust-engine/src/reward.rs`。
+3. 重新建置安裝 `joker_core`，更新需要的 reward golden，執行 Python／Rust reward 對拍；gRPC 只重載 Python reward 並不能驗證高速路徑。
 
 ### 添加新遊戲狀態
-1. 修改 `proto/joker_guide.proto` 的 EnvInfo
-2. 更新 `rust-engine/src/main.rs` 填充新字段
-3. 重新編譯 Rust 並重新生成 Python proto
-4. 在 `reward.py` 中使用新狀態
 
-### 測試
+1. 在 `service/state.rs` 及相關規則中定義狀態與生命週期。
+2. 如需對外輸出，更新 proto 的 `EnvInfo`、`service/info.rs`、PyO3 的資訊轉換，以及 Python `StepInfo`／Rust `StepInfo` 的使用者。
+3. 如改變觀測／動作版面，更新唯一來源與生成檔，核對 checkpoint 相容性。
+4. 重新編譯受影響的 gRPC／PyO3 產物，生成 Python proto，執行對應測試。
+
+### 測試與重建
+
 ```bash
-# Rust 測試
-cd rust-engine && cargo test
-
-# Python 測試
-cd python-env && pytest
+cargo test --release --lib --manifest-path rust-engine/Cargo.toml
+cargo build --release --manifest-path rust-engine/Cargo.toml
+maturin develop --release --manifest-path rust-engine/py/Cargo.toml
+PYTHONPATH=python-env/src pytest python-env/tests/
+python scripts/gen_obs_schema.py --check
+python scripts/gen_reward_golden.py --check
 ```
 
----
+Python 對拍測試需要 `joker_core`；gRPC↔PyO3 測試另需已建好的伺服器執行檔。CUDA Graph 對拍需 CUDA 環境，入口見 [REFERENCE.zh-TW.md](docs/REFERENCE.zh-TW.md#測試)。
 
 ## 常見問題排解
 
-| 錯誤 | 原因 | 解決方案 |
-|------|------|----------|
-| `protoc not found` | 缺少 protobuf 編譯器 | `apt install protobuf-compiler` |
-| `ModuleNotFoundError: grpc_tools` | Python 缺少 gRPC 工具 | `pip install grpcio-tools` |
-| `address already in use` | 舊 server 未關閉 | `pkill -f rust-engine` |
-| ActionMasker import 失敗 | sb3_contrib 版本 | 使用 `sb3_contrib.common.wrappers` |
-| `CUDA out of memory` | GPU 記憶體不足 | 減少 `n_envs` 或使用 CPU |
+| 問題 | 核對方式 |
+|---|---|
+| `joker_core` 找不到或版本舊 | 在同一個虛擬環境重新建置安裝 PyO3，檢查 `joker_core.ENGINE_VERSION` |
+| checkpoint 的 action head／layout 不合 | 核對模型對應引擎、觀測、網路設定與 77→78 遷移路徑 |
+| 缺少 `grpc_tools` | 在目前 Python 環境安裝專案依賴，使用 `scripts/gen_proto.sh` |
+| gRPC port 已被使用 | 找出占用該 port 的實際行程，使用正確 port 或由該行程的啟動方式停止；不要一次終止所有 Rust 行程 |
+| CUDA 不可用 | 檢查驅動、目前安裝的 PyTorch wheel 與 `torch.cuda.is_available()`；安裝見 INSTALL |
+| CUDA 記憶體不足 | 依負載調低環境數、rollout 或 minibatch，並記錄變更後的訓練設定 |
 
----
+## 為何保留兩份 Reward 實作？
 
-## 為什麼分離 Reward 計算？
-
-1. **迭代速度** — 調整獎勵無需重新編譯 Rust
-2. **實驗靈活性** — 可以快速測試不同獎勵設計
-3. **關注點分離** — Rust 專注遊戲規則，Python 專注訓練
-4. **可測試性** — 獎勵函數可以獨立單元測試
+Python 版本方便閱讀、獨立測試與 gRPC 實驗；Rust 版本避免高速批次 rollout 逐環境回到 Python。共用 JSON 讓設定修改不需重編譯；修改邏輯仍必須同步兩份實作並驗證一致。

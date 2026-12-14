@@ -1,23 +1,28 @@
 # 異變測試（mutation testing）
 
-引擎 0.3 的改動做過異變測試。目的是確認測試真的會因為程式碼出錯而失敗，而不只是跑過程式碼。
+本頁記錄各版本已執行的異變測試範圍與歷史結果。異變測試檢查既有測試能否察覺指定程式變化；有限的異變集合、逾時及等價分類不能證明整個引擎完全正確，也不等同原版遊戲驗證。
 
 - Rust 用 [cargo-mutants](https://mutants.rs)。
 - Python 用 mutmut 2。
 
-## 怎麼跑
+## 歷史執行方式（0.3）
+
+以下記錄當時選取局部差異的方式，並非全引擎覆蓋率宣告。Rust 與 Python 區塊各從 repository 根目錄開始；使用 `--in-place` 前先保存自己的修改。
 
 ```bash
-# Rust：只測 0.3 改到的程式碼。build.rs 要讀 ../proto，所以用 --in-place。
+# Rust：只測當時分支相對主線的選定差異。build.rs 要讀 ../proto。
 cd rust-engine
 git diff --relative origin/main...HEAD -- src ':!src/**/*_tests.rs' > /tmp/rel.diff
-PROTOC=$(which protoc) cargo mutants --in-place --in-diff /tmp/rel.diff \
+cargo mutants --in-place --in-diff /tmp/rel.diff \
     --profile release --cargo-test-arg=--lib --timeout 30 -f src/service/step.rs   # 一次一兩個檔案
 
-# 跑完（或中斷）後確認原始碼沒有殘留異變，proptest 的回歸檔也還原：
-git status --short && git checkout rust-engine/proptest-regressions
+# 跑完（或中斷）後檢查是否有殘留異變；先辨別自己的修改，勿整批還原。
+git status --short
+git diff
+```
 
-# Python
+```bash
+# Python：另從 repository 根目錄執行
 cd python-env
 mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.py" \
     --runner "env PYTHONPATH=src python -m pytest -x -q tests/test_extractor.py tests/test_fast_ppo_parity.py tests/test_core_env.py" \
@@ -108,25 +113,37 @@ mutmut run --paths-to-mutate "src/joker_env/obs_layout.py,src/joker_env/encoder.
 
 ## 結果（0.7.0–0.9.0）
 
-0.7.0–0.9.0 的 Rust 差異（`v0.6.0..exp/engine-09`）在 Colab 高記憶體 CPU 環境上以 `cargo-mutants 27.1.0` 分兩組實測（`CARGO_INCREMENTAL=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=1 -j 4`）：
+原發布紀錄在 Colab 高記憶體 CPU 上，以 `cargo-mutants 27.1.0` 選取 `v0.6.0..exp/engine-09` 的部分 Rust 差異分組執行；設定為 `CARGO_INCREMENTAL=1 CARGO_PROFILE_RELEASE_OPT_LEVEL=1 -j 4`。這是選定範圍的紀錄，並非整個 repository 的異變覆蓋率。
 
-| 組 | 範圍 | 測試篩選 | 異變數 | 第一輪漏網 | 補測試／重構後 |
-|---|---|---|---|---|---|
-| 核心引擎 | `scoring.rs`、`action_mask.rs`、`info.rs`、`state.rs`、`step.rs`（`classify_feats_pub`、`DISCARD_BEST` 遮罩與執行、`smart_consumable_target` / `Aura`、無盡模式 Ante 38 通關線與 `MAX_STEPS * 4`） | 全套非 proptest 單元＋稽核測試（406 個） | 82 | 21（58 抓到、2 逾時、1 編不過） | **78 抓到、2 逾時、1 編不過、1 漏網（等價：0.3 既有 `Ankh` 行）→ 非等價 80/80 全部擊殺** |
-| 巨集結構函式 | `play_best.rs`：`is_xmult_slot`、`optimize_joker_order`、`next_k_subset`、`smart_discard_best_mask` | `v09_`、`play_best`、`v06_tests`、`phase_machine` | 99 → 97 | 38（58 抓到、3 逾時） | **77 抓到、3 逾時（80/97）、17 漏網（見下，皆為等價或啟發權重尺度異變）** |
+| 組 | 選定範圍 | 異變數 | caught（測試失敗） | timeout（逾時） | unviable（無法建置） | survivors（測試未抓到） |
+|---|---|---:|---:|---:|---:|---:|
+| 核心引擎 | `scoring.rs`、`action_mask.rs`、`info.rs`、`state.rs`、`step.rs` 的選定差異 | 82 | **78** | **2** | **1** | **1**（原報告判為等價的既有 Ankh 條件） |
+| 巨集結構函式 | `play_best.rs` 的 `is_xmult_slot`、`optimize_joker_order`、`next_k_subset`、`smart_discard_best_mask` | 97（重構前 99） | **77** | **3** | **0** | **17**（分類理由見下；尚無完整等價證明） |
 
-漏網處置與重構：
-- **補齊規格測試（`src/service/v09_tests.rs`，10 組測試，全套 Rust 測試增至 425 個）**：
-  - `classify_feats_pub` 改回傳 `HighCard` 未被抓到：補「同時持有 Lv.10 Flush 與 Lv.1 Full House 時必須選 Flush」測試，直接驗證候選搜尋路徑。
-  - `DISCARD_BEST` 在 `action_mask.rs`、`step.rs`、`info.rs` 共 12 個漏網：補齊 `discards_left` 為 0/1/2+ 遮罩邊界、`Stage::Shop`／開卡包／空手牌 no-op、與 `EnvInfo.last_action_type` 對 `DISCARD_BEST`（回報 `DISCARD`）與 `PLAY`（不誤覆寫）的驗證。
-  - `smart_consumable_target` 在 `action_mask.rs` 與 `step.rs` 的 3 個漏網：補空手牌、`Aura` 全手已有版本時必為 `false`、`smart_consumable_target=false` 時不得自動選牌、以及手動 `selected_mask != 0` 必須被尊重。
-  - 無盡模式 `state.rs`（`ante_num() >= 38`）與 `step.rs`（`MAX_STEPS * 4`）共 4 個漏網：補 Ante 7/8/37/38 遞進測試與 `episode_step = MAX_STEPS + 10` 存活／`MAX_STEPS * 4` 截斷測試。
-  - `play_best.rs` 結構函式補齊動態 `ab.x_mult > 1.0`、`Brainstorm`、雙 `Blueprint` 排序、4 張同花聽牌 + `Wild`、`Blue Seal`、`Baron` K、`ShootTheMoon` Q、`debuffed` 與 `Cerulean Bell` 強制牌棄牌保護測試，另補齊 18 種 Tarot/Spectral 自動選牌目標、`Baron+Mime+Steel King`、Plasma 平衡公式與 Stone 附加行為測試。
-- **重構清除死碼**：
-  - `smart_discard_best_mask` 尾端的 `if mask == 0 { mask = 1u32 << scored[0].1; }` 在 `n > 0` 且第一輪 `cnt == 0` 必選一張的前提下永不觸發（被 `<<` → `>>` 異變抓出），已刪除（99 → 97 異變）。
-- **殘留等價／啟發尺度異變紀錄**：
-  - 核心引擎唯一殘留：`action_mask.rs:49`（0.3 既有 `Ankh` 行）`effective_joker_slot_limit() > 1` → `>= 1`；前方已有 `!jokers.is_empty() && len < limit`，數學上恆推得 `limit >= 2`，屬範圍外既有等價異變。
-  - `play_best.rs` 結構函式 17 個殘留：`optimize_joker_order` 4 個（`bp_count > 0` early-exit 優化與同分 tie-break）、`next_k_subset` 1 個（`|` → `^`，與 0.4.0 同為互不重疊位元等價異變）、`smart_discard_best_mask` 1 個合法花色範圍等價（`< 4` → `<= 4`）與 11 個單調啟發權重算子異變（如 `+= 350` → `*= 350` 在正基底分上仍保持 `>= 100` 保護門檻）。
+原先的「80/80＝100%」先排除 1 個 unviable 與 1 個判為等價的核心異變，再將 **78 caught + 2 timeout** 合併計數。逾時與測試抓到是不同結果，應分開呈現；這個比例不能寫成「整個引擎 100% 正確」或「全部異變都被測試殺死」。
+
+### 原發布紀錄的測試與重構
+
+原紀錄報告新增 [`v09_tests.rs`](../rust-engine/src/service/v09_tests.rs) 的規格情境，以及全套 **425 項 Rust 測試通過**。這是發布當時的結果；本次文件勘誤沒有重新執行整套測試或異變測試。
+
+新增情境包括候選牌型搜尋、`DISCARD_BEST` 遮罩／執行／回報、空手牌與 Aura 邊界、Smart-Tarot 開關與既有手動選牌、Ante 7/8/37/38 轉移、一般／無盡步數上限，以及 Joker 排序與棄牌保護。它們只驗證已覆蓋的情境，不證明啟發式目標全域最優。Smart-Tarot 實作有 15 種 Tarot 與 6 種 Spectral 分支；舊文所稱「全部 18 種」已更正。
+
+`smart_discard_best_mask` 尾端曾有 `if mask == 0 { mask = 1u32 << scored[0].1; }`；在 `n > 0` 且第一次迴圈一定選牌的前提下不會觸發，已在發布程式中移除，因此巨集集合由 99 變為 97 個異變。集合變小是程式重構的結果，不是額外測試抓到兩個異變。
+
+### Survivors：區分既有分類與尚待驗證的結論
+
+核心唯一 survivor 為既有 Ankh 條件 `effective_joker_slot_limit() > 1` → `>= 1`。原報告的理由是前置條件已有 `!jokers.is_empty() && len < limit`，在整數槽位限制下推出 `limit >= 2`。這是針對該條件的局部論證，不應擴張到其他 survivors。
+
+`play_best` 的 17 個 survivors，原報告分為 Joker 排序 4 個、`next_k_subset` 位元運算 1 個、合法花色範圍 1 個，以及棄牌啟發式權重算子 11 個。這些都是原測試未抓到的異變。位元互斥、可達輸入限制與排序不變等理由須逐項成立，不能以「只是權重尺度」直接宣告所有行為等價。
+
+尤其「`+= 350` 改 `*= 350` 仍一定維持 `keep >= 100`」的舊推論忽略了後續 Purple Seal 的 **`k -= 500`**。依目前 [`smart_discard_best_mask`](../rust-engine/src/service/play_best.rs) 的計分式，考慮無對子、無同花加分、未被 debuff 的 Steel 2 紫封牌：
+
+| 計分路徑 | 分數 |
+|---|---:|
+| 原式 | `2 + 350 - 500 = -148` |
+| `+=` 改 `*=` | `2 * 350 - 500 = 200` |
+
+分數跨過 100 門檻，也可能改變排序。由於棄牌迴圈在已選過一張牌後會對 `keep >= 100` 停止，不能據此宣稱算子異變在所有合法局面等價。這裡是**源碼靜態分析**，尚未用完整環境執行該異變案例；未新增 caught 結果，也沒有重新分類歷史測試執行輸出。這 17 個 survivors 的行為驗證與完整分類仍待完成。
 
 ## 狀態機
 
