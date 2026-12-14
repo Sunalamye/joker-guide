@@ -241,3 +241,71 @@ fn clear_at_time_limit_retains_both_events() {
         assert_eq!(e[19], remaining as i64); // cap on PLAY or forced CASH_OUT
     }
 }
+
+#[test]
+fn pbrs_time_limit_reward_uses_the_live_post_action_state() {
+    let cfg = RewardConfig::from_json(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../configs/reward/pbrs.json"
+    )))
+    .unwrap();
+    for forced in [false, true] {
+        let setup = setup(forced);
+        let mut live = setup.new_state(7);
+        let mut capped = setup.new_state(7);
+        let mut live_track = Track::with_config(cfg);
+        let mut cap_track = Track::with_config(cfg);
+        for (state, track) in [(&mut live, &mut live_track), (&mut capped, &mut cap_track)] {
+            run(state, track, setup, ACTION_TYPE_SELECT_BLIND, None);
+            for _ in 0..MAX_STEPS - 3 {
+                run(state, track, setup, ACTION_TYPE_SELECT, None);
+            }
+        }
+        let (normal, live_obs, _) = run(
+            &mut live,
+            &mut live_track,
+            setup,
+            ACTION_TYPE_PLAY_BEST,
+            None,
+        );
+        run(&mut capped, &mut cap_track, setup, ACTION_TYPE_SELECT, None);
+        let mut obs = vec![0.0; COMPACT_OBS_SIZE];
+        let mut mask = vec![false; MASK];
+        let mut ints = [0; KI];
+        let mut floats = [0.0; KF];
+        let mut events = [0; KE];
+        let limited = step_one(
+            &mut capped,
+            &mut cap_track,
+            setup,
+            ACTION_TYPE_PLAY_BEST,
+            0,
+            197,
+            &mut obs,
+            &mut mask,
+            Some((&mut ints, &mut floats)),
+            Some(&mut events),
+        );
+        assert!(!normal.done);
+        assert!(limited.done && limited.truncated);
+        assert!(normal.reward > 0.0);
+        assert_eq!(limited.reward, normal.reward);
+        assert_eq!(events[11], 108); // Same real hand, one policy step apart.
+        assert_eq!(events[14], 0); // This hand did not clear the Blind.
+        assert_eq!(events[8], 4); // External post-state remains End.
+        assert_eq!(
+            ints[INT_FIELDS.iter().position(|name| *name == "stage").unwrap()],
+            4
+        );
+        assert_eq!(
+            ints[INT_FIELDS
+                .iter()
+                .position(|name| *name == "game_end")
+                .unwrap()],
+            2
+        );
+        let mut expected_bootstrap = live_obs;
+        expected_bootstrap[11] = 1.0; // Only elapsed-step observation differs.
+        assert_eq!(limited.terminal.as_ref().unwrap(), &expected_bootstrap);
+    }
+}

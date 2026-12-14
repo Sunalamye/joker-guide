@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "source": "scripts/export_policy.py",
+  "script_env": "JOKER_EXPORT_SCRIPT",
+  "mutants": [
+    {
+      "id": "EXP01",
+      "description": "Ignore non-finite unused auxiliary weights",
+      "find": "if not torch.isfinite(tensor).all().item():\n            raise ValueError(f\"Non-finite model tensor: {name}\")",
+      "replace": "if False:\n            raise ValueError(f\"Non-finite model tensor: {name}\")",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused"
+      ]
+    },
+    {
+      "id": "EXP02",
+      "description": "Allow same-shaped model reconstruction to ignore an encoder flag",
+      "find": "if bool(getattr(model.encoder, name)) != value:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_same_shaped_architecture_flag_cannot_be_silently_ignored"
+      ]
+    },
+    {
+      "id": "EXP03",
+      "description": "Leave shared trunk aliases sharing safetensors storage",
+      "find": "name: tensor.detach().cpu().contiguous().clone()",
+      "replace": "name: tensor.detach().cpu().contiguous()",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]"
+      ]
+    },
+    {
+      "id": "EXP04",
+      "description": "Carry training AMP into saved inference configuration",
+      "find": "args.update(amp=False, encoder_amp=False)",
+      "replace": "args.update(amp=source_args.get(\"amp\", False), encoder_amp=source_args.get(\"encoder_amp\", False))",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]"
+      ]
+    },
+    {
+      "id": "EXP05",
+      "description": "Silently load contradictory values for shared policy/value tensors",
+      "find": "if previous != name and not torch.equal(state[previous], state[name]):",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_conflicting_shared_trunk_tensors_are_rejected"
+      ]
+    },
+    {
+      "id": "EXP06",
+      "description": "Skip bundle payload checksums",
+      "find": "if _sha256(data) != expected[\"sha256\"] or len(data) != expected[\"bytes\"]:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_export_hash_validation_detects_modified_payload"
+      ]
+    },
+    {
+      "id": "EXP07",
+      "description": "Publish after a verifier exits with an error but has partial success stdout",
+      "find": "if result.returncode:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_child_verification_failure_does_not_publish"
+      ]
+    },
+    {
+      "id": "EXP08",
+      "description": "Accept a same-process verification claim",
+      "find": "or verification.get(\"pid\") == os.getpid()",
+      "replace": "or False",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_verifier_must_be_a_separate_process"
+      ]
+    },
+    {
+      "id": "EXP09",
+      "description": "Silently coerce fractional masks to valid boolean masks",
+      "find": "mask = np.asarray(bank[\"mask\"])",
+      "replace": "mask = np.asarray(bank[\"mask\"], dtype=bool)",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction]"
+      ]
+    },
+    {
+      "id": "EXP10",
+      "description": "Report success without comparing floating inference reference outputs",
+      "find": "np.testing.assert_allclose(",
+      "replace": "(lambda *args, **kwargs: None)(",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_reference_values_are_actually_compared_after_reload"
+      ]
+    },
+    {
+      "id": "EXP11",
+      "description": "Allow serialized formats to disagree on unused auxiliary tensors",
+      "find": "if tensor.dtype != other.dtype or not torch.equal(tensor, other):",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_formats_must_agree_on_auxiliary_tensors_unused_by_policy"
+      ]
+    },
+    {
+      "id": "EXP12",
+      "description": "Allow ambient CPU/CUDA autocast to violate FP32 verification",
+      "find": "with torch.autocast(device_type=device, enabled=False):\n            yield",
+      "replace": "yield",
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_fp32_verification_disables_ambient_autocast_and_restores_settings"
+      ]
+    }
+  ]
+}

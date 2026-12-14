@@ -278,7 +278,12 @@ fn step_one(
     if let Some((ii, ff)) = info_out {
         write_info(&info, ii, ff);
     }
-    let mut si = step_info(&info);
+    // 時間截斷僅結束取樣，不改變這次真實轉移的 reward state。
+    // 對外 info 保持 End；PBRS 等需要階段的獎勵改讀截斷前的 post-action snapshot。
+    let reward_info = result.truncation_state.as_deref().map(|snapshot| {
+        step_env_info_fast(snapshot, &result, a_type, need_hand_pot, need_shop_qual)
+    });
+    let mut si = step_info(reward_info.as_ref().unwrap_or(&info));
     // HSM-13：步數上限結束視為時間截斷（不給失敗懲罰），與 env.apply_step_limit_truncation 相同
     let mut truncated = result.truncated;
     if truncated {
@@ -311,7 +316,10 @@ fn step_one(
             if before_stage != Stage::Blind && st.stage == Stage::Blind { tr.blind_instance += 1; }
             if let Some(ev) = &mut event { ev.record(before, st, &r2, ft, before_blind_instance, tr.blind_instance); }
             let info2 = step_env_info_fast(st, &r2, ft, need_hand_pot, need_shop_qual);
-            let mut si2 = step_info(&info2);
+            let reward_info2 = r2.truncation_state.as_deref().map(|snapshot| {
+                step_env_info_fast(snapshot, &r2, ft, need_hand_pot, need_shop_qual)
+            });
+            let mut si2 = step_info(reward_info2.as_ref().unwrap_or(&info2));
             let trunc2 = r2.truncated;
             if trunc2 {
                 si2.game_end = 0;

@@ -31,6 +31,9 @@ MODEL_DEFAULTS = {
     "hazard_coef": 0.0,
 }
 SEMANTIC_DEFAULTS = {
+    "seed": None,
+    "cuda_graph": False,
+    "epoch_graph": False,
     "deck": "red",
     "stake": "white",
     "endless": False,
@@ -213,6 +216,7 @@ def source_manifest(args, device):
         "python-env/src/joker_env/encoder.py",
         "python-env/src/joker_env/aux_targets.py",
         "python-env/src/joker_env/aux_training.py",
+        "python-env/src/joker_env/gradient_diagnostics.py",
         "python-env/src/joker_env/training_contract.py",
         "python-env/src/joker_env/methods.py",
         "python-env/src/joker_env/obs_schema.py",

@@ -6,6 +6,7 @@
 
 import argparse
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -256,6 +257,44 @@ def run(
     return summary
 
 
+def evaluation_protocol(ck_args, *, deck, stake, deterministic, n_envs, seed):
+    """Shared frozen contract for the evaluator and the experiment runner."""
+    if n_envs < 1 or not 0 <= seed < 2**64:
+        raise ValueError("Evaluation requires n_envs > 0 and a uint64 sampling seed")
+    from joker_env.training_contract import source_manifest
+
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    provenance = source_manifest(ck_args, dev)
+    sources = {
+        name: digest
+        for name, digest in provenance["source_hashes"].items()
+        if name.endswith(("fast_ppo.py", "encoder.py", "obs_schema.py"))
+    }
+    sources["scripts/eval_compare.py"] = hashlib.sha256(
+        Path(__file__).read_bytes()
+    ).hexdigest()
+    return {
+        "engine_version": engine_version(),
+        "layout_fingerprint": layout_fingerprint(),
+        "deck": deck,
+        "stake": stake,
+        "deterministic": bool(deterministic),
+        "n_envs": n_envs,
+        "sampling_seed": str(seed),
+        "inference_precision": "fp32",
+        "tf32": False,
+        "endless": False,
+        "disable_action_types": sorted(set(ck_args.get("disable_action_types") or ())),
+        "smart_tarot": bool(ck_args.get("smart_tarot", False)),
+        "auto_forced": bool(ck_args.get("auto_forced", False)),
+        "native_extension_hashes": provenance["native_extension_hashes"],
+        "evaluation_source_hashes": sources,
+        "torch": str(torch.__version__),
+        "device": str(dev),
+        "gpu": provenance["gpu"],
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sb3")
@@ -283,12 +322,51 @@ def main():
         help="0.10：與另一份 --save-per-ep JSON 做 CRN 配對 Bootstrap + McNemar 檢定",
     )
     a = ap.parse_args()
+    if (
+        not (a.sb3 or a.fast)
+        or a.episodes < 1
+        or a.n_envs < 1
+        or not 0 <= a.seed < 2**64
+    ):
+        ap.error(
+            "Provide a checkpoint, positive episode/environment counts and a uint64 seed"
+        )
+    if (a.save_per_ep or a.compare_to) and not a.fast:
+        ap.error("--save-per-ep / --compare-to currently require --fast")
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    ck = torch.load(a.fast, map_location=dev, weights_only=False) if a.fast else None
+    checkpoint_bytes = Path(a.fast).read_bytes() if a.fast else None
+    checkpoint_hash = (
+        hashlib.sha256(checkpoint_bytes).hexdigest()
+        if checkpoint_bytes is not None
+        else None
+    )
+    ck = (
+        torch.load(io.BytesIO(checkpoint_bytes), map_location=dev, weights_only=False)
+        if checkpoint_bytes is not None
+        else None
+    )
     # 兩個策略必須在同一個牌組 / 難度上比較：先決定一次，sb3 與 fast 共用
     ck_args = ck["args"] if ck else {}
     deck = a.deck or ck_args.get("deck") or "red"
     stake = a.stake or ck_args.get("stake") or "white"
+    protocol = evaluation_protocol(
+        ck_args,
+        deck=deck,
+        stake=stake,
+        deterministic=a.deterministic,
+        n_envs=a.n_envs,
+        seed=a.seed,
+    )
+    need_per_ep = bool(a.save_per_ep or a.compare_to or (a.sb3 and a.fast))
+    environment_options = dict(
+        deck=deck,
+        stake=stake,
+        disable_types=ck_args.get("disable_action_types") or (),
+        smart_tarot=bool(ck_args.get("smart_tarot", False)),
+        auto_forced=bool(ck_args.get("auto_forced", False)),
+    )
     torch.manual_seed(a.seed)  # 策略取樣也固定 seed，重跑同一個 checkpoint 得到相同數字
     out = {}
     if a.sb3:
@@ -304,9 +382,18 @@ def main():
             )
             return np.asarray(act)
 
-        out["sb3"] = run(
-            sb3_policy, a.episodes, a.n_envs, a.seed, deck=deck, stake=stake
+        sb3_result = run(
+            sb3_policy,
+            a.episodes,
+            a.n_envs,
+            a.seed,
+            return_per_ep=need_per_ep,
+            **environment_options,
         )
+        if need_per_ep:
+            out["sb3"], sb3_episodes = sb3_result
+        else:
+            out["sb3"] = sb3_result
         torch.manual_seed(a.seed)
     if a.fast:
         check_engine_compatible(ck, str(a.fast))
@@ -322,7 +409,6 @@ def main():
             )
             return (d.mode() if a.deterministic else d.sample()).cpu().numpy()
 
-        need_per_ep = bool(a.save_per_ep or a.compare_to)
         res = run(
             fast_policy,
             a.episodes,
@@ -338,20 +424,8 @@ def main():
         )
         if need_per_ep:
             out["fast"], per_ep = res
-            protocol = {
-                "engine_version": engine_version(),
-                "layout_fingerprint": layout_fingerprint(),
-                "deck": deck,
-                "stake": stake,
-                "deterministic": a.deterministic,
-                "inference_precision": "fp32",
-                "endless": False,
-                "disable_action_types": sorted(
-                    set(ck_args.get("disable_action_types") or ())
-                ),
-                "smart_tarot": bool(ck_args.get("smart_tarot", False)),
-                "auto_forced": bool(ck_args.get("auto_forced", False)),
-            }
+            if a.sb3:
+                out["crn_paired_vs_sb3"] = crn_paired_compare(per_ep, sb3_episodes)
             payload = {
                 "schema_version": 2,
                 "seed": str(a.seed),
@@ -360,9 +434,7 @@ def main():
                 "stake": stake,
                 "protocol": protocol,
                 "panel_sha256": _panel_hash(r["seed"] for r in per_ep),
-                "checkpoint_sha256": hashlib.sha256(
-                    Path(a.fast).read_bytes()
-                ).hexdigest(),
+                "checkpoint_sha256": checkpoint_hash,
                 "episodes": per_ep,
             }
             if a.save_per_ep:
@@ -380,8 +452,6 @@ def main():
                 )
         else:
             out["fast"] = res
-    from joker_env.fast_ppo import engine_version
-
     out["engine_version"] = engine_version()  # 評估時的引擎規則版本
     if a.fast:
         out["checkpoint_engine_version"] = ck.get(

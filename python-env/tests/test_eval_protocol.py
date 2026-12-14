@@ -85,3 +85,52 @@ def test_exact_collection_records_only_first_completion_and_strings():
     result = evaluation._collect_exact_seeded_episodes(Env(), lambda _o, _m: None, ids)
     assert [r["seed"] for r in result] == ids
     assert [r["win"] for r in result] == [False, True, False]
+
+
+def test_cli_uses_loaded_checkpoint_snapshot_and_writes_protocol(
+    tmp_path, monkeypatch, capsys
+):
+    import hashlib
+    import json
+    import sys
+    import torch
+    from joker_env.fast_ppo import ActorCritic, layout_fingerprint
+
+    checkpoint = tmp_path / "latest.pt"
+    args = {"net_arch": [8], "compact_obs": True}
+    torch.save(
+        {
+            "args": args,
+            "layout": layout_fingerprint(),
+            "model": ActorCritic.from_checkpoint_args(args, True).state_dict(),
+        },
+        checkpoint,
+    )
+    original_hash = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+
+    def fake_run(*_args, **_kwargs):
+        # Simulate the producer atomically publishing a newer latest checkpoint.
+        checkpoint.write_bytes(b"newer checkpoint, not evaluated")
+        return {"win_rate": 1.0}, [row(str(2**63 + 1))]
+
+    monkeypatch.setattr(evaluation, "run", fake_run)
+    output = tmp_path / "episodes.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "eval_compare.py",
+            "--fast",
+            str(checkpoint),
+            "--save-per-ep",
+            str(output),
+            "--deterministic",
+        ],
+    )
+    evaluation.main()
+    data = json.loads(output.read_text())
+    assert data["checkpoint_sha256"] == original_hash
+    assert data["protocol"]["deterministic"] is True
+    assert data["protocol"]["inference_precision"] == "fp32"
+    assert data["episodes"][0]["seed"] == str(2**63 + 1)
+    assert json.loads(capsys.readouterr().out)["fast"]["win_rate"] == 1.0

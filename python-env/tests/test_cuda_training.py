@@ -46,7 +46,7 @@ def fixture(*, amp=False, auxiliary=False, epoch=False):
     with torch.no_grad():
         dist, value = model(obs, mask)
         act = dist.mode()
-        logp = dist.log_prob(act)
+        logp = dist.log_prob_heads(act).sum(-1)
     args = SimpleNamespace(
         batch_size=8,
         n_envs=8,

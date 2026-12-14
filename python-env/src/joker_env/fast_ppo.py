@@ -855,7 +855,8 @@ class GraphedUpdate:
         loss, st = self._loss(self.idx, self.ent_coef)
         (loss / self.inv_scale).backward()
         total_norm = self._unscale_and_clip()
-        return torch.cat([st, torch.isfinite(total_norm).float().unsqueeze(0)])
+        valid = torch.isfinite(total_norm) & torch.isfinite(loss.detach())
+        return torch.cat([st, valid.float().unsqueeze(0)])
 
     def _unscale_and_clip(self) -> torch.Tensor:
         """等同「grads *= inv_scale；clip_grad_norm_(max_grad_norm)」，但只掃過梯度一次（省一次完整的 grad 讀寫）。
@@ -950,7 +951,9 @@ class GraphedEpoch(GraphedUpdate):
         torch._foreach_zero_([p.grad for p in self.params])
         (loss / self.inv_scale).backward()
         total_norm = self._unscale_and_clip()
-        nonfinite = (~torch.isfinite(total_norm)).float()
+        nonfinite = (
+            ~(torch.isfinite(total_norm) & torch.isfinite(loss.detach()))
+        ).float()
         self.n_attempted.add_(1.0 - self.stop)
         self.stop.copy_(torch.maximum(self.stop, (st[0] > self.kl_limit).float()))
         self.skip.copy_(torch.maximum(self.stop, nonfinite))
@@ -1459,8 +1462,51 @@ class RewardNormalizer:
 # ============================================================================
 # 訓練
 # ============================================================================
+def apply_eager_update(loss, optimizer, parameters, max_grad_norm, scaler=None):
+    """One eager optimizer update, including legacy extra stages, or an explicit skip.
+
+    Callers zero existing gradients first. Captured gradient buffers are retained.
+    A graph optimizer's found_inf tensor is scoped to its captured step and must
+    not suppress a later unrelated eager update.
+    """
+    parameters = list(parameters)
+    if scaler is None:
+        loss.backward()
+    else:
+        scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
+    norm = nn.utils.clip_grad_norm_(parameters, max_grad_norm)
+    if not bool(torch.isfinite(loss.detach()) & torch.isfinite(norm)):
+        if scaler is not None and scaler.is_enabled():
+            scaler.update(new_scale=max(1.0, scaler.get_scale() * 0.5))
+        return False
+    borrowed = {
+        name: getattr(optimizer, name)
+        for name in ("found_inf", "grad_scale")
+        if hasattr(optimizer, name)
+    }
+    try:
+        for name in borrowed:
+            delattr(optimizer, name)
+        if scaler is None:
+            optimizer.step()
+        else:
+            scaler.step(optimizer)
+            scaler.update()
+    finally:
+        for name, value in borrowed.items():
+            setattr(optimizer, name, value)
+    return True
+
+
 def validate_training_options(a):
     """Reject unsupported experiments before creating environments or optimizers."""
+    if a.backend not in ("auto", "pyo3"):
+        raise ValueError(
+            "0.11 training requires the native pyo3 backend: legacy Python-reward / "
+            "gRPC adapters do not carry the explicit time-limit reward state. "
+            "They remain available for compatibility and differential checks."
+        )
     if a.hazard_coef != 0:
         raise ValueError(
             "The legacy --hazard-coef training path is disabled in 0.11: its Ante 8 / "
@@ -1469,6 +1515,14 @@ def validate_training_options(a):
         )
     if a.encoder_amp and not a.amp:
         raise ValueError("--encoder-amp requires --amp")
+    if a.aux_diagnostics_interval < 0:
+        raise ValueError("--aux-diagnostics-interval must be nonnegative")
+    if a.aux_diagnostics_interval and (
+        a.cuda_graph or not (a.aux_score_coef or a.aux_blind_coef)
+    ):
+        raise ValueError(
+            "Auxiliary gradient diagnostics require an enabled auxiliary task and eager updates (no --cuda-graph)"
+        )
     if a.ppg_aux_epochs > 0 and a.shared_trunk:
         raise ValueError("--ppg-aux-epochs requires an independent value trunk")
     if any(not math.isfinite(x) or x < 0 for x in (a.aux_score_coef, a.aux_blind_coef)):
@@ -1519,6 +1573,12 @@ def validate_training_options(a):
 def train(a: argparse.Namespace) -> None:
     process_started = time.time()
     validate_training_options(a)
+    import joker_core
+
+    if getattr(joker_core, "EVENT_SCHEMA_VERSION", None) != 1:
+        raise ValueError(
+            "Rebuild joker_core for 0.11 before training; the explicit event / truncation contract is required"
+        )
     if a.seed is not None:
         import random
 
@@ -1593,7 +1653,7 @@ def train(a: argparse.Namespace) -> None:
                 )
     else:
         env = make_env(
-            "pyo3" if a.compact_obs else a.backend,
+            "pyo3",
             a.port,
             a.n_envs,
             a.seed,
@@ -1691,6 +1751,9 @@ def train(a: argparse.Namespace) -> None:
         "ppo_updates_skipped_nonfinite",
         "ppo_kl_stops",
         "critic_updates",
+        "critic_updates_skipped_nonfinite",
+        "extra_updates_completed",
+        "extra_updates_skipped_nonfinite",
     ):
         counters.setdefault(key, 0)
     native_steps = resumed_state.get(
@@ -1710,12 +1773,12 @@ def train(a: argparse.Namespace) -> None:
     )
     policy_step = torch.compile(model) if a.compile else model
     use_graph = a.cuda_graph and dev.type == "cuda"
-    if (a.stratify or a.diverse_minibatch or a.is_subsample > 0) and (
+    if (a.stratify or a.diverse_minibatch or a.is_subsample > 0 or a.ess_stop > 0) and (
         not use_graph or a.epoch_graph
     ):
         # 只有逐 minibatch 的 CUDA Graph 路徑（GraphedUpdate）用 make_perm 與權重；別的路徑會默默用一般的隨機順序
         raise SystemExit(
-            "--stratify / --diverse-minibatch / --is-subsample 需要 CUDA 上的 --cuda-graph（不能加 --epoch-graph）"
+            "--stratify / --diverse-minibatch / --is-subsample / --ess-stop 需要 CUDA 上的 --cuda-graph（不能加 --epoch-graph）"
         )
 
     writer = None
@@ -1875,7 +1938,11 @@ def train(a: argparse.Namespace) -> None:
 
     def save(tag: str) -> None:
         # 0.10 數值安全門禁：拒絕寫出含 NaN/Inf 權重的損毀 checkpoint
-        bad = [n for n, p in model.named_parameters() if not torch.isfinite(p).all()]
+        bad = [
+            n
+            for n, p in model.state_dict().items()
+            if (p.is_floating_point() or p.is_complex()) and not torch.isfinite(p).all()
+        ]
         if bad:
             raise RuntimeError(
                 f"Refusing to save non-finite checkpoint at {num_steps:,} steps (bad params: {bad[:5]})"
@@ -2074,7 +2141,7 @@ def train(a: argparse.Namespace) -> None:
     for name, optimizer in (("ppg", aux_opt), ("critic_warmup", warmup_opt)):
         saved_optimizer = resumed_state.get("extra_optimizers", {}).get(name)
         if optimizer is not None and saved_optimizer is not None:
-            optimizer.load_state_dict(saved_optimizer)
+            optimizer.load_state_dict(match_optimizer_state(optimizer, saved_optimizer))
     if gupdate is not None and resumed_state.get("graph_scaler"):
         graph_scale = resumed_state["graph_scaler"]
         gupdate.scale_value = float(graph_scale["scale"])
@@ -2123,9 +2190,16 @@ def train(a: argparse.Namespace) -> None:
                         + 0.5 * a.sil_vf_coef * (gap**2).mean()
                     )
                     _zero_grads()
-                    loss.backward()
-                    nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
-                    opt.step()
+                    completed = apply_eager_update(
+                        loss, opt, model.parameters(), a.max_grad_norm, scaler
+                    )
+                    counters[
+                        (
+                            "extra_updates_completed"
+                            if completed
+                            else "extra_updates_skipped_nonfinite"
+                        )
+                    ] += 1
         if a.cem_coef > 0:
             k = max(1, int(a.cem_elite * f_ret_.numel()))
             elite = torch.topk(f_ret_, k).indices
@@ -2138,9 +2212,16 @@ def train(a: argparse.Namespace) -> None:
                 logp_, _ = _policy_logp(f_obs_[e], f_mask_[e], f_act_[e])
                 loss = -a.cem_coef * logp_.mean()
                 _zero_grads()
-                loss.backward()
-                nn.utils.clip_grad_norm_(model.parameters(), a.max_grad_norm)
-                opt.step()
+                completed = apply_eager_update(
+                    loss, opt, model.parameters(), a.max_grad_norm, scaler
+                )
+                counters[
+                    (
+                        "extra_updates_completed"
+                        if completed
+                        else "extra_updates_skipped_nonfinite"
+                    )
+                ] += 1
         if aux_opt is not None:
             for _ in range(a.ppg_aux_epochs):
                 perm_ = torch.randperm(f_obs_.shape[0], device=dev)
@@ -2155,9 +2236,16 @@ def train(a: argparse.Namespace) -> None:
                     )
                     loss = model.value_loss(raw_, f_ret_[mb_], f_val_[mb_], 0.0).mean()
                     _zero_grads()
-                    loss.backward()
-                    nn.utils.clip_grad_norm_(vf_params, a.max_grad_norm)
-                    aux_opt.step()
+                    completed = apply_eager_update(
+                        loss, aux_opt, vf_params, a.max_grad_norm, scaler
+                    )
+                    counters[
+                        (
+                            "extra_updates_completed"
+                            if completed
+                            else "extra_updates_skipped_nonfinite"
+                        )
+                    ] += 1
 
     next_save = (num_steps // a.save_interval + 1) * a.save_interval
     t_start = time.time()
@@ -2296,6 +2384,7 @@ def train(a: argparse.Namespace) -> None:
                             raw_v, f_ret[mb], f_val[mb], a.clip_range_vf
                         ).mean()
                     loss = pg + a.vf_coef * vf - ent_coef * ent
+                    primary_loss = loss
                     if auxiliary is not None:
                         loss = loss + auxiliary.loss(model, features, f_act[mb], mb)
                     kl_t = ((ratio.detach() - 1) - log_ratio.detach()).mean()
@@ -2308,18 +2397,25 @@ def train(a: argparse.Namespace) -> None:
                             counters["ppo_kl_stops"] += 1
                             break
                     opt.zero_grad(set_to_none=True)
-                    scaler.scale(loss).backward()
-                    scaler.unscale_(opt)
-                    grad_norm = nn.utils.clip_grad_norm_(
-                        model.parameters(), a.max_grad_norm
+                    attempts = (
+                        counters["ppo_updates_completed"]
+                        + counters["ppo_updates_skipped_nonfinite"]
                     )
-                    if not bool(torch.isfinite(grad_norm)):
+                    if (
+                        auxiliary is not None
+                        and a.aux_diagnostics_interval
+                        and attempts % a.aux_diagnostics_interval == 0
+                    ):
+                        from joker_env.gradient_diagnostics import diagnose_gradients
+
+                        auxiliary.last_gradient_diagnostics = diagnose_gradients(
+                            model, primary_loss, auxiliary.loss_components
+                        )
+                    if not apply_eager_update(
+                        loss, opt, model.parameters(), a.max_grad_norm, scaler
+                    ):
                         counters["ppo_updates_skipped_nonfinite"] += 1
-                        if scaler.is_enabled():
-                            scaler.update(new_scale=max(1.0, scaler.get_scale() * 0.5))
                         continue
-                    scaler.step(opt)
-                    scaler.update()
                     counters["ppo_updates_completed"] += 1
                     acc += torch.stack(
                         [
@@ -2362,9 +2458,11 @@ def train(a: argparse.Namespace) -> None:
                     )
                     loss_v = model.value_loss(raw_, f_ret[mb_], f_val[mb_], 0.0).mean()
                     _zero_grads()
-                    loss_v.backward()
-                    nn.utils.clip_grad_norm_(vf_params, a.max_grad_norm)
-                    warmup_opt.step()
+                    if not apply_eager_update(
+                        loss_v, warmup_opt, vf_params, a.max_grad_norm, scaler
+                    ):
+                        counters["critic_updates_skipped_nonfinite"] += 1
+                        continue
                     counters["critic_updates"] += 1
                     vf_sum += float(loss_v.detach())
                     vf_n += 1
@@ -2882,6 +2980,12 @@ def main() -> None:
         type=int,
         default=8,
         help="Maximum behavior-policy age, measured in rollout updates",
+    )
+    p.add_argument(
+        "--aux-diagnostics-interval",
+        type=int,
+        default=0,
+        help="Eager-only weighted encoder gradient norms/ratios/cosines every N update attempts; 0 disables",
     )
     p.add_argument(
         "--kl-check-every",

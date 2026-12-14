@@ -76,6 +76,19 @@ with End and closes packs. `terminal_obs` uses this snapshot for time-limit valu
 bootstrapping; natural terminals use the actual terminal state. The event `post_*`
 still reports the engine's End state, which serves a different purpose.
 
+Native reward calculation also uses that pre-limit snapshot. Clearing only
+`game_end` while retaining stage End would erase in-Blind PBRS potential and
+change the reward of an otherwise identical live transition. External EnvInfo
+and event post-state fields retain End; the reward-only state is separate. This
+applies to original and auto-forced transitions.
+
+These explicit termination and reward-state guarantees cover the native `pyo3`
+`step_fast`/`step_fast_into` training paths and the Gym adapter that uses them.
+The legacy gRPC and `pyo3-pyreward` adapters lack the full explicit truncation
+contract and are retained for legacy inspection/differential checks. They must
+not be used to infer equivalent time-limit training semantics. The 0.11 trainer
+requires the native backend for supported training.
+
 Clear and truncation may coexist: a hand can clear its Blind on the last budgeted
 step. Resolve that Blind's positive outcome first, then censor unresolved outcomes.
 A rollout boundary, truncation, dropped pending record, or missing later outcome
@@ -94,6 +107,10 @@ parity, forced clear preservation, valid zero scores, explicit terminal reasons,
 pre-reset terminal state, repeated Ante identities, forced Boss entry, and a clear
 coexisting with truncation. Python `test_training_events.py` checks both batch
 interfaces, event buffer shapes, explicit resets, and 800 decisions per path.
+It also compares a real seed-7, 108-point hand at steps 1499 and 1500 against the
+Python reward calculator: PBRS reward must be 0.3564 in both cases, while only the
+second transition is truncated. Bootstrap observations differ only in elapsed
+step count; external terminal metadata remains End.
 
 The PyO3 crate's default `extension-module` feature is retained for wheels. For
 Rust unit tests, use `cargo test --manifest-path rust-engine/py/Cargo.toml
@@ -115,3 +132,4 @@ Important production mutants to run in isolated copies:
 | Reset Blind identity to a display Ante/type key | `repeated_ante_blind_has_a_new_instance` |
 | Omit Blind identity increment on forced entry | `forced_boss_entry_gets_a_unique_instance` |
 | Drop clear when truncated | `clear_at_time_limit_retains_both_events` |
+| Calculate PBRS from End instead of the pre-limit reward state | `pbrs_time_limit_reward_uses_the_live_post_action_state` |

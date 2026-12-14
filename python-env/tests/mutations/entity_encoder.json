@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "source": "python-env/src/joker_env/encoder.py",
+  "mutants": [
+    {
+      "id": "ENC01",
+      "description": "Reverse SDPA bool mask polarity",
+      "find": "attn_mask = presence[:, None, None, :] if presence is not None else None",
+      "replace": "attn_mask = ~presence[:, None, None, :] if presence is not None else None",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_sdpa_key_mask_matches_attention_to_valid_slots_only"
+      ]
+    },
+    {
+      "id": "ENC02",
+      "description": "Treat face-down Joker as absent when identity is hidden",
+      "find": "identity, face = (\"id\",), (\"flags\", 0)",
+      "replace": "identity, face = (\"id\",), None",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types"
+      ]
+    },
+    {
+      "id": "ENC03",
+      "description": "Allow final LayerNorm bias to recreate absent tokens",
+      "find": "h = h * full_presence.unsqueeze(-1).to(h.dtype)",
+      "replace": "h = h",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling"
+      ]
+    },
+    {
+      "id": "ENC04",
+      "description": "Allow entity projection bias into empty flattened slots",
+      "find": "hg = hg * presence[g].unsqueeze(-1).to(hg.dtype)",
+      "replace": "hg = hg",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling"
+      ]
+    },
+    {
+      "id": "ENC05",
+      "description": "Average over all slots instead of valid entity count",
+      "find": "return (x * weight).sum(1) / weight.sum(1).clamp_min(1.0)",
+      "replace": "return (x * weight).sum(1) / x.shape[1]",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_pool_uses_present_count_and_returned_tokens_match_original_slots"
+      ]
+    },
+    {
+      "id": "ENC06",
+      "description": "Divide by zero for an empty entity group",
+      "find": "return (x * weight).sum(1) / weight.sum(1).clamp_min(1.0)",
+      "replace": "return (x * weight).sum(1) / weight.sum(1)",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling"
+      ]
+    },
+    {
+      "id": "ENC07",
+      "description": "Reverse entity tokens returned to a Pointer head",
+      "find": "entities[g] = slot_tokens",
+      "replace": "entities[g] = slot_tokens.flip(1)",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_pool_uses_present_count_and_returned_tokens_match_original_slots"
+      ]
+    },
+    {
+      "id": "ENC08",
+      "description": "Reverse hand slot identities when restoring pooled tokens",
+      "find": "full_h[:, full_lo:full_hi] + h[:, lo:hi] - hand_summary",
+      "replace": "full_h[:, full_lo:full_hi].flip(1) + h[:, lo:hi] - hand_summary",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_hand_pool_restores_each_slot_when_attention_is_identity"
+      ]
+    },
+    {
+      "id": "ENC09",
+      "description": "Detach direct assembled features and suppress embedding gradients",
+      "find": "parts[part]\n                .index_select(1, getattr(self, name))",
+      "replace": "parts[part].detach()\n                .index_select(1, getattr(self, name))",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients"
+      ]
+    },
+    {
+      "id": "ENC10",
+      "description": "Reverse direct gather index ordering",
+      "find": ".index_select(1, getattr(self, name))",
+      "replace": ".index_select(1, getattr(self, name).flip(0))",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients"
+      ]
+    },
+    {
+      "id": "ENC11",
+      "description": "Promote autocast attention tokens back to FP32 through position add",
+      "find": "full_h = full_h + self.pos_emb.to(dtype=full_h.dtype)",
+      "replace": "full_h = full_h + self.pos_emb",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_autocast_keeps_attention_tokens_in_requested_dtype"
+      ]
+    },
+    {
+      "id": "ENC12",
+      "description": "Let shop candidate become inventory attention memory",
+      "find": "if g in (\"hand\", \"joker\", \"consumable\"):",
+      "replace": "if g in (\"hand\", \"joker\", \"consumable\", \"shop\"):",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_cross_queries_do_not_become_inventory_keys"
+      ]
+    },
+    {
+      "id": "ENC13",
+      "description": "Remove the always-valid CTX token from Cross memory",
+      "find": "context_indices = [0]",
+      "replace": "context_indices = []",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_cross_memory_keeps_context_and_inventory_in_original_order"
+      ]
+    },
+    {
+      "id": "ENC14",
+      "description": "Enable semantic masking by default and change legacy inference",
+      "find": "entity_mask: bool = False,",
+      "replace": "entity_mask: bool = True,",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_default_attention_retains_legacy_forward_and_gradients"
+      ]
+    },
+    {
+      "id": "ENC15",
+      "description": "Permit pooling and Cross without explicit presence semantics",
+      "find": "if (entity_hand_pool or entity_cross) and not entity_mask:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_entity_encoder.py::test_invalid_architecture_combinations_fail_fast"
+      ]
+    }
+  ]
+}

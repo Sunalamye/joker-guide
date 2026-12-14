@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import numpy as np
 import torch
 
@@ -42,6 +43,8 @@ class JointAuxiliary:
         )
         self.last_blind_valid = 0
         self.last_blind_age = 0.0
+        self.loss_components = {}
+        self.last_gradient_diagnostics = None
 
     def record(self, step, rows, events):
         # Called before another step can overwrite the native reusable buffer.
@@ -85,8 +88,8 @@ class JointAuxiliary:
 
     def loss(self, model, features, actions, indices):
         # Zero anchors maintain static graph paths even with no valid targets.
-        score_loss = features.sum() * 0.0
-        blind_loss = features.sum() * 0.0
+        score_loss = features.new_zeros(())
+        blind_loss = features.new_zeros(())
         if self.args.aux_score_coef:
             score_loss = masked_huber_loss(
                 model.score_prediction(features, actions),
@@ -100,6 +103,12 @@ class JointAuxiliary:
                 self.blind_valid,
             )
         self.last_losses.copy_(torch.stack((score_loss.detach(), blind_loss.detach())))
+        if getattr(self.args, "aux_diagnostics_interval", 0):
+            self.loss_components = {}
+            if self.args.aux_score_coef:
+                self.loss_components["score"] = (score_loss, self.args.aux_score_coef)
+            if self.args.aux_blind_coef:
+                self.loss_components["blind"] = (blind_loss, self.args.aux_blind_coef)
         return (
             self.args.aux_score_coef * score_loss
             + self.args.aux_blind_coef * blind_loss
@@ -107,13 +116,16 @@ class JointAuxiliary:
 
     def stats(self):
         losses = self.last_losses.detach().cpu().tolist()
+        finite = [math.isfinite(value) for value in losses]
         result = {
-            "score_loss_last": losses[0],
-            "blind_loss_last": losses[1],
+            "score_loss_last": losses[0] if finite[0] else None,
+            "blind_loss_last": losses[1] if finite[1] else None,
+            "last_losses_finite": {"score": finite[0], "blind": finite[1]},
             "score_valid": int(self.score_valid.sum().item()),
             "blind_valid_last": self.last_blind_valid,
             "blind_age_last": self.last_blind_age,
             "queue_resume_semantics": "queues_discarded_new_run_namespace",
+            "gradient_diagnostics_last": self.last_gradient_diagnostics,
         }
         if self.blind_buffer is not None:
             result["blind_queue"] = self.blind_buffer.stats()
