@@ -1,6 +1,6 @@
 # White 失敗診斷與針對性訓練
 
-**狀態：5,000 局診斷與 50 局決策反事實檢查完成；訓練與最終保留集評估執行中。** 在正式保留集結果完成前，本文件不宣稱訓練提升。
+**狀態：5,000 局診斷與 50 局決策反事實檢查完成；已保存前三個訓練終點，並在經授權的暫用 T4 接續其餘工作。** 最終保留集尚未評估，本文件不宣稱訓練提升。
 
 ## 診斷對象與成績
 
@@ -61,8 +61,21 @@
 
 | 結果 | 狀態 |
 |---|---|
-| 對照組與重播組共 6 次訓練 | 待執行 |
-| 新保留集的逐訓練 seed 勝率及配對差 | 待執行 |
-| Boss／早期生存改善與整體是否退步 | 待評估後填入 |
+| 對照組與重播組共 6 次訓練 | 已完成 3 次，各 9,994,240 步；合計 29,982,720 步 |
+| 已完成的配對 | seed 2026121411 的 fresh 與 replay；seed 2026121421 的 replay |
+| 完成終點數值檢查 | 3 個模型的 model／optimizer／reward normalizer 均為有限值 |
+| 失敗種子實際重播 | 兩個 replay 終點分別 14,383 與 14,736 次，共 29,119 次 |
+| 新保留集的逐訓練 seed 勝率及配對差 | 0／7 個模型已評估，保留集結果尚未讀取 |
+| 整體通關率／早期生存是否改善 | 尚無正式結果 |
 
-更新時須填實際 checkpoint、訓練步數、配對樣本數與不確定性，並保留無改善的紀錄。
+接續狀態見 [pilot_status.json](../results/2026-12-14_white_failure_replay/pilot_status.json)。第三次訓練完成後，runner 偵測到另一個訓練程序並退出；已完成的三份 checkpoint 與其紀錄均已保存並核對 SHA256。既有 Runtime 的另一條 Phase 3 排程合計要求 290M 步。
+
+使用者已授權暫用 T4 及成果保存後刪除。High-Mem 配置的新建請求被 Colab 拒絕，因此接續使用 Standard T4：GPU 型號、VRAM、driver、Python、Torch、CUDA、NumPy、native／source hashes 及所有訓練／評估參數一致，CPU 配額由 8 變成 2。這項差異已在讀取任何保留集結果前登記為 [protocol_amendment_001.json](../results/2026-12-14_white_failure_replay/protocol_amendment_001.json)，不稱為硬體完全相同。
+
+來源審查確認種子在平行區前按槽位順序產生，結果依固定索引收集，failure replay 抽樣在整批完成後順序執行；訓練使用固定同步批次，排程按 transition 數量而非時間。另以 2／8 workers 各跑 fresh 與 failure-replay 的固定動作探針，每個設定 6,400 個 native transitions，輸出 bytes 的 SHA 完全一致；沒有 optimizer 更新或保留集讀取。見 [cpu_thread_parity.json](../results/2026-12-14_white_failure_replay/cpu_thread_parity.json) 及 [重現程式](../scripts/check_native_thread_parity.py)。這支持 CPU 配額主要影響吞吐，仍不保證跨 Runtime 的完整 CUDA PPO 逐位元重現。
+
+遷移程式預設拒絕 CPU 差異，只有明示 `--acknowledge-cpu-8-to-2` 才接受這個確切變更；保留原 ledger、每個已完成工作的 GPU／命令／時間／hash，並新增修訂紀錄。只執行三個從未開始的 pending 訓練，總預算仍為 59,965,440 步。
+
+完成後使用 [summarize_failure_replay_pilot.py](../scripts/summarize_failure_replay_pilot.py) 檢查全部 13 個工作，再輸出三組 replay−fresh 配對差。共同遊戲 bootstrap 會保持三組模型對相同 3,000 個 seed 的相關性，不把它們當成 9,000 個獨立遊戲；區間只描述這三對固定模型下的遊戲抽樣不確定性。
+
+另觀察到原先獨立的 Plasma Endless 150M 工作在 125,566,976 個已記錄步數後因 dynamic loss scale 數值溢位停止，仍有 50M／100M checkpoint；這不屬於本實驗，也未被列為完成結果。見[原工作狀態紀錄](../results/2026-12-14_white_failure_replay/preexisting_plasma_job_observation.json)。

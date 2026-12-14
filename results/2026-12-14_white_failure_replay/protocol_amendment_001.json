@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "registered_utc": "2026-12-14T07:00:32.366509+00:00",
+  "registered_before_holdout_evaluation": true,
+  "reason": "Original runtime was occupied by another 290M-step queue after three pilot endpoints completed; High-Mem T4 creation was rejected, and an explicitly authorized Standard T4 was available.",
+  "source_runtime": "jg-v010-t4",
+  "destination_runtime": "jg-white-replay-t4s-20261214",
+  "user_authorized_temporary_runtime_and_post_preservation_deletion": true,
+  "changes": {
+    "cpu_allocation": {
+      "from": 8,
+      "to": 2
+    },
+    "gpu_uuid": "new physical T4",
+    "git_commit_description": {
+      "from": "5f21d95292a9c497330aaa0dba1ed0e707bc02ab",
+      "to": "06fc18b4cbef630b3f8acf2515e69230c15f44d8",
+      "bound_source_hashes_unchanged": true
+    }
+  },
+  "unchanged": {
+    "gpu": "Tesla T4",
+    "gpu_memory_mib": 15360,
+    "driver": "580.82.07",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "numpy": "2.5.5",
+    "native_binary_and_source_hashes": true,
+    "all_model_optimizer_reward_sampling_training_and_evaluation_parameters": true,
+    "total_training_steps": 59965440,
+    "remaining_training_steps": 29982720,
+    "holdout_base_seed": 2026121403,
+    "holdout_episodes": 3000,
+    "completed_jobs_not_retrained": 3
+  },
+  "algorithm_review": [
+    "BatchEnv samples a per-slot seed vector serially before entering Rayon.",
+    "Indexed parallel iterators retain slot order in Vec outputs; done rows are then processed serially.",
+    "Each environment and failure replay controller use their own seeded RNG.",
+    "The trainer waits on fixed A/B futures, uses full fixed-size synchronous batches, and has one environment executor worker.",
+    "Torch/OMP/MKL CPU threads stay at one; learning schedules depend on transition count, not time."
+  ],
+  "interpretation": "CPU allocation is expected to affect throughput, not the specified algorithm. No bitwise cross-runtime guarantee is claimed. This is a three-seed pilot; the device-allocation change is reported as a limitation.",
+  "controls": [
+    "Default migration rejects CPU changes; the operator must explicitly acknowledge exactly 8-to-2.",
+    "Preserve the original ledger and per-job device histories and verify all completed artifact hashes.",
+    "Allow only the three untouched pending training jobs and subsequent fixed holdout jobs.",
+    "Do not read holdout results or change hyperparameters before all six prescribed endpoints complete."
+  ],
+  "supporting_native_thread_probe": {
+    "result": "cpu_thread_parity.json",
+    "result_sha256": "a689108815636f46d5584f044d3ced133595f75a93fdb184bd35c20c4138972e",
+    "script": "../../scripts/check_native_thread_parity.py",
+    "script_sha256": "437b5b2539b3d476f6cb57fe061562ec1d2e4936109fbf37666faccbb862efe9",
+    "worker_counts": [
+      2,
+      8
+    ],
+    "modes": [
+      "fresh",
+      "failure-replay"
+    ],
+    "transitions_per_mode_per_worker_setting": 6400,
+    "identical_output_bytes": true,
+    "optimizer_updates": 0,
+    "scope": "This native fixed-action probe is supporting evidence only, not a cross-runtime CUDA PPO bitwise guarantee."
+  },
+  "applied_utc": "2026-12-14T07:03:08.758375+00:00",
+  "migration_helper_sha256": "31902a92b397be7aa8a96bd9283e821a3f87c1c4984877c8b394a0b9859c9d7b",
+  "new_plan_sha256": "974228b3f8b462a9f63489921fd44fb7336800bcf167ecd4522e474a5f7654b0"
+}

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "snapshot_utc": "2026-12-14T07:05:30.515851+00:00",
+  "status": "resumed_on_authorized_temporary_t4",
+  "active_pilot_process": true,
+  "training_runs": [
+    {
+      "training_seed": 2026121411,
+      "mode": "fresh",
+      "status": "complete",
+      "steps": 9994240,
+      "checkpoint_sha256": "5128e63db3515513e71dab18cb2179cbebf92ce2c92e05a58a18e7ad393d5ff2",
+      "finite_model_optimizer_reward_norm": true,
+      "replayed_resets": 0
+    },
+    {
+      "training_seed": 2026121411,
+      "mode": "failure-replay",
+      "status": "complete",
+      "steps": 9994240,
+      "checkpoint_sha256": "ee57d862bb733b953fc68bc3099b364b608e8eb0a13f4dccafe03ff081632812",
+      "finite_model_optimizer_reward_norm": true,
+      "replayed_resets": 14383
+    },
+    {
+      "training_seed": 2026121421,
+      "mode": "failure-replay",
+      "status": "complete",
+      "steps": 9994240,
+      "checkpoint_sha256": "6e200852fcb3e2c4811fd16138e94e15d3378e4a15ec69640c5bbce3afd51f3b",
+      "finite_model_optimizer_reward_norm": true,
+      "replayed_resets": 14736
+    },
+    {
+      "training_seed": 2026121421,
+      "mode": "fresh",
+      "status": "running",
+      "steps": 0
+    },
+    {
+      "training_seed": 2026121431,
+      "mode": "fresh",
+      "status": "pending",
+      "steps": 0
+    },
+    {
+      "training_seed": 2026121431,
+      "mode": "failure-replay",
+      "status": "pending",
+      "steps": 0
+    }
+  ],
+  "completed_training_steps": 29982720,
+  "registered_total_training_steps": 59965440,
+  "evaluated_holdout_models": 0,
+  "holdout_results_unread": true,
+  "runtime_action": "Restored three complete endpoints to the user-authorized Standard T4, verified hashes and software, recorded explicit CPU allocation 8-to-2 amendment, and invoked the unchanged runner with --resume-work.",
+  "new_runtime_permission": "explicitly_granted_by_user",
+  "statistical_claim": "No holdout improvement claim is available; the matched experiment is incomplete.",
+  "temporary_runtime": "jg-white-replay-t4s-20261214",
+  "temporary_runtime_deletion_authorized": true,
+  "blocker_resolved_by": "protocol_amendment_001.json",
+  "previous_blocker": "Another project orchestration (run_v010_phase3.py; four stages totaling 290M requested steps) began on the sole available runtime. Runner stopped before launching the fourth job."
+}

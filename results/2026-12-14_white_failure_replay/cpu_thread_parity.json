@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "evidence": "existing successful probe stdout, transcribed without another execution",
+    "execution_date_utc": "2026-12-14",
+    "script_path": "scripts/check_native_thread_parity.py",
+    "saved_script_sha256": "437b5b2539b3d476f6cb57fe061562ec1d2e4936109fbf37666faccbb862efe9",
+    "script_saved_after_execution": true,
+    "rerun_to_create_this_record": false,
+    "execution_python": "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/bin/python"
+  },
+  "configuration": {
+    "fresh_subprocesses": true,
+    "rayon_num_threads": [
+      2,
+      8
+    ],
+    "omp_num_threads": 1,
+    "mkl_num_threads": 1,
+    "n_envs": 32,
+    "batch_steps_per_mode": 200,
+    "transitions_per_mode_per_worker_setting": 6400,
+    "total_native_probe_transitions": 25600,
+    "training_optimizer_updates": 0,
+    "batch_env_seed": 4052242822,
+    "start_control_seed": 4052242823,
+    "failure_seeds": [
+      101,
+      202,
+      303,
+      404
+    ],
+    "failure_replay_p": 0.25,
+    "compact": true,
+    "deck": "red",
+    "stake": "white",
+    "smart_tarot": true,
+    "auto_forced": false,
+    "action_type_priority": [
+      17,
+      3,
+      4,
+      6,
+      14,
+      18
+    ],
+    "action_id_rule": "zero except SELECT_BLIND uses first legal mask index in [43:46]",
+    "digest_array_order": [
+      "action_type",
+      "action_id",
+      "obs",
+      "mask",
+      "reward",
+      "terminated",
+      "truncated",
+      "terminal_obs",
+      "finished"
+    ],
+    "digest_rule": "SHA256 of each array .tobytes() concatenated in step order, then listed array order"
+  },
+  "result": {
+    "rayon_workers": [
+      2,
+      8
+    ],
+    "identical_all_outputs": true,
+    "modes": {
+      "failure-replay": {
+        "finished_episodes": 615,
+        "max_same_step_done_slots": 14,
+        "start_stats": [
+          0,
+          149,
+          0
+        ],
+        "trajectory_sha256": "77d9f132dc3fadfea98406743aeaada69757957428752c92529df0a92f195a56",
+        "transitions": 6400
+      },
+      "fresh": {
+        "finished_episodes": 561,
+        "max_same_step_done_slots": 14,
+        "start_stats": [
+          0,
+          0,
+          0
+        ],
+        "trajectory_sha256": "67696fcbf7657734fbefeefca87a3af596a2ad79775612a7abbc425d85c5a53d",
+        "transitions": 6400
+      }
+    },
+    "elapsed_seconds": 0.57,
+    "scope": "fixed deterministic native action rule; no policy training or holdout"
+  },
+  "interpretation": {
+    "supports": "This fixed native action trace, including simultaneous done slots and failure replay selection, produced identical bytes with 2 and 8 requested Rayon workers.",
+    "does_not_establish": "Bitwise reproducibility of full CUDA PPO across different runtimes or general superiority of either training arm.",
+    "holdout_read": false,
+    "policy_training_performed": false
+  }
+}
