@@ -18,7 +18,7 @@ use joker_env::reward::{RewardCalculator as RustReward, RewardConfig, StepInfo};
 use pyo3::types::PyDict;
 use joker_env::proto::EnvInfo;
 use joker_env::service::action_mask::write_action_mask_bool;
-use joker_env::service::info::{reset_env_info, step_env_info, step_env_info_fast};
+use joker_env::service::info::{reset_env_info, step_env_info_fast};
 use joker_env::service::observation::{write_compact_observation, COMPACT_OBS_SIZE};
 use joker_env::service::step::can_reroll_boss;
 use joker_env::service::{execute_step_logic, observation_from_state, EnvState};
@@ -256,8 +256,9 @@ fn step_one(
 ) -> StepOut {
     let need_full_info = info_out.is_some();
     let cfg = &tr.reward.config;
-    let need_hand_pot = need_full_info || cfg.discard != 0.0;
-    let need_shop_qual = need_full_info || cfg.shop != 0.0 || cfg.skip_blind != 0.0;
+    // scale[2] = discard, scale[3] = shop, scale[4] = skip_blind（見 reward.rs S_DISCARD/S_SHOP/S_SKIP）
+    let need_hand_pot = need_full_info || cfg.scale[2] != 0.0;
+    let need_shop_qual = need_full_info || cfg.scale[3] != 0.0 || cfg.scale[4] != 0.0;
     let step_cap = if setup.endless { (MAX_STEPS * 4) as i64 } else { MAX_STEPS as i64 };
 
     let mut result = execute_step_logic(st, a_type, a_id, &[]);
