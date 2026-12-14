@@ -348,7 +348,8 @@ fn v09_optimize_joker_order_tiers_polychrome_and_blueprint() {
         ]
     );
 
-    // 同時驗證 Brainstorm 與兩張 Blueprint 的相對排序（殺掉 optimize_joker_order 的 || / + 異變）
+    // 0.10：Brainstorm + 兩張 Blueprint 鏈式複製最強 xMult（Cavendish 放 slot 0，兩張 Blueprint 緊貼 Brainstorm 左側，
+    // 全部複製 Cavendish 且都在 GreenJoker +Mult 之後觸發！）
     let mut s2 = EnvState::new(606);
     s2.jokers = vec![
         JokerSlot::new(JokerId::Brainstorm),
@@ -362,10 +363,10 @@ fn v09_optimize_joker_order_tiers_polychrome_and_blueprint() {
     assert_eq!(
         ids2,
         vec![
+            JokerId::Cavendish,
             JokerId::GreenJoker,
             JokerId::Blueprint,
             JokerId::Blueprint,
-            JokerId::Cavendish,
             JokerId::Brainstorm,
         ]
     );
