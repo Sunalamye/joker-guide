@@ -1,0 +1,6 @@
+🐍 Found CPython 3.12 at /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3
+🔗 Found pyo3 bindings with abi3-py3.10 support
+📡 Using build options features from pyproject.toml
+   Compiling joker_core v0.1.0 (/workspace/scratch/8a228a64c3f1/joker-guide-v011/rust-engine/py)
+    Finished `release` profile [optimized] target(s) in 6.50s
+📦 Built wheel for abi3 Python ≥ 3.10 to /workspace/scratch/8a228a64c3f1/jg-built-wheels-v011/joker_core-0.1.0-cp310-abi3-manylinux_2_34_x86_64.whl

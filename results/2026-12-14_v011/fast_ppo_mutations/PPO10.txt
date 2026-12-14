@@ -1,0 +1,125 @@
+Verified isolated production source: /tmp/jg-aux-mutant-qv49_swz/src/joker_env/fast_ppo.py e62997ee1e866a0ab3c8172f6c0d105b770725a8de97829f0e3c614346594dcf
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__ test_extra_optimizer_resume_changes_alignment_without_losing_moments[ppg] ___
+
+method = 'ppg'
+trained_extras = {'sil': (PosixPath('/tmp/pytest-of-agent/pytest-73/training-extras0/sil'), {'model': OrderedDict({'gather': tensor([[ ...leted': 0, ...}, {'iteration': 2, 'policy_decisions': 64, 'native_transitions': 64, 'ppo_updates_completed': 0, ...}])}
+
+    @pytest.mark.parametrize("method", ["ppg", "critic_warmup"])
+    def test_extra_optimizer_resume_changes_alignment_without_losing_moments(
+        method, trained_extras
+    ):
+        out, before, _ = trained_extras[method]
+>       resumed, rows = train_process(out, [*METHODS[method], "--align-dims", "64"])
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py:309: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+out = PosixPath('/tmp/pytest-of-agent/pytest-73/training-extras0/ppg')
+extra = ['--ppg-aux-epochs', '1', '--align-dims', '64'], timesteps = 64
+expect_success = True
+
+    def train_process(out, extra=(), timesteps=64, expect_success=True):
+        source = Path(F.__file__).resolve()
+        child = """
+    import hashlib, pathlib, sys
+    from joker_env import fast_ppo
+    expected_path, expected_sha, *arguments = sys.argv[1:]
+    actual = pathlib.Path(fast_ppo.__file__).resolve()
+    assert actual == pathlib.Path(expected_path).resolve(), (actual, expected_path)
+    assert hashlib.sha256(actual.read_bytes()).hexdigest() == expected_sha
+    print('Verified training source:', actual, expected_sha, flush=True)
+    sys.argv = ['joker_env.fast_ppo', *arguments]
+    fast_ppo.main()
+    """
+        command = [
+            sys.executable,
+            "-c",
+            child,
+            str(source),
+            hashlib.sha256(source.read_bytes()).hexdigest(),
+            "--backend",
+            "pyo3",
+            "--compact-obs",
+            "--net-arch",
+            "8",
+            "--n-envs",
+            "4",
+            "--n-steps",
+            "8",
+            "--batch-size",
+            "4",
+            "--n-epochs",
+            "1",
+            "--timesteps",
+            str(timesteps),
+            "--seed",
+            "417",
+            "--rayon-threads",
+            "1",
+            "--torch-threads",
+            "1",
+            "--target-kl",
+            "0",
+            "--no-tensorboard",
+            "--out",
+            str(out),
+            *extra,
+        ]
+        env = dict(
+            os.environ,
+            PYTHONPATH=str(source.parents[1]),
+            CUDA_VISIBLE_DEVICES="",
+            OMP_NUM_THREADS="1",
+            MKL_NUM_THREADS="1",
+        )
+        result = subprocess.run(
+            command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=60
+        )
+        if not expect_success:
+            assert result.returncode != 0
+            return result
+>       assert result.returncode == 0, result.stdout + result.stderr
+E       AssertionError: Verified training source: /tmp/jg-aux-mutant-qv49_swz/src/joker_env/fast_ppo.py e62997ee1e866a0ab3c8172f6c0d105b770725a8de97829f0e3c614346594dcf
+E         env backend: pyo3
+E         resumed from /tmp/pytest-of-agent/pytest-73/training-extras0/ppg/ckpt_latest.pt at 64 steps
+E         Traceback (most recent call last):
+E           File "<string>", line 10, in <module>
+E           File "/tmp/jg-aux-mutant-qv49_swz/src/joker_env/fast_ppo.py", line 3013, in main
+E             train(a)
+E           File "/tmp/jg-aux-mutant-qv49_swz/src/joker_env/fast_ppo.py", line 2538, in train
+E             extra_updates(f_obs, f_mask, f_act, f_adv, f_ret, f_val)
+E           File "/tmp/jg-aux-mutant-qv49_swz/src/joker_env/fast_ppo.py", line 2241, in extra_updates
+E             completed = apply_eager_update(
+E                         ^^^^^^^^^^^^^^^^^^^
+E           File "/tmp/jg-aux-mutant-qv49_swz/src/joker_env/fast_ppo.py", line 1494, in apply_eager_update
+E             scaler.step(optimizer)
+E           File "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/amp/grad_scaler.py", line 400, in step
+E             return optimizer.step(*args, **kwargs)
+E                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/optimizer.py", line 567, in wrapper
+E             out = func(*args, **kwargs)
+E                   ^^^^^^^^^^^^^^^^^^^^^
+E           File "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/optimizer.py", line 79, in _use_grad
+E             ret = func(*args, **kwargs)
+E                   ^^^^^^^^^^^^^^^^^^^^^
+E           File "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/adam.py", line 249, in step
+E             adam(
+E           File "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/optimizer.py", line 157, in maybe_fallback
+E             return func(*args, **kwargs)
+E                    ^^^^^^^^^^^^^^^^^^^^^
+E           File "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/adam.py", line 967, in adam
+E             func(
+E           File "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/adam.py", line 457, in _single_tensor_adam
+E             exp_avg.lerp_(grad, 1 - device_beta1)
+E         RuntimeError: The size of tensor a (1797) must match the size of tensor b (1856) at non-singleton dimension 1
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/workspace/scratch/8a228a64c3f1/jg-analysis-venv/bin/python', '-c', "\nimport hashlib, pathlib...ta1)\nRuntimeError: The size of tensor a (1797) must match the size of tensor b (1856) at non-singleton dimension 1\n').returncode
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py:237: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py::test_extra_optimizer_resume_changes_alignment_without_losing_moments[ppg]
+1 failed in 21.04s

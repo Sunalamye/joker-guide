@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "source": "python-env/src/joker_env/aux_targets.py",
+  "mutants": [
+    {
+      "id": "AUX01",
+      "description": "Drop legitimate zero-score PLAY labels",
+      "find": "(c[\"score_valid\"] == 1)",
+      "replace": "(c[\"score_valid\"] == 1) & (c[\"score_delta\"] > 0)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_score_zero_play_and_macro_are_valid_without_reward_proxy"
+      ]
+    },
+    {
+      "id": "AUX02",
+      "description": "Forget PLAY_BEST macro score labels",
+      "find": "(ACTION_TYPE_PLAY, ACTION_TYPE_PLAY_BEST)",
+      "replace": "(ACTION_TYPE_PLAY,)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_score_zero_play_and_macro_are_valid_without_reward_proxy"
+      ]
+    },
+    {
+      "id": "AUX03",
+      "description": "Treat saturated native scores as trustworthy targets",
+      "find": "(c[\"score_saturated\"] == 0)",
+      "replace": "(c[\"score_saturated\"] >= 0)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets"
+      ]
+    },
+    {
+      "id": "AUX04",
+      "description": "Treat multiple played hands as one single-hand target",
+      "find": "(c[\"play_count\"] == 1)",
+      "replace": "(c[\"play_count\"] >= 1)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets"
+      ]
+    },
+    {
+      "id": "AUX05",
+      "description": "Cast int64 scores to FP16 before logarithm",
+      "find": "c[\"score_delta\"].astype(np.float64)",
+      "replace": "c[\"score_delta\"].astype(np.float16)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets"
+      ]
+    },
+    {
+      "id": "AUX06",
+      "description": "Divide empty Huber target batch by zero",
+      "find": "loss = F.smooth_l1_loss(prediction, target, reduction=\"none\", beta=beta)\n    return (loss * weight).sum() / weight.sum().clamp_min(1.0)",
+      "replace": "loss = F.smooth_l1_loss(prediction, target, reduction=\"none\", beta=beta)\n    return (loss * weight).sum() / weight.sum()",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch"
+      ]
+    },
+    {
+      "id": "AUX07",
+      "description": "Divide empty BCE target batch by zero",
+      "find": "loss = F.binary_cross_entropy_with_logits(logits, target, reduction=\"none\")\n    return (loss * weight).sum() / weight.sum().clamp_min(1.0)",
+      "replace": "loss = F.binary_cross_entropy_with_logits(logits, target, reduction=\"none\")\n    return (loss * weight).sum() / weight.sum()",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch"
+      ]
+    },
+    {
+      "id": "AUX08",
+      "description": "Let nonfinite padded predictions contaminate auxiliary loss",
+      "find": "prediction = torch.where(valid, prediction, torch.zeros_like(prediction))",
+      "replace": "prediction = prediction",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch"
+      ]
+    },
+    {
+      "id": "AUX09",
+      "description": "Normalize BCE over padded batch instead of valid labels",
+      "find": "loss = F.binary_cross_entropy_with_logits(logits, target, reduction=\"none\")\n    return (loss * weight).sum() / weight.sum().clamp_min(1.0)",
+      "replace": "loss = F.binary_cross_entropy_with_logits(logits, target, reduction=\"none\")\n    return (loss * weight).mean()",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_losses_normalize_by_valid_rows_and_reject_accidental_broadcast"
+      ]
+    },
+    {
+      "id": "AUX10",
+      "description": "Detach all auxiliary prediction gradients",
+      "find": "prediction = prediction.float()",
+      "replace": "prediction = prediction.detach().float()",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_auxiliary_loss_backpropagates_into_shared_features"
+      ]
+    },
+    {
+      "id": "AUX11",
+      "description": "Label a time truncation as a failed Blind",
+      "find": "self._cancel(key, \"censored_truncated\")",
+      "replace": "self._resolve(key, 0.0)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_blind_loss_is_negative_and_truncation_is_censored"
+      ]
+    },
+    {
+      "id": "AUX12",
+      "description": "Lose a true clear when its decision also reaches time limit",
+      "find": "if c[\"blind_cleared\"][i]:",
+      "replace": "if c[\"blind_cleared\"][i] and not c[\"truncated\"][i]:",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_clear_at_time_limit_retains_known_positive_outcome"
+      ]
+    },
+    {
+      "id": "AUX13",
+      "description": "Remove episode identity from Blind target keys",
+      "find": "return (self.run_namespace, env_slot, episode, blind_instance)",
+      "replace": "return (self.run_namespace, env_slot, 0, blind_instance)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_episode_change_cannot_resolve_previous_episode"
+      ]
+    },
+    {
+      "id": "AUX14",
+      "description": "Merge distinct Blind instances when an Ante is revisited",
+      "find": "return (self.run_namespace, env_slot, episode, blind_instance)",
+      "replace": "return (self.run_namespace, env_slot, episode, 1)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_repeated_ante_requires_distinct_blind_instance"
+      ]
+    },
+    {
+      "id": "AUX15",
+      "description": "Ignore double-buffer environment offset",
+      "find": "env_slot = int(env_offset + i)",
+      "replace": "env_slot = int(i)",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_double_buffer_halves_are_independent_and_inputs_are_copied"
+      ]
+    },
+    {
+      "id": "AUX16",
+      "description": "Never expire old unfinished states",
+      "find": "if policy_version - sample.policy_version <= self.max_age:",
+      "replace": "if True:",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_pending_and_ready_age_use_generation_version"
+      ]
+    },
+    {
+      "id": "AUX17",
+      "description": "Never expire resolved labels from old policies",
+      "find": "if policy_version - ready.sample.policy_version > self.max_age:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_pending_and_ready_age_use_generation_version"
+      ]
+    },
+    {
+      "id": "AUX18",
+      "description": "Expire pending states at the valid inclusive age boundary",
+      "find": "if policy_version - sample.policy_version <= self.max_age:",
+      "replace": "if policy_version - sample.policy_version < self.max_age:",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_age_boundary_is_inclusive"
+      ]
+    },
+    {
+      "id": "AUX19",
+      "description": "Alias the native pre-state buffer instead of owning a snapshot",
+      "find": "obs[i].copy(),",
+      "replace": "obs[i],",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_double_buffer_halves_are_independent_and_inputs_are_copied"
+      ]
+    },
+    {
+      "id": "AUX20",
+      "description": "Disable bounded pending-state eviction",
+      "find": "if len(self._pending) > self.max_pending:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_bounded_capacity_reports_drops_without_turning_them_into_failures"
+      ]
+    },
+    {
+      "id": "AUX21",
+      "description": "Disable bounded resolved-label eviction",
+      "find": "if len(self._ready) > self.max_ready:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_bounded_capacity_reports_drops_without_turning_them_into_failures"
+      ]
+    },
+    {
+      "id": "AUX22",
+      "description": "Allow the same native decision to be inserted twice",
+      "find": "if seen <= self._last_seen.get(env_offset + i, (-1, -1)):",
+      "replace": "if seen < self._last_seen.get(env_offset + i, (-1, -1)):",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_bad_schema_duplicate_decisions_and_version_regression_fail_fast"
+      ]
+    },
+    {
+      "id": "AUX23",
+      "description": "Retain unfinished previous-run states on restart",
+      "find": "self._pending.clear()",
+      "replace": "pass  # incorrectly preserve unfinished old states",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_restart_censors_unfinished_but_can_keep_resolved_aux_data"
+      ]
+    },
+    {
+      "id": "AUX24",
+      "description": "Suppress failure labels at Ante 8 and in Endless",
+      "find": "if not c[\"win\"][i] and in_blind:",
+      "replace": "if not c[\"win\"][i] and in_blind and c[\"pre_ante\"][i] < 8:",
+      "tests": [
+        "python-env/tests/test_aux_targets.py::test_final_ante_and_endless_do_not_infer_outcome_from_ante"
+      ]
+    }
+  ]
+}

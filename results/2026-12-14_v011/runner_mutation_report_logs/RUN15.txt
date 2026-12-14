@@ -1,0 +1,13 @@
+Verified isolated script: /tmp/jg-script-mutant-wnbdz0oq/scripts/run_v011_experiments.py c3170fd2a6f580eb9dc1ab6ba88464eb6921a718c1034179a1a87b5c0e022e45
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced _____
+python-env/tests/test_v011_experiments.py:432: in test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced
+    assert endpoint["checkpoint_sha256"] == original_hash
+E   AssertionError: assert 'c1f62ee8bed4...3cd700d54d147' == '6a27b8eec7c4...b00d06202b2b8'
+E     
+E     - 6a27b8eec7c4c4df84857cabf8478ab7d8aa6d1f7a4b1ef6a83b00d06202b2b8
+E     + c1f62ee8bed41dcea3eb9f9cf202a731cbcf420a7ab49ddc6c83cd700d54d147
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced
+1 failed in 0.08s

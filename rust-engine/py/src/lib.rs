@@ -4,7 +4,7 @@
 //! 觀測 / mask / info 直接寫進 numpy 陣列。遊戲邏輯與 EnvInfo 組裝和 gRPC 服務共用同一份程式碼
 //! （joker_env::service::{execute_step_logic, info::step_env_info}）。
 
-use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadwriteArray1, PyReadwriteArray2};
+use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadwriteArray1, PyReadwriteArray2, PyUntypedArrayMethods};
 use pyo3::prelude::*;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -22,6 +22,9 @@ use joker_env::service::info::{reset_env_info, step_env_info_fast};
 use joker_env::service::observation::{write_compact_observation, COMPACT_OBS_SIZE};
 use joker_env::service::step::can_reroll_boss;
 use joker_env::service::{execute_step_logic, observation_from_state, EnvState};
+
+mod training_events;
+use training_events::{event_rows, state_key, DecisionEvent, EVENT_FIELDS, KE};
 
 const OBS: usize = OBS_SIZE as usize;
 const MASK: usize = ACTION_MASK_SIZE as usize;
@@ -41,6 +44,7 @@ const FLOAT_FIELDS: [&str; 9] = [
 ];
 const KI: usize = INT_FIELDS.len();
 const KF: usize = FLOAT_FIELDS.len();
+
 
 fn write_info(i: &EnvInfo, ints: &mut [i64], floats: &mut [f32]) {
     let v: [i64; KI] = [
@@ -109,6 +113,9 @@ struct Track {
     reward: RustReward,
     ep_ret: f64,
     ep_len: i64,
+    episode_sequence: i64,
+    /// Monotonic within an episode, even when a voucher decreases the Ante.
+    blind_instance: i64,
 }
 
 impl Track {
@@ -253,22 +260,32 @@ fn step_one(
     o: &mut [f32],
     m: &mut [bool],
     info_out: Option<(&mut [i64], &mut [f32])>,
+    event_out: Option<&mut [i64]>,
 ) -> StepOut {
+    let mut event = event_out.as_ref().map(|_| DecisionEvent::before(st, tr, a_type, a_id));
     let need_full_info = info_out.is_some();
     let cfg = &tr.reward.config;
     // scale[2] = discard, scale[3] = shop, scale[4] = skip_blind（見 reward.rs S_DISCARD/S_SHOP/S_SKIP）
     let need_hand_pot = need_full_info || cfg.scale[2] != 0.0;
     let need_shop_qual = need_full_info || cfg.scale[3] != 0.0 || cfg.scale[4] != 0.0;
-    let step_cap = if setup.endless { (MAX_STEPS * 4) as i64 } else { MAX_STEPS as i64 };
-
+    let before = if event.is_some() { state_key(st) } else { [0; 3] };
+    let before_stage = st.stage;
+    let before_blind_instance = tr.blind_instance;
     let mut result = execute_step_logic(st, a_type, a_id, &[]);
+    if before_stage != Stage::Blind && st.stage == Stage::Blind { tr.blind_instance += 1; }
+    if let Some(ev) = &mut event { ev.record(before, st, &result, a_type, before_blind_instance, tr.blind_instance); }
     let info = step_env_info_fast(st, &result, a_type, need_hand_pot, need_shop_qual);
     if let Some((ii, ff)) = info_out {
         write_info(&info, ii, ff);
     }
-    let mut si = step_info(&info);
+    // 時間截斷僅結束取樣，不改變這次真實轉移的 reward state。
+    // 對外 info 保持 End；PBRS 等需要階段的獎勵改讀截斷前的 post-action snapshot。
+    let reward_info = result.truncation_state.as_deref().map(|snapshot| {
+        step_env_info_fast(snapshot, &result, a_type, need_hand_pot, need_shop_qual)
+    });
+    let mut si = step_info(reward_info.as_ref().unwrap_or(&info));
     // HSM-13：步數上限結束視為時間截斷（不給失敗懲罰），與 env.apply_step_limit_truncation 相同
-    let mut truncated = result.done && si.game_end == 2 && si.episode_step >= step_cap;
+    let mut truncated = result.truncated;
     if truncated {
         si.game_end = 0;
     }
@@ -292,10 +309,18 @@ fn step_one(
                 None
             };
             let Some((ft, fid)) = forced_act else { break };
+            let before = if event.is_some() { state_key(st) } else { [0; 3] };
+            let before_stage = st.stage;
+            let before_blind_instance = tr.blind_instance;
             let r2 = execute_step_logic(st, ft, fid, &[]);
+            if before_stage != Stage::Blind && st.stage == Stage::Blind { tr.blind_instance += 1; }
+            if let Some(ev) = &mut event { ev.record(before, st, &r2, ft, before_blind_instance, tr.blind_instance); }
             let info2 = step_env_info_fast(st, &r2, ft, need_hand_pot, need_shop_qual);
-            let mut si2 = step_info(&info2);
-            let trunc2 = r2.done && si2.game_end == 2 && si2.episode_step >= step_cap;
+            let reward_info2 = r2.truncation_state.as_deref().map(|snapshot| {
+                step_env_info_fast(snapshot, &r2, ft, need_hand_pot, need_shop_qual)
+            });
+            let mut si2 = step_info(reward_info2.as_ref().unwrap_or(&info2));
+            let trunc2 = r2.truncated;
             if trunc2 {
                 si2.game_end = 0;
             }
@@ -315,17 +340,21 @@ fn step_one(
     let mut terminal = None;
     if result.done {
         let mut t = vec![0f32; o.len()];
+        let bootstrap_state = result.truncation_state.as_deref().unwrap_or(st);
         if t.len() == COMPACT_OBS_SIZE {
-            write_compact_observation(st, &mut t);
+            write_compact_observation(bootstrap_state, &mut t);
         } else {
-            t.copy_from_slice(&observation_from_state(st).data);
+            t.copy_from_slice(&observation_from_state(bootstrap_state).data);
         }
         terminal = Some(t);
         finished = Some([tr.ep_ret, tr.ep_len as f64, si.ante as f64, (si.game_end == 1) as i64 as f64]);
         *st = setup.new_state(seed);
+        let next_sequence = tr.episode_sequence + 1;
         *tr = Track::with_config(tr.reward.config); // 新的一局：保留獎勵設定
+        tr.episode_sequence = next_sequence;
     }
     write_obs(st, false, o, m);
+    if let (Some(ev), Some(out)) = (event, event_out) { ev.finish(st, tr, out); }
     StepOut { reward: r, done: result.done, truncated, finished, terminal }
 }
 
@@ -441,6 +470,8 @@ impl BatchEnv {
             }
             if let Some(st) = replace {
                 self.states[i] = st;
+                // Archive restarts are new episodes but may begin inside a Blind.
+                self.tracks[i].blind_instance = (self.states[i].stage == Stage::Blind) as i64;
                 write_obs(&self.states[i], false, &mut obs[i * w..(i + 1) * w], &mut mask[i * MASK..(i + 1) * MASK]);
                 if sc.mode == "archive" {
                     sc.last_key[i] = (self.states[i].ante_num() as i32, self.states[i].blind_type.map(|b| b.to_int() as i32).unwrap_or(-1));
@@ -541,11 +572,18 @@ impl BatchEnv {
             Some(s) => s,
             None => (0..n).map(|_| self.next_seed()).collect(),
         };
+        if seeds.len() != n {
+            return Err(pyo3::exceptions::PyValueError::new_err("seed length mismatch"));
+        }
         let mut obs = vec![0f32; n * w];
         let mut mask = vec![false; n * MASK];
         let mut ints = vec![0i64; n * KI];
         let mut floats = vec![0f32; n * KF];
-        self.tracks = vec![Track::with_config(self.reward_cfg); n];
+        for tr in &mut self.tracks {
+            let next_sequence = tr.episode_sequence + 1;
+            *tr = Track::with_config(self.reward_cfg);
+            tr.episode_sequence = next_sequence;
+        }
         let states = &mut self.states;
         let setup = self.setup;
         py.allow_threads(|| {
@@ -612,7 +650,7 @@ impl BatchEnv {
                 .zip(ints.par_chunks_mut(KI).zip(floats.par_chunks_mut(KF)))
                 .zip(done.par_iter_mut())
                 .for_each(|(((((i, (st, tr)), o), m), (ii, ff)), d)| {
-                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, Some((ii, ff)));
+                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, Some((ii, ff)), None);
                     *d = out.terminal;
                 });
         });
@@ -638,6 +676,7 @@ impl BatchEnv {
     /// Zero-copy 快速路徑：Rust 直接寫入呼叫端預先配置的陣列（可為 PyTorch pinned memory 的 numpy 視圖），
     /// 不配置任何新的大型陣列。回傳 (terminal_obs[k,W], finished[k,4])（只有結束的環境，通常很少）。
     #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (action_type, action_id, obs_out, mask_out, rew_out, term_out, trunc_out, events_out=None))]
     fn step_fast_into<'py>(
         &mut self,
         py: Python<'py>,
@@ -648,6 +687,7 @@ impl BatchEnv {
         mut rew_out: PyReadwriteArray1<'py, f32>,
         mut term_out: PyReadwriteArray1<'py, bool>,
         mut trunc_out: PyReadwriteArray1<'py, bool>,
+        mut events_out: Option<PyReadwriteArray2<'py, i64>>,
     ) -> PyResult<(Bound<'py, PyArray2<f32>>, Bound<'py, PyArray2<f64>>)> {
         let n = self.states.len();
         let w = self.width;
@@ -658,6 +698,10 @@ impl BatchEnv {
         let rew = rew_out.as_slice_mut()?;
         let term_f = term_out.as_slice_mut()?;
         let trunc_f = trunc_out.as_slice_mut()?;
+        if events_out.as_ref().is_some_and(|a| a.shape() != [n, KE]) {
+            return Err(pyo3::exceptions::PyValueError::new_err("events_out must have shape [n_envs, len(EVENT_FIELDS)]"));
+        }
+        let mut events = events_out.as_mut().map(|a| a.as_slice_mut()).transpose()?;
         if at.len() != n || aid.len() != n || obs.len() != n * w || mask.len() != n * MASK || rew.len() != n
             || term_f.len() != n || trunc_f.len() != n
         {
@@ -677,8 +721,9 @@ impl BatchEnv {
                 .zip(obs.par_chunks_mut(w))
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(rew.par_iter_mut().zip(term_f.par_iter_mut().zip(trunc_f.par_iter_mut())))
-                .map(|((((i, (st, tr)), o), m), (r, (te, tu)))| {
-                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, None);
+                .zip(event_rows(events.as_deref_mut(), n))
+                .map(|(((((i, (st, tr)), o), m), (r, (te, tu))), ev)| {
+                    let out = step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, None, ev);
                     *r = out.reward;
                     *te = out.done && !out.truncated;
                     *tu = out.truncated;
@@ -693,6 +738,12 @@ impl BatchEnv {
         if self.start.mode != "fresh" {
             let done_rows: Vec<(usize, f64)> = fin_rows.iter().map(|(i, f, _)| (*i, f[0])).collect();
             self.apply_start_control(&done_rows, &seeds, obs, mask);
+            if let Some(rows) = &mut events {
+                for &(i, _) in &done_rows {
+                    rows[i * KE + 24..i * KE + 27].copy_from_slice(&state_key(&self.states[i]));
+                    rows[i * KE + 32] = self.tracks[i].blind_instance;
+                }
+            }
         }
         let k = fin_rows.len();
         let mut fin = Vec::with_capacity(k * 4);
@@ -711,11 +762,13 @@ impl BatchEnv {
     /// 回傳 (obs, mask, reward[n] f32, terminated[n] bool, truncated[n] bool,
     ///       terminal_obs[k,OBS] f32（依序對應 done 的環境）, finished[k,4] f64 = (return, length, ante, win))
     #[allow(clippy::type_complexity)]
+    #[pyo3(signature = (action_type, action_id, events_out=None))]
     fn step_fast<'py>(
         &mut self,
         py: Python<'py>,
         action_type: PyReadonlyArray1<'py, i64>,
         action_id: PyReadonlyArray1<'py, i64>,
+        mut events_out: Option<PyReadwriteArray2<'py, i64>>,
     ) -> PyResult<(
         Bound<'py, PyArray2<f32>>,
         Bound<'py, PyArray2<bool>>,
@@ -727,6 +780,10 @@ impl BatchEnv {
     )> {
         let n = self.states.len();
         let w = self.width;
+        if events_out.as_ref().is_some_and(|a| a.shape() != [n, KE]) {
+            return Err(pyo3::exceptions::PyValueError::new_err("events_out must have shape [n_envs, len(EVENT_FIELDS)]"));
+        }
+        let events = events_out.as_mut().map(|a| a.as_slice_mut()).transpose()?;
         let at = action_type.as_slice()?;
         let aid = action_id.as_slice()?;
         if at.len() != n || aid.len() != n {
@@ -749,8 +806,9 @@ impl BatchEnv {
                 .zip(obs.par_chunks_mut(w))
                 .zip(mask.par_chunks_mut(MASK))
                 .zip(outs.par_iter_mut())
-                .for_each(|((((i, (st, tr)), o), m), out)| {
-                    *out = Some(step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, None));
+                .zip(event_rows(events, n))
+                .for_each(|(((((i, (st, tr)), o), m), out), ev)| {
+                    *out = Some(step_one(st, tr, setup, at[i] as i32, aid[i].max(0) as u32, seeds[i], o, m, None, ev));
                 });
         });
         let mut reward = Vec::with_capacity(n);
@@ -880,6 +938,8 @@ fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("INT_FIELDS", INT_FIELDS.to_vec())?;
     m.add("ENGINE_VERSION", joker_env::ENGINE_VERSION)?;
     m.add("FLOAT_FIELDS", FLOAT_FIELDS.to_vec())?;
+    m.add("EVENT_FIELDS", EVENT_FIELDS.to_vec())?;
+    m.add("EVENT_SCHEMA_VERSION", 1)?;
     // 0.3：觀測版面（名稱、"dense" / "id"、寬度、詞彙），Python 端照這張表切片
     let schema: Vec<(&str, &str, usize, &str)> = joker_env::game::obs_schema::SCHEMA
         .iter()
@@ -902,3 +962,6 @@ fn joker_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("PACK_SLOTS", joker_env::game::PACK_SLOTS)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod event_tests;

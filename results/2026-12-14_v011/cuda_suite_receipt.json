@@ -1,0 +1,25 @@
+{
+  "files": [
+    {
+      "path": "cuda_completion.json",
+      "sha256": "17f97cc13e479e721a22731d07d0d4774e6e4fce9a5eb1802a08c95152273d20",
+      "bytes": 464
+    },
+    {
+      "path": "cuda_suite.txt",
+      "sha256": "f0397250e8f1f4803a6ad79d5028274ddede7e8c339d520d7d93e8109aaa8abc",
+      "bytes": 111
+    },
+    {
+      "path": "cuda_suite.xml",
+      "sha256": "bc0827f1f0bc524cc7e7e338195cbbcfd0cba701bd7ad38976350c9ff1aa95fb",
+      "bytes": 4001
+    },
+    {
+      "path": "cuda_worker.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  ],
+  "remote_local_hashes_match": true
+}

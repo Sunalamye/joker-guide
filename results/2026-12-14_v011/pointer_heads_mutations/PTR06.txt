@@ -1,0 +1,39 @@
+Verified isolated production source: /tmp/jg-aux-mutant-su31la1g/src/joker_env/fast_ppo.py 56ca91707da0dbc8d777772fb7e260d23974390d652146735f9bdc5f9c8e1c67
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick] ____
+
+name = 'pick'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6f9718f110>
+
+    @pytest.mark.parametrize("name", POINTERS)
+    def test_pointer_likelihood_keeps_context_and_slot_gradient_branches(name, monkeypatch):
+        model = _model()
+        obs = _observations()
+        features, context, entities, presence = model.encoder.forward_entities(obs)
+        context = context.detach().requires_grad_()
+        entities = {g: h.detach().requires_grad_() for g, h in entities.items()}
+        monkeypatch.setattr(
+            model.encoder,
+            "forward_entities",
+            lambda _obs: (features.detach(), context, entities, presence),
+        )
+        mask = torch.ones(len(obs), ACTION_MASK_SIZE, dtype=torch.bool)
+        action, group, _ = POINTERS[name]
+        column = PARAM_COLUMN[action]
+        actions = torch.zeros(len(obs), N_HEADS, dtype=torch.long)
+        actions[:, 0] = action
+        actions[:, column] = 1
+        dist = model.policy(obs, mask)
+        (-dist.log_prob_heads(actions)[:, column].mean()).backward()
+        # End-to-end encoder gradients alone cannot catch a detached slot branch:
+        # the same encoder also feeds context. Independent leaves test both routes.
+        for leaf in (context, entities[group]):
+>           assert leaf.grad is not None
+E           assert None is not None
+E            +  where None = tensor([[-1.7701, -0.6978, -1.3854,  0.3415, -0.2869,  0.0309,  0.4658,  0.9842,\n          0.2158,  0.7394,  0.1143, -...  0.3156,\n         -2.0907,  0.2618,  0.0998, -2.3763, -1.1246, -0.2915,  0.2924, -0.6019]],\n       requires_grad=True).grad
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_pointer_contract.py:243: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]
+1 failed in 0.15s

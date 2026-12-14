@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "source": "python-env/src/joker_env/fast_ppo.py",
+  "requires": "real CUDA device; CPU skips cannot count as kills",
+  "mutants": [
+    {
+      "id": "CUDA01_encoder_amp_disabled",
+      "description": "Encoder silently stays FP32 while AMP is requested",
+      "find": "self.encoder_amp = bool(encoder_amp)",
+      "replace": "self.encoder_amp = False",
+      "tests": [
+        "python-env/tests/test_cuda_training.py::test_encoder_amp_and_graph_policy_preserve_legal_actions"
+      ]
+    },
+    {
+      "id": "CUDA02_nonfinite_graph_accepted",
+      "description": "Graph update reports nonfinite gradients as valid and advances Adam",
+      "find": "valid = torch.isfinite(total_norm) & torch.isfinite(loss.detach())",
+      "replace": "valid = torch.ones_like(total_norm, dtype=torch.bool)",
+      "tests": [
+        "python-env/tests/test_cuda_training.py::test_nonfinite_minibatch_skips_optimizer_and_keeps_weights"
+      ]
+    },
+    {
+      "id": "CUDA03_epoch_skips_finite_gate",
+      "description": "Epoch graph omits nonfinite flag from fused Adam found_inf",
+      "find": "self.skip.copy_(torch.maximum(self.stop, nonfinite))",
+      "replace": "self.skip.copy_(self.stop)",
+      "tests": [
+        "python-env/tests/test_cuda_training.py::test_epoch_graph_score_update_and_nonfinite_counters"
+      ]
+    },
+    {
+      "id": "CUDA04_nan_summary",
+      "description": "Masked-out NaN losses poison epoch statistics through NaN times zero",
+      "find": "self.acc.add_(torch.where(ok > 0.5, st, torch.zeros_like(st)))",
+      "replace": "self.acc.add_(st * ok)",
+      "tests": [
+        "python-env/tests/test_cuda_training.py::test_epoch_graph_score_update_and_nonfinite_counters"
+      ]
+    }
+  ]
+}

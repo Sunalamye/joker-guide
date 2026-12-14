@@ -1,0 +1,25 @@
+Verified isolated production source: /tmp/jg-aux-mutant-6d0y4weu/src/joker_env/gradient_diagnostics.py e634aac996d16d651860af14d4172c170b6f9556d66e5f8c690aaf47404576b6
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__ test_opposing_tasks_cancel_as_vectors_and_negative_weight_flips_direction ___
+
+    def test_opposing_tasks_cancel_as_vectors_and_negative_weight_flips_direction():
+        model = ToyModel()
+        primary = linear_loss(model, [3, 4])
+        aligned = linear_loss(model, [6, 8])
+        opposite = linear_loss(model, [-3, -4])
+        report = diagnose_gradients(
+            model, primary, {"a": (aligned, 0.25), "b": (opposite, 0.5)}
+        )
+        b = report["auxiliary"]["b"]["comparison"]
+>       assert b["cosine_to_primary"] == pytest.approx(-1.0)
+E       assert 1.0 == -1.0 ± 1.0e-06
+E         
+E         comparison failed
+E         Obtained: 1.0
+E         Expected: -1.0 ± 1.0e-06
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py:77: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py::test_opposing_tasks_cancel_as_vectors_and_negative_weight_flips_direction
+1 failed in 0.11s

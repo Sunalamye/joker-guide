@@ -1,0 +1,13 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_each_pointer_uses_context_and_preserves_engine_slot_order[pick] _____
+python-env/tests/test_pointer_contract.py:115: in test_each_pointer_uses_context_and_preserves_engine_slot_order
+    torch.testing.assert_close(logits[:, column, :count], expected, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 10 / 10 (100.0%)
+E   Greatest absolute difference: 15.002813339233398 at index (1, 4)
+E   Greatest relative difference: 1.0001875162124634 at index (1, 4)
+=========================== short test summary info ============================
+FAILED python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[pick]
+1 failed in 2.28s

@@ -1,0 +1,27 @@
+Verified isolated production source: /tmp/jg-aux-mutant-u556qklf/src/joker_env/aux_targets.py 5339787e536054855df36183428a2faa7abb44f63460bdcabf7c98a737c0b42f
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_clear_at_time_limit_retains_known_positive_outcome ____________
+
+    def test_clear_at_time_limit_retains_known_positive_outcome():
+        buf = buffer()
+        add(
+            buf,
+            event(
+                blind_cleared=1,
+                cleared_blind_instance=1,
+                truncated=1,
+                next_episode_sequence=1,
+            ),
+        )
+        batch = buf.sample(2, policy_version=0)
+>       assert batch["valid"].tolist() == [True, False]
+E       assert [False, False] == [True, False]
+E         
+E         At index 0 diff: False != True
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:221: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_clear_at_time_limit_retains_known_positive_outcome
+1 failed in 0.16s

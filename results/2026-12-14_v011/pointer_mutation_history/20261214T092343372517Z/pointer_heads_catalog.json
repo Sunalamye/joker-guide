@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "source": "python-env/src/joker_env/fast_ppo.py",
+  "mutants": [
+    {
+      "id": "PTR02",
+      "description": "Silently fall back to the flat sell action head",
+      "find": "for name, (action_type, group) in self.pointer_groups.items():",
+      "replace": "for name, (action_type, group) in self.pointer_groups.items():\n            if name == \"sell\":\n                continue",
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[sell]"
+      ]
+    },
+    {
+      "id": "PTR03",
+      "description": "Silently fall back to the flat pick action head",
+      "find": "for name, (action_type, group) in self.pointer_groups.items():",
+      "replace": "for name, (action_type, group) in self.pointer_groups.items():\n            if name == \"pick\":\n                continue",
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[pick]"
+      ]
+    },
+    {
+      "id": "PTR04",
+      "description": "Silently fall back to the flat use action head",
+      "find": "for name, (action_type, group) in self.pointer_groups.items():",
+      "replace": "for name, (action_type, group) in self.pointer_groups.items():\n            if name == \"use\":\n                continue",
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[use]"
+      ]
+    },
+    {
+      "id": "PTR05",
+      "description": "Silently fall back to the flat sell_c action head",
+      "find": "for name, (action_type, group) in self.pointer_groups.items():",
+      "replace": "for name, (action_type, group) in self.pointer_groups.items():\n            if name == \"sell_c\":\n                continue",
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[sell_c]"
+      ]
+    },
+    {
+      "id": "PTR06",
+      "description": "Detach context-conditioned pointer query from its policy gradient",
+      "find": "query = self.pointer_queries[name](context)",
+      "replace": "query = self.pointer_queries[name](context).detach()",
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]"
+      ]
+    },
+    {
+      "id": "PTR07",
+      "description": "Detach entity slot branch while leaving context encoder gradients live",
+      "find": "entities[group] * query.unsqueeze(1)",
+      "replace": "entities[group].detach() * query.unsqueeze(1)",
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]"
+      ]
+    }
+  ]
+}

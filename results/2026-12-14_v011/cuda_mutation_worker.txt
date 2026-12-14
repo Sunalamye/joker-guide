@@ -1,0 +1,5 @@
+CUDA01_encoder_amp_disabled: killed
+CUDA02_nonfinite_graph_accepted: killed
+CUDA03_epoch_skips_finite_gate: killed
+CUDA04_nan_summary: killed
+{"output": "/content/joker-guide-v011/results/2026-12-14_v011/cuda_mutation_report.json", "passed": true, "killed": 4, "declared": 4}

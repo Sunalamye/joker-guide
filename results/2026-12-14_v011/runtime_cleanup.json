@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "runtime": "jg-v011-validation-t4",
+  "resource_name": "runtimes/jg-v011-validation-t4",
+  "authorization": "User explicitly approved temporary T4 source/test transfer, validation, result preservation and deletion.",
+  "status": "deleted_after_verified_publication",
+  "result_readback_verified": true,
+  "source_and_native_validation_saved": true,
+  "raw_profiler_reports_saved": 7,
+  "raw_profiler_stderr_saved": 7,
+  "original_rollout_bank_saved": true,
+  "cuda_mutation_logs_saved": true,
+  "deleted": true,
+  "verified_at_utc": "2026-12-14T09:54:04Z",
+  "verified_at_taipei": "2026-12-14T17:54:04+08:00",
+  "published_before_deletion": {
+    "commit": "d6dbce90f8de42f5520e332a76e1a7a456f8e1fc",
+    "tree": "1da6b4e381088326fb215edf52601882027502af",
+    "local_remote_tree_match": true,
+    "bank_blob": "f26eaa7af565597999a7bdd6d8018e611bb3970d",
+    "branch_head_readback_verified": true
+  },
+  "delete_response": {
+    "isError": false,
+    "payload": {}
+  },
+  "list_after_delete": {
+    "isError": false,
+    "payload": {}
+  },
+  "get_after_delete": {
+    "isError": true,
+    "wrapper_error_code": "INVALID_ARGUMENT",
+    "message": "Requested entity was not found."
+  }
+}

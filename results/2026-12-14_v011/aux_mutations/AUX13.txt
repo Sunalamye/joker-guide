@@ -1,0 +1,28 @@
+Verified isolated production source: /tmp/jg-aux-mutant-awcmjkcj/src/joker_env/aux_targets.py c650c8673e06c00d0f0ea30234fa4f705dcbdd4a926f18a693f8730d61d1a399
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_episode_change_cannot_resolve_previous_episode ______________
+
+    def test_episode_change_cannot_resolve_previous_episode():
+        buf = buffer()
+        add(buf, event(), observations=[[100, 100]])
+        add(
+            buf,
+            event(
+                episode_sequence=1,
+                next_episode_sequence=1,
+                blind_cleared=1,
+                cleared_blind_instance=1,
+            ),
+            observations=[[200, 200]],
+        )
+        batch = buf.sample(3, policy_version=0)
+>       assert batch["valid"].sum() == 1
+E       assert np.int64(2) == 1
+E        +  where np.int64(2) = <built-in method sum of numpy.ndarray object at 0x7f21f2e34210>()
+E        +    where <built-in method sum of numpy.ndarray object at 0x7f21f2e34210> = array([ True,  True, False]).sum
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:268: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_episode_change_cannot_resolve_previous_episode
+1 failed in 0.15s

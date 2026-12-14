@@ -1,0 +1,32 @@
+Verified isolated production source: /tmp/jg-aux-mutant-nz8xk0mj/src/joker_env/encoder.py beb6886ea68087a99d4c67534765fadaffd623e8a25d3294cd3bf69415b7946a
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_hand_pool_restores_each_slot_when_attention_is_identity _________
+
+    def test_hand_pool_restores_each_slot_when_attention_is_identity():
+        torch.manual_seed(19)
+        plain = SchemaEncoder(compact=True, entity_attention=True, entity_mask=True)
+        pooled = SchemaEncoder(
+            compact=True, entity_attention=True, entity_mask=True, entity_hand_pool=True
+        )
+        with torch.no_grad():
+            for layer in plain.attn_layers:
+                layer.proj.weight.zero_()
+                layer.proj.bias.zero_()
+                layer.ffn[-1].weight.zero_()
+                layer.ffn[-1].bias.zero_()
+        pooled.load_state_dict(plain.state_dict())
+        assert (plain.attention_token_count, pooled.attention_token_count) == (34, 23)
+        actual = pooled.forward_entities(_observations())
+        expected = plain.forward_entities(_observations())
+>       torch.testing.assert_close(actual[0], expected[0])
+E       AssertionError: Tensor-likes are not close!
+E       
+E       Mismatched elements: 96 / 2937 (3.3%)
+E       Greatest absolute difference: 0.8867891430854797 at index (1, 412) (up to 1e-05 allowed)
+E       Greatest relative difference: 12.174297332763672 at index (1, 605) (up to 1.3e-06 allowed)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:329: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_hand_pool_restores_each_slot_when_attention_is_identity
+1 failed in 0.67s

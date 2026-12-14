@@ -1,0 +1,36 @@
+Verified isolated production source: /tmp/jg-aux-mutant-3drb18hf/src/joker_env/aux_targets.py 7e69e3e5b66c582ffdbd21a920b99d77977c934af8673570573bcbd3d5df8e82
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_pending_and_ready_age_use_generation_version _______________
+
+    def test_pending_and_ready_age_use_generation_version():
+        buf = buffer(max_age=1)
+        add(buf, event(), observations=[[1, 1]], policy_version=0)
+        add(
+            buf,
+            event(decision_index=1, blind_cleared=1, cleared_blind_instance=1),
+            observations=[[2, 2]],
+            policy_version=2,
+        )
+        batch = buf.sample(4, policy_version=2)
+        assert batch["valid"].sum() == 1 and batch["obs"][0, 0] == 2
+        assert buf.stats()["counts"]["expired_pending"] == 1
+        add(
+            buf,
+            event(
+                decision_index=2,
+                pre_blind_instance=2,
+                blind_cleared=1,
+                cleared_blind_instance=2,
+            ),
+            policy_version=2,
+        )
+>       assert not buf.sample(4, policy_version=4)["valid"].any()
+E       assert not np.True_
+E        +  where np.True_ = <built-in method any of numpy.ndarray object at 0x7f5c63034930>()
+E        +    where <built-in method any of numpy.ndarray object at 0x7f5c63034930> = array([ True, False, False, False]).any
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:344: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_pending_and_ready_age_use_generation_version
+1 failed in 0.13s

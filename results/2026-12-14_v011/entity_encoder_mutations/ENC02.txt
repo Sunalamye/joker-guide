@@ -1,0 +1,133 @@
+Verified isolated production source: /tmp/jg-aux-mutant-v8melxya/src/joker_env/encoder.py 553dc6b87203f80fb143c1157a83554a001e067505a36450a2567c548c8a8baf
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_____ test_presence_keeps_hidden_debuffed_and_all_item_types[False-False] ______
+
+compact = False, deep_sets = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize("deep_sets", [False, True])
+    def test_presence_keeps_hidden_debuffed_and_all_item_types(compact, deep_sets):
+        enc = SchemaEncoder(
+            compact=compact,
+            deep_sets=deep_sets,
+            entity_attention=not deep_sets,
+            entity_mask=not deep_sets,
+        )
+        x = _observations()
+        presence = enc.entity_presence(x if compact else _full(x))
+        expected = {
+            "hand": [True, True, True] + [False] * 9,
+            "joker": [True, True, True] + [False] * 5,
+            "shop": [True] * 4,
+            "consumable": [True, False, False, False],
+            "pack": [True, True, True, True, False],
+        }
+        for g, want in expected.items():
+            assert presence[g].dtype == torch.bool
+>           assert presence[g][1].tolist() == want
+E           assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E             
+E             At index 1 diff: False != True
+E             Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:155: AssertionError
+______ test_presence_keeps_hidden_debuffed_and_all_item_types[False-True] ______
+
+compact = True, deep_sets = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize("deep_sets", [False, True])
+    def test_presence_keeps_hidden_debuffed_and_all_item_types(compact, deep_sets):
+        enc = SchemaEncoder(
+            compact=compact,
+            deep_sets=deep_sets,
+            entity_attention=not deep_sets,
+            entity_mask=not deep_sets,
+        )
+        x = _observations()
+        presence = enc.entity_presence(x if compact else _full(x))
+        expected = {
+            "hand": [True, True, True] + [False] * 9,
+            "joker": [True, True, True] + [False] * 5,
+            "shop": [True] * 4,
+            "consumable": [True, False, False, False],
+            "pack": [True, True, True, True, False],
+        }
+        for g, want in expected.items():
+            assert presence[g].dtype == torch.bool
+>           assert presence[g][1].tolist() == want
+E           assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E             
+E             At index 1 diff: False != True
+E             Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:155: AssertionError
+______ test_presence_keeps_hidden_debuffed_and_all_item_types[True-False] ______
+
+compact = False, deep_sets = True
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize("deep_sets", [False, True])
+    def test_presence_keeps_hidden_debuffed_and_all_item_types(compact, deep_sets):
+        enc = SchemaEncoder(
+            compact=compact,
+            deep_sets=deep_sets,
+            entity_attention=not deep_sets,
+            entity_mask=not deep_sets,
+        )
+        x = _observations()
+        presence = enc.entity_presence(x if compact else _full(x))
+        expected = {
+            "hand": [True, True, True] + [False] * 9,
+            "joker": [True, True, True] + [False] * 5,
+            "shop": [True] * 4,
+            "consumable": [True, False, False, False],
+            "pack": [True, True, True, True, False],
+        }
+        for g, want in expected.items():
+            assert presence[g].dtype == torch.bool
+>           assert presence[g][1].tolist() == want
+E           assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E             
+E             At index 1 diff: False != True
+E             Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:155: AssertionError
+______ test_presence_keeps_hidden_debuffed_and_all_item_types[True-True] _______
+
+compact = True, deep_sets = True
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize("deep_sets", [False, True])
+    def test_presence_keeps_hidden_debuffed_and_all_item_types(compact, deep_sets):
+        enc = SchemaEncoder(
+            compact=compact,
+            deep_sets=deep_sets,
+            entity_attention=not deep_sets,
+            entity_mask=not deep_sets,
+        )
+        x = _observations()
+        presence = enc.entity_presence(x if compact else _full(x))
+        expected = {
+            "hand": [True, True, True] + [False] * 9,
+            "joker": [True, True, True] + [False] * 5,
+            "shop": [True] * 4,
+            "consumable": [True, False, False, False],
+            "pack": [True, True, True, True, False],
+        }
+        for g, want in expected.items():
+            assert presence[g].dtype == torch.bool
+>           assert presence[g][1].tolist() == want
+E           assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E             
+E             At index 1 diff: False != True
+E             Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:155: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[True-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[True-True]
+4 failed in 0.17s

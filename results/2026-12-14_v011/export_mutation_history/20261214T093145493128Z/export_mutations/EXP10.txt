@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_reference_values_are_actually_compared_after_reload ___________
+python-env/tests/test_checkpoint_contract.py:378: in test_reference_values_are_actually_compared_after_reload
+    with pytest.raises(AssertionError, match="pt/value"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_reference_values_are_actually_compared_after_reload
+1 failed in 4.58s

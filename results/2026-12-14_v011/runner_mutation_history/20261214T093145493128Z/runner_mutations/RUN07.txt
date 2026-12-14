@@ -1,0 +1,14 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_stale_plan_schema_is_rejected_before_training ______________
+python-env/tests/test_v011_experiments.py:461: in test_stale_plan_schema_is_rejected_before_training
+    runner.execute_plan(protocol)
+/tmp/jg-runner-mutations-v760f5jz/RUN07/scripts/run_v011_experiments.py:804: in execute_plan
+    run_process(
+python-env/tests/test_v011_experiments.py:458: in <lambda>
+    lambda *a, **kw: pytest.fail("stale plan started a child"),
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: stale plan started a child
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_stale_plan_schema_is_rejected_before_training
+1 failed in 1.48s

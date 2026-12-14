@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="1.907" timestamp="2026-12-14T17:32:40.037341+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_formats_must_agree_on_auxiliary_tensors_unused_by_policy" time="1.839"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_checkpoint_contract.py:393: in test_formats_must_agree_on_auxiliary_tensors_unused_by_policy
+    with pytest.raises(ValueError, match="different tensor values: blind_head.weight"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase></testsuite></testsuites>

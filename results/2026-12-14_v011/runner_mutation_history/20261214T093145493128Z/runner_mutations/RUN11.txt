@@ -1,0 +1,10 @@
+.F...                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_training_seed_ranges_are_checked_before_any_training[9223372036854775808] _
+python-env/tests/test_v011_experiments.py:212: in test_training_seed_ranges_are_checked_before_any_training
+    with pytest.raises(ValueError, match="training seeds.*int63"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_training_seed_ranges_are_checked_before_any_training[9223372036854775808]
+1 failed, 4 passed in 1.69s

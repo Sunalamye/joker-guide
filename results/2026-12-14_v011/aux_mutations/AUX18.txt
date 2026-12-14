@@ -1,0 +1,23 @@
+Verified isolated production source: /tmp/jg-aux-mutant-uv6h801v/src/joker_env/aux_targets.py 4f0daa9107398c9374ff373caaebbc23062431f2525d2912084cdc50ea109488
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________________ test_age_boundary_is_inclusive ________________________
+
+    def test_age_boundary_is_inclusive():
+        buf = buffer(max_age=1)
+        add(buf, event(), policy_version=0)
+        add(
+            buf,
+            event(decision_index=1, blind_cleared=1, cleared_blind_instance=1),
+            policy_version=1,
+        )
+        batch = buf.sample(2, policy_version=1)
+>       assert batch["valid"].all() and batch["age"].tolist() == [1, 0]
+E       assert (np.False_)
+E        +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7f3e7d46c330>()
+E        +    where <built-in method all of numpy.ndarray object at 0x7f3e7d46c330> = array([ True, False]).all
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:357: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_age_boundary_is_inclusive
+1 failed in 0.93s

@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced _____
+python-env/tests/test_v011_experiments.py:432: in test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced
+    assert endpoint["checkpoint_sha256"] == original_hash
+E   AssertionError: assert 'c1f62ee8bed4...3cd700d54d147' == 'c67ab525a61b...d140d95dbba04'
+E     
+E     - c67ab525a61b3920c98ea75b6d883a9f729088ae9cdaacf557cd140d95dbba04
+E     + c1f62ee8bed41dcea3eb9f9cf202a731cbcf420a7ab49ddc6c83cd700d54d147
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced
+1 failed in 1.50s

@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-12-14T09:34:23.992739+00:00",
+  "scope": "Default cargo test targets including library, binary and documentation tests; explicitly ignored manual tests and documentation examples are not executed or counted as passes.",
+  "git_head": "b9ecb6ffc22e9af6cfbd71d727726afb6e05af82",
+  "toolchain": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "pyo3_environment": {
+    "PYO3_PYTHON": "/workspace/scratch/8a228a64c3f1/jg-analysis-venv/bin/python",
+    "LIBRARY_PATH": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib",
+    "LD_LIBRARY_PATH": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib"
+  },
+  "commands": [
+    {
+      "name": "engine",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "rust-engine/Cargo.toml"
+      ],
+      "started_utc": "2026-12-14T09:34:24.064686+00:00",
+      "elapsed_seconds": 47.161321986000985,
+      "status": "completed",
+      "exit_code": 0,
+      "log": "results/2026-12-14_v011/rust_full_engine.txt",
+      "log_sha256": "a949b1f372d83e926405787eb00bf24d8b439dd4471a50363b50c8e8eb21f3af",
+      "targets": [
+        {
+          "target": "Running unittests src/lib.rs (rust-engine/target/debug/build/joker_env/b38050c9a6ffc87d/out/joker_env-b38050c9a6ffc87d)",
+          "ignored_tests": [
+            "service::invariant_tests::tests::debug_replay",
+            "service::invariant_tests::tests::greedy_baseline_report",
+            "service::invariant_tests::tests::invariant_hunt_report",
+            "service::joker_events::golden::fuzz_discard_against_file",
+            "service::pipeline::golden::fuzz_scoring_against_file",
+            "service::state_machine_audit::tests::print_phase_edges"
+          ],
+          "passed": 440,
+          "failed": 0,
+          "ignored": 6,
+          "measured": 0,
+          "filtered_out": 0,
+          "result": "ok",
+          "duration": "41.69s"
+        },
+        {
+          "target": "Running unittests src/main.rs (rust-engine/target/debug/build/joker_env/83cfc3ecb474b58c/out/joker_env-83cfc3ecb474b58c)",
+          "ignored_tests": [],
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0,
+          "result": "ok",
+          "duration": "0.00s"
+        },
+        {
+          "target": "Doc-tests joker_env",
+          "ignored_tests": [
+            "src/game/joker_def.rs - game::joker_def (line 17)",
+            "src/game/joker_def.rs - game::joker_def::compute_effect (line 603)",
+            "src/game/joker_def.rs - game::joker_def::compute_joker_effect_v2 (line 813)"
+          ],
+          "passed": 2,
+          "failed": 0,
+          "ignored": 3,
+          "measured": 0,
+          "filtered_out": 0,
+          "result": "ok",
+          "duration": "0.28s"
+        }
+      ],
+      "total": {
+        "passed": 442,
+        "failed": 0,
+        "ignored": 9,
+        "measured": 0,
+        "filtered_out": 0
+      }
+    },
+    {
+      "name": "pyo3",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--no-default-features"
+      ],
+      "started_utc": "2026-12-14T09:34:24.065116+00:00",
+      "elapsed_seconds": 0.7696173539989104,
+      "status": "completed",
+      "exit_code": 0,
+      "log": "results/2026-12-14_v011/rust_full_pyo3.txt",
+      "log_sha256": "eaf48fd4ae71960a1aa9d5a158a2d96b3c6fa9bb9b1861c80518a6b92290b6c8",
+      "targets": [
+        {
+          "target": "Running unittests src/lib.rs (rust-engine/py/target/debug/build/joker_core/99e4aa76072e2dea/out/joker_core-99e4aa76072e2dea)",
+          "ignored_tests": [],
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered_out": 0,
+          "result": "ok",
+          "duration": "0.24s"
+        }
+      ],
+      "total": {
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      }
+    }
+  ],
+  "ignored_limitations": [
+    {
+      "name": "fuzz_discard_against_file",
+      "reason": "Manual differential replay requires externally supplied FUZZ_FILE JSON; not executed by default cargo test."
+    },
+    {
+      "name": "fuzz_scoring_against_file",
+      "reason": "Manual differential replay requires externally supplied FUZZ_FILE JSON; not executed by default cargo test."
+    },
+    {
+      "name": "debug_replay",
+      "reason": "Manual replay requires SEED and STEP and optionally EXPLORE/ENRICH; not executed by default cargo test."
+    },
+    {
+      "name": "greedy_baseline_report",
+      "reason": "Explicitly ignored long-running diagnostic report; GREEDY_GAMES and GREEDY_MODE configure workload."
+    },
+    {
+      "name": "invariant_hunt_report",
+      "reason": "Explicitly ignored large random-game diagnostic report; HUNT_GAMES configures workload."
+    },
+    {
+      "name": "print_phase_edges",
+      "reason": "Explicitly ignored transition-table diagnostic report; SM_GAMES configures workload."
+    },
+    {
+      "name": "src/game/joker_def.rs module example at line 17",
+      "reason": "Documentation example is explicitly marked rust,ignore; illustrative NewJoker definition is not an executable default doctest."
+    },
+    {
+      "name": "src/game/joker_def.rs compute_effect example at line 603",
+      "reason": "Documentation snippet is explicitly marked ignore and refers to caller-provided played_cards/hand/hand_id; not executed."
+    },
+    {
+      "name": "src/game/joker_def.rs compute_joker_effect_v2 example at line 813",
+      "reason": "Documentation snippet is explicitly marked ignore and refers to caller-provided ctx; not executed."
+    }
+  ],
+  "rust_source_sha256": {
+    "rust-engine/Cargo.lock": "c1e41fef31bb99433f6176be61cda06f6bf4740ee8377e781fe8008e68569aca",
+    "rust-engine/Cargo.toml": "ded4f1aeff57da4b412bc4672de4da97beee9cf4f433208c7691074b01ca7afb",
+    "rust-engine/build.rs": "e92c929a18264d66954b90a13d5f2ae892241a56028d2f0c9d5c9c9e2716ceca",
+    "rust-engine/examples/hand_bench.rs": "00fd12a40075309b8b86755fe8017a0d6d986cc30aeeb029d23191dc9e73fbbe",
+    "rust-engine/examples/joker_table_dump.rs": "313d3e100dd3407395a890481badea2a37fa761a7bf0f5da96aec13faf039f6e",
+    "rust-engine/examples/rng_cost.rs": "69b064f006176f4d039cdd21077e8ca2e140c9d1c86e98bbd85bdffd00347107",
+    "rust-engine/examples/shop_pool_audit.rs": "3aa2bfaaff8ed5d86b50739757e5da3a3841fcafeb806c0d484739e335333fd2",
+    "rust-engine/examples/step_profile.rs": "15f70df34f31933284088540f0721818c0bb5ba429d5cc33f71db8aac8589177",
+    "rust-engine/py/Cargo.lock": "b4a57fb2ca5d38787d384a607f0ca9275a4255ee850d47af49e37ae6bd49ee52",
+    "rust-engine/py/Cargo.toml": "239af669f3969f0e1df4f67585e7aa5a3ad32eb5f7f89971b22069e1eebcf66c",
+    "rust-engine/py/pyproject.toml": "6161e9e66ba914826b592267ab0d63ac5505c222552e17b7d2a590323f2e97cd",
+    "rust-engine/py/src/event_tests.rs": "91d728cf75a855497ecaafdf66623b440391b81f0a341d2028ae8a35b5bde3ce",
+    "rust-engine/py/src/lib.rs": "268200583944d80289ca075b811c099a440e534908a865c98aca2e7e6c90bc69",
+    "rust-engine/py/src/training_events.rs": "3d05b25bfdcf84ad537bb420d5f1e500cec9d857981f136d496aede167f77478",
+    "rust-engine/src/game/blinds.rs": "5b848a8c0e03996a691249f1f7b97633ed6b43940c3c972c9b349777a966c829",
+    "rust-engine/src/game/cards.rs": "47ebcca83aa382dea5853fe704348231d19d9882858fa25fd17bc543bc1d8e59",
+    "rust-engine/src/game/constants.rs": "175d3efe9063c622d76b932621ec848366d6a7ee98a6e8dd10611060671c8c01",
+    "rust-engine/src/game/consumables.rs": "ae02145c38569b920a9f575722ade6129310c032d9de17a355032de1576a8654",
+    "rust-engine/src/game/decks.rs": "bbc12c5f8a8adb23c81d31b0ff6278f2f17b5a3d14cddb1a7260f667d264e5c0",
+    "rust-engine/src/game/hand_types.rs": "c3f4394ec191872fa43e1bfb14c8659819948dac65263c5a7a5b6c4448a65a90",
+    "rust-engine/src/game/joker.rs": "25571aee2a237522e900c2b561756b543d44fe3abcce053a1ab8775bba75f1bb",
+    "rust-engine/src/game/joker_def.rs": "6e8fb7445c5e5debb6c6709ed5e608842def2825029b56a716708425a3cc052f",
+    "rust-engine/src/game/joker_rarity.rs": "a4d7c965fab0513dc2ec1dd6460508ba916edbe4f7da148d486102393ffed98e",
+    "rust-engine/src/game/jokers.rs": "dfaf3a4056d4bb72d8876d7b4459160c87422199e8797bd890afb03203b4cb7e",
+    "rust-engine/src/game/mod.rs": "838e1f93baf9f2957a9ce8de7b5b184fb1e270486c226841039d3ec284a272ad",
+    "rust-engine/src/game/obs_schema.rs": "ecd666edf7df32c9a9d7e7b63cf100df62c06b203af7f6e2e64d2c572b1950fb",
+    "rust-engine/src/game/packs.rs": "93e8f27f1c22ad37ed29596e70bc5f5e3e2dc376478fd8f060c95d809dfa71ba",
+    "rust-engine/src/game/poker.rs": "87b04acab9851387e290a09ff56b01e0c236746e9fbf3adcc823d1416581acf3",
+    "rust-engine/src/game/rules.rs": "aca033a6e7fe5a3d293d6e389007ff433545b416429c733454ddb341936855ba",
+    "rust-engine/src/game/scoring.rs": "69806e4415323a04d85adef01e303409eda80e4013079571b55448763da53d62",
+    "rust-engine/src/game/shop.rs": "b238ed5a620c2baf9b12dac49204890aa8375cc551e212a4183bf37aae8a0b33",
+    "rust-engine/src/game/stakes.rs": "d4928d7fc0cbccb01a37599be4951e30a016e9b4f33387a06391d0d01fb341d4",
+    "rust-engine/src/game/tags.rs": "9f6e9349b6847f11664d5b5bc199300020e79f5e36771fc2caee1aecffc6511a",
+    "rust-engine/src/game/vouchers.rs": "4dbb5dc3569767cef40b769838af908e7a0664930a7deac4c94dc02da11ebf05",
+    "rust-engine/src/lib.rs": "ec95e82fd064ef0fb2c8636db1aecba798115512c3774f33ef8239f6fc50d5db",
+    "rust-engine/src/main.rs": "13d8c4b2ea31a90104ff527ffa3974fb10e99e2d4d2383ea066606ef1eada628",
+    "rust-engine/src/reward.rs": "24ab15b082453d8e84f1fe07647c9b8301ba1d8e84330356ebbe06bab7765410",
+    "rust-engine/src/service/action_mask.rs": "927db8c6c600d7b0a1366191cc8c00c9a62ab6fa20cb259241113c0e2f293a85",
+    "rust-engine/src/service/audit_ab_tests.rs": "aab03cac6800b92ba09ece85ebe380f0a91eb93ee68ec36a75a2954164cf9995",
+    "rust-engine/src/service/audit_f_tests.rs": "695357072715e263f5aadea6b956405445b92bbe24c03dc76699214f829908c3",
+    "rust-engine/src/service/audit_g_tests.rs": "68c66631433a2b009f04be39ad5e1064dca31e588b03b6b8f254f74d32cd251e",
+    "rust-engine/src/service/audit_h_tests.rs": "5bf82dba22c4fb06d25bafc962f8cd6739f5fa8f9613104d540b5721ec36fa68",
+    "rust-engine/src/service/audit_i_tests.rs": "9efe68010b9b840a3ffb24eaa3a196c6c787d65f0ee2324fc687a1269490922f",
+    "rust-engine/src/service/audit_k_tests.rs": "6999cedf012278a5efc82b7a84136c8316102c9e855e2a6882e504e4fe3885f3",
+    "rust-engine/src/service/audit_l_tests.rs": "0a136cc452187bbade6b739f66fff4a45e3041108a97f47925895799b0751742",
+    "rust-engine/src/service/audit_m_tests.rs": "0859408ae1d193350c2f8bf3b86f181971bd6cbbeee89028494d72e3d455f1d7",
+    "rust-engine/src/service/audit_n_tests.rs": "6823b2e52a4970a7e66ba029bbc8d968f6c47ee2a34fce1c74585441d285bdea",
+    "rust-engine/src/service/audit_o_tests.rs": "b5e52be2d3635eb2dd5d519d5a8932fdd7ccaa487d009d4f2db16daec307eb6c",
+    "rust-engine/src/service/info.rs": "34000efd8bad245ec50c1e125cd0dbd2ffc5a23c8e5bea43c7031818c00c0485",
+    "rust-engine/src/service/integration_tests.rs": "0c5d92efcdf3a6947345b2ff83de3acf8e73dab3e3ba1699577c5a18b91ff9a4",
+    "rust-engine/src/service/invariant_tests.rs": "8bf45347f41c6585c1c266feb1b6b388c813c20d0192c4d3fff2b9c39fcac8fc",
+    "rust-engine/src/service/joker_events.rs": "942cc97dd2afea4befcd564c3672c8f9baa78c8f8fad27e8e18161920f819437",
+    "rust-engine/src/service/mod.rs": "cc04029308af6c56f60726734b28fa5801aaf1cbedd89d4758b4b9115e7babd8",
+    "rust-engine/src/service/observation.rs": "2ec369150e3563ee29be5dbb25fde090ad35cb2cc5b288446cf2215482ad5f73",
+    "rust-engine/src/service/observation_spec_tests.rs": "2cf96a58dc2212d960e7dfe7e43886ff7fd42751988ccfdd8eb0c03da9c20be9",
+    "rust-engine/src/service/pipeline.rs": "ef459f67cca9032eb32fdf7b700e9365ab43945ff81c4800ac91e7e982ffe6d6",
+    "rust-engine/src/service/play_best.rs": "0083fc19fddd1b034e4b3e1d5f57824a7c7186e9330b3b7c0e16dec52b0f047c",
+    "rust-engine/src/service/regression_props.rs": "1c91cf61c54ccd0d939bcdf879438d74cd1683a28851c90ac9f2c4419118b08b",
+    "rust-engine/src/service/reward_golden_tests.rs": "8238a6491cd38e477af14d24589b98f828a4179d94302eafb03344053fae280e",
+    "rust-engine/src/service/scoring.rs": "c146ae7fb436ae04b08020b1fb895393de23775f295fc64ef7b7bc31a3d767ed",
+    "rust-engine/src/service/state.rs": "be9e4d46cbe59713b66568d905397e9b2cfc98796310b1a9b40eed60967736fb",
+    "rust-engine/src/service/state_machine_audit.rs": "357622dfef0e2d28189406edb3fb99eff186e4ab9625968651a6e63181e8972b",
+    "rust-engine/src/service/step.rs": "4fc7edd973b8ea81c859e738cd48ce79d0c9bed76e5b1fc86abbabf41a4b7ddf",
+    "rust-engine/src/service/tag_events.rs": "da6c35c74f9175c855bff4ca720d4a59d59019f66b8197b844fc7baf32090533",
+    "rust-engine/src/service/v010_tests.rs": "68be19a6dace32baecae7a293fc5d102f80ea62db79f421a587bcf34510e2faa",
+    "rust-engine/src/service/v011_tests.rs": "3470935b7e9054c065b1e43cf9e0c339eee5a27909be0ccfced0efaccc811be1",
+    "rust-engine/src/service/v06_tests.rs": "3e9cffc5e77161c18f81c214b806f3f6d0fa0ca74152028a2d0db985ffea6138",
+    "rust-engine/src/service/v09_tests.rs": "549b713e47772a6bd9787218fb3b4e06a301e2d7b455ef2fcbb20a30730b03e1"
+  },
+  "production_source_unchanged": true,
+  "passed": true,
+  "combined_totals": {
+    "passed": 450,
+    "failed": 0,
+    "ignored": 9,
+    "measured": 0,
+    "filtered_out": 0
+  },
+  "target_selection_notes": [
+    "The engine binary target src/main.rs compiled and its test harness completed successfully, but declares zero tests; this is not additional assertion coverage.",
+    "The engine default doctest target executed two tests successfully and reported three explicitly ignored examples.",
+    "The PyO3 cdylib crate default invocation with --no-default-features selected only its library test harness; all eight native tests ran with zero filtered tests."
+  ]
+}

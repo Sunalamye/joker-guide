@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "source": "python-env/src/joker_env/fast_ppo.py",
+  "mutants": [
+    {
+      "id": "PPO01",
+      "description": "Double-buffer clears done-before boundaries, allowing GAE to cross episode resets.",
+      "find": "            done_b[t] = next_done\n            rew_full = np.zeros(N, dtype=np.float32)",
+      "replace": "            done_b[t].zero_()\n            rew_full = np.zeros(N, dtype=np.float32)",
+      "tests": [
+        "python-env/tests/test_rollout_done_boundaries.py::test_double_buffer_preserves_done_boundaries_and_gae"
+      ]
+    },
+    {
+      "id": "PPO02",
+      "description": "Score auxiliary prediction detaches shared encoder features from its gradient.",
+      "find": "result = self.score_head(torch.cat((features, conditioned), dim=-1))",
+      "replace": "result = self.score_head(torch.cat((features.detach(), conditioned), dim=-1))",
+      "tests": [
+        "python-env/tests/test_training_updates.py::test_production_ppo_loss_updates_auxiliary_encoder_with_primary_zero[score]"
+      ]
+    },
+    {
+      "id": "PPO03",
+      "description": "Blind auxiliary prediction detaches its freshly encoded observations.",
+      "find": "        features = self.encode(obs)\n        with self._autocast(obs.is_cuda):\n            result = self.blind_head(features)",
+      "replace": "        features = self.encode(obs).detach()\n        with self._autocast(obs.is_cuda):\n            result = self.blind_head(features)",
+      "tests": [
+        "python-env/tests/test_training_updates.py::test_production_ppo_loss_updates_auxiliary_encoder_with_primary_zero[blind]"
+      ]
+    },
+    {
+      "id": "PPO04",
+      "description": "Score targets depend on sampled values from irrelevant action heads.",
+      "find": "conditioned = conditioned * self.head_weights(actions, True)",
+      "replace": "conditioned = conditioned",
+      "tests": [
+        "python-env/tests/test_joint_aux_training.py::test_score_conditioning_ignores_irrelevant_action_heads"
+      ]
+    },
+    {
+      "id": "PPO05",
+      "description": "Actual PPO update loss omits the joint auxiliary objective.",
+      "find": "loss = loss + self.auxiliary.loss(m, features, act, mb)",
+      "replace": "loss = loss",
+      "tests": [
+        "python-env/tests/test_training_updates.py::test_production_ppo_loss_updates_auxiliary_encoder_with_primary_zero[both]"
+      ]
+    },
+    {
+      "id": "PPO06",
+      "description": "BUY pointer emits correct-shape logits in reversed engine shop-slot order.",
+      "find": "score = (entities[group] * query.unsqueeze(1)).sum(-1) / math.sqrt(",
+      "replace": "score = ((entities[group].flip(1) if name == \"buy\" else entities[group]) * query.unsqueeze(1)).sum(-1) / math.sqrt(",
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[buy]"
+      ]
+    },
+    {
+      "id": "PPO07",
+      "description": "Eager update bypasses the finite loss and gradient gate.",
+      "find": "if not bool(torch.isfinite(loss.detach()) & torch.isfinite(norm)):",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine"
+      ]
+    },
+    {
+      "id": "PPO08",
+      "description": "Eager update checks gradient finiteness but accepts a nonfinite scalar loss.",
+      "find": "if not bool(torch.isfinite(loss.detach()) & torch.isfinite(norm)):",
+      "replace": "if not bool(torch.isfinite(norm)):",
+      "tests": [
+        "python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine"
+      ]
+    },
+    {
+      "id": "PPO09",
+      "description": "An eager extra-stage update inherits the graph optimizer skip flag.",
+      "find": "        for name in borrowed:\n            delattr(optimizer, name)",
+      "replace": "        for name in ():\n            delattr(optimizer, name)",
+      "tests": [
+        "python-env/tests/test_optimizer_safety.py::test_valid_eager_update_ignores_but_restores_graph_skip_flag"
+      ]
+    },
+    {
+      "id": "PPO10",
+      "description": "Extra optimizer resume loads old unpadded Adam moments after align 0 to 64.",
+      "find": "optimizer.load_state_dict(match_optimizer_state(optimizer, saved_optimizer))",
+      "replace": "optimizer.load_state_dict(saved_optimizer)",
+      "tests": [
+        "python-env/tests/test_training_updates.py::test_extra_optimizer_resume_changes_alignment_without_losing_moments[ppg]"
+      ]
+    },
+    {
+      "id": "PPO11",
+      "description": "Legacy adapters without explicit truncation reward state are accepted for training.",
+      "find": "    if a.backend not in (\"auto\", \"pyo3\"):\n        raise ValueError(",
+      "replace": "    if False:\n        raise ValueError(",
+      "tests": [
+        "python-env/tests/test_training_updates.py::test_legacy_training_backend_requires_explicit_truncation_state"
+      ]
+    },
+    {
+      "id": "PPO12",
+      "description": "Incomplete legacy hazard objective is silently accepted in 0.11 training.",
+      "find": "    if a.hazard_coef != 0:",
+      "replace": "    if False:",
+      "tests": [
+        "python-env/tests/test_training_updates.py::test_legacy_hazard_objective_is_rejected_before_training"
+      ]
+    },
+    {
+      "id": "PPO13",
+      "description": "Double-buffer events are assigned to the opposite half of policy observations.",
+      "find": "event_history[t, sl[k]] = env_halves[k].events",
+      "replace": "event_history[t, sl[1 - k]] = env_halves[k].events",
+      "tests": [
+        "python-env/tests/test_joint_aux_training.py::test_joint_train_checkpoint_resume_and_event_metrics"
+      ]
+    },
+    {
+      "id": "PPO14",
+      "description": "Scaled eager update reports completion while omitting the optimizer step.",
+      "find": "            scaler.step(optimizer)\n            scaler.update()",
+      "replace": "            pass  # mutation: optimizer update omitted\n            scaler.update()",
+      "tests": [
+        "python-env/tests/test_optimizer_safety.py::test_valid_eager_update_ignores_but_restores_graph_skip_flag"
+      ]
+    }
+  ]
+}

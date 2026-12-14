@@ -1,0 +1,29 @@
+........................................................................ [ 12%]
+....................ssssssssss.......................................... [ 24%]
+...............................................................s........ [ 36%]
+........................................................................ [ 48%]
+........................................................................ [ 60%]
+........................................................................ [ 72%]
+........................................................................ [ 84%]
+........................................................................ [ 96%]
+..................                                                       [100%]
+=============================== warnings summary ===============================
+tests/test_core_env.py::test_env_checker_passes
+  /workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/gymnasium/utils/env_checker.py:372: UserWarning: [33mWARN: A Box observation space minimum value is -infinity. This is probably too low.[0m
+    logger.warn(
+
+tests/test_core_env.py::test_env_checker_passes
+  /workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/gymnasium/utils/env_checker.py:376: UserWarning: [33mWARN: A Box observation space maximum value is infinity. This is probably too high.[0m
+    logger.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] python-env/tests/test_cuda_training.py:100: requires a real CUDA device
+SKIPPED [1] python-env/tests/test_cuda_training.py:121: requires a real CUDA device
+SKIPPED [2] python-env/tests/test_cuda_training.py:157: requires a real CUDA device
+SKIPPED [1] python-env/tests/test_cuda_training.py:194: requires a real CUDA device
+SKIPPED [1] python-env/tests/test_cuda_training.py:206: requires a real CUDA device
+SKIPPED [1] python-env/tests/test_cuda_training.py:235: requires a real CUDA device
+SKIPPED [3] python-env/tests/test_cuda_training.py:289: requires a real CUDA device
+SKIPPED [1] python-env/tests/test_gradient_diagnostics.py:225: requires actual CUDA RNG
+583 passed, 11 skipped, 2 warnings in 133.49s (0:02:13)

@@ -1,0 +1,32 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+__ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False] ___
+python-env/tests/test_entity_encoder.py:232: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(features[:, lo:hi]) == 0
+E   assert tensor(384) == 0
+E    +  where tensor(384) = <built-in method count_nonzero of type object at 0x7fea21605f40>(tensor([[6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936, 6.99...6, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7fea21605f40> = torch.count_nonzero
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False] ___
+python-env/tests/test_entity_encoder.py:232: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(features[:, lo:hi]) == 0
+E   assert tensor(384) == 0
+E    +  where tensor(384) = <built-in method count_nonzero of type object at 0x7fea21605f40>(tensor([[6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936, 6.99...6, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7fea21605f40> = torch.count_nonzero
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True] ___
+python-env/tests/test_entity_encoder.py:232: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(features[:, lo:hi]) == 0
+E   assert tensor(384) == 0
+E    +  where tensor(384) = <built-in method count_nonzero of type object at 0x7fea21605f40>(tensor([[6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936, 6.99...6, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7fea21605f40> = torch.count_nonzero
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True] ____
+python-env/tests/test_entity_encoder.py:232: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(features[:, lo:hi]) == 0
+E   assert tensor(384) == 0
+E    +  where tensor(384) = <built-in method count_nonzero of type object at 0x7fea21605f40>(tensor([[6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936, 6.99...6, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936, 6.9936,\n         6.9936, 6.9936, 6.9936]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7fea21605f40> = torch.count_nonzero
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True]
+4 failed in 1.58s

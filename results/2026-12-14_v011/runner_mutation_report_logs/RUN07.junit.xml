@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.091" timestamp="2026-12-14T17:32:09.253712+08:00" hostname="f844e313ace7"><testcase classname="tests.test_v011_experiments" name="test_stale_plan_schema_is_rejected_before_training" time="0.010"><failure message="Failed: stale plan started a child">python-env/tests/test_v011_experiments.py:461: in test_stale_plan_schema_is_rejected_before_training
+    runner.execute_plan(protocol)
+scripts/run_v011_experiments.py:804: in execute_plan
+    run_process(
+python-env/tests/test_v011_experiments.py:458: in &lt;lambda&gt;
+    lambda *a, **kw: pytest.fail("stale plan started a child"),
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: stale plan started a child</failure></testcase></testsuite></testsuites>

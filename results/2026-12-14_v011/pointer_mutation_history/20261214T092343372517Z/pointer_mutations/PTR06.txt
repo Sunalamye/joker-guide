@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick] ____
+python-env/tests/test_pointer_contract.py:243: in test_pointer_likelihood_keeps_context_and_slot_gradient_branches
+    assert leaf.grad is not None
+E   assert None is not None
+E    +  where None = tensor([[-1.7701, -0.6978, -1.3854,  0.3415, -0.2869,  0.0309,  0.4658,  0.9842,\n          0.2158,  0.7394,  0.1143, -...  0.3156,\n         -2.0907,  0.2618,  0.0998, -2.3763, -1.1246, -0.2915,  0.2924, -0.6019]],\n       requires_grad=True).grad
+=========================== short test summary info ============================
+FAILED python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]
+1 failed in 1.92s

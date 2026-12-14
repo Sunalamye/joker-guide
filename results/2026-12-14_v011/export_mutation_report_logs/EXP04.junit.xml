@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="2.589" timestamp="2026-12-14T17:32:17.111657+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]" time="2.504"><failure message="assert True is False">python-env/tests/test_checkpoint_contract.py:164: in test_export_roundtrip_in_clean_process_and_fp32_contract
+    assert config["args"]["amp"] is False
+E   assert True is False</failure></testcase></testsuite></testsuites>

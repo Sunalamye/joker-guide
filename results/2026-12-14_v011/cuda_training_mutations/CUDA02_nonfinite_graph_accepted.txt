@@ -1,0 +1,30 @@
+Verified isolated production source: /tmp/jg-aux-mutant-6fpzca9v/src/joker_env/fast_ppo.py b25754a56dbb3a7c08eff738731c1fc847aac1a4697696cf6bb1234476dade89
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_nonfinite_minibatch_skips_optimizer_and_keeps_weights __________
+
+    def test_nonfinite_minibatch_skips_optimizer_and_keeps_weights():
+        model, args, bufs, _ = fixture()
+        opt = torch.optim.Adam(model.parameters(), lr=1e-3, eps=1e-5, fused=True)
+        graph = GraphedUpdate(model, opt, bufs, args, torch.device("cuda"))
+        before = {k: v.detach().clone() for k, v in model.state_dict().items()}
+        bufs[4].fill_(float("nan"))
+        verdict, _ = graph.step(torch.arange(8, device="cuda"))
+>       assert verdict == "skip"
+E       AssertionError: assert 'ok' == 'skip'
+E         
+E         - skip
+E         + ok
+
+/content/joker-guide-v011/python-env/tests/test_cuda_training.py:201: AssertionError
+=========================== short test summary info ============================
+FAILED ../../content/joker-guide-v011/python-env/tests/test_cuda_training.py::test_nonfinite_minibatch_skips_optimizer_and_keeps_weights
+1 failed in 3.07s
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797241150.197169   22637 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797241152.530030   22637 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.

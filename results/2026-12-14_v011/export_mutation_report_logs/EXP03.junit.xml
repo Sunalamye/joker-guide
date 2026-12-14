@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.138" timestamp="2026-12-14T17:32:14.176914+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]" time="0.048"><failure message="RuntimeError: &#10;            Some tensors share memory, this will lead to duplicate memory on disk and potential differences when loading them again: [{'vf_net.0.weight', 'pi_net.0.weight'}, {'pi_net.0.bias', 'vf_net.0.bias'}, {'vf_net.2.weight', 'pi_net.2.weight'}, {'pi_net.2.bias', 'vf_net.2.bias'}].&#10;            A potential way to correctly save your model is to use `save_model`.&#10;            More information at https://huggingface.co/docs/safetensors/torch_shared_tensors">python-env/tests/test_checkpoint_contract.py:155: in test_export_roundtrip_in_clean_process_and_fp32_contract
+    result = export.export_policy(checkpoint, target, bank, batch_size=2)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/export_policy.py:535: in export_policy
+    save_file(
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/safetensors/torch.py:324: in save_file
+    _flatten_as_ptr(tensors, keep_references_alive), filename, metadata=metadata
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/safetensors/torch.py:569: in _flatten_as_ptr
+    _evaluate_tensors_for_save(tensors)
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/safetensors/torch.py:557: in _evaluate_tensors_for_save
+    raise RuntimeError(
+E   RuntimeError: 
+E               Some tensors share memory, this will lead to duplicate memory on disk and potential differences when loading them again: [{'vf_net.0.weight', 'pi_net.0.weight'}, {'pi_net.0.bias', 'vf_net.0.bias'}, {'vf_net.2.weight', 'pi_net.2.weight'}, {'pi_net.2.bias', 'vf_net.2.bias'}].
+E               A potential way to correctly save your model is to use `save_model`.
+E               More information at https://huggingface.co/docs/safetensors/torch_shared_tensors</failure></testcase></testsuite></testsuites>

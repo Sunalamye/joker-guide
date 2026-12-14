@@ -1,0 +1,15 @@
+{
+  "command": [
+    "/usr/bin/python3",
+    "-m",
+    "pytest",
+    "python-env/tests/test_cuda_training.py",
+    "python-env/tests/test_gradient_diagnostics.py",
+    "-q",
+    "--junitxml=/content/joker-guide-v011/results/2026-12-14_v011/cuda_suite.xml"
+  ],
+  "source_sha": "3c38b08694291c253837adb52b9ffa833a541a74",
+  "production_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+  "exit_code": 0,
+  "seconds": 240.42824792861938
+}

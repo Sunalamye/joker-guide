@@ -1,0 +1,3904 @@
+{
+  "schema_version": 1,
+  "audited_utc": "2026-12-14T09:47:15.956459+00:00",
+  "audit_mode": "Read-only evidence audit; no test or mutation re-executed; production code unchanged",
+  "auditor": "results/2026-12-14_v011/audit_mutation_summary.py",
+  "auditor_sha256": "06b6d5d06870df36f227ffd28bfea2f7a591ab6a388e2ac9ea9ba356e79a1e7a",
+  "counting_rule": "Only nine current direct-child reports; one count per globally unique ID. Compile/import/collection errors, timeouts, skipped tests and zero tests never count as kills. Missing runtime source attestation is reported separately.",
+  "report_groups": 9,
+  "declared_mutants": 110,
+  "execution_cases": 110,
+  "unique_source_mutations": 110,
+  "source_mutation_uniqueness_rule": "Canonical production path plus full reconstructed mutated-source SHA-256; this does not claim semantic non-equivalence of distinct byte edits.",
+  "duplicate_source_mutations": [],
+  "unique_mutant_ids": 110,
+  "duplicate_ids": {},
+  "reported_killed": 110,
+  "actual_hash_bound_test_failures": 110,
+  "fully_verified_kills": 110,
+  "mutant_outcomes_not_counted_as_kills": {
+    "skipped_tests": 0,
+    "ignored_tests": 0,
+    "collection_or_fixture_errors": 0,
+    "timeouts": 0,
+    "compile_or_import_or_execution_errors": 0,
+    "missing_runtime_source_receipt": 0
+  },
+  "legacy_missing_final_runtime_source_receipt": [],
+  "all_current_source_hashes_verified": true,
+  "source_files_unchanged_during_audit": true,
+  "all_catalog_bindings_verified": true,
+  "catalogs_with_original_recorded_digest": 9,
+  "all_pristine_baselines_passed": true,
+  "strict_runtime_provenance_gate_passed": true,
+  "excluded_historical_reports": [
+    "results/2026-12-14_v011/encoder_mutation_history/20261214T094436150159Z/encoder_mutation_report.json",
+    "results/2026-12-14_v011/export_mutation_history/20261214T093145493128Z/export_mutation_report.json",
+    "results/2026-12-14_v011/native_mutation_history/20261214T085129684382Z/native_mutation_report.json",
+    "results/2026-12-14_v011/native_mutation_history/20261214T085338443426Z/native_mutation_report.json",
+    "results/2026-12-14_v011/native_mutation_history/20261214T090446662694Z/native_mutation_report.json",
+    "results/2026-12-14_v011/pointer_mutation_history/20261214T092343372517Z/pointer_mutation_report.json",
+    "results/2026-12-14_v011/runner_mutation_history/20261214T091844125108Z/runner_mutation_report.json",
+    "results/2026-12-14_v011/runner_mutation_history/20261214T093145493128Z/runner_mutation_report.json"
+  ],
+  "historical_reports_counted": 0,
+  "notes": [
+    "Mutant count is not test coverage or proof of complete correctness.",
+    "Baseline cases overlap between groups; per-group test counts must not be presented as a unique-test total.",
+    "Generic/script runner counts come from JUnit XML parsed during each run and saved in the reports. Temporary JUnit files are not retained; this audit independently reconciles the saved counts with complete text logs and source-hash receipts.",
+    "Historical encoder evidence with missing runtime import receipts is excluded; the current report is independently audited by the same rules as other current reports."
+  ],
+  "groups": [
+    {
+      "group": "aux",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/aux_mutation_report.json",
+      "report_sha256": "d1a5e9d6e6d24f600bf7cd6dad544078ff63ca522b4910bcc6a3aaf20185e1b1",
+      "manifest": "python-env/tests/mutations/aux_targets.json",
+      "manifest_sha256": "568dcbdb8f6105c68aff4aaf2bd28c72886b0453efbdc070003708627b0f3ea5",
+      "reported_manifest_sha256": "568dcbdb8f6105c68aff4aaf2bd28c72886b0453efbdc070003708627b0f3ea5",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "python-env/src/joker_env/aux_targets.py",
+          "recorded_sha256": "29098f4d0ed3dd6aa942b330ec65db1419c348a43cc082d2c4376b352de7b23c",
+          "current_sha256": "29098f4d0ed3dd6aa942b330ec65db1419c348a43cc082d2c4376b352de7b23c",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 0,
+      "snapshot_files_matching": 0,
+      "recorded_harness_sha256_matches": null,
+      "log_directory": "results/2026-12-14_v011/aux_mutations",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 26,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 26,
+            "selected_including_skips": 26
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/aux_mutations/baseline.txt",
+          "log_sha256": "3c1675a8a37bb044e577976158dc8b56af697e56b93467e9c1a25ed77397bf78"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 24,
+        "reported": 24,
+        "reported_killed": 24,
+        "actual_hash_bound_test_failures": 24,
+        "fully_verified_kills": 24,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "AUX01",
+        "AUX02",
+        "AUX03",
+        "AUX04",
+        "AUX05",
+        "AUX06",
+        "AUX07",
+        "AUX08",
+        "AUX09",
+        "AUX10",
+        "AUX11",
+        "AUX12",
+        "AUX13",
+        "AUX14",
+        "AUX15",
+        "AUX16",
+        "AUX17",
+        "AUX18",
+        "AUX19",
+        "AUX20",
+        "AUX21",
+        "AUX22",
+        "AUX23",
+        "AUX24"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [],
+      "mutants": [
+        {
+          "id": "AUX01",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "f85f074ab4fd6e6cc731d83db560b5d8e1eaa41d9e995cf3713fb8175f167412",
+          "recorded_mutant_sha256": "f85f074ab4fd6e6cc731d83db560b5d8e1eaa41d9e995cf3713fb8175f167412",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX01.txt",
+          "log_sha256": "98b5a8afe0f5a6a73f99b10a687a2e2bfe0fe8357eb8339f4ce8d2f43a4efc9b",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_score_zero_play_and_macro_are_valid_without_reward_proxy"
+          ]
+        },
+        {
+          "id": "AUX02",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "e4beabb220792948858014731e586f3603d83c7d5151fe30769527dcf4bff223",
+          "recorded_mutant_sha256": "e4beabb220792948858014731e586f3603d83c7d5151fe30769527dcf4bff223",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX02.txt",
+          "log_sha256": "c8ab96c7672573c72b5a84b84b11cb864b410b8466591f0f40c70ede68e87eb3",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_score_zero_play_and_macro_are_valid_without_reward_proxy"
+          ]
+        },
+        {
+          "id": "AUX03",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "2c6787e115accc3527c71e15c812f333a9234eb4b0e450036c0b63ec32b114fc",
+          "recorded_mutant_sha256": "2c6787e115accc3527c71e15c812f333a9234eb4b0e450036c0b63ec32b114fc",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX03.txt",
+          "log_sha256": "478481011e255c0c9ef190eb93feafb2a7f8731335a77a0e8638ab4b8ca07242",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets"
+          ]
+        },
+        {
+          "id": "AUX04",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "1b81305e5c8f0d310074539df90adeaf01981c934b8930b70205f317e4a836b2",
+          "recorded_mutant_sha256": "1b81305e5c8f0d310074539df90adeaf01981c934b8930b70205f317e4a836b2",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX04.txt",
+          "log_sha256": "8427bf8d15b73ac50fff59cbb100cfa9a9944830fcc67e28d5e3851310ebe0d1",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets"
+          ]
+        },
+        {
+          "id": "AUX05",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "20ef9ad4d010b63d3383bea9e80be00f50fec9a515bf588302e5bc2d1594f24a",
+          "recorded_mutant_sha256": "20ef9ad4d010b63d3383bea9e80be00f50fec9a515bf588302e5bc2d1594f24a",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "warnings": 1,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX05.txt",
+          "log_sha256": "f35194c686b19b7ad7b6634990a59ef742113bbd006b254f0688c18f879405d3",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets"
+          ]
+        },
+        {
+          "id": "AUX06",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "bc3cb01b862467ec263ac96777e88ffc13b1aadd9f3faff2a7ae00c3f9e3e3ac",
+          "recorded_mutant_sha256": "bc3cb01b862467ec263ac96777e88ffc13b1aadd9f3faff2a7ae00c3f9e3e3ac",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 1,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX06.txt",
+          "log_sha256": "0a3898ce5043b63f111eca0a1a2ffdd1d28b6626caa8c4d852adfb3740241011",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch"
+          ]
+        },
+        {
+          "id": "AUX07",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "3b97082418516e7f4dd84e44462fe12e5762dc3d939322b79b1bc0950977c91e",
+          "recorded_mutant_sha256": "3b97082418516e7f4dd84e44462fe12e5762dc3d939322b79b1bc0950977c91e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 1,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX07.txt",
+          "log_sha256": "bcea59892b384dc8c4a245c83a5896d413d6d52277f1047e3db1d1239a5f69fc",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch"
+          ]
+        },
+        {
+          "id": "AUX08",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "cc23511516c3535f009d589c6f8651898644afb1d60ada492365fb44a0940686",
+          "recorded_mutant_sha256": "cc23511516c3535f009d589c6f8651898644afb1d60ada492365fb44a0940686",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX08.txt",
+          "log_sha256": "a5dedeb14a0acd601d9a583879556b74aa45f5eb9c2d0f23e4ea05fe07277c64",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch"
+          ]
+        },
+        {
+          "id": "AUX09",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "1d8f92b7c61bba3f691f927525f4374d5a2f5d5067dc6075f51c8fffb25b2376",
+          "recorded_mutant_sha256": "1d8f92b7c61bba3f691f927525f4374d5a2f5d5067dc6075f51c8fffb25b2376",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX09.txt",
+          "log_sha256": "91316aa7fd63d9ac0c7188ec054ff402adfe86c0bfaf4265f128c9fc9db6d722",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_losses_normalize_by_valid_rows_and_reject_accidental_broadcast"
+          ]
+        },
+        {
+          "id": "AUX10",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "47d446ccc130200d538df553e7d990758b544f3b6cf322bd43af44be99271648",
+          "recorded_mutant_sha256": "47d446ccc130200d538df553e7d990758b544f3b6cf322bd43af44be99271648",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX10.txt",
+          "log_sha256": "5ffb7976226936d8c3dbf93052b070bdb4c8e3ec2c252a4c32920cc420758589",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_auxiliary_loss_backpropagates_into_shared_features"
+          ]
+        },
+        {
+          "id": "AUX11",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "aab2af093fc3183fc669971d5c4ad2fff4b8df917fc58749297d845bc5fd03a0",
+          "recorded_mutant_sha256": "aab2af093fc3183fc669971d5c4ad2fff4b8df917fc58749297d845bc5fd03a0",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX11.txt",
+          "log_sha256": "4233771d150759542135f3f04b5b0481a0ed5871f8a8d3fdede9fb7f1314c63d",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_blind_loss_is_negative_and_truncation_is_censored"
+          ]
+        },
+        {
+          "id": "AUX12",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "5339787e536054855df36183428a2faa7abb44f63460bdcabf7c98a737c0b42f",
+          "recorded_mutant_sha256": "5339787e536054855df36183428a2faa7abb44f63460bdcabf7c98a737c0b42f",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX12.txt",
+          "log_sha256": "d670c072cdd210dcd4599e451222a6104f8b0dc192d97b0df382a175d2788ee4",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_clear_at_time_limit_retains_known_positive_outcome"
+          ]
+        },
+        {
+          "id": "AUX13",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "c650c8673e06c00d0f0ea30234fa4f705dcbdd4a926f18a693f8730d61d1a399",
+          "recorded_mutant_sha256": "c650c8673e06c00d0f0ea30234fa4f705dcbdd4a926f18a693f8730d61d1a399",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX13.txt",
+          "log_sha256": "936bea954e0d307275e530a64417dad44c2caa5ed7c8707f3236893f1de0fb49",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_episode_change_cannot_resolve_previous_episode"
+          ]
+        },
+        {
+          "id": "AUX14",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "2ea8da7ba535bc2bfc4a105d29cf961830714133563aacbd26523690abd07fda",
+          "recorded_mutant_sha256": "2ea8da7ba535bc2bfc4a105d29cf961830714133563aacbd26523690abd07fda",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX14.txt",
+          "log_sha256": "d42ea7b50803bff8bcb1ce5dc8126c1afeb6c985c4364a2caa422f1fc8c254de",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_repeated_ante_requires_distinct_blind_instance"
+          ]
+        },
+        {
+          "id": "AUX15",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "9e4b2887103f559f2d4c590429591c42a9cebeab1d0edcf1bc6b4616bbce7ad4",
+          "recorded_mutant_sha256": "9e4b2887103f559f2d4c590429591c42a9cebeab1d0edcf1bc6b4616bbce7ad4",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX15.txt",
+          "log_sha256": "ef65369b68c94cd8f974f779106a0b0981f09f4c59619bbbb2f00ebb36c6e042",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_double_buffer_halves_are_independent_and_inputs_are_copied"
+          ]
+        },
+        {
+          "id": "AUX16",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "d5f721257b4c15909cca294dcb3a03586b8fc0d308109513aa93311e093afb16",
+          "recorded_mutant_sha256": "d5f721257b4c15909cca294dcb3a03586b8fc0d308109513aa93311e093afb16",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX16.txt",
+          "log_sha256": "b73d2027c016ff56f3d17d391e6ef5511cd250f6ac39a8ea435ce4bf7fe4f11c",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_pending_and_ready_age_use_generation_version"
+          ]
+        },
+        {
+          "id": "AUX17",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "7e69e3e5b66c582ffdbd21a920b99d77977c934af8673570573bcbd3d5df8e82",
+          "recorded_mutant_sha256": "7e69e3e5b66c582ffdbd21a920b99d77977c934af8673570573bcbd3d5df8e82",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX17.txt",
+          "log_sha256": "defe1357af5dca91bf00ef4464009b29f6bb61a747774004fd7835698d4b10d4",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_pending_and_ready_age_use_generation_version"
+          ]
+        },
+        {
+          "id": "AUX18",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "4f0daa9107398c9374ff373caaebbc23062431f2525d2912084cdc50ea109488",
+          "recorded_mutant_sha256": "4f0daa9107398c9374ff373caaebbc23062431f2525d2912084cdc50ea109488",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX18.txt",
+          "log_sha256": "2fb584533674a1ac195cb083b42e48f15b4797e1b0c7c180b5e99cf3db2a23a0",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_age_boundary_is_inclusive"
+          ]
+        },
+        {
+          "id": "AUX19",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "f9002172e0fb1d002a5935bf4f9e00687885648b5fdd74a715f20a944695fa41",
+          "recorded_mutant_sha256": "f9002172e0fb1d002a5935bf4f9e00687885648b5fdd74a715f20a944695fa41",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX19.txt",
+          "log_sha256": "c86e3f962d7e26776a68c992037f8ce5626f4a5b8d0029516459f97c06af6c3e",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_double_buffer_halves_are_independent_and_inputs_are_copied"
+          ]
+        },
+        {
+          "id": "AUX20",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "0f994f41fbbb8ab60e803b0b512083262f9f8d2d3d14f93f2f03b949b9aaa4bd",
+          "recorded_mutant_sha256": "0f994f41fbbb8ab60e803b0b512083262f9f8d2d3d14f93f2f03b949b9aaa4bd",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX20.txt",
+          "log_sha256": "d37b823c6b61b5a2f8eba827100cabacd5343898283e9d78038cd65e58190141",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_bounded_capacity_reports_drops_without_turning_them_into_failures"
+          ]
+        },
+        {
+          "id": "AUX21",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "0061c028773899cf561419c848e9aa1aac9990762831f39934827151bf74de47",
+          "recorded_mutant_sha256": "0061c028773899cf561419c848e9aa1aac9990762831f39934827151bf74de47",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX21.txt",
+          "log_sha256": "ca64af8889f052c255cc22c0fd1cf330b8ef1752c589c4f5ec345ffb5be1888e",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_bounded_capacity_reports_drops_without_turning_them_into_failures"
+          ]
+        },
+        {
+          "id": "AUX22",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "55aa8749d3bac19842e32002f7f96a92a4c80cfe1ef34d2ea9a1706594139fe1",
+          "recorded_mutant_sha256": "55aa8749d3bac19842e32002f7f96a92a4c80cfe1ef34d2ea9a1706594139fe1",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX22.txt",
+          "log_sha256": "a230e44ece278c09129417694a72d4ce188e0d72402494fa9ade29ac9cd99676",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_bad_schema_duplicate_decisions_and_version_regression_fail_fast"
+          ]
+        },
+        {
+          "id": "AUX23",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "27e4cb635966cdf9498ab9e11f65dd0331a4fb86d8c763cf2bf0cb5ba4d1bb0c",
+          "recorded_mutant_sha256": "27e4cb635966cdf9498ab9e11f65dd0331a4fb86d8c763cf2bf0cb5ba4d1bb0c",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX23.txt",
+          "log_sha256": "bba6ffca1b7df355841d20fcc28bd0945c980235289520e5c143f5726211acef",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_restart_censors_unfinished_but_can_keep_resolved_aux_data"
+          ]
+        },
+        {
+          "id": "AUX24",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/aux_targets.py",
+          "reconstructed_mutant_sha256": "75557cfada3095dd80d0b1e877bf4e96c0d32aab9459a406a26081c56bb4c982",
+          "recorded_mutant_sha256": "75557cfada3095dd80d0b1e877bf4e96c0d32aab9459a406a26081c56bb4c982",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 3,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 3,
+            "selected_including_skips": 3
+          },
+          "log": "results/2026-12-14_v011/aux_mutations/AUX24.txt",
+          "log_sha256": "89d12f7bf0f4b972584ab8cfa12b3ed8558cb2dd0faa68b72f3e5054efb8a4a7",
+          "tests_selected": [
+            "python-env/tests/test_aux_targets.py::test_final_ante_and_endless_do_not_infer_outcome_from_ante"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "cuda",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/cuda_mutation_report.json",
+      "report_sha256": "6bff25fdff5f03c51784560e974e27dfb1e8296517bcc903532ebef2b7f0a595",
+      "manifest": "python-env/tests/mutations/cuda_training.json",
+      "manifest_sha256": "18c8250234b2b1d576c9a6f8d49b81ca641a7b19c50b939ab85244d358684b95",
+      "reported_manifest_sha256": "18c8250234b2b1d576c9a6f8d49b81ca641a7b19c50b939ab85244d358684b95",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "python-env/src/joker_env/fast_ppo.py",
+          "recorded_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+          "current_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 0,
+      "snapshot_files_matching": 0,
+      "recorded_harness_sha256_matches": null,
+      "log_directory": "results/2026-12-14_v011/cuda_training_mutations",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 3,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 3,
+            "selected_including_skips": 3
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/cuda_training_mutations/baseline.txt",
+          "log_sha256": "dace3ce030ddc87d3d47036a69c46d416f588aae17a29e1eb79b19981e9fc19a"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 4,
+        "reported": 4,
+        "reported_killed": 4,
+        "actual_hash_bound_test_failures": 4,
+        "fully_verified_kills": 4,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "CUDA01_encoder_amp_disabled",
+        "CUDA02_nonfinite_graph_accepted",
+        "CUDA03_epoch_skips_finite_gate",
+        "CUDA04_nan_summary"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [],
+      "mutants": [
+        {
+          "id": "CUDA01_encoder_amp_disabled",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "bd7b3031ba11d6f1226ae558af9d146d074287210e43078adadc7482c126382e",
+          "recorded_mutant_sha256": "bd7b3031ba11d6f1226ae558af9d146d074287210e43078adadc7482c126382e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/cuda_training_mutations/CUDA01_encoder_amp_disabled.txt",
+          "log_sha256": "a0c74669719e07eee45ecdcdbc86ebd17b1761d253277f19f89b9667e42048df",
+          "tests_selected": [
+            "python-env/tests/test_cuda_training.py::test_encoder_amp_and_graph_policy_preserve_legal_actions"
+          ]
+        },
+        {
+          "id": "CUDA02_nonfinite_graph_accepted",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "b25754a56dbb3a7c08eff738731c1fc847aac1a4697696cf6bb1234476dade89",
+          "recorded_mutant_sha256": "b25754a56dbb3a7c08eff738731c1fc847aac1a4697696cf6bb1234476dade89",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/cuda_training_mutations/CUDA02_nonfinite_graph_accepted.txt",
+          "log_sha256": "17a1053e59008bcf97ad61dcbc6b081bc1892a2a57751604e2e1896e5c549142",
+          "tests_selected": [
+            "python-env/tests/test_cuda_training.py::test_nonfinite_minibatch_skips_optimizer_and_keeps_weights"
+          ]
+        },
+        {
+          "id": "CUDA03_epoch_skips_finite_gate",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "0fd1eb02d73b45851099da69e4648a81c31b948e9155b1e45d8ee3ff54254fe5",
+          "recorded_mutant_sha256": "0fd1eb02d73b45851099da69e4648a81c31b948e9155b1e45d8ee3ff54254fe5",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/cuda_training_mutations/CUDA03_epoch_skips_finite_gate.txt",
+          "log_sha256": "e47249487a28e183650dddb60e0bcc39c5430113b80440a0ded1fc34ca210c4c",
+          "tests_selected": [
+            "python-env/tests/test_cuda_training.py::test_epoch_graph_score_update_and_nonfinite_counters"
+          ]
+        },
+        {
+          "id": "CUDA04_nan_summary",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "575c3863057201840501c79bff8b5d55cb21c3068ff805e84a0c6383197a9dcf",
+          "recorded_mutant_sha256": "575c3863057201840501c79bff8b5d55cb21c3068ff805e84a0c6383197a9dcf",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/cuda_training_mutations/CUDA04_nan_summary.txt",
+          "log_sha256": "77d9ff3c47d36e4897c6270ae0a6f0a991a452447d3271b7a1976ac233ad558e",
+          "tests_selected": [
+            "python-env/tests/test_cuda_training.py::test_epoch_graph_score_update_and_nonfinite_counters"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "encoder",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/encoder_mutation_report.json",
+      "report_sha256": "0cdf266edc4a88f8a61cb16d7787a8ca4eeba1707e30a2340bcfc3206bac11d2",
+      "manifest": "python-env/tests/mutations/entity_encoder.json",
+      "manifest_sha256": "af60e2c57dbaa7827847a958bb976cd3aada9ea70e603e5407d7fb34bdec34e2",
+      "reported_manifest_sha256": "af60e2c57dbaa7827847a958bb976cd3aada9ea70e603e5407d7fb34bdec34e2",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "python-env/src/joker_env/encoder.py",
+          "recorded_sha256": "e9a51eea1858353b410be219a29a49a78031cb8b8cdce7db0805605521f787cf",
+          "current_sha256": "e9a51eea1858353b410be219a29a49a78031cb8b8cdce7db0805605521f787cf",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 0,
+      "snapshot_files_matching": 0,
+      "recorded_harness_sha256_matches": null,
+      "log_directory": "results/2026-12-14_v011/entity_encoder_mutations",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 35,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 35,
+            "selected_including_skips": 35
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/baseline.txt",
+          "log_sha256": "f5bd5de12c269a49a745c3568777796b6c7133acba279efe63afa2c2ac7f5fe4"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 15,
+        "reported": 15,
+        "reported_killed": 15,
+        "actual_hash_bound_test_failures": 15,
+        "fully_verified_kills": 15,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "ENC01",
+        "ENC02",
+        "ENC03",
+        "ENC04",
+        "ENC05",
+        "ENC06",
+        "ENC07",
+        "ENC08",
+        "ENC09",
+        "ENC10",
+        "ENC11",
+        "ENC12",
+        "ENC13",
+        "ENC14",
+        "ENC15"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [],
+      "mutants": [
+        {
+          "id": "ENC01",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "41ea376c4049845c40ac0c96c3d6d0412aca7a064156c795b80b37357e71faa9",
+          "recorded_mutant_sha256": "41ea376c4049845c40ac0c96c3d6d0412aca7a064156c795b80b37357e71faa9",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC01.txt",
+          "log_sha256": "f0d234a58005106fb40bec7087b5240b89734e87996625ecadb7e1e266e2fe1f",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_sdpa_key_mask_matches_attention_to_valid_slots_only"
+          ]
+        },
+        {
+          "id": "ENC02",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "553dc6b87203f80fb143c1157a83554a001e067505a36450a2567c548c8a8baf",
+          "recorded_mutant_sha256": "553dc6b87203f80fb143c1157a83554a001e067505a36450a2567c548c8a8baf",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 4,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 4,
+            "selected_including_skips": 4
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC02.txt",
+          "log_sha256": "1c2676ecaf97d3461667d4855248724f36d0c78449b23a3466b3ff0c3ea34c4e",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types"
+          ]
+        },
+        {
+          "id": "ENC03",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "85834302153d1c8cea4cc13ae49c6021f34545a55f7fd9725920dffff9182ef4",
+          "recorded_mutant_sha256": "85834302153d1c8cea4cc13ae49c6021f34545a55f7fd9725920dffff9182ef4",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 4,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 4,
+            "selected_including_skips": 4
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC03.txt",
+          "log_sha256": "c8a2f9baca4df060d973b91de2cc83d08f255aff7c75659e0e04b975aba5b89b",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling"
+          ]
+        },
+        {
+          "id": "ENC04",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "f429a858a968f7f40985c83fbddc749e7629aef68ea1fe57a89f0667c8844f6c",
+          "recorded_mutant_sha256": "f429a858a968f7f40985c83fbddc749e7629aef68ea1fe57a89f0667c8844f6c",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 4,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 4,
+            "selected_including_skips": 4
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC04.txt",
+          "log_sha256": "981cc08b9d918586ca3e8e3f39783c9f987c9201e46a0428100103f18754a14a",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling"
+          ]
+        },
+        {
+          "id": "ENC05",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "357ebb5195c056970215859424bc90744403d3e682a8577116f566e151d11676",
+          "recorded_mutant_sha256": "357ebb5195c056970215859424bc90744403d3e682a8577116f566e151d11676",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC05.txt",
+          "log_sha256": "203d5d44e72200fb0db11b618c10d5fed2ad261f94bcf80f54605092a04831f3",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_pool_uses_present_count_and_returned_tokens_match_original_slots"
+          ]
+        },
+        {
+          "id": "ENC06",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "fdabf16394ff0b8ec914c552b92c49f7bd032d5cb71a40ee6c9cc714442095fd",
+          "recorded_mutant_sha256": "fdabf16394ff0b8ec914c552b92c49f7bd032d5cb71a40ee6c9cc714442095fd",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 4,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 4,
+            "selected_including_skips": 4
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC06.txt",
+          "log_sha256": "cf754812fd979809f45cddbbd3f1c4c3a569605e4d46cf256034af1eef0eea6d",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling"
+          ]
+        },
+        {
+          "id": "ENC07",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "5f211246c8f105a2d73a7f259f136bda6a8a20e6ecd2124c884ca562c0e5e1c4",
+          "recorded_mutant_sha256": "5f211246c8f105a2d73a7f259f136bda6a8a20e6ecd2124c884ca562c0e5e1c4",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC07.txt",
+          "log_sha256": "2c9d0593cfde363b635ad15c923eb3dc17a0298653ba744d0b6e2ad16d289848",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_pool_uses_present_count_and_returned_tokens_match_original_slots"
+          ]
+        },
+        {
+          "id": "ENC08",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "beb6886ea68087a99d4c67534765fadaffd623e8a25d3294cd3bf69415b7946a",
+          "recorded_mutant_sha256": "beb6886ea68087a99d4c67534765fadaffd623e8a25d3294cd3bf69415b7946a",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC08.txt",
+          "log_sha256": "b26041deaea6beae49dfcfa9a9f9ebbc572379ebfcfe876873f8ffc2d60c41cf",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_hand_pool_restores_each_slot_when_attention_is_identity"
+          ]
+        },
+        {
+          "id": "ENC09",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "3cecddaace10f5d137a1aa7f7bcef15391bbda20c847891bdd22ebb66128b1ed",
+          "recorded_mutant_sha256": "3cecddaace10f5d137a1aa7f7bcef15391bbda20c847891bdd22ebb66128b1ed",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 10,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 10,
+            "selected_including_skips": 10
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC09.txt",
+          "log_sha256": "061103afdf29a03eb6a3ce677c8f97cbf779da189bf000097f8b6a59e6c8e263",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients"
+          ]
+        },
+        {
+          "id": "ENC10",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "ff3773e21d36a8cdce7d49c8f4e897769ccd41a8d6a3d45206c81e090e09e897",
+          "recorded_mutant_sha256": "ff3773e21d36a8cdce7d49c8f4e897769ccd41a8d6a3d45206c81e090e09e897",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 10,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 10,
+            "selected_including_skips": 10
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC10.txt",
+          "log_sha256": "9d10841a39aaf575965e0fa1e0f3f10f44c73fca6eb2848cd6ae1432eb91a7c4",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients"
+          ]
+        },
+        {
+          "id": "ENC11",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "633bc991566716ed135c9302887a20fb571602346969cd48c3399bfc5bb1b606",
+          "recorded_mutant_sha256": "633bc991566716ed135c9302887a20fb571602346969cd48c3399bfc5bb1b606",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC11.txt",
+          "log_sha256": "f1f6fb541a5e7356fced96cbbfe38c6a3aa31fd95c879f3bf85f4c08960dfa95",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_autocast_keeps_attention_tokens_in_requested_dtype"
+          ]
+        },
+        {
+          "id": "ENC12",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "8aad6b56b9d480750f6412c0a575f0d9996ffa0f928883d269922e5597d780cf",
+          "recorded_mutant_sha256": "8aad6b56b9d480750f6412c0a575f0d9996ffa0f928883d269922e5597d780cf",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC12.txt",
+          "log_sha256": "d7fec3a9bd783796fd4b462bf0761977f370b3d82acf294c352cce0ae55168b1",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_cross_queries_do_not_become_inventory_keys"
+          ]
+        },
+        {
+          "id": "ENC13",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "2c67f9e4e705945d6fb117ca5dc76b2c85277095dab1d0b66e5c28cd7c02409c",
+          "recorded_mutant_sha256": "2c67f9e4e705945d6fb117ca5dc76b2c85277095dab1d0b66e5c28cd7c02409c",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC13.txt",
+          "log_sha256": "2b8777929c0a9e5606677ddffb917b8c4694d20a863ea4ce9ad36b95920c32ed",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_cross_memory_keeps_context_and_inventory_in_original_order"
+          ]
+        },
+        {
+          "id": "ENC14",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "a011621bf90254f1fd030f6d7271ca0a3ab5502a09f15801aad8926de6aca6cf",
+          "recorded_mutant_sha256": "a011621bf90254f1fd030f6d7271ca0a3ab5502a09f15801aad8926de6aca6cf",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC14.txt",
+          "log_sha256": "6f1b3899990911f2806a449d23b52549758fc8f99fdc95ab4330621d5f7e9506",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_default_attention_retains_legacy_forward_and_gradients"
+          ]
+        },
+        {
+          "id": "ENC15",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/encoder.py",
+          "reconstructed_mutant_sha256": "f732d69df8df21257f3c8578cfa1f944a986272dd0e7f8be5f6620a1672b2fa8",
+          "recorded_mutant_sha256": "f732d69df8df21257f3c8578cfa1f944a986272dd0e7f8be5f6620a1672b2fa8",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 5,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 7,
+            "selected_including_skips": 7
+          },
+          "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC15.txt",
+          "log_sha256": "50ed5a5c8f4bb3c6c97d54507c0f89161a1a31ac20ba26bd53bba3d08095bfa1",
+          "tests_selected": [
+            "python-env/tests/test_entity_encoder.py::test_invalid_architecture_combinations_fail_fast"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "export",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/export_mutation_report.json",
+      "report_sha256": "4f2153f6510eb40caf83ff0110abb4c5f07a8ba04f4d9d4edf4adda5411c27fe",
+      "manifest": "python-env/tests/mutations/export_policy.json",
+      "manifest_sha256": "4ac89212edf6d430a40d2466d6226660a4d169aae72d6397e662de6f8ec0943a",
+      "reported_manifest_sha256": "4ac89212edf6d430a40d2466d6226660a4d169aae72d6397e662de6f8ec0943a",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "scripts/export_policy.py",
+          "recorded_sha256": "52e8d605f508bc5fa95c84b9343599cca1f80fc13d064338a40df44590fce758",
+          "current_sha256": "52e8d605f508bc5fa95c84b9343599cca1f80fc13d064338a40df44590fce758",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 169,
+      "snapshot_files_matching": 169,
+      "recorded_harness_sha256_matches": true,
+      "log_directory": "results/2026-12-14_v011/export_mutation_report_logs",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 56,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 56,
+            "selected_including_skips": 56
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/baseline.txt",
+          "log_sha256": "049dfff21ac0d054f2e7e39cb4083395055cb36e7b3e396a7d6c6e86b26993cd"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 12,
+        "reported": 12,
+        "reported_killed": 12,
+        "actual_hash_bound_test_failures": 12,
+        "fully_verified_kills": 12,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "EXP01",
+        "EXP02",
+        "EXP03",
+        "EXP04",
+        "EXP05",
+        "EXP06",
+        "EXP07",
+        "EXP08",
+        "EXP09",
+        "EXP10",
+        "EXP11",
+        "EXP12"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [],
+      "mutants": [
+        {
+          "id": "EXP01",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "30ec95eb960f21f968a7319e42db0557ebbce86d1385503c0e0ad3e41d7727cb",
+          "recorded_mutant_sha256": "30ec95eb960f21f968a7319e42db0557ebbce86d1385503c0e0ad3e41d7727cb",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP01.txt",
+          "log_sha256": "4c8c7d8528ccff5de622602ba33023a8abb9706526e968786bcd7bf8b908609e",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused"
+          ]
+        },
+        {
+          "id": "EXP02",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "febe4e56899177108b566897b0b49ba353938bde7d40c3d60033b914ac044a33",
+          "recorded_mutant_sha256": "febe4e56899177108b566897b0b49ba353938bde7d40c3d60033b914ac044a33",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP02.txt",
+          "log_sha256": "d5647e0d3eacca280dc893e3d34903a1c2c23108ca1a05ac1dab3b897e47815a",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_same_shaped_architecture_flag_cannot_be_silently_ignored"
+          ]
+        },
+        {
+          "id": "EXP03",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "5bfa6ccd0d08824a97ac3888c9d5aaceb72f908f01d2f03f26e080397c4a53fd",
+          "recorded_mutant_sha256": "5bfa6ccd0d08824a97ac3888c9d5aaceb72f908f01d2f03f26e080397c4a53fd",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP03.txt",
+          "log_sha256": "ceaf4fb5bf2427d3ddfe3782858d8ee290e8ad4f3dfa3b73380149c8f4a9857c",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]"
+          ]
+        },
+        {
+          "id": "EXP04",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "cffde7676fe9455244dddcc2f82103f5822ea79073e0735ced9c13b7776593d5",
+          "recorded_mutant_sha256": "cffde7676fe9455244dddcc2f82103f5822ea79073e0735ced9c13b7776593d5",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP04.txt",
+          "log_sha256": "877d973dbd8daccc1cee1d9c0c2c7807fdb8cea7b355050eb89650a0f739d5a1",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]"
+          ]
+        },
+        {
+          "id": "EXP05",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "41d6d2bf00a703594972d87c6bc542a6f749a4a19c5161c7524ab8432efbd5f4",
+          "recorded_mutant_sha256": "41d6d2bf00a703594972d87c6bc542a6f749a4a19c5161c7524ab8432efbd5f4",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP05.txt",
+          "log_sha256": "c3bafe7dc2cf8ed06b738b844dccfd2301a58a0b3ac84d983dd1f8c8754fbfc2",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_conflicting_shared_trunk_tensors_are_rejected"
+          ]
+        },
+        {
+          "id": "EXP06",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "c428b94b25b5d9aac302d752e314fc1f260642ee2d8cb5fdcc8ce1151ef8c269",
+          "recorded_mutant_sha256": "c428b94b25b5d9aac302d752e314fc1f260642ee2d8cb5fdcc8ce1151ef8c269",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP06.txt",
+          "log_sha256": "c0cc7c97ca46d8d2dcbdccbedcee85fb79ce5869ed39c606fc1fccdd4e3ce80a",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_export_hash_validation_detects_modified_payload"
+          ]
+        },
+        {
+          "id": "EXP07",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "246c9e6e48bf6e6831276d4fb5f94d0b3f0db39e808885e668fd5c0b284e5e07",
+          "recorded_mutant_sha256": "246c9e6e48bf6e6831276d4fb5f94d0b3f0db39e808885e668fd5c0b284e5e07",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP07.txt",
+          "log_sha256": "a285a9b6d08b3587e374e98ab23bd3470f29780db1a229a960ec4ffd1a92597d",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_child_verification_failure_does_not_publish"
+          ]
+        },
+        {
+          "id": "EXP08",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "554328bfe3ac35e01f221db9944e90a9664839dbe90669c32f22703aa2f141ab",
+          "recorded_mutant_sha256": "554328bfe3ac35e01f221db9944e90a9664839dbe90669c32f22703aa2f141ab",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP08.txt",
+          "log_sha256": "dc1af062d0dcbe967b7c9d35bc4374eece8dbad02106a9a2267cc5766afb102a",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_verifier_must_be_a_separate_process"
+          ]
+        },
+        {
+          "id": "EXP09",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "b1903615c3a2644e542636fd112822dd1abb7c0cb77389be91108c389a106712",
+          "recorded_mutant_sha256": "b1903615c3a2644e542636fd112822dd1abb7c0cb77389be91108c389a106712",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP09.txt",
+          "log_sha256": "3fceb364383642c6e79d8faaeee2e7343b9495bd0de1ebcbb8ab839379e71f6b",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction]"
+          ]
+        },
+        {
+          "id": "EXP10",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "5f7e62d10e37fe585d913b4fe15afa2b466c2d29673ed817982c857c9e94b835",
+          "recorded_mutant_sha256": "5f7e62d10e37fe585d913b4fe15afa2b466c2d29673ed817982c857c9e94b835",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP10.txt",
+          "log_sha256": "f184e83a308c11e7fbd49a817feda6ee44b12e74ec524a16c9a853090950d2fe",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_reference_values_are_actually_compared_after_reload"
+          ]
+        },
+        {
+          "id": "EXP11",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "bc760e572955a364905c7a3df5256c3964609cda0ad79483dd1f537df5990eb6",
+          "recorded_mutant_sha256": "bc760e572955a364905c7a3df5256c3964609cda0ad79483dd1f537df5990eb6",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP11.txt",
+          "log_sha256": "0f77371e45e7ee3cf33c288024fb251d7d485fc54a1a03215efcfa5547d0af37",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_formats_must_agree_on_auxiliary_tensors_unused_by_policy"
+          ]
+        },
+        {
+          "id": "EXP12",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/export_policy.py",
+          "reconstructed_mutant_sha256": "4fc781c68b8c4361f257dca163383892581851780d380947d3fbd14a7cf3f6dc",
+          "recorded_mutant_sha256": "4fc781c68b8c4361f257dca163383892581851780d380947d3fbd14a7cf3f6dc",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/export_mutation_report_logs/EXP12.txt",
+          "log_sha256": "9f7ae67b0bd2c69f0a1ebb57b133f51680b363862c97d2074c740baa9d792656",
+          "tests_selected": [
+            "python-env/tests/test_checkpoint_contract.py::test_fp32_verification_disables_ambient_autocast_and_restores_settings"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "fast_ppo",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/fast_ppo_mutation_report.json",
+      "report_sha256": "66ac4889bec1c68fca328eebf600b184cb6e7263f39f9fc51bdb6f3cec875e71",
+      "manifest": "python-env/tests/mutations/fast_ppo.json",
+      "manifest_sha256": "6e4c6faa9227cf3169242dfc659466b04481908f9f7dff0c7e21d111b93a38e3",
+      "reported_manifest_sha256": "6e4c6faa9227cf3169242dfc659466b04481908f9f7dff0c7e21d111b93a38e3",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "python-env/src/joker_env/fast_ppo.py",
+          "recorded_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+          "current_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 0,
+      "snapshot_files_matching": 0,
+      "recorded_harness_sha256_matches": null,
+      "log_directory": "results/2026-12-14_v011/fast_ppo_mutations",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 65,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 65,
+            "selected_including_skips": 65
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/baseline.txt",
+          "log_sha256": "b0bcf8c4e47f4e8392924efe0da418ccd482c141161501161110722d8e93d995"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 14,
+        "reported": 14,
+        "reported_killed": 14,
+        "actual_hash_bound_test_failures": 14,
+        "fully_verified_kills": 14,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "PPO01",
+        "PPO02",
+        "PPO03",
+        "PPO04",
+        "PPO05",
+        "PPO06",
+        "PPO07",
+        "PPO08",
+        "PPO09",
+        "PPO10",
+        "PPO11",
+        "PPO12",
+        "PPO13",
+        "PPO14"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [],
+      "mutants": [
+        {
+          "id": "PPO01",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "625f3a7a0d0f0f98e0b23074341640dbba6d7fd8ee125cb9ce24374d68a78d8f",
+          "recorded_mutant_sha256": "625f3a7a0d0f0f98e0b23074341640dbba6d7fd8ee125cb9ce24374d68a78d8f",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO01.txt",
+          "log_sha256": "c8f805a7a570dbd5dfbcce88b643f2000290e149eb2f718bef85572cdaa4a70f",
+          "tests_selected": [
+            "python-env/tests/test_rollout_done_boundaries.py::test_double_buffer_preserves_done_boundaries_and_gae"
+          ]
+        },
+        {
+          "id": "PPO02",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "15ad5058aaa210866b91dc6b1872241c4453b1a705bebfe78c7a795addd0b234",
+          "recorded_mutant_sha256": "15ad5058aaa210866b91dc6b1872241c4453b1a705bebfe78c7a795addd0b234",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO02.txt",
+          "log_sha256": "5786ef3a4611744d5ee501416e03b68de4ffaaa87869ecd931f3473256240b61",
+          "tests_selected": [
+            "python-env/tests/test_training_updates.py::test_production_ppo_loss_updates_auxiliary_encoder_with_primary_zero[score]"
+          ]
+        },
+        {
+          "id": "PPO03",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "3ff975c504616c56ef9c6493fc868b815f13c28463d34ef75b3116a93fc53d0c",
+          "recorded_mutant_sha256": "3ff975c504616c56ef9c6493fc868b815f13c28463d34ef75b3116a93fc53d0c",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO03.txt",
+          "log_sha256": "60770f9519925691d97dc7b27ed37cacf056a89d05200a669612cc2dbe41ae92",
+          "tests_selected": [
+            "python-env/tests/test_training_updates.py::test_production_ppo_loss_updates_auxiliary_encoder_with_primary_zero[blind]"
+          ]
+        },
+        {
+          "id": "PPO04",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "f66861e3b3a290f7eea7884ceec974eb83eb52692322bbdfceed94ff45c1839b",
+          "recorded_mutant_sha256": "f66861e3b3a290f7eea7884ceec974eb83eb52692322bbdfceed94ff45c1839b",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO04.txt",
+          "log_sha256": "e816fd056868eb8d9ddac94cee52675f44075b6ca83596a5a97a8d94416c5cbb",
+          "tests_selected": [
+            "python-env/tests/test_joint_aux_training.py::test_score_conditioning_ignores_irrelevant_action_heads"
+          ]
+        },
+        {
+          "id": "PPO05",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "0927464a926d4ab317608c1808bf1fd7e08f00a36f5378475659abc29b7532e5",
+          "recorded_mutant_sha256": "0927464a926d4ab317608c1808bf1fd7e08f00a36f5378475659abc29b7532e5",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO05.txt",
+          "log_sha256": "88c1de74cdfbb178550ec0dd00ed1171b292be85c25c4505e8e6a4d683d84cb5",
+          "tests_selected": [
+            "python-env/tests/test_training_updates.py::test_production_ppo_loss_updates_auxiliary_encoder_with_primary_zero[both]"
+          ]
+        },
+        {
+          "id": "PPO06",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "bea37dfe2bdf07243b3d1b8c3026e71e27e2529b80ecdfd08aaa445151838c2c",
+          "recorded_mutant_sha256": "bea37dfe2bdf07243b3d1b8c3026e71e27e2529b80ecdfd08aaa445151838c2c",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO06.txt",
+          "log_sha256": "5b2957e82a379f5190bbf8534265c6da7c02a4f2ddb792d6dd98714a014f4f46",
+          "tests_selected": [
+            "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[buy]"
+          ]
+        },
+        {
+          "id": "PPO07",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "d7c02904822466633a09bb792ba77d505d7a9cdf03c1fce3be6abab525ee665b",
+          "recorded_mutant_sha256": "d7c02904822466633a09bb792ba77d505d7a9cdf03c1fce3be6abab525ee665b",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 6,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 6,
+            "selected_including_skips": 6
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO07.txt",
+          "log_sha256": "6bbce508972c0f77d5c923c2e29772aafbec8ccf0995f416eec9a9eef8dcbea8",
+          "tests_selected": [
+            "python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine"
+          ]
+        },
+        {
+          "id": "PPO08",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "01be85ee569f6cacf916fb7a0bbe2c7d202a47fd9091c38b66f2a024638135bc",
+          "recorded_mutant_sha256": "01be85ee569f6cacf916fb7a0bbe2c7d202a47fd9091c38b66f2a024638135bc",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 2,
+            "failed": 4,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 6,
+            "selected_including_skips": 6
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO08.txt",
+          "log_sha256": "3884ccfdbd18deb9b5e405039dd2865e4780e347603fbc44ad661b819cdf1b80",
+          "tests_selected": [
+            "python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine"
+          ]
+        },
+        {
+          "id": "PPO09",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "9dd9c0354a61ab7afd28c69bf028e94236e831a71f19c03834bdff0a16e9c961",
+          "recorded_mutant_sha256": "9dd9c0354a61ab7afd28c69bf028e94236e831a71f19c03834bdff0a16e9c961",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO09.txt",
+          "log_sha256": "0e4bc1e47cfcd2427ad6fe3442fd42c33d1a00908a532f5329721c42db5895c6",
+          "tests_selected": [
+            "python-env/tests/test_optimizer_safety.py::test_valid_eager_update_ignores_but_restores_graph_skip_flag"
+          ]
+        },
+        {
+          "id": "PPO10",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "e62997ee1e866a0ab3c8172f6c0d105b770725a8de97829f0e3c614346594dcf",
+          "recorded_mutant_sha256": "e62997ee1e866a0ab3c8172f6c0d105b770725a8de97829f0e3c614346594dcf",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO10.txt",
+          "log_sha256": "be6bf3b5faf109c6f0650cf3ca7b29ff1a20abbde02a3121ecbfea983475ee6c",
+          "tests_selected": [
+            "python-env/tests/test_training_updates.py::test_extra_optimizer_resume_changes_alignment_without_losing_moments[ppg]"
+          ]
+        },
+        {
+          "id": "PPO11",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "0f60be85e9b249fc39b3f00e831b2a05059abc68c4e3593d9c27238dab1abb9e",
+          "recorded_mutant_sha256": "0f60be85e9b249fc39b3f00e831b2a05059abc68c4e3593d9c27238dab1abb9e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 2,
+            "selected_including_skips": 2
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO11.txt",
+          "log_sha256": "b6f39f1e9df0f9683563307b2fcb8c1fbe12f0311dd16507df583e56f924ad65",
+          "tests_selected": [
+            "python-env/tests/test_training_updates.py::test_legacy_training_backend_requires_explicit_truncation_state"
+          ]
+        },
+        {
+          "id": "PPO12",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "8ab71e5de292cca1fe857a66b532f34dbaaa15e416c3a0aed1245f620744669b",
+          "recorded_mutant_sha256": "8ab71e5de292cca1fe857a66b532f34dbaaa15e416c3a0aed1245f620744669b",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO12.txt",
+          "log_sha256": "18ed5c66002d28f8f39aad9ebaed931ee02a47dc8c8621b9842966546ac28e15",
+          "tests_selected": [
+            "python-env/tests/test_training_updates.py::test_legacy_hazard_objective_is_rejected_before_training"
+          ]
+        },
+        {
+          "id": "PPO13",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "440a74f84955bf2b71af958ef21b1f1d188a996053e4fc6a57b51a3fcb0305aa",
+          "recorded_mutant_sha256": "440a74f84955bf2b71af958ef21b1f1d188a996053e4fc6a57b51a3fcb0305aa",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO13.txt",
+          "log_sha256": "40ace7f4cce8ced75d90442ae3491837b5bcdf7203e3d2d78ed239fac34b2af6",
+          "tests_selected": [
+            "python-env/tests/test_joint_aux_training.py::test_joint_train_checkpoint_resume_and_event_metrics"
+          ]
+        },
+        {
+          "id": "PPO14",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "0548fda78ba3c0e3858d31c39b68f7e9c6e4ae50028c7b2dbbbaf228b190caaa",
+          "recorded_mutant_sha256": "0548fda78ba3c0e3858d31c39b68f7e9c6e4ae50028c7b2dbbbaf228b190caaa",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/fast_ppo_mutations/PPO14.txt",
+          "log_sha256": "cb5016f59d6e3ccfd502cdbea9b2470e6b9bb530d6f97675dd60d14428fa4bb3",
+          "tests_selected": [
+            "python-env/tests/test_optimizer_safety.py::test_valid_eager_update_ignores_but_restores_graph_skip_flag"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "gradient",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/gradient_mutation_report.json",
+      "report_sha256": "054a98831109b93e2a53ac2109081af53dc57ab7a803b115aceaa288ee8fd61e",
+      "manifest": "python-env/tests/mutations/gradient_diagnostics.json",
+      "manifest_sha256": "e78b5bda32a18d19079b353e393f16f0a70c321053ffb5519a0e2257cf63021d",
+      "reported_manifest_sha256": "e78b5bda32a18d19079b353e393f16f0a70c321053ffb5519a0e2257cf63021d",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "python-env/src/joker_env/gradient_diagnostics.py",
+          "recorded_sha256": "7a8e43e7f1f6fdff2da8b4458368afc46efd3dbe2c97e878a93f0510d75b1bb0",
+          "current_sha256": "7a8e43e7f1f6fdff2da8b4458368afc46efd3dbe2c97e878a93f0510d75b1bb0",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 0,
+      "snapshot_files_matching": 0,
+      "recorded_harness_sha256_matches": null,
+      "log_directory": "results/2026-12-14_v011/gradient_diagnostics_mutations",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 16,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 1,
+            "ignored": 0,
+            "executed": 16,
+            "selected_including_skips": 17
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/gradient_diagnostics_mutations/baseline.txt",
+          "log_sha256": "66842459d4ee8b3228f77af1fbd35a883720042f1d010ecfc113a0b6ce8c3e90"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 5,
+        "reported": 5,
+        "reported_killed": 5,
+        "actual_hash_bound_test_failures": 5,
+        "fully_verified_kills": 5,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "GRD01",
+        "GRD02",
+        "GRD03",
+        "GRD04",
+        "GRD05"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [
+        "CPU baseline has 16 passed and 1 skipped CUDA-only RNG test. The skipped test is not a pass or a kill; all five selected mutant tests execute without skips."
+      ],
+      "mutants": [
+        {
+          "id": "GRD01",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/gradient_diagnostics.py",
+          "reconstructed_mutant_sha256": "7fb4176ea33044c0fb0211ee660de75abc60dc99bb49897a2419e4d8f918be7e",
+          "recorded_mutant_sha256": "7fb4176ea33044c0fb0211ee660de75abc60dc99bb49897a2419e4d8f918be7e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/gradient_diagnostics_mutations/GRD01.txt",
+          "log_sha256": "6e6d294b4173ce4d89226fca8f229f3767761a2ae365523114cde1c8c9cfa513",
+          "tests_selected": [
+            "python-env/tests/test_gradient_diagnostics.py::test_weighted_gradient_geometry_matches_analytic_vector_oracle"
+          ]
+        },
+        {
+          "id": "GRD02",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/gradient_diagnostics.py",
+          "reconstructed_mutant_sha256": "e634aac996d16d651860af14d4172c170b6f9556d66e5f8c690aaf47404576b6",
+          "recorded_mutant_sha256": "e634aac996d16d651860af14d4172c170b6f9556d66e5f8c690aaf47404576b6",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/gradient_diagnostics_mutations/GRD02.txt",
+          "log_sha256": "dafea5d07822ec5f19b9c954ecb602c9d4587c3d63175ab0377d82dad44020dd",
+          "tests_selected": [
+            "python-env/tests/test_gradient_diagnostics.py::test_opposing_tasks_cancel_as_vectors_and_negative_weight_flips_direction"
+          ]
+        },
+        {
+          "id": "GRD03",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/gradient_diagnostics.py",
+          "reconstructed_mutant_sha256": "065c0f0f76773c6cf565d1f4dc3f601646ae7ce26976f306ab35659b45f0873a",
+          "recorded_mutant_sha256": "065c0f0f76773c6cf565d1f4dc3f601646ae7ce26976f306ab35659b45f0873a",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/gradient_diagnostics_mutations/GRD03.txt",
+          "log_sha256": "f37877f3672bd8b1b0aa1687097cefd0be6d0ef7722bd30f5c88d7c8598f1ee0",
+          "tests_selected": [
+            "python-env/tests/test_gradient_diagnostics.py::test_opposing_tasks_cancel_as_vectors_and_negative_weight_flips_direction"
+          ]
+        },
+        {
+          "id": "GRD04",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/gradient_diagnostics.py",
+          "reconstructed_mutant_sha256": "6ae254f0005a8691f91f708db8237e3bb4ce6a622c1dfc3881eeeb5fc43fefca",
+          "recorded_mutant_sha256": "6ae254f0005a8691f91f708db8237e3bb4ce6a622c1dfc3881eeeb5fc43fefca",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/gradient_diagnostics_mutations/GRD04.txt",
+          "log_sha256": "dc510bcae295d373fc896a4f7ab044d4d8751f267797ccef6059f26cd3dcfef3",
+          "tests_selected": [
+            "python-env/tests/test_gradient_diagnostics.py::test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph"
+          ]
+        },
+        {
+          "id": "GRD05",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/gradient_diagnostics.py",
+          "reconstructed_mutant_sha256": "c9becdbf54edf326e679f93db1fb954e21a9bfebe0114969f09c48c7968e8aa8",
+          "recorded_mutant_sha256": "c9becdbf54edf326e679f93db1fb954e21a9bfebe0114969f09c48c7968e8aa8",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/gradient_diagnostics_mutations/GRD05.txt",
+          "log_sha256": "7dcede86eb194e63e3af402319eb8a0943268b2a087c439898eb41eeca515bbd",
+          "tests_selected": [
+            "python-env/tests/test_gradient_diagnostics.py::test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "native",
+      "format": "native_rust_text",
+      "report": "results/2026-12-14_v011/native_mutation_report.json",
+      "report_sha256": "a7a2a87ea2e0a446b75b5f994d414dbb5291d9674ac9923efbd9e3c8f39080c5",
+      "manifest": "results/2026-12-14_v011/native_mutation_cases.json",
+      "manifest_sha256": "14b6b84f5ee4b16de0b422cd6e469fdf7632f2563df845f9734be373c2f4cda8",
+      "reported_manifest_sha256": "14b6b84f5ee4b16de0b422cd6e469fdf7632f2563df845f9734be373c2f4cda8",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "rust-engine/py/src/lib.rs",
+          "recorded_sha256": "268200583944d80289ca075b811c099a440e534908a865c98aca2e7e6c90bc69",
+          "current_sha256": "268200583944d80289ca075b811c099a440e534908a865c98aca2e7e6c90bc69",
+          "matches": true
+        },
+        {
+          "path": "rust-engine/py/src/training_events.rs",
+          "recorded_sha256": "3d05b25bfdcf84ad537bb420d5f1e500cec9d857981f136d496aede167f77478",
+          "current_sha256": "3d05b25bfdcf84ad537bb420d5f1e500cec9d857981f136d496aede167f77478",
+          "matches": true
+        },
+        {
+          "path": "rust-engine/src/service/step.rs",
+          "recorded_sha256": "4fc7edd973b8ea81c859e738cd48ce79d0c9bed76e5b1fc86abbabf41a4b7ddf",
+          "current_sha256": "4fc7edd973b8ea81c859e738cd48ce79d0c9bed76e5b1fc86abbabf41a4b7ddf",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": true,
+      "snapshot_files_checked": 0,
+      "snapshot_files_matching": 0,
+      "recorded_harness_sha256_matches": null,
+      "log_directory": "results/2026-12-14_v011/native_mutations",
+      "baseline": [
+        {
+          "name": "engine",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 440,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 6,
+            "measured": 0,
+            "filtered_out": 0,
+            "status": "ok",
+            "successful_compile_and_launch": true,
+            "executed": 440,
+            "selected_including_skips": 446
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/native_mutations/baseline_engine.txt",
+          "log_sha256": "87bd7cce0940de55e4f21029b9fcc95ba7c5c2e50d9283792fe91b4003fc48e2"
+        },
+        {
+          "name": "native",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 8,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 0,
+            "status": "ok",
+            "successful_compile_and_launch": true,
+            "executed": 8,
+            "selected_including_skips": 8
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/native_mutations/baseline_native.txt",
+          "log_sha256": "04373ebdb53adf2d93ff5d00f3e52fc0b601b8efe05a76dbe2a065f3a3d5e584"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 13,
+        "reported": 13,
+        "reported_killed": 13,
+        "actual_hash_bound_test_failures": 13,
+        "fully_verified_kills": 13,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "N01_time_limit_flag_missing",
+        "N02_endless_uses_normal_cap",
+        "N03_natural_death_inferred_as_truncation",
+        "N04_forced_truncation_lost",
+        "N05_bootstrap_uses_end_state",
+        "N06_forced_step_overwrites_clear",
+        "N07_zero_score_not_valid",
+        "N08_episode_sequence_reused",
+        "N09_blind_instance_reused",
+        "N10_forced_blind_instance_not_advanced",
+        "N11_cleared_blind_wrong_identity",
+        "N12_reset_keeps_previous_blind_instance",
+        "N13_pbrs_uses_terminal_stage"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [
+        "Rust report selected_tests includes ignored tests; parsed counts explicitly separate 440 passes from 6 ignored. Per-mutant hashes were not recorded; catalog/source hashes, build paths, test commands, actual failures and restored tree are checked instead."
+      ],
+      "mutants": [
+        {
+          "id": "N01_time_limit_flag_missing",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/src/service/step.rs",
+          "reconstructed_mutant_sha256": "0d48ae02d69ae45ee7e577da37fa452f95c58413dcbdef5b19e0a8230716cdbf",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 445,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N01_time_limit_flag_missing.txt",
+          "log_sha256": "8a4033e573f74e2f30f1436fc396a3bfe909c70b7343a5a0c761860d7477a924",
+          "tests_selected": [
+            "v011_explicit_step_limit_reason_respects_endless_budget"
+          ]
+        },
+        {
+          "id": "N02_endless_uses_normal_cap",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/src/service/step.rs",
+          "reconstructed_mutant_sha256": "d824b18a4606bd09be114a58b8b5c0c298aa65edebac702074c7cb52475fd042",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 445,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N02_endless_uses_normal_cap.txt",
+          "log_sha256": "431228442573a901f5c650d8a257d10a1372e76692a069978ca0fa532c721fc4",
+          "tests_selected": [
+            "v011_explicit_step_limit_reason_respects_endless_budget"
+          ]
+        },
+        {
+          "id": "N03_natural_death_inferred_as_truncation",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/lib.rs",
+          "reconstructed_mutant_sha256": "a843780e8d9126a778c54f86ceba39b37f5349e4e0b7652e0363c881b4ec9618",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N03_natural_death_inferred_as_truncation.txt",
+          "log_sha256": "17bfd8451b68021dfedb182db77957fea0205fcc6863d9f4ab56a51fe30843b9",
+          "tests_selected": [
+            "terminal_event_is_before_autoreset_and_has_explicit_reason"
+          ]
+        },
+        {
+          "id": "N04_forced_truncation_lost",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/lib.rs",
+          "reconstructed_mutant_sha256": "dd59a8c265d14423ce21c8bd1a7145d02da471f5eb6b99f40edd767946da4696",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N04_forced_truncation_lost.txt",
+          "log_sha256": "6a085212e44854d9c32df70e40b1c4e5996438a915244c18b0f4adc3f3e3be84",
+          "tests_selected": [
+            "clear_at_time_limit_retains_both_events"
+          ]
+        },
+        {
+          "id": "N05_bootstrap_uses_end_state",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/lib.rs",
+          "reconstructed_mutant_sha256": "68d86f3f15a8972f5e4f923780c92822bb65dc09c45955e5eaa9e1b4a6137b05",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N05_bootstrap_uses_end_state.txt",
+          "log_sha256": "219e15a434ae9295828816509859e3a2a50a577123c28038f3c6b12b690e6104",
+          "tests_selected": [
+            "terminal_event_is_before_autoreset_and_has_explicit_reason"
+          ]
+        },
+        {
+          "id": "N06_forced_step_overwrites_clear",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/training_events.rs",
+          "reconstructed_mutant_sha256": "a0ee533bdcbe143393dc1f97741d0345ad080f6d786be2cad735952ff79100fe",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N06_forced_step_overwrites_clear.txt",
+          "log_sha256": "29b4fd9e5514d06e7dac2e9e792fd0fd7c70f4a7a8324fda3778abf3267ca9a7",
+          "tests_selected": [
+            "clear_is_preserved_across_forced_cash_out"
+          ]
+        },
+        {
+          "id": "N07_zero_score_not_valid",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/training_events.rs",
+          "reconstructed_mutant_sha256": "499b89aaa3685f756c0ca12fc5063a7bb9b751ace8576b9d93f1c1eb423479ef",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N07_zero_score_not_valid.txt",
+          "log_sha256": "c19a28d4f79fa8c2826ba905430b76827b1115a55a49cdc94ec1a46e4cbe9bff",
+          "tests_selected": [
+            "zero_score_is_a_valid_play_and_skip_is_not_clear"
+          ]
+        },
+        {
+          "id": "N08_episode_sequence_reused",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/lib.rs",
+          "reconstructed_mutant_sha256": "b80f6b9ed26e31690f6cc656600b306b6a438ae6db991a89bdcc582cab645714",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N08_episode_sequence_reused.txt",
+          "log_sha256": "50f575796ab8a245ac719e1888a74a369800abd8e43f094248430e19eb8f6442",
+          "tests_selected": [
+            "terminal_event_is_before_autoreset_and_has_explicit_reason"
+          ]
+        },
+        {
+          "id": "N09_blind_instance_reused",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/lib.rs",
+          "reconstructed_mutant_sha256": "a1ef385f124813a2129b27aea6b2ca42c07bbc0cb53ffe389312aaa9eae21c27",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N09_blind_instance_reused.txt",
+          "log_sha256": "04fa9612db7f39debc8201325e525a4d9c05d95ff87b13db41f998807a505398",
+          "tests_selected": [
+            "repeated_ante_blind_has_a_new_instance"
+          ]
+        },
+        {
+          "id": "N10_forced_blind_instance_not_advanced",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/lib.rs",
+          "reconstructed_mutant_sha256": "fbf37da4a6feb0af4d4618dea1cf68b4122d88401bde729fab44521e8bb6b4da",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N10_forced_blind_instance_not_advanced.txt",
+          "log_sha256": "582eb0e0db9a08f035a4ceaf9a28ead680a639016022ec1ad293c4007aa5ad4c",
+          "tests_selected": [
+            "forced_boss_entry_gets_a_unique_instance"
+          ]
+        },
+        {
+          "id": "N11_cleared_blind_wrong_identity",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/training_events.rs",
+          "reconstructed_mutant_sha256": "df292436d5b180b49563c6b591e00c63f504bb9beb4a78e26450da387c46eee6",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N11_cleared_blind_wrong_identity.txt",
+          "log_sha256": "cc5f6be7c40e63143dd789942a1dc4ebe45ba6bbfbd0411eece3c48fde11fb48",
+          "tests_selected": [
+            "clear_is_preserved_across_forced_cash_out"
+          ]
+        },
+        {
+          "id": "N12_reset_keeps_previous_blind_instance",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/training_events.rs",
+          "reconstructed_mutant_sha256": "eb006c05b9f669879cb1b1febb2d2dd554f90b124b2d16df1d5bea2c08aacb14",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N12_reset_keeps_previous_blind_instance.txt",
+          "log_sha256": "285c7d687bfa53eda4ac86ceae114137cd821c84fc05ece6cc0375c0266ec885",
+          "tests_selected": [
+            "events_do_not_change_trajectory_or_rng"
+          ]
+        },
+        {
+          "id": "N13_pbrs_uses_terminal_stage",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "killed",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "rust-engine/py/src/lib.rs",
+          "reconstructed_mutant_sha256": "8a5ddac0d1ca3deaeeec1ddb70b621bb8661afcd141a38480056f1645476f403",
+          "recorded_mutant_sha256": null,
+          "replacement_matches": 1,
+          "exit_code": 101,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "measured": 0,
+            "filtered_out": 7,
+            "status": "FAILED",
+            "successful_compile_and_launch": true,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/native_mutations/N13_pbrs_uses_terminal_stage.txt",
+          "log_sha256": "e90b03e2a0bdf969d0676d7f995b0098a1baf20f3a215972ca97fe0a12f65dae",
+          "tests_selected": [
+            "pbrs_time_limit_reward_uses_the_live_post_action_state"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "pointer",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/pointer_mutation_report.json",
+      "report_sha256": "b8deeafbcefe421952e49894772c8d2769ee88999b2215fa91499af27982f9c4",
+      "manifest": "python-env/tests/mutations/pointer_heads.json",
+      "manifest_sha256": "2b9277feebf642acfbf88f079e17424980ac79671355e7c4fb5959f00e4d90a5",
+      "reported_manifest_sha256": "2b9277feebf642acfbf88f079e17424980ac79671355e7c4fb5959f00e4d90a5",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "python-env/src/joker_env/fast_ppo.py",
+          "recorded_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+          "current_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 0,
+      "snapshot_files_matching": 0,
+      "recorded_harness_sha256_matches": null,
+      "log_directory": "results/2026-12-14_v011/pointer_heads_mutations",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 25,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 25,
+            "selected_including_skips": 25
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/pointer_heads_mutations/baseline.txt",
+          "log_sha256": "4bbdd61b214f68631eda056b66cadafd5303ad9dd10899bceaabb32d8bdaf47e"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 6,
+        "reported": 6,
+        "reported_killed": 6,
+        "actual_hash_bound_test_failures": 6,
+        "fully_verified_kills": 6,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "PTR02",
+        "PTR03",
+        "PTR04",
+        "PTR05",
+        "PTR06",
+        "PTR07"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [],
+      "mutants": [
+        {
+          "id": "PTR02",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "5255f79c11691c7730aceb4a6a0524f5d6af968e96e8cd8c0d5f054478b002d9",
+          "recorded_mutant_sha256": "5255f79c11691c7730aceb4a6a0524f5d6af968e96e8cd8c0d5f054478b002d9",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/pointer_heads_mutations/PTR02.txt",
+          "log_sha256": "f897240714be65142857234a8a3ef24a893349364da06b4ce984195a48e21810",
+          "tests_selected": [
+            "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[sell]"
+          ]
+        },
+        {
+          "id": "PTR03",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "d6058af094289e1f74c73ca5f493b91da6080d4f4fbcb6bb775115a7692c2a2f",
+          "recorded_mutant_sha256": "d6058af094289e1f74c73ca5f493b91da6080d4f4fbcb6bb775115a7692c2a2f",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/pointer_heads_mutations/PTR03.txt",
+          "log_sha256": "b29f206354393673d764ebddaffbe6c94ce5b176e35e47f34f204c5f184c8e46",
+          "tests_selected": [
+            "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[pick]"
+          ]
+        },
+        {
+          "id": "PTR04",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "45d53dfa276d0908d2d4dbbef8e6c911ba94b00aa41425ce16445c7d00a2f176",
+          "recorded_mutant_sha256": "45d53dfa276d0908d2d4dbbef8e6c911ba94b00aa41425ce16445c7d00a2f176",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/pointer_heads_mutations/PTR04.txt",
+          "log_sha256": "90019b9d8af4abcd60557362c5379fe53e8782a95fa7daad1676411e9a7c378c",
+          "tests_selected": [
+            "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[use]"
+          ]
+        },
+        {
+          "id": "PTR05",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "91f06ad338e235cdf43ad01066a0ac9862bffb2563174e93523e9604e2dcc92d",
+          "recorded_mutant_sha256": "91f06ad338e235cdf43ad01066a0ac9862bffb2563174e93523e9604e2dcc92d",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/pointer_heads_mutations/PTR05.txt",
+          "log_sha256": "e1c57110dec17bc1d6d376684b95b0d4b1303e6152e3acdd2caa018147d9e736",
+          "tests_selected": [
+            "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[sell_c]"
+          ]
+        },
+        {
+          "id": "PTR06",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "56ca91707da0dbc8d777772fb7e260d23974390d652146735f9bdc5f9c8e1c67",
+          "recorded_mutant_sha256": "56ca91707da0dbc8d777772fb7e260d23974390d652146735f9bdc5f9c8e1c67",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/pointer_heads_mutations/PTR06.txt",
+          "log_sha256": "1cf22c3dbbafcdd17876c92d46ea8db1a943615e795e30ac335833fc18c025d1",
+          "tests_selected": [
+            "python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]"
+          ]
+        },
+        {
+          "id": "PTR07",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "python-env/src/joker_env/fast_ppo.py",
+          "reconstructed_mutant_sha256": "cb55e1d1d3314591c7cc703494c1efbef671d6ed2d26a363f16b490594e8fb1f",
+          "recorded_mutant_sha256": "cb55e1d1d3314591c7cc703494c1efbef671d6ed2d26a363f16b490594e8fb1f",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/pointer_heads_mutations/PTR07.txt",
+          "log_sha256": "f7ed5d7c5a07703b3540ae0b2e9e280e440657c89f1715541ed310574b1fce8a",
+          "tests_selected": [
+            "python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "runner",
+      "format": "junit_counts_and_text",
+      "report": "results/2026-12-14_v011/runner_mutation_report.json",
+      "report_sha256": "dd284d5306d9eda0da3bc47b8f015b19e197353391cfc4c7cedd2e2b5e31cd5c",
+      "manifest": "python-env/tests/mutations/experiment_runner.json",
+      "manifest_sha256": "343e52fbccb743dbf1e753cd850a29abf08942cec9b7889d5e522655ad2ebf46",
+      "reported_manifest_sha256": "343e52fbccb743dbf1e753cd850a29abf08942cec9b7889d5e522655ad2ebf46",
+      "catalog_verification": "recorded_digest_matches",
+      "catalog_verified": true,
+      "sources": [
+        {
+          "path": "scripts/run_v011_experiments.py",
+          "recorded_sha256": "3153cb38ab183cee33d81a65122570548c7a7187ff0d9cddbed8312ea9dca51b",
+          "current_sha256": "3153cb38ab183cee33d81a65122570548c7a7187ff0d9cddbed8312ea9dca51b",
+          "matches": true
+        }
+      ],
+      "source_hashes_verified": true,
+      "report_says_source_unchanged": true,
+      "isolated_native_tree_restored": null,
+      "snapshot_files_checked": 169,
+      "snapshot_files_matching": 169,
+      "recorded_harness_sha256_matches": true,
+      "log_directory": "results/2026-12-14_v011/runner_mutation_report_logs",
+      "baseline": [
+        {
+          "name": "pytest",
+          "valid": true,
+          "exit_code": 0,
+          "counts": {
+            "passed": 58,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 58,
+            "selected_including_skips": 58
+          },
+          "runtime_source_receipt_verified": true,
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/baseline.txt",
+          "log_sha256": "c64670fed5f24621067d68e72a5a4ccc638aa8d1cb05268a97a7a8a8298a7905"
+        }
+      ],
+      "report_and_catalog_ids_match": true,
+      "report_declared_count_matches": true,
+      "report_killed_count_matches": true,
+      "counts": {
+        "declared": 17,
+        "reported": 17,
+        "reported_killed": 17,
+        "actual_hash_bound_test_failures": 17,
+        "fully_verified_kills": 17,
+        "legacy_missing_runtime_receipt": 0
+      },
+      "mutant_ids": [
+        "RUN01",
+        "RUN02",
+        "RUN03",
+        "RUN04",
+        "RUN05",
+        "RUN06",
+        "RUN07",
+        "RUN08",
+        "RUN09",
+        "RUN10",
+        "RUN11",
+        "RUN12",
+        "RUN13",
+        "RUN14",
+        "RUN15",
+        "RUN16",
+        "RUN17"
+      ],
+      "evidence_hashes_and_results_valid": true,
+      "format_notes": [],
+      "mutants": [
+        {
+          "id": "RUN01",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "b5a71a0f342e97f991e080cbdf0d76dba4bee4f34aee5f28722628140a4e7dd1",
+          "recorded_mutant_sha256": "b5a71a0f342e97f991e080cbdf0d76dba4bee4f34aee5f28722628140a4e7dd1",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 8,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 9,
+            "selected_including_skips": 9
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN01.txt",
+          "log_sha256": "863664be224885bed908f08162a8fbdf0cb4fd1966b3cbd0a8636ba9da134d02",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+          ]
+        },
+        {
+          "id": "RUN02",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "8476b5ee2c59536f331fcfdba1231a22566c7868d0859f84fa6c036a43dfff1d",
+          "recorded_mutant_sha256": "8476b5ee2c59536f331fcfdba1231a22566c7868d0859f84fa6c036a43dfff1d",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN02.txt",
+          "log_sha256": "f903660b357d0b336ba85458a63f90efde7a369a6be502369250eb856577f53d",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_protocol_booleans_cannot_be_replaced_by_json_integers"
+          ]
+        },
+        {
+          "id": "RUN03",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "f228dd32854b97964b8bf8864ce27e0e1f7e5b8ee116adb4b626f06009b8704e",
+          "recorded_mutant_sha256": "f228dd32854b97964b8bf8864ce27e0e1f7e5b8ee116adb4b626f06009b8704e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 8,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 9,
+            "selected_including_skips": 9
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN03.txt",
+          "log_sha256": "a1d56a0cce8b1ffa4da116d868559d1fc7379c11cae22af8937c78d019335534",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+          ]
+        },
+        {
+          "id": "RUN04",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "ab65560e563336627f11329a4bffe597a3e785ba62ab08ea3cc033c1c8ff004b",
+          "recorded_mutant_sha256": "ab65560e563336627f11329a4bffe597a3e785ba62ab08ea3cc033c1c8ff004b",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 8,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 9,
+            "selected_including_skips": 9
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN04.txt",
+          "log_sha256": "e97b1fcae165ab400fc3f12436aab66a89bed3cb7d222e4b9748360bcc339c17",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+          ]
+        },
+        {
+          "id": "RUN05",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "2ec23bf9d4a24bc3c4671d1869c424e0bfdcfdc9ad75f2a6b1ebec479eff52c8",
+          "recorded_mutant_sha256": "2ec23bf9d4a24bc3c4671d1869c424e0bfdcfdc9ad75f2a6b1ebec479eff52c8",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 8,
+            "failed": 2,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 10,
+            "selected_including_skips": 10
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN05.txt",
+          "log_sha256": "ccab305601d8fd657e1554d4dd2cceb17899ced8ec8d9813e47b9de3873f40b1",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes"
+          ]
+        },
+        {
+          "id": "RUN06",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "f4f019d7bcaf5209f43e1ed89a77bdd2c4d6e9b390ee884b69f248ecc351277e",
+          "recorded_mutant_sha256": "f4f019d7bcaf5209f43e1ed89a77bdd2c4d6e9b390ee884b69f248ecc351277e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 4,
+            "failed": 6,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 10,
+            "selected_including_skips": 10
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN06.txt",
+          "log_sha256": "7b89ec106d3c613f0187de89694fa3b4141631fa1621d18d4a657253412414a2",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes"
+          ]
+        },
+        {
+          "id": "RUN07",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "63d39361ae69ca1612c121f0213d164d6dae8ba7eb615ae4095b49da83ac866f",
+          "recorded_mutant_sha256": "63d39361ae69ca1612c121f0213d164d6dae8ba7eb615ae4095b49da83ac866f",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN07.txt",
+          "log_sha256": "bfc852aaaa2a1908c9a5769640d2f587f9c813c4392d0dfde4a686b447723142",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_stale_plan_schema_is_rejected_before_training"
+          ]
+        },
+        {
+          "id": "RUN08",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "5380ed122ee2470871fab9809d745a0420cd4b07304f7c0123672ccfae18aaa3",
+          "recorded_mutant_sha256": "5380ed122ee2470871fab9809d745a0420cd4b07304f7c0123672ccfae18aaa3",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN08.txt",
+          "log_sha256": "aa26cd0ddff170316c7af25b84a5ae4695a95ad014b0d58c27554bac3a2cadf4",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_mutated_plan_budget_cannot_keep_original_protocol_id"
+          ]
+        },
+        {
+          "id": "RUN09",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "4706843862c6d1aad5b16f2d4f22c8db853d6d113a7d286a93c3062b0fda8654",
+          "recorded_mutant_sha256": "4706843862c6d1aad5b16f2d4f22c8db853d6d113a7d286a93c3062b0fda8654",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN09.txt",
+          "log_sha256": "ef381f82a8b26ea2aeb47b37d68b885266e447283389db691ec35f4ba88bc651",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_source_change_during_last_evaluation_is_not_marked_completed"
+          ]
+        },
+        {
+          "id": "RUN10",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "630456e45c0eb7b8be2459c9edfc515cd33cd713598727db9c92727abb9ddb8c",
+          "recorded_mutant_sha256": "630456e45c0eb7b8be2459c9edfc515cd33cd713598727db9c92727abb9ddb8c",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 3,
+            "failed": 3,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 6,
+            "selected_including_skips": 6
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN10.txt",
+          "log_sha256": "2863ce37ac1734af5774542c2c76a8bd7ff9bfaf963f2e2588d9a48a5e92fb46",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes"
+          ]
+        },
+        {
+          "id": "RUN11",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "b0be7885bed8471aa93e6c5767cad7aa02a54b999772b75dfcafdf16e94264bd",
+          "recorded_mutant_sha256": "b0be7885bed8471aa93e6c5767cad7aa02a54b999772b75dfcafdf16e94264bd",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 4,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 5,
+            "selected_including_skips": 5
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN11.txt",
+          "log_sha256": "313c58eab5ade7b2b7dd7030b466c7fb81ae825ffdc25559aea1fce9caf768c7",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_training_seed_ranges_are_checked_before_any_training"
+          ]
+        },
+        {
+          "id": "RUN12",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "dccc9fecbe8a309c28ed9a7030abb052b88a7a579afa2f10585fe990779aef8e",
+          "recorded_mutant_sha256": "dccc9fecbe8a309c28ed9a7030abb052b88a7a579afa2f10585fe990779aef8e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 6,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 6,
+            "selected_including_skips": 6
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN12.txt",
+          "log_sha256": "9a55506e912e5a40c4a852485e81a16e7f715ed5fb4ddf1f670f2c64d4d46cc8",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after"
+          ]
+        },
+        {
+          "id": "RUN13",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "acb13f3223b42d133cc0d933fa82245736a1c291d59ec628bb9ff285a71b1bee",
+          "recorded_mutant_sha256": "acb13f3223b42d133cc0d933fa82245736a1c291d59ec628bb9ff285a71b1bee",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN13.txt",
+          "log_sha256": "0827bdaa55640628bf078f43b59d9e95a5d448de51b596098f650aaae0768d57",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_evaluation_rejects_completion_order_instead_of_frozen_seed_order"
+          ]
+        },
+        {
+          "id": "RUN14",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "e094adf7da8b7ad4fc8fcecc74b0f91d65578099b5d0d3e52916e298a47f478e",
+          "recorded_mutant_sha256": "e094adf7da8b7ad4fc8fcecc74b0f91d65578099b5d0d3e52916e298a47f478e",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN14.txt",
+          "log_sha256": "5c522d16b84fe9ab03ead9dbd65c22fa61d39f379ec2d716827b792bd48029ce",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_endpoint_gate_requires_completed_finite_matching_training"
+          ]
+        },
+        {
+          "id": "RUN15",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "c3170fd2a6f580eb9dc1ab6ba88464eb6921a718c1034179a1a87b5c0e022e45",
+          "recorded_mutant_sha256": "c3170fd2a6f580eb9dc1ab6ba88464eb6921a718c1034179a1a87b5c0e022e45",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN15.txt",
+          "log_sha256": "e04e2d38c0ab53fc9a5e4a3aceccfd42cf4688415a707c57071082cd5c857f2d",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced"
+          ]
+        },
+        {
+          "id": "RUN16",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "f893346ede7a3ebd3f59719a9d021c06acbca581d6f245003015eec1d9b579f2",
+          "recorded_mutant_sha256": "f893346ede7a3ebd3f59719a9d021c06acbca581d6f245003015eec1d9b579f2",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN16.txt",
+          "log_sha256": "8e53431e3399c0fd6f422488c8e342892329703eef9d1bddded4fbddcc6d6ab2",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host"
+          ]
+        },
+        {
+          "id": "RUN17",
+          "reported_killed": true,
+          "actual_test_failure": true,
+          "reported_status": "test_failure",
+          "hash_bound_to_catalog": true,
+          "explicit_runtime_source_receipt": true,
+          "fully_verified_kill": true,
+          "source": "scripts/run_v011_experiments.py",
+          "reconstructed_mutant_sha256": "c382669872299f991fd58f9e190c41cc0cff2f2e09d4141f2f6a30cb0fd87edb",
+          "recorded_mutant_sha256": "c382669872299f991fd58f9e190c41cc0cff2f2e09d4141f2f6a30cb0fd87edb",
+          "replacement_matches": 1,
+          "exit_code": 1,
+          "counts": {
+            "passed": 0,
+            "failed": 1,
+            "errors": 0,
+            "skipped": 0,
+            "ignored": 0,
+            "executed": 1,
+            "selected_including_skips": 1
+          },
+          "log": "results/2026-12-14_v011/runner_mutation_report_logs/RUN17.txt",
+          "log_sha256": "2ee512f457430953c34ed8269a8366598eb7bcf45211dfff437952dfe3289eab",
+          "tests_selected": [
+            "python-env/tests/test_v011_experiments.py::test_successful_evaluation_json_is_not_corrupted_by_stderr_warning"
+          ]
+        }
+      ]
+    }
+  ],
+  "audit_passed": true,
+  "additional_encoder_receipt": {
+    "path": "results/2026-12-14_v011/encoder_mutation_receipt.json",
+    "sha256": "5102ea6374af85f2a370224edc12a82f9fa6824b3fd924af30d611268c26d9e8",
+    "verified": true,
+    "cases_checked": 16,
+    "cases_matching": 16,
+    "harness_sha256": "2c1f36965ceb2ae5741e03ae75395222051dfb832634b785eeec107ff3ceeae5"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-12-14T09:13:31.917566+00:00",
+  "source": "python-env/src/joker_env/gradient_diagnostics.py",
+  "source_sha256": "7a8e43e7f1f6fdff2da8b4458368afc46efd3dbe2c97e878a93f0510d75b1bb0",
+  "manifest_sha256": "e78b5bda32a18d19079b353e393f16f0a70c321053ffb5519a0e2257cf63021d",
+  "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+  "baseline": {
+    "status": "passed",
+    "source_sha256": "7a8e43e7f1f6fdff2da8b4458368afc46efd3dbe2c97e878a93f0510d75b1bb0",
+    "exit_code": 0,
+    "seconds": 3.462241453999013,
+    "tests": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "isolation": "fresh full Python package copy per case; imported source path and hash asserted",
+  "kill_rule": "pristine baseline passes; mutant compiles/imports; pytest reports >=1 failure and zero errors",
+  "mutants": [
+    {
+      "id": "GRD01",
+      "description": "Ignore the actual auxiliary loss coefficient in its gradient norm and combined vector",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "7fb4176ea33044c0fb0211ee660de75abc60dc99bb49897a2419e4d8f918be7e",
+      "exit_code": 1,
+      "seconds": 2.6818193399994925,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "id": "GRD02",
+      "description": "Hide conflicting gradient directions by taking the absolute cosine",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "e634aac996d16d651860af14d4172c170b6f9556d66e5f8c690aaf47404576b6",
+      "exit_code": 1,
+      "seconds": 2.313241301999369,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "id": "GRD03",
+      "description": "Sum gradient magnitudes instead of the weighted signed vectors",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "065c0f0f76773c6cf565d1f4dc3f601646ae7ce26976f306ab35659b45f0873a",
+      "exit_code": 1,
+      "seconds": 2.235727515999315,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "id": "GRD04",
+      "description": "Clear the caller existing gradient buffers during a supposedly read-only probe",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "6ae254f0005a8691f91f708db8237e3bb4ce6a622c1dfc3881eeeb5fc43fefca",
+      "exit_code": 1,
+      "seconds": 2.2524223609998444,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "id": "GRD05",
+      "description": "Let a stochastic custom backward perturb the training RNG stream",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "c9becdbf54edf326e679f93db1fb954e21a9bfebe0114969f09c48c7968e8aa8",
+      "exit_code": 1,
+      "seconds": 2.2363453280013346,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "production_source_unchanged": true,
+  "killed": 5,
+  "declared": 5,
+  "passed": true
+}

@@ -1,0 +1,24 @@
+Verified isolated production source: /tmp/jg-aux-mutant-7go91y18/src/joker_env/aux_targets.py aab2af093fc3183fc669971d5c4ad2fff4b8df917fc58749297d845bc5fd03a0
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_blind_loss_is_negative_and_truncation_is_censored ____________
+
+    def test_blind_loss_is_negative_and_truncation_is_censored():
+        buf = buffer()
+        rows = np.stack(
+            [
+                event(terminated=1, next_episode_sequence=1),
+                event(truncated=1, next_episode_sequence=1),
+            ]
+        )
+        add(buf, rows, observations=[[1, 1], [2, 2]])
+        batch = buf.sample(4, policy_version=0)
+>       assert batch["valid"].sum() == 1
+E       assert np.int64(2) == 1
+E        +  where np.int64(2) = <built-in method sum of numpy.ndarray object at 0x7f1f4011c990>()
+E        +    where <built-in method sum of numpy.ndarray object at 0x7f1f4011c990> = array([ True,  True, False, False]).sum
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:203: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_blind_loss_is_negative_and_truncation_is_censored
+1 failed in 0.20s

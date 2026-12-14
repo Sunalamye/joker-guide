@@ -1,0 +1,13 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_pool_uses_present_count_and_returned_tokens_match_original_slots _____
+python-env/tests/test_entity_encoder.py:264: in test_pool_uses_present_count_and_returned_tokens_match_original_slots
+    torch.testing.assert_close(features[row, lo:hi], want)
+E   AssertionError: Tensor-likes are not close!
+E   
+E   Mismatched elements: 16 / 16 (100.0%)
+E   Greatest absolute difference: 0.7083710432052612 at index (6,) (up to 1e-05 allowed)
+E   Greatest relative difference: 0.75 at index (0,) (up to 1.3e-06 allowed)
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_pool_uses_present_count_and_returned_tokens_match_original_slots
+1 failed in 1.92s

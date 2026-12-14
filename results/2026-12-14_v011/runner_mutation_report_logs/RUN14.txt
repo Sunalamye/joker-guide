@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-uojxb_5q/scripts/run_v011_experiments.py e094adf7da8b7ad4fc8fcecc74b0f91d65578099b5d0d3e52916e298a47f478e
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_endpoint_gate_requires_completed_finite_matching_training ________
+python-env/tests/test_v011_experiments.py:411: in test_endpoint_gate_requires_completed_finite_matching_training
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_endpoint_gate_requires_completed_finite_matching_training
+1 failed in 0.12s

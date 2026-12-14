@@ -1,0 +1,22 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_cross_memory_keeps_context_and_inventory_in_original_order[False] ____
+python-env/tests/test_entity_encoder.py:309: in test_cross_memory_keeps_context_and_inventory_in_original_order
+    assert enc.attn_context_idx.tolist() == expected
+E   assert [1, 2, 3, 4, 5, 6, ...] == [0, 1, 2, 3, 4, 5, ...]
+E     
+E     At index 0 diff: 1 != 0
+E     Right contains one more item: 28
+E     Use -v to get more diff
+____ test_cross_memory_keeps_context_and_inventory_in_original_order[True] _____
+python-env/tests/test_entity_encoder.py:309: in test_cross_memory_keeps_context_and_inventory_in_original_order
+    assert enc.attn_context_idx.tolist() == expected
+E   assert [1, 2, 3, 4, 5, 6, ...] == [0, 1, 2, 3, 4, 5, ...]
+E     
+E     At index 0 diff: 1 != 0
+E     Right contains one more item: 17
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_cross_memory_keeps_context_and_inventory_in_original_order[False]
+FAILED python-env/tests/test_entity_encoder.py::test_cross_memory_keeps_context_and_inventory_in_original_order[True]
+2 failed in 1.47s

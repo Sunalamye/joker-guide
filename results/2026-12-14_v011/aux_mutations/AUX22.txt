@@ -1,0 +1,20 @@
+Verified isolated production source: /tmp/jg-aux-mutant-owkmz3hc/src/joker_env/aux_targets.py 55aa8749d3bac19842e32002f7f96a92a4c80cfe1ef34d2ea9a1706594139fe1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_bad_schema_duplicate_decisions_and_version_regression_fail_fast _____
+
+    def test_bad_schema_duplicate_decisions_and_version_regression_fail_fast():
+        buf = buffer()
+        with pytest.raises(TypeError, match="int64"):
+            score_targets(event()[None].astype(np.float64), FIELDS)
+        with pytest.raises(ValueError, match="missing native"):
+            score_targets(np.zeros((1, 1), dtype=np.int64), ["score_delta"])
+        add(buf, event(), policy_version=2)
+>       with pytest.raises(ValueError, match="repeated or out-of-order"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:435: Failed
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_bad_schema_duplicate_decisions_and_version_regression_fail_fast
+1 failed in 0.73s

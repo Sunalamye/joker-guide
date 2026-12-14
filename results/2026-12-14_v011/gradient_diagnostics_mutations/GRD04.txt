@@ -1,0 +1,36 @@
+Verified isolated production source: /tmp/jg-aux-mutant-1lxq7ws3/src/joker_env/gradient_diagnostics.py 6ae254f0005a8691f91f708db8237e3bb4ce6a622c1dfc3881eeeb5fc43fefca
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___ test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph ___
+
+    def test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph():
+        model = ToyModel()
+        model.train()
+        model.encoder.eval()
+        model.encoder.weight.grad = torch.full_like(model.encoder.weight, 7.0)
+        model.head.weight.grad = None
+        values = {name: p.detach().clone() for name, p in model.named_parameters()}
+        original_grad = model.encoder.weight.grad
+        modes = [module.training for module in model.modules()]
+        features = RandomBackward.apply(model.encoder.weight.flatten())
+        primary = (features * torch.tensor([3.0, 4.0])).sum()
+        auxiliary = (features * torch.tensor([-1.0, 2.0])).sum()
+        random.seed(32)
+        np.random.seed(32)
+        torch.manual_seed(32)
+        before_rng = rng_state()
+        one = diagnose_gradients(model, primary, {"a": (auxiliary, 0.5)})
+        assert_rng_equal(before_rng, rng_state())
+        two = diagnose_gradients(model, primary, {"a": (auxiliary, 0.5)})
+        assert one == two
+        assert_rng_equal(before_rng, rng_state())
+>       assert model.encoder.weight.grad is original_grad
+E       assert None is tensor([[7., 7.]], dtype=torch.float64)
+E        +  where None = Parameter containing:\ntensor([[0., 0.]], dtype=torch.float64, requires_grad=True).grad
+E        +    where Parameter containing:\ntensor([[0., 0.]], dtype=torch.float64, requires_grad=True) = Linear(in_features=2, out_features=1, bias=False).weight
+E        +      where Linear(in_features=2, out_features=1, bias=False) = ToyModel(\n  (encoder): Linear(in_features=2, out_features=1, bias=False)\n  (head): Linear(in_features=2, out_features=1, bias=False)\n  (dropout): Dropout(p=0.5, inplace=False)\n).encoder
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py:213: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py::test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph
+1 failed in 0.13s

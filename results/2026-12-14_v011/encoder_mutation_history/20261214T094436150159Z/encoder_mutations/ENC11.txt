@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_autocast_keeps_attention_tokens_in_requested_dtype ____________
+python-env/tests/test_entity_encoder.py:415: in test_autocast_keeps_attention_tokens_in_requested_dtype
+    assert dtypes == [torch.bfloat16] * len(enc.attn_layers)
+E   assert [torch.float32, torch.float32] == [torch.bfloat...orch.bfloat16]
+E     
+E     At index 0 diff: torch.float32 != torch.bfloat16
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_autocast_keeps_attention_tokens_in_requested_dtype
+1 failed in 1.46s

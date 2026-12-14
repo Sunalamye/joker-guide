@@ -1,0 +1,45 @@
+Verified isolated production source: /tmp/jg-aux-mutant-mlzfd71w/src/joker_env/fast_ppo.py 575c3863057201840501c79bff8b5d55cb21c3068ff805e84a0c6383197a9dcf
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_epoch_graph_score_update_and_nonfinite_counters _____________
+
+    def test_epoch_graph_score_update_and_nonfinite_counters():
+        model, args, bufs, aux = fixture(amp=True, auxiliary=True, epoch=True)
+        opt = torch.optim.Adam(
+            model.parameters(), lr=1e-3, eps=1e-5, fused=True, capturable=True
+        )
+        graph = GraphedEpoch(model, opt, bufs, args, torch.device("cuda"), 1, auxiliary=aux)
+        for _ in range(8):
+            graph.reset_stats()
+            stop, stats, completed = graph.run_epoch(torch.arange(8, device="cuda"))
+            if completed:
+                break
+        assert not stop and completed == 1
+        assert graph.last_counts == {"attempted": 1, "nonfinite": 0}
+        assert np.isfinite(stats).all()
+        before = {k: v.detach().clone() for k, v in model.state_dict().items()}
+        steps = [state["step"].clone() for state in opt.state.values()]
+        bufs[4].fill_(float("nan"))
+        graph.reset_stats()
+        stop, stats, completed = graph.run_epoch(torch.arange(8, device="cuda"))
+        assert completed == 0
+        assert graph.last_counts == {"attempted": 1, "nonfinite": 1}
+>       assert np.isfinite(stats).all()
+E       AssertionError: assert np.False_
+E        +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7e2a884634b0>()
+E        +    where <built-in method all of numpy.ndarray object at 0x7e2a884634b0> = array([ True, False,  True,  True,  True]).all
+E        +      where array([ True, False,  True,  True,  True]) = <ufunc 'isfinite'>([0.0, nan, 0.0, 0.0, 0.0])
+E        +        where <ufunc 'isfinite'> = np.isfinite
+
+/content/joker-guide-v011/python-env/tests/test_cuda_training.py:227: AssertionError
+=========================== short test summary info ============================
+FAILED ../../content/joker-guide-v011/python-env/tests/test_cuda_training.py::test_epoch_graph_score_update_and_nonfinite_counters
+1 failed in 3.25s
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797241179.560128   22774 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797241182.804996   22774 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.

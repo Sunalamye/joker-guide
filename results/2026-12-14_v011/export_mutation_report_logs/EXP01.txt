@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-4fnqa6i7/scripts/export_policy.py 30ec95eb960f21f968a7319e42db0557ebbce86d1385503c0e0ad3e41d7727cb
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused ____
+python-env/tests/test_checkpoint_contract.py:213: in test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused
+    with pytest.raises(ValueError, match="Non-finite model tensor: blind_head.weight"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused
+1 failed in 0.08s

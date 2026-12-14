@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-whh9q2zc/scripts/run_v011_experiments.py 4706843862c6d1aad5b16f2d4f22c8db853d6d113a7d286a93c3062b0fda8654
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_source_change_during_last_evaluation_is_not_marked_completed _______
+python-env/tests/test_v011_experiments.py:557: in test_source_change_during_last_evaluation_is_not_marked_completed
+    with pytest.raises(ValueError, match="changed during evaluation"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_source_change_during_last_evaluation_is_not_marked_completed
+1 failed in 0.08s

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="1.890" timestamp="2026-12-14T17:32:35.891613+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_reference_values_are_actually_compared_after_reload" time="1.810"><failure message="Failed: DID NOT RAISE AssertionError">python-env/tests/test_checkpoint_contract.py:378: in test_reference_values_are_actually_compared_after_reload
+    with pytest.raises(AssertionError, match="pt/value"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError</failure></testcase></testsuite></testsuites>

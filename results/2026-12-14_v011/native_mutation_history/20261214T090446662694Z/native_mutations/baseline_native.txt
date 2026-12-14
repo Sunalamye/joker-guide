@@ -1,0 +1,40 @@
+
+running 7 tests
+test event_tests::forced_boss_entry_gets_a_unique_instance ... ok
+test event_tests::clear_is_preserved_across_forced_cash_out ... ok
+test event_tests::zero_score_is_a_valid_play_and_skip_is_not_clear ... ok
+test event_tests::terminal_event_is_before_autoreset_and_has_explicit_reason ... ok
+test event_tests::repeated_ante_blind_has_a_new_instance ... ok
+test event_tests::clear_at_time_limit_retains_both_events ... ok
+test event_tests::events_do_not_change_trajectory_or_rng ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+   Compiling target-lexicon v0.12.16
+   Compiling rustix v1.1.6
+   Compiling bitflags v2.13.2
+   Compiling linux-raw-sys v0.12.1
+   Compiling pyo3-build-config v0.23.5
+   Compiling num-traits v0.2.19
+   Compiling fastrand v2.5.0
+   Compiling tempfile v3.27.0
+   Compiling pyo3-ffi v0.23.5
+   Compiling pyo3-macros-backend v0.23.5
+   Compiling prost-build v0.12.6
+   Compiling matrixmultiply v0.3.11
+   Compiling memoffset v0.9.1
+   Compiling tonic-build v0.11.0
+   Compiling pyo3 v0.23.5
+   Compiling rawpointer v0.2.1
+   Compiling joker_env v0.1.0 (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-fixtures-clean/rust-engine)
+   Compiling num-integer v0.1.47
+   Compiling num-complex v0.4.6
+   Compiling indoc v2.0.8
+   Compiling unindent v0.2.4
+   Compiling ndarray v0.16.1
+   Compiling pyo3-macros v0.23.5
+   Compiling rustc-hash v2.1.4
+   Compiling numpy v0.23.0
+   Compiling joker_core v0.1.0 (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-fixtures-clean/rust-engine/py)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.69s
+     Running unittests src/lib.rs (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/target/debug/build/joker_core/a556e047ac6ad3c9/out/joker_core-a556e047ac6ad3c9)

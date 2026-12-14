@@ -1,0 +1,27 @@
+Verified isolated production source: /tmp/jg-aux-mutant-a2x7v8q3/src/joker_env/aux_targets.py 0061c028773899cf561419c848e9aa1aac9990762831f39934827151bf74de47
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_bounded_capacity_reports_drops_without_turning_them_into_failures ____
+
+    def test_bounded_capacity_reports_drops_without_turning_them_into_failures():
+        buf = buffer(max_pending=2, max_ready=1)
+        for index in range(3):
+            add(
+                buf,
+                event(
+                    decision_index=index,
+                    blind_cleared=int(index == 2),
+                    cleared_blind_instance=1 if index == 2 else -1,
+                ),
+                observations=[[index, index]],
+            )
+        batch = buf.sample(3, policy_version=0)
+>       assert batch["valid"].sum() == 1 and batch["target"][0] == 1
+E       assert (np.int64(2) == 1)
+E        +  where np.int64(2) = <built-in method sum of numpy.ndarray object at 0x7f7345604270>()
+E        +    where <built-in method sum of numpy.ndarray object at 0x7f7345604270> = array([ True,  True, False]).sum
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:373: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_bounded_capacity_reports_drops_without_turning_them_into_failures
+1 failed in 0.35s

@@ -1,0 +1,13 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_hand_pool_restores_each_slot_when_attention_is_identity _________
+python-env/tests/test_entity_encoder.py:329: in test_hand_pool_restores_each_slot_when_attention_is_identity
+    torch.testing.assert_close(actual[0], expected[0])
+E   AssertionError: Tensor-likes are not close!
+E   
+E   Mismatched elements: 96 / 2937 (3.3%)
+E   Greatest absolute difference: 0.8867891430854797 at index (1, 412) (up to 1e-05 allowed)
+E   Greatest relative difference: 12.174297332763672 at index (1, 605) (up to 1.3e-06 allowed)
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_hand_pool_restores_each_slot_when_attention_is_identity
+1 failed in 2.07s

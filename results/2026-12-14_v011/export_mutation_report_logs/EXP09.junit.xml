@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.082" timestamp="2026-12-14T17:32:33.358342+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction]" time="0.003"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_checkpoint_contract.py:275: in test_verification_bank_rejects_invalid_observations_and_masks
+    with pytest.raises(ValueError, match="Verification bank"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase></testsuite></testsuites>

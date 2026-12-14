@@ -1,0 +1,78 @@
+Verified isolated production source: /tmp/jg-aux-mutant-zv1zria3/src/joker_env/fast_ppo.py 9dd9c0354a61ab7afd28c69bf028e94236e831a71f19c03834bdff0a16e9c961
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_valid_eager_update_ignores_but_restores_graph_skip_flag _________
+
+    def test_valid_eager_update_ignores_but_restores_graph_skip_flag():
+        parameter = torch.nn.Parameter(torch.tensor(2.0))
+        optimizer = torch.optim.Adam([parameter], lr=0.1)
+        graph_skip = torch.tensor(1.0)
+        optimizer.found_inf = graph_skip
+>       assert apply_eager_update(
+            parameter.square(),
+            optimizer,
+            [parameter],
+            0.5,
+            torch.amp.GradScaler("cuda", enabled=False),
+        )
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py:39: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/joker_env/fast_ppo.py:1494: in apply_eager_update
+    scaler.step(optimizer)
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/amp/grad_scaler.py:400: in step
+    return optimizer.step(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/optimizer.py:567: in wrapper
+    out = func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/optimizer.py:79: in _use_grad
+    ret = func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/adam.py:249: in step
+    adam(
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/optimizer.py:157: in maybe_fallback
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/adam.py:967: in adam
+    func(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+params = [Parameter containing:
+tensor(2., requires_grad=True)]
+grads = [tensor(0.5000)], exp_avgs = [tensor(0.)], exp_avg_sqs = [tensor(0.)]
+max_exp_avg_sqs = [], state_steps = [tensor(0.)], grad_scale = None
+found_inf = tensor(1.), amsgrad = False, has_complex = False, beta1 = 0.9
+beta2 = 0.999, lr = 0.1, weight_decay = 0, eps = 1e-08, maximize = False
+capturable = False, differentiable = False, decoupled_weight_decay = False
+
+    def _single_tensor_adam(
+        params: list[Tensor],
+        grads: list[Tensor],
+        exp_avgs: list[Tensor],
+        exp_avg_sqs: list[Tensor],
+        max_exp_avg_sqs: list[Tensor],
+        state_steps: list[Tensor],
+        grad_scale: Tensor | None,
+        found_inf: Tensor | None,
+        *,
+        amsgrad: bool,
+        has_complex: bool,
+        beta1: float | Tensor,
+        beta2: float | Tensor,
+        lr: float | Tensor,
+        weight_decay: float,
+        eps: float,
+        maximize: bool,
+        capturable: bool,
+        differentiable: bool,
+        decoupled_weight_decay: bool,
+    ) -> None:
+        if grad_scale is not None or found_inf is not None:
+>           raise AssertionError("Expected grad_scale and found_inf to be None")
+E           AssertionError: Expected grad_scale and found_inf to be None
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/optim/adam.py:371: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py::test_valid_eager_update_ignores_but_restores_graph_skip_flag
+1 failed in 1.95s

@@ -1,0 +1,31 @@
+Verified isolated production source: /tmp/jg-aux-mutant-m0z7s84p/src/joker_env/aux_targets.py bc3cb01b862467ec263ac96777e88ffc13b1aadd9f3faff2a7ae00c3f9e3e3ac
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_masked_losses_ignore_nonfinite_padding_and_empty_batch[masked_huber_loss] _
+
+loss_fn = <function masked_huber_loss at 0x7fd5b4b12340>
+
+    @pytest.mark.parametrize("loss_fn", [masked_huber_loss, masked_bce_loss])
+    def test_masked_losses_ignore_nonfinite_padding_and_empty_batch(loss_fn):
+        pred = torch.tensor([0.2, float("nan"), float("inf")], requires_grad=True)
+        target = torch.tensor([1.0, float("inf"), float("nan")])
+        valid = torch.tensor([True, False, False])
+        got = loss_fn(pred, target, valid)
+        expected = loss_fn(pred[:1], target[:1], valid[:1])
+        torch.testing.assert_close(got, expected)
+        got.backward()
+        assert torch.isfinite(pred.grad).all()
+        assert torch.equal(pred.grad[1:], torch.zeros(2))
+        empty_pred = torch.tensor([float("nan"), float("inf")], requires_grad=True)
+        empty_loss = loss_fn(
+            empty_pred, torch.full((2,), float("nan")), torch.zeros(2, dtype=torch.bool)
+        )
+>       assert empty_loss.item() == 0.0
+E       assert nan == 0.0
+E        +  where nan = <built-in method item of Tensor object at 0x7fd5b2bc9a90>()
+E        +    where <built-in method item of Tensor object at 0x7fd5b2bc9a90> = tensor(nan, grad_fn=<DivBackward0>).item
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:144: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch[masked_huber_loss]
+1 failed, 1 passed in 0.78s

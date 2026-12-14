@@ -1,0 +1,208 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_time_limit_pbrs_matches_python_on_the_same_live_transition[False-False] _
+
+into = False, auto_forced = False
+
+    @pytest.mark.parametrize("into", [False, True])
+    @pytest.mark.parametrize("auto_forced", [False, True])
+    def test_time_limit_pbrs_matches_python_on_the_same_live_transition(into, auto_forced):
+        """Censoring a live transition must not erase its in-Blind shaping potential."""
+        from pathlib import Path
+        from joker_env.reward import RewardCalculator, RewardConfig
+    
+        cfg = (Path(__file__).resolve().parents[2] / "configs/reward/pbrs.json").read_text()
+        reference = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced)
+        limited = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced,
+                                      reward_config=cfg)
+        python_reward = RewardCalculator(RewardConfig.from_json(cfg))
+        for env in (reference, limited):
+            env.reset([7])
+        fields = {name: index for index, name in enumerate(joker_core.EVENT_FIELDS)}
+        events = np.zeros((1, len(fields)), dtype=np.int64)
+        aid = np.array([0], dtype=np.int64)
+    
+        def ref_step(action):
+            result = reference.step(np.array([action], dtype=np.int64), aid)
+            info = dict(zip(joker_core.INT_FIELDS, result[2][0].tolist()))
+            info.update(zip(joker_core.FLOAT_FIELDS, result[3][0].tolist()))
+            info["blind_cleared"] = bool(info["blind_cleared"])
+            reward = np.float32(python_reward.calculate(info))
+            return result, info, reward
+    
+        def cap_step(action):
+            return _step(limited, np.array([action], dtype=np.int64), aid, events, into)
+    
+        ref_step(3)
+        cap_step(3)
+        for _ in range(1497):
+            ref_step(0)
+            cap_step(0)
+        normal, info, expected_reward = ref_step(17)
+        cap_step(0)
+        capped = cap_step(17)
+        assert info["episode_step"] == 1499
+        assert info["stage"] == 1 and info["score_delta"] == 108
+        assert not normal[4][0]
+        assert capped[4][0] and not capped[3][0]
+        assert expected_reward > 0
+>       assert capped[2][0] == expected_reward
+E       assert np.float32(0.0) == np.float32(0.3564)
+
+python-env/tests/test_training_events.py:133: AssertionError
+_ test_time_limit_pbrs_matches_python_on_the_same_live_transition[False-True] __
+
+into = True, auto_forced = False
+
+    @pytest.mark.parametrize("into", [False, True])
+    @pytest.mark.parametrize("auto_forced", [False, True])
+    def test_time_limit_pbrs_matches_python_on_the_same_live_transition(into, auto_forced):
+        """Censoring a live transition must not erase its in-Blind shaping potential."""
+        from pathlib import Path
+        from joker_env.reward import RewardCalculator, RewardConfig
+    
+        cfg = (Path(__file__).resolve().parents[2] / "configs/reward/pbrs.json").read_text()
+        reference = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced)
+        limited = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced,
+                                      reward_config=cfg)
+        python_reward = RewardCalculator(RewardConfig.from_json(cfg))
+        for env in (reference, limited):
+            env.reset([7])
+        fields = {name: index for index, name in enumerate(joker_core.EVENT_FIELDS)}
+        events = np.zeros((1, len(fields)), dtype=np.int64)
+        aid = np.array([0], dtype=np.int64)
+    
+        def ref_step(action):
+            result = reference.step(np.array([action], dtype=np.int64), aid)
+            info = dict(zip(joker_core.INT_FIELDS, result[2][0].tolist()))
+            info.update(zip(joker_core.FLOAT_FIELDS, result[3][0].tolist()))
+            info["blind_cleared"] = bool(info["blind_cleared"])
+            reward = np.float32(python_reward.calculate(info))
+            return result, info, reward
+    
+        def cap_step(action):
+            return _step(limited, np.array([action], dtype=np.int64), aid, events, into)
+    
+        ref_step(3)
+        cap_step(3)
+        for _ in range(1497):
+            ref_step(0)
+            cap_step(0)
+        normal, info, expected_reward = ref_step(17)
+        cap_step(0)
+        capped = cap_step(17)
+        assert info["episode_step"] == 1499
+        assert info["stage"] == 1 and info["score_delta"] == 108
+        assert not normal[4][0]
+        assert capped[4][0] and not capped[3][0]
+        assert expected_reward > 0
+>       assert capped[2][0] == expected_reward
+E       assert np.float32(0.0) == np.float32(0.3564)
+
+python-env/tests/test_training_events.py:133: AssertionError
+_ test_time_limit_pbrs_matches_python_on_the_same_live_transition[True-False] __
+
+into = False, auto_forced = True
+
+    @pytest.mark.parametrize("into", [False, True])
+    @pytest.mark.parametrize("auto_forced", [False, True])
+    def test_time_limit_pbrs_matches_python_on_the_same_live_transition(into, auto_forced):
+        """Censoring a live transition must not erase its in-Blind shaping potential."""
+        from pathlib import Path
+        from joker_env.reward import RewardCalculator, RewardConfig
+    
+        cfg = (Path(__file__).resolve().parents[2] / "configs/reward/pbrs.json").read_text()
+        reference = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced)
+        limited = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced,
+                                      reward_config=cfg)
+        python_reward = RewardCalculator(RewardConfig.from_json(cfg))
+        for env in (reference, limited):
+            env.reset([7])
+        fields = {name: index for index, name in enumerate(joker_core.EVENT_FIELDS)}
+        events = np.zeros((1, len(fields)), dtype=np.int64)
+        aid = np.array([0], dtype=np.int64)
+    
+        def ref_step(action):
+            result = reference.step(np.array([action], dtype=np.int64), aid)
+            info = dict(zip(joker_core.INT_FIELDS, result[2][0].tolist()))
+            info.update(zip(joker_core.FLOAT_FIELDS, result[3][0].tolist()))
+            info["blind_cleared"] = bool(info["blind_cleared"])
+            reward = np.float32(python_reward.calculate(info))
+            return result, info, reward
+    
+        def cap_step(action):
+            return _step(limited, np.array([action], dtype=np.int64), aid, events, into)
+    
+        ref_step(3)
+        cap_step(3)
+        for _ in range(1497):
+            ref_step(0)
+            cap_step(0)
+        normal, info, expected_reward = ref_step(17)
+        cap_step(0)
+        capped = cap_step(17)
+        assert info["episode_step"] == 1499
+        assert info["stage"] == 1 and info["score_delta"] == 108
+        assert not normal[4][0]
+        assert capped[4][0] and not capped[3][0]
+        assert expected_reward > 0
+>       assert capped[2][0] == expected_reward
+E       assert np.float32(0.0) == np.float32(0.3564)
+
+python-env/tests/test_training_events.py:133: AssertionError
+__ test_time_limit_pbrs_matches_python_on_the_same_live_transition[True-True] __
+
+into = True, auto_forced = True
+
+    @pytest.mark.parametrize("into", [False, True])
+    @pytest.mark.parametrize("auto_forced", [False, True])
+    def test_time_limit_pbrs_matches_python_on_the_same_live_transition(into, auto_forced):
+        """Censoring a live transition must not erase its in-Blind shaping potential."""
+        from pathlib import Path
+        from joker_env.reward import RewardCalculator, RewardConfig
+    
+        cfg = (Path(__file__).resolve().parents[2] / "configs/reward/pbrs.json").read_text()
+        reference = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced)
+        limited = joker_core.BatchEnv(1, seed=7, compact=True, auto_forced=auto_forced,
+                                      reward_config=cfg)
+        python_reward = RewardCalculator(RewardConfig.from_json(cfg))
+        for env in (reference, limited):
+            env.reset([7])
+        fields = {name: index for index, name in enumerate(joker_core.EVENT_FIELDS)}
+        events = np.zeros((1, len(fields)), dtype=np.int64)
+        aid = np.array([0], dtype=np.int64)
+    
+        def ref_step(action):
+            result = reference.step(np.array([action], dtype=np.int64), aid)
+            info = dict(zip(joker_core.INT_FIELDS, result[2][0].tolist()))
+            info.update(zip(joker_core.FLOAT_FIELDS, result[3][0].tolist()))
+            info["blind_cleared"] = bool(info["blind_cleared"])
+            reward = np.float32(python_reward.calculate(info))
+            return result, info, reward
+    
+        def cap_step(action):
+            return _step(limited, np.array([action], dtype=np.int64), aid, events, into)
+    
+        ref_step(3)
+        cap_step(3)
+        for _ in range(1497):
+            ref_step(0)
+            cap_step(0)
+        normal, info, expected_reward = ref_step(17)
+        cap_step(0)
+        capped = cap_step(17)
+        assert info["episode_step"] == 1499
+        assert info["stage"] == 1 and info["score_delta"] == 108
+        assert not normal[4][0]
+        assert capped[4][0] and not capped[3][0]
+        assert expected_reward > 0
+>       assert capped[2][0] == expected_reward
+E       assert np.float32(0.0) == np.float32(0.3564)
+
+python-env/tests/test_training_events.py:133: AssertionError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_training_events.py::test_time_limit_pbrs_matches_python_on_the_same_live_transition[False-False]
+FAILED python-env/tests/test_training_events.py::test_time_limit_pbrs_matches_python_on_the_same_live_transition[False-True]
+FAILED python-env/tests/test_training_events.py::test_time_limit_pbrs_matches_python_on_the_same_live_transition[True-False]
+FAILED python-env/tests/test_training_events.py::test_time_limit_pbrs_matches_python_on_the_same_live_transition[True-True]
+4 failed, 7 deselected in 1.88s

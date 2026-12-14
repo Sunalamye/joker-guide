@@ -1,0 +1,1334 @@
+{
+  "schema_version": 1,
+  "scope": "fixed_minibatch_compute",
+  "frozen_source_sha": "3c38b08694291c253837adb52b9ffa833a541a74",
+  "metadata": {
+    "source_sha_at_readback": "3c38b08694291c253837adb52b9ffa833a541a74",
+    "native_extension_hashes": {
+      "joker_core.abi3.so": "f54b9058b2fbd827f14b10b9f96876b17929d9f2683b086492744b53b6d1f5aa"
+    },
+    "native_engine": "0.11.0",
+    "event_schema": 1,
+    "bank": {
+      "path": "/content/v011-profile-bank.npz",
+      "bytes": 483340,
+      "sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f"
+    },
+    "files": [
+      {
+        "name": "profile_gpu_attention_b1.json",
+        "bytes": 73139,
+        "characters": 73139,
+        "sha256": "4d4b4465eed657808eddd3c7f9f68e88fb864b96721096825d59867fdd4fd816"
+      },
+      {
+        "name": "profile_gpu_attention_b1.stderr.txt",
+        "bytes": 1139,
+        "characters": 1139,
+        "sha256": "d9146dbffd910991a1fddeb7e2f2753ea7167d569c5cf1da9bb6cacc7552e409"
+      },
+      {
+        "name": "profile_gpu_attention_b1.stdout.txt",
+        "bytes": 73139,
+        "characters": 73139,
+        "sha256": "4d4b4465eed657808eddd3c7f9f68e88fb864b96721096825d59867fdd4fd816"
+      },
+      {
+        "name": "profile_gpu_attention_b1_graph.json",
+        "bytes": 72207,
+        "characters": 72207,
+        "sha256": "09786f458af6826469a1f262243ab58d8a7a99fedb8a9de59f3d19f280604740"
+      },
+      {
+        "name": "profile_gpu_attention_b1_graph.stderr.txt",
+        "bytes": 1139,
+        "characters": 1139,
+        "sha256": "aa8ebd18c948a20132637886ddc71830331591e37bacceafc2ec1ef6a03ca3d6"
+      },
+      {
+        "name": "profile_gpu_attention_b1_graph.stdout.txt",
+        "bytes": 72207,
+        "characters": 72207,
+        "sha256": "09786f458af6826469a1f262243ab58d8a7a99fedb8a9de59f3d19f280604740"
+      },
+      {
+        "name": "profile_gpu_attention_b2.json",
+        "bytes": 73258,
+        "characters": 73258,
+        "sha256": "05e2a8096ea0994a1fc9fd2b27579225108f40505996b5bebbb2cbe1e0591bdd"
+      },
+      {
+        "name": "profile_gpu_attention_b2.stderr.txt",
+        "bytes": 1139,
+        "characters": 1139,
+        "sha256": "fe7ca9b82a82b6cf1ab69d432c836d477201f3336e82d2f093425fc06350cc1c"
+      },
+      {
+        "name": "profile_gpu_attention_b2.stdout.txt",
+        "bytes": 73258,
+        "characters": 73258,
+        "sha256": "05e2a8096ea0994a1fc9fd2b27579225108f40505996b5bebbb2cbe1e0591bdd"
+      },
+      {
+        "name": "profile_gpu_attention_encoder_amp.json",
+        "bytes": 72735,
+        "characters": 72735,
+        "sha256": "5a0d58a4e40275ddd79121a86828738d76cd225f28222aa95acead31bca3b5dd"
+      },
+      {
+        "name": "profile_gpu_attention_encoder_amp.stderr.txt",
+        "bytes": 1139,
+        "characters": 1139,
+        "sha256": "0792cefe0caf5b0be1583e573c3962aa150560250a086836f6270c87cada4b73"
+      },
+      {
+        "name": "profile_gpu_attention_encoder_amp.stdout.txt",
+        "bytes": 72735,
+        "characters": 72735,
+        "sha256": "5a0d58a4e40275ddd79121a86828738d76cd225f28222aa95acead31bca3b5dd"
+      },
+      {
+        "name": "profile_gpu_attention_fp32.json",
+        "bytes": 70692,
+        "characters": 70692,
+        "sha256": "90447abc7ff98f343fc31d1b5da939a967ae7dbf5a5661369068d2600b539e55"
+      },
+      {
+        "name": "profile_gpu_attention_fp32.stderr.txt",
+        "bytes": 1139,
+        "characters": 1139,
+        "sha256": "67178007ea40d6a8c0c11261ab38ffaad23ca890b9cc2f19e1200122d122e420"
+      },
+      {
+        "name": "profile_gpu_attention_fp32.stdout.txt",
+        "bytes": 70692,
+        "characters": 70692,
+        "sha256": "90447abc7ff98f343fc31d1b5da939a967ae7dbf5a5661369068d2600b539e55"
+      },
+      {
+        "name": "profile_gpu_attention_mlp_amp.json",
+        "bytes": 71528,
+        "characters": 71528,
+        "sha256": "e32c2bd46d2b888a2def66e38ce9bc6d08ff33d44737d9db6df1eb4677a30b30"
+      },
+      {
+        "name": "profile_gpu_attention_mlp_amp.stderr.txt",
+        "bytes": 1139,
+        "characters": 1139,
+        "sha256": "88b50c134fa7811084be36818ec35b61f178ad729ae8fc67f77d1de0d19f7642"
+      },
+      {
+        "name": "profile_gpu_attention_mlp_amp.stdout.txt",
+        "bytes": 71528,
+        "characters": 71528,
+        "sha256": "e32c2bd46d2b888a2def66e38ce9bc6d08ff33d44737d9db6df1eb4677a30b30"
+      },
+      {
+        "name": "profile_gpu_mlp_amp_reference.json",
+        "bytes": 71555,
+        "characters": 71555,
+        "sha256": "bc054c8331bc04cda8a2608578e593d47785c60958b82868c8ec0a2fbff808b3"
+      },
+      {
+        "name": "profile_gpu_mlp_amp_reference.stderr.txt",
+        "bytes": 1139,
+        "characters": 1139,
+        "sha256": "8b5b0f4315560f13697c2b6fc1e8a5ca8b5dfd2c09669853219213cdbfd20c7f"
+      },
+      {
+        "name": "profile_gpu_mlp_amp_reference.stdout.txt",
+        "bytes": 71555,
+        "characters": 71555,
+        "sha256": "bc054c8331bc04cda8a2608578e593d47785c60958b82868c8ec0a2fbff808b3"
+      }
+    ]
+  },
+  "execution_order": [
+    "attention_fp32",
+    "attention_mlp_amp",
+    "attention_encoder_amp",
+    "attention_b1",
+    "attention_b2",
+    "mlp_amp_reference",
+    "attention_b1_graph"
+  ],
+  "runs": [
+    {
+      "variant": "attention_fp32",
+      "returncode": 0,
+      "subprocess_seconds": 25.044039995000276,
+      "command": [
+        "python",
+        "scripts/update_profile.py",
+        "--device",
+        "cuda",
+        "--threads",
+        "2",
+        "--seed",
+        "42",
+        "--n-envs",
+        "128",
+        "--n-steps",
+        "32",
+        "--batch-size",
+        "4096",
+        "--warmup",
+        "10",
+        "--windows",
+        "5",
+        "--iterations",
+        "10",
+        "--profile-steps",
+        "3",
+        "--net-arch",
+        "512",
+        "512",
+        "256",
+        "--activation",
+        "tanh",
+        "--align-dims",
+        "64",
+        "--compact-obs",
+        "--relevant-heads",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--deck",
+        "red",
+        "--stake",
+        "white",
+        "--reward-config",
+        "configs/reward/terminal_focus.json",
+        "--no-auto-forced",
+        "--no-smart-tarot",
+        "--no-endless",
+        "--no-shared-trunk",
+        "--no-deep-sets",
+        "--no-embed-small",
+        "--no-entity-mask",
+        "--no-entity-hand-pool",
+        "--no-entity-cross",
+        "--no-pointer-head",
+        "--target-kl",
+        "0",
+        "--amp-dtype",
+        "fp16",
+        "--entity-attention",
+        "--no-amp",
+        "--no-encoder-amp",
+        "--no-entity-direct",
+        "--mode",
+        "eager",
+        "--save-bank",
+        "/content/v011-profile-bank.npz",
+        "--output",
+        "/content/v011-profiler-results/profile_gpu_attention_fp32.json"
+      ],
+      "output": "/content/v011-profiler-results/profile_gpu_attention_fp32.json",
+      "stdout_bytes": 70692,
+      "stderr": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240216.074759   17999 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.\nTo enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240218.368103   17999 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nGym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.\nPlease upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.\nSee the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.\nUSDT:2026-12-14 09:23:54 17999:17999 SyncActivityProfilerHandler.cpp:39] profiler_start\nUSDT:2026-12-14 09:23:54 17999:17999 SyncActivityProfilerHandler.cpp:46] profiler_stop\n",
+      "success": true,
+      "raw_report_sha256": "90447abc7ff98f343fc31d1b5da939a967ae7dbf5a5661369068d2600b539e55",
+      "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+      "counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "encoder_median_ms": 30.259959700015315,
+      "policy_median_ms": 35.53203100000246,
+      "update_median_ms": 111.70346769999924,
+      "window_p95_ms": 111.98474926000927,
+      "steady_statuses": [
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        }
+      ],
+      "warmup": {
+        "ok": 10
+      },
+      "vram": 1212766208,
+      "sdpa": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 779.3909999999487,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 192.67600000008315,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 188.99000000004162,
+          "self_device_us": 20940.810999999972
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 239.5659999998752,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 306.1029999999446,
+          "self_device_us": 69737.85800000002
+        }
+      ],
+      "sdpa_kernels": [
+        {
+          "name": "fmha_cutlassF_f32_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<float, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 20940.810999999972
+        },
+        {
+          "name": "fmha_cutlassB_f32_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, float, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 69737.85800000002
+        }
+      ]
+    },
+    {
+      "variant": "attention_mlp_amp",
+      "returncode": 0,
+      "subprocess_seconds": 25.415101438999955,
+      "command": [
+        "python",
+        "scripts/update_profile.py",
+        "--device",
+        "cuda",
+        "--threads",
+        "2",
+        "--seed",
+        "42",
+        "--n-envs",
+        "128",
+        "--n-steps",
+        "32",
+        "--batch-size",
+        "4096",
+        "--warmup",
+        "10",
+        "--windows",
+        "5",
+        "--iterations",
+        "10",
+        "--profile-steps",
+        "3",
+        "--net-arch",
+        "512",
+        "512",
+        "256",
+        "--activation",
+        "tanh",
+        "--align-dims",
+        "64",
+        "--compact-obs",
+        "--relevant-heads",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--deck",
+        "red",
+        "--stake",
+        "white",
+        "--reward-config",
+        "configs/reward/terminal_focus.json",
+        "--no-auto-forced",
+        "--no-smart-tarot",
+        "--no-endless",
+        "--no-shared-trunk",
+        "--no-deep-sets",
+        "--no-embed-small",
+        "--no-entity-mask",
+        "--no-entity-hand-pool",
+        "--no-entity-cross",
+        "--no-pointer-head",
+        "--target-kl",
+        "0",
+        "--amp-dtype",
+        "fp16",
+        "--entity-attention",
+        "--amp",
+        "--no-encoder-amp",
+        "--no-entity-direct",
+        "--mode",
+        "eager",
+        "--observations",
+        "/content/v011-profile-bank.npz",
+        "--output",
+        "/content/v011-profiler-results/profile_gpu_attention_mlp_amp.json"
+      ],
+      "output": "/content/v011-profiler-results/profile_gpu_attention_mlp_amp.json",
+      "stdout_bytes": 71528,
+      "stderr": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240301.753414   18367 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.\nTo enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240304.027673   18367 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nGym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.\nPlease upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.\nSee the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.\nUSDT:2026-12-14 09:25:20 18367:18367 SyncActivityProfilerHandler.cpp:39] profiler_start\nUSDT:2026-12-14 09:25:21 18367:18367 SyncActivityProfilerHandler.cpp:46] profiler_stop\n",
+      "success": true,
+      "raw_report_sha256": "e32c2bd46d2b888a2def66e38ce9bc6d08ff33d44737d9db6df1eb4677a30b30",
+      "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+      "counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "encoder_median_ms": 31.036552200021106,
+      "policy_median_ms": 33.03046180003548,
+      "update_median_ms": 105.57336400001986,
+      "window_p95_ms": 106.67420832000062,
+      "steady_statuses": [
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        }
+      ],
+      "warmup": {
+        "ok": 10
+      },
+      "vram": 1212440064,
+      "sdpa": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 138.62600000000748,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 155.90500000004977,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 169.5870000000068,
+          "self_device_us": 21216.29299999999
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 213.42300000003888,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 345.23499999970954,
+          "self_device_us": 69893.29600000003
+        }
+      ],
+      "sdpa_kernels": [
+        {
+          "name": "fmha_cutlassF_f32_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<float, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 21216.29299999999
+        },
+        {
+          "name": "fmha_cutlassB_f32_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, float, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 69893.29600000003
+        }
+      ]
+    },
+    {
+      "variant": "attention_encoder_amp",
+      "returncode": 0,
+      "subprocess_seconds": 20.781437619999906,
+      "command": [
+        "python",
+        "scripts/update_profile.py",
+        "--device",
+        "cuda",
+        "--threads",
+        "2",
+        "--seed",
+        "42",
+        "--n-envs",
+        "128",
+        "--n-steps",
+        "32",
+        "--batch-size",
+        "4096",
+        "--warmup",
+        "10",
+        "--windows",
+        "5",
+        "--iterations",
+        "10",
+        "--profile-steps",
+        "3",
+        "--net-arch",
+        "512",
+        "512",
+        "256",
+        "--activation",
+        "tanh",
+        "--align-dims",
+        "64",
+        "--compact-obs",
+        "--relevant-heads",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--deck",
+        "red",
+        "--stake",
+        "white",
+        "--reward-config",
+        "configs/reward/terminal_focus.json",
+        "--no-auto-forced",
+        "--no-smart-tarot",
+        "--no-endless",
+        "--no-shared-trunk",
+        "--no-deep-sets",
+        "--no-embed-small",
+        "--no-entity-mask",
+        "--no-entity-hand-pool",
+        "--no-entity-cross",
+        "--no-pointer-head",
+        "--target-kl",
+        "0",
+        "--amp-dtype",
+        "fp16",
+        "--entity-attention",
+        "--amp",
+        "--encoder-amp",
+        "--no-entity-direct",
+        "--mode",
+        "eager",
+        "--observations",
+        "/content/v011-profile-bank.npz",
+        "--output",
+        "/content/v011-profiler-results/profile_gpu_attention_encoder_amp.json"
+      ],
+      "output": "/content/v011-profiler-results/profile_gpu_attention_encoder_amp.json",
+      "stdout_bytes": 72735,
+      "stderr": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240336.285936   18525 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.\nTo enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240338.603111   18525 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nGym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.\nPlease upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.\nSee the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.\nUSDT:2026-12-14 09:25:50 18525:18525 SyncActivityProfilerHandler.cpp:39] profiler_start\nUSDT:2026-12-14 09:25:50 18525:18525 SyncActivityProfilerHandler.cpp:46] profiler_stop\n",
+      "success": true,
+      "raw_report_sha256": "5a0d58a4e40275ddd79121a86828738d76cd225f28222aa95acead31bca3b5dd",
+      "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+      "counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "encoder_median_ms": 18.45805980001387,
+      "policy_median_ms": 20.0676833000216,
+      "update_median_ms": 67.78658680000262,
+      "window_p95_ms": 68.14457268001206,
+      "steady_statuses": [
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        }
+      ],
+      "warmup": {
+        "ok": 10
+      },
+      "vram": 846392320,
+      "sdpa": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 111.00800000000345,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 117.68200000002253,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 125.62299999994502,
+          "self_device_us": 7290.912000000018
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 133.40299999999843,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 163.47999999992317,
+          "self_device_us": 19742.91800000002
+        }
+      ],
+      "sdpa_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 7290.912000000018
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 19742.91800000002
+        }
+      ]
+    },
+    {
+      "variant": "attention_b1",
+      "returncode": 0,
+      "subprocess_seconds": 20.489995129000363,
+      "command": [
+        "python",
+        "scripts/update_profile.py",
+        "--device",
+        "cuda",
+        "--threads",
+        "2",
+        "--seed",
+        "42",
+        "--n-envs",
+        "128",
+        "--n-steps",
+        "32",
+        "--batch-size",
+        "4096",
+        "--warmup",
+        "10",
+        "--windows",
+        "5",
+        "--iterations",
+        "10",
+        "--profile-steps",
+        "3",
+        "--net-arch",
+        "512",
+        "512",
+        "256",
+        "--activation",
+        "tanh",
+        "--align-dims",
+        "64",
+        "--compact-obs",
+        "--relevant-heads",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--deck",
+        "red",
+        "--stake",
+        "white",
+        "--reward-config",
+        "configs/reward/terminal_focus.json",
+        "--no-auto-forced",
+        "--no-smart-tarot",
+        "--no-endless",
+        "--no-shared-trunk",
+        "--no-deep-sets",
+        "--no-embed-small",
+        "--no-entity-mask",
+        "--no-entity-hand-pool",
+        "--no-entity-cross",
+        "--no-pointer-head",
+        "--target-kl",
+        "0",
+        "--amp-dtype",
+        "fp16",
+        "--entity-attention",
+        "--amp",
+        "--encoder-amp",
+        "--entity-direct",
+        "--mode",
+        "eager",
+        "--observations",
+        "/content/v011-profile-bank.npz",
+        "--output",
+        "/content/v011-profiler-results/profile_gpu_attention_b1.json"
+      ],
+      "output": "/content/v011-profiler-results/profile_gpu_attention_b1.json",
+      "stdout_bytes": 73139,
+      "stderr": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240371.360595   18687 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.\nTo enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240373.691467   18687 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nGym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.\nPlease upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.\nSee the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.\nUSDT:2026-12-14 09:26:25 18687:18687 SyncActivityProfilerHandler.cpp:39] profiler_start\nUSDT:2026-12-14 09:26:25 18687:18687 SyncActivityProfilerHandler.cpp:46] profiler_stop\n",
+      "success": true,
+      "raw_report_sha256": "4d4b4465eed657808eddd3c7f9f68e88fb864b96721096825d59867fdd4fd816",
+      "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+      "counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "encoder_median_ms": 18.90972400001374,
+      "policy_median_ms": 20.565132499996253,
+      "update_median_ms": 57.13398509997205,
+      "window_p95_ms": 57.999765699996715,
+      "steady_statuses": [
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        }
+      ],
+      "warmup": {
+        "ok": 10
+      },
+      "vram": 848138240,
+      "sdpa": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 112.62999999998465,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 114.35999999999513,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 123.5039999999135,
+          "self_device_us": 7233.020000000008
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 123.07500000001164,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 168.41500000012456,
+          "self_device_us": 19607.198999999993
+        }
+      ],
+      "sdpa_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 7233.020000000008
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 19607.198999999993
+        }
+      ]
+    },
+    {
+      "variant": "attention_b2",
+      "returncode": 0,
+      "subprocess_seconds": 21.290216653999778,
+      "command": [
+        "python",
+        "scripts/update_profile.py",
+        "--device",
+        "cuda",
+        "--threads",
+        "2",
+        "--seed",
+        "42",
+        "--n-envs",
+        "128",
+        "--n-steps",
+        "32",
+        "--batch-size",
+        "4096",
+        "--warmup",
+        "10",
+        "--windows",
+        "5",
+        "--iterations",
+        "10",
+        "--profile-steps",
+        "3",
+        "--net-arch",
+        "512",
+        "512",
+        "256",
+        "--activation",
+        "tanh",
+        "--align-dims",
+        "64",
+        "--compact-obs",
+        "--relevant-heads",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--deck",
+        "red",
+        "--stake",
+        "white",
+        "--reward-config",
+        "configs/reward/terminal_focus.json",
+        "--no-auto-forced",
+        "--no-smart-tarot",
+        "--no-endless",
+        "--no-shared-trunk",
+        "--no-deep-sets",
+        "--no-embed-small",
+        "--no-entity-mask",
+        "--no-entity-hand-pool",
+        "--no-entity-cross",
+        "--no-pointer-head",
+        "--target-kl",
+        "0",
+        "--amp-dtype",
+        "fp16",
+        "--entity-attention",
+        "--amp",
+        "--encoder-amp",
+        "--entity-direct",
+        "--entity-mask",
+        "--mode",
+        "eager",
+        "--observations",
+        "/content/v011-profile-bank.npz",
+        "--output",
+        "/content/v011-profiler-results/profile_gpu_attention_b2.json"
+      ],
+      "output": "/content/v011-profiler-results/profile_gpu_attention_b2.json",
+      "stdout_bytes": 73258,
+      "stderr": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240405.506195   18845 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.\nTo enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240408.320009   18845 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nGym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.\nPlease upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.\nSee the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.\nUSDT:2026-12-14 09:26:59 18845:18845 SyncActivityProfilerHandler.cpp:39] profiler_start\nUSDT:2026-12-14 09:26:59 18845:18845 SyncActivityProfilerHandler.cpp:46] profiler_stop\n",
+      "success": true,
+      "raw_report_sha256": "05e2a8096ea0994a1fc9fd2b27579225108f40505996b5bebbb2cbe1e0591bdd",
+      "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+      "counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "encoder_median_ms": 20.41731819999768,
+      "policy_median_ms": 22.37503729998025,
+      "update_median_ms": 61.4926781000122,
+      "window_p95_ms": 63.142343419995086,
+      "steady_statuses": [
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        }
+      ],
+      "warmup": {
+        "ok": 10
+      },
+      "vram": 845754368,
+      "sdpa": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": "torch.bool"
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": "torch.bool"
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 316.0689999999631,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 233.36900000008973,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 202.20199999997567,
+          "self_device_us": 8691.315999999955
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 208.30399999998917,
+          "self_device_us": 0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 281.1920000000391,
+          "self_device_us": 20754.613999999958
+        }
+      ],
+      "sdpa_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 8691.315999999955
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 20754.613999999958
+        }
+      ]
+    },
+    {
+      "variant": "mlp_amp_reference",
+      "returncode": 0,
+      "subprocess_seconds": 14.517261469000005,
+      "command": [
+        "python",
+        "scripts/update_profile.py",
+        "--device",
+        "cuda",
+        "--threads",
+        "2",
+        "--seed",
+        "42",
+        "--n-envs",
+        "128",
+        "--n-steps",
+        "32",
+        "--batch-size",
+        "4096",
+        "--warmup",
+        "10",
+        "--windows",
+        "5",
+        "--iterations",
+        "10",
+        "--profile-steps",
+        "3",
+        "--net-arch",
+        "512",
+        "512",
+        "256",
+        "--activation",
+        "tanh",
+        "--align-dims",
+        "64",
+        "--compact-obs",
+        "--relevant-heads",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--deck",
+        "red",
+        "--stake",
+        "white",
+        "--reward-config",
+        "configs/reward/terminal_focus.json",
+        "--no-auto-forced",
+        "--no-smart-tarot",
+        "--no-endless",
+        "--no-shared-trunk",
+        "--no-deep-sets",
+        "--no-embed-small",
+        "--no-entity-mask",
+        "--no-entity-hand-pool",
+        "--no-entity-cross",
+        "--no-pointer-head",
+        "--target-kl",
+        "0",
+        "--amp-dtype",
+        "fp16",
+        "--no-entity-attention",
+        "--amp",
+        "--no-encoder-amp",
+        "--no-entity-direct",
+        "--mode",
+        "eager",
+        "--observations",
+        "/content/v011-profile-bank.npz",
+        "--output",
+        "/content/v011-profiler-results/profile_gpu_mlp_amp_reference.json"
+      ],
+      "output": "/content/v011-profiler-results/profile_gpu_mlp_amp_reference.json",
+      "stdout_bytes": 71555,
+      "stderr": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240440.591578   19004 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.\nTo enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240443.495755   19004 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nGym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.\nPlease upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.\nSee the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.\nUSDT:2026-12-14 09:27:29 19004:19004 SyncActivityProfilerHandler.cpp:39] profiler_start\nUSDT:2026-12-14 09:27:29 19004:19004 SyncActivityProfilerHandler.cpp:46] profiler_stop\n",
+      "success": true,
+      "raw_report_sha256": "bc054c8331bc04cda8a2608578e593d47785c60958b82868c8ec0a2fbff808b3",
+      "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+      "counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "encoder_median_ms": 1.7595525000160706,
+      "policy_median_ms": 3.3715137999934086,
+      "update_median_ms": 11.654540500012445,
+      "window_p95_ms": 12.440325240013408,
+      "steady_statuses": [
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        }
+      ],
+      "warmup": {
+        "ok": 10
+      },
+      "vram": 172595712,
+      "sdpa": [],
+      "sdpa_operators": [],
+      "sdpa_kernels": []
+    },
+    {
+      "variant": "attention_b1_graph",
+      "returncode": 0,
+      "subprocess_seconds": 18.88131809100014,
+      "command": [
+        "python",
+        "scripts/update_profile.py",
+        "--device",
+        "cuda",
+        "--threads",
+        "2",
+        "--seed",
+        "42",
+        "--n-envs",
+        "128",
+        "--n-steps",
+        "32",
+        "--batch-size",
+        "4096",
+        "--warmup",
+        "10",
+        "--windows",
+        "5",
+        "--iterations",
+        "10",
+        "--profile-steps",
+        "3",
+        "--net-arch",
+        "512",
+        "512",
+        "256",
+        "--activation",
+        "tanh",
+        "--align-dims",
+        "64",
+        "--compact-obs",
+        "--relevant-heads",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--deck",
+        "red",
+        "--stake",
+        "white",
+        "--reward-config",
+        "configs/reward/terminal_focus.json",
+        "--no-auto-forced",
+        "--no-smart-tarot",
+        "--no-endless",
+        "--no-shared-trunk",
+        "--no-deep-sets",
+        "--no-embed-small",
+        "--no-entity-mask",
+        "--no-entity-hand-pool",
+        "--no-entity-cross",
+        "--no-pointer-head",
+        "--target-kl",
+        "0",
+        "--amp-dtype",
+        "fp16",
+        "--entity-attention",
+        "--amp",
+        "--encoder-amp",
+        "--entity-direct",
+        "--mode",
+        "graph",
+        "--observations",
+        "/content/v011-profile-bank.npz",
+        "--output",
+        "/content/v011-profiler-results/profile_gpu_attention_b1_graph.json"
+      ],
+      "output": "/content/v011-profiler-results/profile_gpu_attention_b1_graph.json",
+      "stdout_bytes": 72207,
+      "stderr": "WARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240467.708072   19130 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.\nTo enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.\nWARNING: All log messages before absl::InitializeLog() is called are written to STDERR\nI0000 00:00:1797240470.541550   19130 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.\nGym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.\nPlease upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.\nSee the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.\nUSDT:2026-12-14 09:28:01 19130:19130 SyncActivityProfilerHandler.cpp:39] profiler_start\nUSDT:2026-12-14 09:28:01 19130:19130 SyncActivityProfilerHandler.cpp:46] profiler_stop\n",
+      "success": true,
+      "raw_report_sha256": "09786f458af6826469a1f262243ab58d8a7a99fedb8a9de59f3d19f280604740",
+      "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+      "counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "encoder_median_ms": 19.26082260001749,
+      "policy_median_ms": 21.02948329998071,
+      "update_median_ms": 56.71866779998709,
+      "window_p95_ms": 56.86649581997699,
+      "steady_statuses": [
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        },
+        {
+          "ok": 10
+        }
+      ],
+      "warmup": {
+        "ok": 10
+      },
+      "vram": 855293952,
+      "sdpa": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [],
+      "sdpa_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 8062.356000000004
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 22821.504
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Not end-to-end training SPS or policy-quality evidence.",
+    "P95 is across five window-mean update times, not per-call latency.",
+    "MLP reference uses the same observation/action/target bank but a different architecture.",
+    "Fixed seed random initialization; no trained checkpoint; sequential variants, not interleaved independent hardware repeats.",
+    "Raw stdout is byte-identical to each report JSON; stderr captured separately."
+  ]
+}

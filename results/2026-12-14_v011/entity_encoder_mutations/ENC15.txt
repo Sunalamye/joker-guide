@@ -1,0 +1,51 @@
+Verified isolated production source: /tmp/jg-aux-mutant-u3w5z72t/src/joker_env/encoder.py f732d69df8df21257f3c8578cfa1f944a986272dd0e7f8be5f6620a1672b2fa8
+....FF.                                                                  [100%]
+=================================== FAILURES ===================================
+____________ test_invalid_architecture_combinations_fail_fast[kw4] _____________
+
+kw = {'entity_attention': True, 'entity_hand_pool': True}
+
+    @pytest.mark.parametrize(
+        "kw",
+        [
+            {"entity_mask": True},
+            {"entity_hand_pool": True},
+            {"entity_cross": True},
+            {"entity_direct": True},
+            {"entity_attention": True, "entity_hand_pool": True},
+            {"entity_attention": True, "entity_cross": True},
+            {"entity_attention": True, "deep_sets": True},
+        ],
+    )
+    def test_invalid_architecture_combinations_fail_fast(kw):
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:464: Failed
+____________ test_invalid_architecture_combinations_fail_fast[kw5] _____________
+
+kw = {'entity_attention': True, 'entity_cross': True}
+
+    @pytest.mark.parametrize(
+        "kw",
+        [
+            {"entity_mask": True},
+            {"entity_hand_pool": True},
+            {"entity_cross": True},
+            {"entity_direct": True},
+            {"entity_attention": True, "entity_hand_pool": True},
+            {"entity_attention": True, "entity_cross": True},
+            {"entity_attention": True, "deep_sets": True},
+        ],
+    )
+    def test_invalid_architecture_combinations_fail_fast(kw):
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:464: Failed
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_invalid_architecture_combinations_fail_fast[kw4]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_invalid_architecture_combinations_fail_fast[kw5]
+2 failed, 5 passed in 0.15s

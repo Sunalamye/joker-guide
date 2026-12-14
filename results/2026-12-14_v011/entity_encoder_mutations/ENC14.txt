@@ -1,0 +1,47 @@
+Verified isolated production source: /tmp/jg-aux-mutant-2ji1h8fe/src/joker_env/encoder.py a011621bf90254f1fd030f6d7271ca0a3ab5502a09f15801aad8926de6aca6cf
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_default_attention_retains_legacy_forward_and_gradients[False] ______
+
+compact = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    def test_default_attention_retains_legacy_forward_and_gradients(compact):
+        torch.manual_seed(17)
+        enc = SchemaEncoder(compact=compact, entity_attention=True, align=64)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        actual, expected = enc(x), _legacy_attention_forward(enc, x)
+>       torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 1896 / 3072 (61.7%)
+E       Greatest absolute difference: 2.8773818016052246 at index (2, 402)
+E       Greatest relative difference: 376.0272521972656 at index (1, 932)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:126: AssertionError
+______ test_default_attention_retains_legacy_forward_and_gradients[True] _______
+
+compact = True
+
+    @pytest.mark.parametrize("compact", [False, True])
+    def test_default_attention_retains_legacy_forward_and_gradients(compact):
+        torch.manual_seed(17)
+        enc = SchemaEncoder(compact=compact, entity_attention=True, align=64)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        actual, expected = enc(x), _legacy_attention_forward(enc, x)
+>       torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 1896 / 3072 (61.7%)
+E       Greatest absolute difference: 2.8773818016052246 at index (2, 402)
+E       Greatest relative difference: 376.0272521972656 at index (1, 932)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:126: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_default_attention_retains_legacy_forward_and_gradients[False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_default_attention_retains_legacy_forward_and_gradients[True]
+2 failed in 0.63s

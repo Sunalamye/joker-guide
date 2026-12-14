@@ -1,0 +1,109 @@
+Verified isolated production source: /tmp/jg-aux-mutant-96scpfvp/src/joker_env/fast_ppo.py 01be85ee569f6cacf916fb7a0bbe2c7d202a47fd9091c38b66f2a024638135bc
+.FF.FF                                                                   [100%]
+=================================== FAILURES ===================================
+_ test_bad_update_keeps_weights_and_optimizer_pristine[False-loss_inf_finite_gradient] _
+
+fault = 'loss_inf_finite_gradient', scaler_enabled = False
+
+    @pytest.mark.parametrize(
+        "fault", ["gradient_nan", "loss_inf_finite_gradient", "loss_nan"]
+    )
+    @pytest.mark.parametrize("scaler_enabled", [False, None])
+    def test_bad_update_keeps_weights_and_optimizer_pristine(fault, scaler_enabled):
+        parameter = torch.nn.Parameter(torch.tensor(2.0))
+        optimizer = torch.optim.Adam([parameter], lr=0.1)
+        scaler = (
+            torch.amp.GradScaler("cuda", enabled=False) if scaler_enabled is False else None
+        )
+        loss = {
+            "gradient_nan": lambda: parameter * float("nan"),
+            "loss_inf_finite_gradient": lambda: parameter + float("inf"),
+            "loss_nan": lambda: parameter + float("nan"),
+        }[fault]()
+        before = parameter.detach().clone()
+>       assert not apply_eager_update(loss, optimizer, [parameter], 0.5, scaler)
+E       assert not True
+E        +  where True = apply_eager_update(tensor(inf, grad_fn=<AddBackward0>), Adam (\nParameter Group 0\n    amsgrad: False\n    betas: (0.9, 0.999)\n    capturable: False\n    decoupled_weight_decay: ...rentiable: False\n    eps: 1e-08\n    foreach: None\n    fused: None\n    lr: 0.1\n    maximize: False\n    weight_decay: 0\n), [Parameter containing:\ntensor(1.9000, requires_grad=True)], 0.5, <torch.amp.grad_scaler.GradScaler object at 0x7f753ed89610>)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py:29: AssertionError
+_____ test_bad_update_keeps_weights_and_optimizer_pristine[False-loss_nan] _____
+
+fault = 'loss_nan', scaler_enabled = False
+
+    @pytest.mark.parametrize(
+        "fault", ["gradient_nan", "loss_inf_finite_gradient", "loss_nan"]
+    )
+    @pytest.mark.parametrize("scaler_enabled", [False, None])
+    def test_bad_update_keeps_weights_and_optimizer_pristine(fault, scaler_enabled):
+        parameter = torch.nn.Parameter(torch.tensor(2.0))
+        optimizer = torch.optim.Adam([parameter], lr=0.1)
+        scaler = (
+            torch.amp.GradScaler("cuda", enabled=False) if scaler_enabled is False else None
+        )
+        loss = {
+            "gradient_nan": lambda: parameter * float("nan"),
+            "loss_inf_finite_gradient": lambda: parameter + float("inf"),
+            "loss_nan": lambda: parameter + float("nan"),
+        }[fault]()
+        before = parameter.detach().clone()
+>       assert not apply_eager_update(loss, optimizer, [parameter], 0.5, scaler)
+E       assert not True
+E        +  where True = apply_eager_update(tensor(nan, grad_fn=<AddBackward0>), Adam (\nParameter Group 0\n    amsgrad: False\n    betas: (0.9, 0.999)\n    capturable: False\n    decoupled_weight_decay: ...rentiable: False\n    eps: 1e-08\n    foreach: None\n    fused: None\n    lr: 0.1\n    maximize: False\n    weight_decay: 0\n), [Parameter containing:\ntensor(1.9000, requires_grad=True)], 0.5, <torch.amp.grad_scaler.GradScaler object at 0x7f753bcb3350>)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py:29: AssertionError
+_ test_bad_update_keeps_weights_and_optimizer_pristine[None-loss_inf_finite_gradient] _
+
+fault = 'loss_inf_finite_gradient', scaler_enabled = None
+
+    @pytest.mark.parametrize(
+        "fault", ["gradient_nan", "loss_inf_finite_gradient", "loss_nan"]
+    )
+    @pytest.mark.parametrize("scaler_enabled", [False, None])
+    def test_bad_update_keeps_weights_and_optimizer_pristine(fault, scaler_enabled):
+        parameter = torch.nn.Parameter(torch.tensor(2.0))
+        optimizer = torch.optim.Adam([parameter], lr=0.1)
+        scaler = (
+            torch.amp.GradScaler("cuda", enabled=False) if scaler_enabled is False else None
+        )
+        loss = {
+            "gradient_nan": lambda: parameter * float("nan"),
+            "loss_inf_finite_gradient": lambda: parameter + float("inf"),
+            "loss_nan": lambda: parameter + float("nan"),
+        }[fault]()
+        before = parameter.detach().clone()
+>       assert not apply_eager_update(loss, optimizer, [parameter], 0.5, scaler)
+E       assert not True
+E        +  where True = apply_eager_update(tensor(inf, grad_fn=<AddBackward0>), Adam (\nParameter Group 0\n    amsgrad: False\n    betas: (0.9, 0.999)\n    capturable: False\n    decoupled_weight_decay: ...rentiable: False\n    eps: 1e-08\n    foreach: None\n    fused: None\n    lr: 0.1\n    maximize: False\n    weight_decay: 0\n), [Parameter containing:\ntensor(1.9000, requires_grad=True)], 0.5, None)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py:29: AssertionError
+_____ test_bad_update_keeps_weights_and_optimizer_pristine[None-loss_nan] ______
+
+fault = 'loss_nan', scaler_enabled = None
+
+    @pytest.mark.parametrize(
+        "fault", ["gradient_nan", "loss_inf_finite_gradient", "loss_nan"]
+    )
+    @pytest.mark.parametrize("scaler_enabled", [False, None])
+    def test_bad_update_keeps_weights_and_optimizer_pristine(fault, scaler_enabled):
+        parameter = torch.nn.Parameter(torch.tensor(2.0))
+        optimizer = torch.optim.Adam([parameter], lr=0.1)
+        scaler = (
+            torch.amp.GradScaler("cuda", enabled=False) if scaler_enabled is False else None
+        )
+        loss = {
+            "gradient_nan": lambda: parameter * float("nan"),
+            "loss_inf_finite_gradient": lambda: parameter + float("inf"),
+            "loss_nan": lambda: parameter + float("nan"),
+        }[fault]()
+        before = parameter.detach().clone()
+>       assert not apply_eager_update(loss, optimizer, [parameter], 0.5, scaler)
+E       assert not True
+E        +  where True = apply_eager_update(tensor(nan, grad_fn=<AddBackward0>), Adam (\nParameter Group 0\n    amsgrad: False\n    betas: (0.9, 0.999)\n    capturable: False\n    decoupled_weight_decay: ...rentiable: False\n    eps: 1e-08\n    foreach: None\n    fused: None\n    lr: 0.1\n    maximize: False\n    weight_decay: 0\n), [Parameter containing:\ntensor(1.9000, requires_grad=True)], 0.5, None)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py:29: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine[False-loss_inf_finite_gradient]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine[False-loss_nan]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine[None-loss_inf_finite_gradient]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py::test_bad_update_keeps_weights_and_optimizer_pristine[None-loss_nan]
+4 failed, 2 passed in 1.39s

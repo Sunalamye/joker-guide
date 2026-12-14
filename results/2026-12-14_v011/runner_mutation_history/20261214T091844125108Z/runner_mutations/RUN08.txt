@@ -1,0 +1,14 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_mutated_plan_budget_cannot_keep_original_protocol_id ___________
+python-env/tests/test_v011_experiments.py:475: in test_mutated_plan_budget_cannot_keep_original_protocol_id
+    runner.execute_plan(protocol)
+/tmp/jg-runner-mutations-zv8yx8bg/RUN08/scripts/run_v011_experiments.py:793: in execute_plan
+    run_process(
+python-env/tests/test_v011_experiments.py:472: in <lambda>
+    lambda *a, **kw: pytest.fail("mutated plan started a child"),
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: mutated plan started a child
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_mutated_plan_budget_cannot_keep_original_protocol_id
+1 failed in 1.87s

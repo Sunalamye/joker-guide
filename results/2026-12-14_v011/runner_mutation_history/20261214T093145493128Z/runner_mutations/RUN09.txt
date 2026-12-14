@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_source_change_during_last_evaluation_is_not_marked_completed _______
+python-env/tests/test_v011_experiments.py:557: in test_source_change_during_last_evaluation_is_not_marked_completed
+    with pytest.raises(ValueError, match="changed during evaluation"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_source_change_during_last_evaluation_is_not_marked_completed
+1 failed in 1.51s

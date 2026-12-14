@@ -1,0 +1,3 @@
+Verified isolated script: /tmp/jg-script-mutant-_g1astio/scripts/export_policy.py 52e8d605f508bc5fa95c84b9343599cca1f80fc13d064338a40df44590fce758
+........................................................                 [100%]
+56 passed in 17.39s

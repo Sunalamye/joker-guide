@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="10" time="0.198" timestamp="2026-12-14T17:32:06.795328+08:00" hostname="f844e313ace7"><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[win-false-boolean]" time="0.010" /><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[win-1-boolean]" time="0.007" /><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[ante-nan-ante.*finite]" time="0.007"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'ante.*finite'&#10;  Actual message: 'Out of range float values are not JSON compliant: nan'">python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'ante.*finite'
+E     Actual message: 'Out of range float values are not JSON compliant: nan'</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[ante-inf-ante.*finite]" time="0.008"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'ante.*finite'&#10;  Actual message: 'Out of range float values are not JSON compliant: inf'">python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'ante.*finite'
+E     Actual message: 'Out of range float values are not JSON compliant: inf'</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[ante-not-a-number-ante.*finite]" time="0.007"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[ante-True-ante.*finite]" time="0.007"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[ret-nan-ret.*finite]" time="0.006"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'ret.*finite'&#10;  Actual message: 'Out of range float values are not JSON compliant: nan'">python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'ret.*finite'
+E     Actual message: 'Out of range float values are not JSON compliant: nan'</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[ret-zero-ret.*finite]" time="0.006"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[len--1-nonnegative integer]" time="0.008" /><testcase classname="tests.test_v011_experiments" name="test_panel_gate_rejects_invalid_episode_outcomes[len-1.5-nonnegative integer]" time="0.008" /></testsuite></testsuites>

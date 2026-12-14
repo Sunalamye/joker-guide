@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction] _
+python-env/tests/test_checkpoint_contract.py:275: in test_verification_bank_rejects_invalid_observations_and_masks
+    with pytest.raises(ValueError, match="Verification bank"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction]
+1 failed in 2.26s

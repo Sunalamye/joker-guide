@@ -1,0 +1,45 @@
+Verified isolated production source: /tmp/jg-aux-mutant-oo7n_xv8/src/joker_env/aux_targets.py cc23511516c3535f009d589c6f8651898644afb1d60ada492365fb44a0940686
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_masked_losses_ignore_nonfinite_padding_and_empty_batch[masked_huber_loss] _
+
+loss_fn = <function masked_huber_loss at 0x7fceef11a340>
+
+    @pytest.mark.parametrize("loss_fn", [masked_huber_loss, masked_bce_loss])
+    def test_masked_losses_ignore_nonfinite_padding_and_empty_batch(loss_fn):
+        pred = torch.tensor([0.2, float("nan"), float("inf")], requires_grad=True)
+        target = torch.tensor([1.0, float("inf"), float("nan")])
+        valid = torch.tensor([True, False, False])
+        got = loss_fn(pred, target, valid)
+        expected = loss_fn(pred[:1], target[:1], valid[:1])
+>       torch.testing.assert_close(got, expected)
+E       AssertionError: Scalars are not close!
+E       
+E       Expected 0.320000022649765 but got nan.
+E       Absolute difference: nan (up to 1e-05 allowed)
+E       Relative difference: nan (up to 1.3e-06 allowed)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:136: AssertionError
+_ test_masked_losses_ignore_nonfinite_padding_and_empty_batch[masked_bce_loss] _
+
+loss_fn = <function masked_bce_loss at 0x7fceef11a3e0>
+
+    @pytest.mark.parametrize("loss_fn", [masked_huber_loss, masked_bce_loss])
+    def test_masked_losses_ignore_nonfinite_padding_and_empty_batch(loss_fn):
+        pred = torch.tensor([0.2, float("nan"), float("inf")], requires_grad=True)
+        target = torch.tensor([1.0, float("inf"), float("nan")])
+        valid = torch.tensor([True, False, False])
+        got = loss_fn(pred, target, valid)
+        expected = loss_fn(pred[:1], target[:1], valid[:1])
+>       torch.testing.assert_close(got, expected)
+E       AssertionError: Scalars are not close!
+E       
+E       Expected 0.5981388688087463 but got nan.
+E       Absolute difference: nan (up to 1e-05 allowed)
+E       Relative difference: nan (up to 1.3e-06 allowed)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:136: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch[masked_huber_loss]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_masked_losses_ignore_nonfinite_padding_and_empty_batch[masked_bce_loss]
+2 failed in 0.65s

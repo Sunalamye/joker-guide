@@ -1,0 +1,277 @@
+{
+  "purpose": "User-authorized T4 correctness tests and short benchmark; no model recommendation",
+  "base_git_sha": "8be24a0fded4cabc5fb14d367fa44860bb7ec9f6",
+  "files": [
+    {
+      "path": "python-env/pyproject.toml",
+      "bytes": 596,
+      "sha256": "a7a67c0d0c3c440960ed9d355bcd29cc4cc59a92ab100a23f146a709cb8fddc1"
+    },
+    {
+      "path": "python-env/src/joker_env/__init__.py",
+      "bytes": 848,
+      "sha256": "fbf340ad1a42ef04daac123fa3bb824527d02d005473b9330e2bb6ad63cde210"
+    },
+    {
+      "path": "python-env/src/joker_env/aux_targets.py",
+      "bytes": 18447,
+      "sha256": "29098f4d0ed3dd6aa942b330ec65db1419c348a43cc082d2c4376b352de7b23c"
+    },
+    {
+      "path": "python-env/src/joker_env/aux_training.py",
+      "bytes": 4495,
+      "sha256": "0c33147811fed9ecb27f77a084fd364d70a81f41c0494f7d6a46d4056ab5f7b8"
+    },
+    {
+      "path": "python-env/src/joker_env/batch_vec_env.py",
+      "bytes": 8373,
+      "sha256": "716bf14b15b8959b537882150e129ef813c70cf31127b47f5dbf67fd6076f3a6"
+    },
+    {
+      "path": "python-env/src/joker_env/callbacks.py",
+      "bytes": 11050,
+      "sha256": "5be310bf0f12b20d2bec61360157db71be66492e4e8c60083a04c1b5813521f5"
+    },
+    {
+      "path": "python-env/src/joker_env/client.py",
+      "bytes": 11718,
+      "sha256": "34ee690d4e511464cd33e17c8f21b7f8275ed3935809a9302d52a96ef604c69d"
+    },
+    {
+      "path": "python-env/src/joker_env/core_env.py",
+      "bytes": 4304,
+      "sha256": "1f2d381f1238320c3edbf43baefb0a7602f11acde345a7fe5c7d0196fa00e537"
+    },
+    {
+      "path": "python-env/src/joker_env/encoder.py",
+      "bytes": 22149,
+      "sha256": "e9a51eea1858353b410be219a29a49a78031cb8b8cdce7db0805605521f787cf"
+    },
+    {
+      "path": "python-env/src/joker_env/env.py",
+      "bytes": 32993,
+      "sha256": "2200ee9b8f5a1c784478f5008d3f0f2d174dc0745297a6d12b6220696545727b"
+    },
+    {
+      "path": "python-env/src/joker_env/fast_ppo.py",
+      "bytes": 111865,
+      "sha256": "910834934794165ff7ca9d0f2b7cba5c4d2a5cceab39ccbadf9a7da5009e3e64"
+    },
+    {
+      "path": "python-env/src/joker_env/methods.py",
+      "bytes": 8740,
+      "sha256": "ac1a6b6ee6fa94a933e77f722088b046e30f22b7b8eaa107088f62d21e99b19a"
+    },
+    {
+      "path": "python-env/src/joker_env/obs_layout.py",
+      "bytes": 6469,
+      "sha256": "92dc65a39b741e9203a989976b7621d085cedd42afcb5266fe80a54e61a656d1"
+    },
+    {
+      "path": "python-env/src/joker_env/obs_schema.py",
+      "bytes": 7928,
+      "sha256": "d2fef27dba8897f04284b78e136c3829ca7a080a89e40a19fc511c8c03f071c3"
+    },
+    {
+      "path": "python-env/src/joker_env/proto/__init__.py",
+      "bytes": 40,
+      "sha256": "e0aeecc2e40c671993a203253ad68673bfa4998338213664962a7b5395a6bbe5"
+    },
+    {
+      "path": "python-env/src/joker_env/proto/joker_guide_pb2.py",
+      "bytes": 6911,
+      "sha256": "1e7811d83aad9911655f9bd5357d3851113f3d095631e868de6d8940c4949eac"
+    },
+    {
+      "path": "python-env/src/joker_env/proto/joker_guide_pb2_grpc.py",
+      "bytes": 10291,
+      "sha256": "0d5f2d14a3b6f774d4c2ad169769709b30b7fbdfcd85f7f56398476c7783dd73"
+    },
+    {
+      "path": "python-env/src/joker_env/reward.py",
+      "bytes": 86727,
+      "sha256": "88e684299476b3835531ee68dd1c247f2bcfc721e48f9f5227d2c4ed67d82d32"
+    },
+    {
+      "path": "python-env/src/joker_env/train_sb3.py",
+      "bytes": 16310,
+      "sha256": "7016c99291a14279061b10cd6986fcc9439cdd5a9cf5e2e6b218bb0dc2d2c70b"
+    },
+    {
+      "path": "python-env/src/joker_env/training_contract.py",
+      "bytes": 8368,
+      "sha256": "387a9eb5050f1ce5b84da41bb14202b640e739aa2ebdfec91d0c509e410b994c"
+    },
+    {
+      "path": "python-env/tests/__init__.py",
+      "bytes": 16,
+      "sha256": "5a4ef7228eb6275e41b652d5233c660120d669a26440b7af4b804b2b92c30108"
+    },
+    {
+      "path": "python-env/tests/mutations/aux_targets.json",
+      "bytes": 9097,
+      "sha256": "568dcbdb8f6105c68aff4aaf2bd28c72886b0453efbdc070003708627b0f3ea5"
+    },
+    {
+      "path": "python-env/tests/mutations/entity_encoder.json",
+      "bytes": 5654,
+      "sha256": "af60e2c57dbaa7827847a958bb976cd3aada9ea70e603e5407d7fb34bdec34e2"
+    },
+    {
+      "path": "python-env/tests/mutations/export_policy.json",
+      "bytes": 4682,
+      "sha256": "4ac89212edf6d430a40d2466d6226660a4d169aae72d6397e662de6f8ec0943a"
+    },
+    {
+      "path": "python-env/tests/test_aux_targets.py",
+      "bytes": 17053,
+      "sha256": "b61af447bf12fa038bc9a2bf388f1fc812bbdd69584eea5cce548311d975f313"
+    },
+    {
+      "path": "python-env/tests/test_checkpoint_contract.py",
+      "bytes": 21458,
+      "sha256": "14dd7f446abc5885e71613d67d3ce9d196eeb525e4e2d1b7efb5482c5db0f040"
+    },
+    {
+      "path": "python-env/tests/test_core_env.py",
+      "bytes": 4236,
+      "sha256": "8a856a2c9873c26e38d70133a13de6f6f61c23b2e647a92a197f1c2ec6968667"
+    },
+    {
+      "path": "python-env/tests/test_core_parity.py",
+      "bytes": 3518,
+      "sha256": "f5c80735027f2e1c9248dda654c4db06ad3a12bf2173b9ac7c15e61bd20b2a6b"
+    },
+    {
+      "path": "python-env/tests/test_cuda_training.py",
+      "bytes": 7411,
+      "sha256": "99f8d6eb89082c40401cee5457e1fc2dc8a79c669333275a734b6e3602be8a78"
+    },
+    {
+      "path": "python-env/tests/test_diagnose_scripts.py",
+      "bytes": 3180,
+      "sha256": "b9a6e652945dd5f7491f8fbd9b1b2b66084d9169e68e726e3cd009fac07997cf"
+    },
+    {
+      "path": "python-env/tests/test_engine_06.py",
+      "bytes": 1937,
+      "sha256": "eeef58ddaf39675dc695f1e6f0db72f8803813f37d83722b17c9f851e9a89afe"
+    },
+    {
+      "path": "python-env/tests/test_entity_encoder.py",
+      "bytes": 17472,
+      "sha256": "4b60636c979853a1e9b661c6e884c42dc78d397cc55061a3c778e61e3172b641"
+    },
+    {
+      "path": "python-env/tests/test_extractor.py",
+      "bytes": 8572,
+      "sha256": "59ff66f86792b7922525cd84fd6c8aa64d59b51df0130663e05440a2d05088f7"
+    },
+    {
+      "path": "python-env/tests/test_fast_ppo_parity.py",
+      "bytes": 15554,
+      "sha256": "7478954ac166b9b3cef287758b733d838a05ee10c11198aa75f8c71f1628e7fa"
+    },
+    {
+      "path": "python-env/tests/test_joint_aux_training.py",
+      "bytes": 7170,
+      "sha256": "f911903498118de7b73fbd24e6928dfc85e3f4f375c49522dba3f170595e07af"
+    },
+    {
+      "path": "python-env/tests/test_methods.py",
+      "bytes": 5603,
+      "sha256": "a8c9e7b08d98770e8cb84eb106048d9e0a797318720ce071a885f2a409307c36"
+    },
+    {
+      "path": "python-env/tests/test_native_mutation_runner.py",
+      "bytes": 3268,
+      "sha256": "e48ca41dbad362e11fd83317cb2230708a9ae3932d539df78daea6792db6c828"
+    },
+    {
+      "path": "python-env/tests/test_regression_props.py",
+      "bytes": 12119,
+      "sha256": "7b2d21807389df39115a647d61bc250a54c594ae70537e17075f9eaf56a03a09"
+    },
+    {
+      "path": "python-env/tests/test_representation_probe.py",
+      "bytes": 6538,
+      "sha256": "051e1aa141ad16a68a986a0e3592e565016b0dd773cd90f83dc39fcd4cd0e2be"
+    },
+    {
+      "path": "python-env/tests/test_reward.py",
+      "bytes": 34778,
+      "sha256": "796b6f19c57082a711ecd57b392048c0f620f96ec62e62971a97c9f6ead2552c"
+    },
+    {
+      "path": "python-env/tests/test_reward_rust_parity.py",
+      "bytes": 7817,
+      "sha256": "0a9b2364bb29ba16e1fd74cb35b1a20f340ae701dc771fdb7e83697f12b51079"
+    },
+    {
+      "path": "python-env/tests/test_rollout_done_boundaries.py",
+      "bytes": 8245,
+      "sha256": "edf504e349d9ad8f903c88c003681af04f1df801c1babdd50d247185ebf39887"
+    },
+    {
+      "path": "python-env/tests/test_setup_options.py",
+      "bytes": 2631,
+      "sha256": "ef83ba6110ae71592919b6677f18f63dda939bc63f2f840c2cb2bdad4fb9109f"
+    },
+    {
+      "path": "python-env/tests/test_state_machines.py",
+      "bytes": 3234,
+      "sha256": "ae0748d9e21bf0bbda4ee6f55b8dd75e04bba4ddb464cc42735ab0178c91ecdd"
+    },
+    {
+      "path": "python-env/tests/test_training_events.py",
+      "bytes": 4139,
+      "sha256": "576744bb15f000af687d0347eb99f9985f6c5e5940a7781ea69af848dc768928"
+    },
+    {
+      "path": "python-env/tests/test_update_profile.py",
+      "bytes": 8560,
+      "sha256": "5540a0b2f3b79176b6ba601a279eeef28856f7175a63a03dc8d2facdb266af8e"
+    },
+    {
+      "path": "scripts/export_policy.py",
+      "bytes": 26601,
+      "sha256": "52e8d605f508bc5fa95c84b9343599cca1f80fc13d064338a40df44590fce758"
+    },
+    {
+      "path": "scripts/representation_probe.py",
+      "bytes": 16711,
+      "sha256": "c65e04209ad7512c5700dbbb7e4f6be1786c11f3bef7b40ef8d7f3e7e6039dcc"
+    },
+    {
+      "path": "scripts/update_profile.py",
+      "bytes": 28573,
+      "sha256": "07781a3ed38ae3eda41ae20cec50b2d8f650be1cebd5b774a954238cc003ec53"
+    },
+    {
+      "path": "wheels/joker_core-0.1.0-cp310-abi3-manylinux_2_34_x86_64.whl",
+      "bytes": 651142,
+      "sha256": "718c062af813b66eaa4f883491b7b4f0e50fc55379e9e6c872f59bdc26e738e7"
+    }
+  ],
+  "archive_sha256": "2e18eefd8f44be441d3fe61437014fd265b68a7134b16b21e80ad855dd84f5ad",
+  "archive_bytes": 838996,
+  "manifest_role": "Original reviewed archive scope; file hashes below are historical, not final-source evidence.",
+  "archive_status": "not_transferred: HTTP file upload timed out; no archive arrival was confirmed",
+  "actual_transfer": {
+    "method": "GitHub branch clone/fetch through the owned Colab runtime; native extension built in runtime",
+    "repository": "Sunalamye/joker-guide",
+    "branch": "feat/engine-011",
+    "source_commits_used": [
+      "286209eaf0fc5933d2f01ff5a394f6aa97f0be3b",
+      "c13aae9dd73a67b8ae46dd5dc25da6deac9c409c",
+      "3c38b08694291c253837adb52b9ffa833a541a74",
+      "94dd1b343993e7e2854f8dec6623a22339b44031",
+      "cd0f0c6ba35b37b925a36b18cd94917f0453b814"
+    ],
+    "native_extension_sha256": {
+      "joker_core.abi3.so": "f54b9058b2fbd827f14b10b9f96876b17929d9f2683b086492744b53b6d1f5aa"
+    },
+    "local_prebuilt_wheel_uploaded": false,
+    "user_authorized_scope": "0.11 sources, tests/profiling scripts, native build and same-scope fixes for temporary T4 validation; preserve and verify results then delete runtime"
+  }
+}

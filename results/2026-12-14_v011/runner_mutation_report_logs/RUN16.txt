@@ -1,0 +1,13 @@
+Verified isolated script: /tmp/jg-script-mutant-qt2ifcri/scripts/run_v011_experiments.py f893346ede7a3ebd3f59719a9d021c06acbca581d6f245003015eec1d9b579f2
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host ________
+python-env/tests/test_v011_experiments.py:292: in test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host
+    assert protocol["evaluation_protocol"]["device"] == "cpu"
+E   AssertionError: assert 'cuda' == 'cpu'
+E     
+E     - cpu
+E     + cuda
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host
+1 failed in 0.09s

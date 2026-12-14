@@ -1,0 +1,102 @@
+Verified isolated production source: /tmp/jg-aux-mutant-f_4h5s2y/src/joker_env/fast_ppo.py 440a74f84955bf2b71af958ef21b1f1d188a996053e4fc6a57b51a3fcb0305aa
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_joint_train_checkpoint_resume_and_event_metrics _____________
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-74/test_joint_train_checkpoint_re0')
+
+    def test_joint_train_checkpoint_resume_and_event_metrics(tmp_path):
+        out = tmp_path / "joint"
+        extra = [
+            "--double-buffer",
+            "--auto-forced",
+            "--entity-mask",
+            "--pointer-head",
+            "--aux-score-coef",
+            "0.1",
+            "--aux-blind-coef",
+            "0.1",
+            "--aux-batch-size",
+            "16",
+            "--aux-diagnostics-interval",
+            "2",
+        ]
+>       first = _train(out, extra=extra, timesteps=128)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_joint_aux_training.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+out = PosixPath('/tmp/pytest-of-agent/pytest-74/test_joint_train_checkpoint_re0/joint')
+extra = ['--double-buffer', '--auto-forced', '--entity-mask', '--pointer-head', '--aux-score-coef', '0.1', ...]
+timesteps = 128
+
+    def _train(out, *, extra=(), timesteps=64):
+        source = Path(sys.modules[ActorCritic.__module__].__file__).resolve()
+        child = """
+    import hashlib, pathlib, sys
+    from joker_env import fast_ppo
+    expected_path, expected_sha, *arguments = sys.argv[1:]
+    actual = pathlib.Path(fast_ppo.__file__).resolve()
+    assert actual == pathlib.Path(expected_path).resolve(), (actual, expected_path)
+    assert hashlib.sha256(actual.read_bytes()).hexdigest() == expected_sha
+    print('Verified training source:', actual, expected_sha, flush=True)
+    sys.argv = ['joker_env.fast_ppo', *arguments]
+    fast_ppo.main()
+    """
+        command = [
+            sys.executable,
+            "-c",
+            child,
+            str(source),
+            hashlib.sha256(source.read_bytes()).hexdigest(),
+            "--backend",
+            "pyo3",
+            "--compact-obs",
+            "--entity-attention",
+            "--net-arch",
+            "16",
+            "--n-envs",
+            "4",
+            "--n-steps",
+            "8",
+            "--batch-size",
+            "16",
+            "--n-epochs",
+            "1",
+            "--timesteps",
+            str(timesteps),
+            "--seed",
+            "417",
+            "--rayon-threads",
+            "2",
+            "--no-tensorboard",
+            "--out",
+            str(out),
+            *extra,
+        ]
+        env = dict(os.environ, PYTHONPATH=str(source.parents[1]), CUDA_VISIBLE_DEVICES="")
+        done = subprocess.run(
+            command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=60
+        )
+>       assert done.returncode == 0, done.stdout + done.stderr
+E       AssertionError: Verified training source: /tmp/jg-aux-mutant-f_4h5s2y/src/joker_env/fast_ppo.py 440a74f84955bf2b71af958ef21b1f1d188a996053e4fc6a57b51a3fcb0305aa
+E         Traceback (most recent call last):
+E           File "<string>", line 10, in <module>
+E           File "/tmp/jg-aux-mutant-f_4h5s2y/src/joker_env/fast_ppo.py", line 3013, in main
+E             train(a)
+E           File "/tmp/jg-aux-mutant-f_4h5s2y/src/joker_env/fast_ppo.py", line 2320, in train
+E             auxiliary.prepare_rollout(obs_b, act_b, it)
+E           File "/tmp/jg-aux-mutant-f_4h5s2y/src/joker_env/aux_training.py", line 65, in prepare_rollout
+E             self.blind_buffer.observe(
+E           File "/tmp/jg-aux-mutant-f_4h5s2y/src/joker_env/aux_targets.py", line 283, in observe
+E             raise ValueError("actions do not match native event action_type")
+E         ValueError: actions do not match native event action_type
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/workspace/scratch/8a228a64c3f1/jg-analysis-venv/bin/python', '-c', "\nimport hashlib, pathlib...ueError("actions do not match native event action_type")\nValueError: actions do not match native event action_type\n').returncode
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_joint_aux_training.py:188: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_joint_aux_training.py::test_joint_train_checkpoint_resume_and_event_metrics
+1 failed in 3.97s

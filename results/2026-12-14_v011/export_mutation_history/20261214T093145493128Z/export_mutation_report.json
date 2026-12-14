@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "source": "scripts/export_policy.py",
+  "source_sha256": "52e8d605f508bc5fa95c84b9343599cca1f80fc13d064338a40df44590fce758",
+  "test_sha256": "14dd7f446abc5885e71613d67d3ce9d196eeb525e4e2d1b7efb5482c5db0f040",
+  "catalog_sha256": "4ac89212edf6d430a40d2466d6226660a4d169aae72d6397e662de6f8ec0943a",
+  "scope": "targeted actual production mutants in isolated script copies; immutable full package snapshot",
+  "mutants": [
+    {
+      "id": "EXP01",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.474,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP01.txt"
+    },
+    {
+      "id": "EXP02",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.494,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_same_shaped_architecture_flag_cannot_be_silently_ignored"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP02.txt"
+    },
+    {
+      "id": "EXP03",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.844,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP03.txt"
+    },
+    {
+      "id": "EXP04",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 4.578,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP04.txt"
+    },
+    {
+      "id": "EXP05",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.402,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_conflicting_shared_trunk_tensors_are_rejected"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP05.txt"
+    },
+    {
+      "id": "EXP06",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 5.368,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_export_hash_validation_detects_modified_payload"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP06.txt"
+    },
+    {
+      "id": "EXP07",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.654,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_child_verification_failure_does_not_publish"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP07.txt"
+    },
+    {
+      "id": "EXP08",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.945,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_verifier_must_be_a_separate_process"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP08.txt"
+    },
+    {
+      "id": "EXP09",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.479,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction]"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP09.txt"
+    },
+    {
+      "id": "EXP10",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 5.959,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_reference_values_are_actually_compared_after_reload"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP10.txt"
+    },
+    {
+      "id": "EXP11",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 6.35,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_formats_must_agree_on_auxiliary_tensors_unused_by_policy"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP11.txt"
+    },
+    {
+      "id": "EXP12",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.064,
+      "tests": [
+        "python-env/tests/test_checkpoint_contract.py::test_fp32_verification_disables_ambient_autocast_and_restores_settings"
+      ],
+      "log": "results/2026-12-14_v011/export_mutations/EXP12.txt"
+    }
+  ],
+  "package_source_sha256": {
+    "aux_training.py": "0c33147811fed9ecb27f77a084fd364d70a81f41c0494f7d6a46d4056ab5f7b8",
+    "__init__.py": "fbf340ad1a42ef04daac123fa3bb824527d02d005473b9330e2bb6ad63cde210",
+    "encoder.py": "e9a51eea1858353b410be219a29a49a78031cb8b8cdce7db0805605521f787cf",
+    "reward.py": "88e684299476b3835531ee68dd1c247f2bcfc721e48f9f5227d2c4ed67d82d32",
+    "methods.py": "ac1a6b6ee6fa94a933e77f722088b046e30f22b7b8eaa107088f62d21e99b19a",
+    "train_sb3.py": "7016c99291a14279061b10cd6986fcc9439cdd5a9cf5e2e6b218bb0dc2d2c70b",
+    "batch_vec_env.py": "716bf14b15b8959b537882150e129ef813c70cf31127b47f5dbf67fd6076f3a6",
+    "aux_targets.py": "29098f4d0ed3dd6aa942b330ec65db1419c348a43cc082d2c4376b352de7b23c",
+    "env.py": "2200ee9b8f5a1c784478f5008d3f0f2d174dc0745297a6d12b6220696545727b",
+    "fast_ppo.py": "910834934794165ff7ca9d0f2b7cba5c4d2a5cceab39ccbadf9a7da5009e3e64",
+    "obs_layout.py": "92dc65a39b741e9203a989976b7621d085cedd42afcb5266fe80a54e61a656d1",
+    "client.py": "34ee690d4e511464cd33e17c8f21b7f8275ed3935809a9302d52a96ef604c69d",
+    "training_contract.py": "387a9eb5050f1ce5b84da41bb14202b640e739aa2ebdfec91d0c509e410b994c",
+    "core_env.py": "1f2d381f1238320c3edbf43baefb0a7602f11acde345a7fe5c7d0196fa00e537",
+    "callbacks.py": "5be310bf0f12b20d2bec61360157db71be66492e4e8c60083a04c1b5813521f5",
+    "obs_schema.py": "d2fef27dba8897f04284b78e136c3829ca7a080a89e40a19fc511c8c03f071c3",
+    "proto/__init__.py": "e0aeecc2e40c671993a203253ad68673bfa4998338213664962a7b5395a6bbe5",
+    "proto/joker_guide_pb2_grpc.py": "0d5f2d14a3b6f774d4c2ad169769709b30b7fbdfcd85f7f56398476c7783dd73",
+    "proto/joker_guide_pb2.py": "1e7811d83aad9911655f9bd5357d3851113f3d095631e868de6d8940c4949eac"
+  },
+  "baseline": {
+    "id": "baseline",
+    "status": "passed",
+    "exit_code": 0,
+    "seconds": 19.011,
+    "tests": [
+      "/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_checkpoint_contract.py"
+    ],
+    "log": "results/2026-12-14_v011/export_mutations/baseline.txt"
+  },
+  "source_unchanged": true,
+  "counts": {
+    "killed": 12,
+    "survived": 0,
+    "execution_error": 0,
+    "timeout": 0
+  }
+}

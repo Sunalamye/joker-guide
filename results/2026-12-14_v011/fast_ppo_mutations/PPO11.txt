@@ -1,0 +1,37 @@
+Verified isolated production source: /tmp/jg-aux-mutant-jwkmxksi/src/joker_env/fast_ppo.py 0f60be85e9b249fc39b3f00e831b2a05059abc68c4e3593d9c27238dab1abb9e
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_legacy_training_backend_requires_explicit_truncation_state[grpc] _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa160823890>
+backend = 'grpc'
+
+    @pytest.mark.parametrize("backend", ["grpc", "pyo3-pyreward"])
+    def test_legacy_training_backend_requires_explicit_truncation_state(
+        monkeypatch, backend
+    ):
+        options = parsed_options(monkeypatch, ["--backend", backend])
+>       with pytest.raises(ValueError, match="native pyo3 backend"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py:426: Failed
+_ test_legacy_training_backend_requires_explicit_truncation_state[pyo3-pyreward] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa160822c00>
+backend = 'pyo3-pyreward'
+
+    @pytest.mark.parametrize("backend", ["grpc", "pyo3-pyreward"])
+    def test_legacy_training_backend_requires_explicit_truncation_state(
+        monkeypatch, backend
+    ):
+        options = parsed_options(monkeypatch, ["--backend", backend])
+>       with pytest.raises(ValueError, match="native pyo3 backend"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py:426: Failed
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py::test_legacy_training_backend_requires_explicit_truncation_state[grpc]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py::test_legacy_training_backend_requires_explicit_truncation_state[pyo3-pyreward]
+2 failed in 0.17s

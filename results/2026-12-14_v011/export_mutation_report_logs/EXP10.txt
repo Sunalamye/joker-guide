@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-jry6qf65/scripts/export_policy.py 5f7e62d10e37fe585d913b4fe15afa2b466c2d29673ed817982c857c9e94b835
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_reference_values_are_actually_compared_after_reload ___________
+python-env/tests/test_checkpoint_contract.py:378: in test_reference_values_are_actually_compared_after_reload
+    with pytest.raises(AssertionError, match="pt/value"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_reference_values_are_actually_compared_after_reload
+1 failed in 1.89s

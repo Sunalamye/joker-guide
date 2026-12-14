@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.095" timestamp="2026-12-14T17:32:30.979766+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_verifier_must_be_a_separate_process" time="0.026"><failure message="Failed: DID NOT RAISE RuntimeError">python-env/tests/test_checkpoint_contract.py:316: in test_verifier_must_be_a_separate_process
+    with pytest.raises(RuntimeError, match="successful separate process"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE RuntimeError</failure></testcase></testsuite></testsuites>

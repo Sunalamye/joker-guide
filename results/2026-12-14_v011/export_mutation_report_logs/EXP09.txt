@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-sldrmn71/scripts/export_policy.py b1903615c3a2644e542636fd112822dd1abb7c0cb77389be91108c389a106712
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction] _
+python-env/tests/test_checkpoint_contract.py:275: in test_verification_bank_rejects_invalid_observations_and_masks
+    with pytest.raises(ValueError, match="Verification bank"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_verification_bank_rejects_invalid_observations_and_masks[mask-fraction]
+1 failed in 0.08s

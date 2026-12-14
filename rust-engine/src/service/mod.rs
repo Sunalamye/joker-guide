@@ -63,3 +63,6 @@ pub(crate) mod state_machine_audit;
 pub(crate) mod invariant_tests;
 #[cfg(test)]
 mod regression_props;
+
+#[cfg(test)]
+mod v011_tests;

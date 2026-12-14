@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_formats_must_agree_on_auxiliary_tensors_unused_by_policy _________
+python-env/tests/test_checkpoint_contract.py:393: in test_formats_must_agree_on_auxiliary_tensors_unused_by_policy
+    with pytest.raises(ValueError, match="different tensor values: blind_head.weight"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_formats_must_agree_on_auxiliary_tensors_unused_by_policy
+1 failed in 4.91s

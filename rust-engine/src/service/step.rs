@@ -123,6 +123,11 @@ pub fn purge_destroyed_jokers(state: &mut EnvState) {
 #[derive(Clone, Debug)]
 pub struct StepResult {
     pub done: bool,
+    /// True only when the external episode step budget ended an otherwise live game.
+    pub truncated: bool,
+    /// Post-action state before the external time limit replaces its stage/pack.
+    /// Allocated only on a true time limit, for value bootstrapping by callers.
+    pub truncation_state: Option<Box<EnvState>>,
     pub action_cost: i64,
     pub blind_cleared: bool,
     pub cards_played: i32,
@@ -139,6 +144,8 @@ impl Default for StepResult {
     fn default() -> Self {
         Self {
             done: false,
+            truncated: false,
+            truncation_state: None,
             action_cost: 0,
             blind_cleared: false,
             cards_played: 0,
@@ -195,9 +202,11 @@ pub fn execute_step_logic(
     state.episode_step += 1;
     let step_cap = if state.endless_mode { MAX_STEPS * 4 } else { MAX_STEPS };
     if !result.done && state.episode_step >= step_cap {
+        result.truncation_state = Some(Box::new(state.clone()));
         state.open_pack = None;
         state.stage = Stage::End(GameEnd::Lose);
         result.done = true;
+        result.truncated = true;
     }
 
     result.score_delta = (state.score - score_before) as i64;

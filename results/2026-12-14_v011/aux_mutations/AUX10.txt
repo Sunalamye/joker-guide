@@ -1,0 +1,49 @@
+Verified isolated production source: /tmp/jg-aux-mutant-rw3y_abr/src/joker_env/aux_targets.py 47d446ccc130200d538df553e7d990758b544f3b6cf322bd43af44be99271648
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_auxiliary_loss_backpropagates_into_shared_features ____________
+
+    def test_auxiliary_loss_backpropagates_into_shared_features():
+        trunk = torch.nn.Linear(2, 3, bias=False)
+        head = torch.nn.Linear(3, 1, bias=False)
+        with torch.no_grad():
+            trunk.weight.fill_(0.2)
+            head.weight.fill_(0.3)
+        features = trunk(torch.tensor([[1.0, 2.0], [3.0, 1.0]]))
+        logits = head(features).squeeze(-1)
+        loss = masked_bce_loss(logits, torch.zeros(2), torch.ones(2, dtype=torch.bool))
+>       loss.backward()
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/_tensor.py:623: in backward
+    torch.autograd.backward(
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:395: in backward
+    _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(1.0579),), args = ((None,), False, False, ())
+kwargs = {'allow_unreachable': True, 'accumulate_grad': True}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: element 0 of tensors does not require grad and does not have a grad_fn
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_auxiliary_loss_backpropagates_into_shared_features
+1 failed in 0.25s

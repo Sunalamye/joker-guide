@@ -1,0 +1,24 @@
+
+running 1 test
+test event_tests::events_do_not_change_trajectory_or_rng ... FAILED
+
+failures:
+
+---- event_tests::events_do_not_change_trajectory_or_rng stdout ----
+
+thread 'event_tests::events_do_not_change_trajectory_or_rng' (4746) panicked at src/event_tests.rs:67:17:
+assertion `left == right` failed
+  left: 4
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    event_tests::events_do_not_change_trajectory_or_rng
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.01s
+
+   Compiling joker_core v0.1.0 (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-fixtures-clean/rust-engine/py)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.40s
+     Running unittests src/lib.rs (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/target/debug/build/joker_core/a556e047ac6ad3c9/out/joker_core-a556e047ac6ad3c9)
+error: test failed, to rerun pass `--lib`

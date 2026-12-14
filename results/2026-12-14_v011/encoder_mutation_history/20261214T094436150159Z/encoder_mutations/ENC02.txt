@@ -1,0 +1,36 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_____ test_presence_keeps_hidden_debuffed_and_all_item_types[False-False] ______
+python-env/tests/test_entity_encoder.py:155: in test_presence_keeps_hidden_debuffed_and_all_item_types
+    assert presence[g][1].tolist() == want
+E   assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E     
+E     At index 1 diff: False != True
+E     Use -v to get more diff
+______ test_presence_keeps_hidden_debuffed_and_all_item_types[False-True] ______
+python-env/tests/test_entity_encoder.py:155: in test_presence_keeps_hidden_debuffed_and_all_item_types
+    assert presence[g][1].tolist() == want
+E   assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E     
+E     At index 1 diff: False != True
+E     Use -v to get more diff
+______ test_presence_keeps_hidden_debuffed_and_all_item_types[True-False] ______
+python-env/tests/test_entity_encoder.py:155: in test_presence_keeps_hidden_debuffed_and_all_item_types
+    assert presence[g][1].tolist() == want
+E   assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E     
+E     At index 1 diff: False != True
+E     Use -v to get more diff
+______ test_presence_keeps_hidden_debuffed_and_all_item_types[True-True] _______
+python-env/tests/test_entity_encoder.py:155: in test_presence_keeps_hidden_debuffed_and_all_item_types
+    assert presence[g][1].tolist() == want
+E   assert [True, False,...e, False, ...] == [True, True, ...e, False, ...]
+E     
+E     At index 1 diff: False != True
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[True-False]
+FAILED python-env/tests/test_entity_encoder.py::test_presence_keeps_hidden_debuffed_and_all_item_types[True-True]
+4 failed in 1.55s

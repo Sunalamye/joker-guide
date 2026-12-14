@@ -1,0 +1,32 @@
+Verified isolated production source: /tmp/jg-aux-mutant-xoyrojao/src/joker_env/encoder.py 633bc991566716ed135c9302887a20fb571602346969cd48c3399bfc5bb1b606
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_autocast_keeps_attention_tokens_in_requested_dtype ____________
+
+    def test_autocast_keeps_attention_tokens_in_requested_dtype():
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=True,
+            entity_cross=True,
+            entity_direct=True,
+        )
+        dtypes = []
+        hooks = [
+            layer.register_forward_pre_hook(lambda _, args: dtypes.append(args[0].dtype))
+            for layer in enc.attn_layers
+        ]
+        try:
+            with torch.autocast("cpu", dtype=torch.bfloat16):
+                features, context, entities, _ = enc.forward_entities(_observations())
+>           assert dtypes == [torch.bfloat16] * len(enc.attn_layers)
+E           assert [torch.float32, torch.float32] == [torch.bfloat...orch.bfloat16]
+E             
+E             At index 0 diff: torch.float32 != torch.bfloat16
+E             Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:415: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_autocast_keeps_attention_tokens_in_requested_dtype
+1 failed in 0.16s
