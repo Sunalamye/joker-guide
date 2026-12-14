@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "source": "python-env/src/joker_env/gradient_diagnostics.py",
+  "mutants": [
+    {
+      "id": "GRD01",
+      "description": "Ignore the actual auxiliary loss coefficient in its gradient norm and combined vector",
+      "find": "weighted = [None if g is None else g * weight for g in gradients]",
+      "replace": "weighted = [None if g is None else g for g in gradients]",
+      "tests": [
+        "python-env/tests/test_gradient_diagnostics.py::test_weighted_gradient_geometry_matches_analytic_vector_oracle"
+      ]
+    },
+    {
+      "id": "GRD02",
+      "description": "Hide conflicting gradient directions by taking the absolute cosine",
+      "find": "cosine = max(-1.0, min(1.0, dot))",
+      "replace": "cosine = abs(max(-1.0, min(1.0, dot)))",
+      "tests": [
+        "python-env/tests/test_gradient_diagnostics.py::test_opposing_tasks_cancel_as_vectors_and_negative_weight_flips_direction"
+      ]
+    },
+    {
+      "id": "GRD03",
+      "description": "Sum gradient magnitudes instead of the weighted signed vectors",
+      "find": "total = total + gradient",
+      "replace": "total = total + gradient.abs()",
+      "tests": [
+        "python-env/tests/test_gradient_diagnostics.py::test_opposing_tasks_cancel_as_vectors_and_negative_weight_flips_direction"
+      ]
+    },
+    {
+      "id": "GRD04",
+      "description": "Clear the caller existing gradient buffers during a supposedly read-only probe",
+      "find": "parameters = [parameter for _, parameter in named]",
+      "replace": "parameters = [parameter for _, parameter in named]\n    for parameter in parameters:\n        parameter.grad = None",
+      "tests": [
+        "python-env/tests/test_gradient_diagnostics.py::test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph"
+      ]
+    },
+    {
+      "id": "GRD05",
+      "description": "Let a stochastic custom backward perturb the training RNG stream",
+      "find": "        random.setstate(python_state)\n        np.random.set_state(numpy_state)\n        torch.set_rng_state(torch_state)\n        if cuda_state is not None:\n            torch.cuda.set_rng_state_all(cuda_state)",
+      "replace": "        pass  # mutant: do not restore RNG after diagnostic backward",
+      "tests": [
+        "python-env/tests/test_gradient_diagnostics.py::test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph"
+      ]
+    }
+  ]
+}

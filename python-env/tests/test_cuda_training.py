@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import copy
+import os
+from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -226,3 +230,159 @@ def test_epoch_graph_score_update_and_nonfinite_counters():
         torch.equal(s, state["step"]) for s, state in zip(steps, opt.state.values())
     )
     assert_finite(model)
+
+
+def test_graph_checkpoint_restores_same_fixed_minibatch_update(tmp_path):
+    model, args, bufs, aux = fixture(amp=True, auxiliary=True)
+    opt = torch.optim.Adam(model.parameters(), lr=1e-3, eps=1e-5, fused=True)
+    graph = GraphedUpdate(model, opt, bufs, args, torch.device("cuda"), auxiliary=aux)
+    indices = torch.arange(8, device="cuda")
+    for _ in range(8):
+        status, _ = graph.step(indices)
+        if status == "ok":
+            break
+    assert status == "ok"
+    path = tmp_path / "training.pt"
+    torch.save(
+        {
+            "model": model.state_dict(),
+            "optim": opt.state_dict(),
+            "graph_scale": graph.scale_value,
+            "good_steps": graph.good_steps,
+        },
+        path,
+    )
+    reference_status, _ = graph.step(indices)
+    reference = {k: v.clone() for k, v in model.state_dict().items()}
+
+    saved = torch.load(path, weights_only=False)
+    restored, restored_args, restored_bufs, restored_aux = fixture(
+        amp=True, auxiliary=True
+    )
+    restored.load_state_dict(saved["model"], strict=True)
+    restored_opt = torch.optim.Adam(
+        restored.parameters(), lr=1e-3, eps=1e-5, fused=True
+    )
+    restored_opt.load_state_dict(saved["optim"])
+    replay = GraphedUpdate(
+        restored,
+        restored_opt,
+        restored_bufs,
+        restored_args,
+        torch.device("cuda"),
+        auxiliary=restored_aux,
+    )
+    replay.scale_value = saved["graph_scale"]
+    replay.inv_scale.fill_(1.0 / replay.scale_value)
+    replay.good_steps = saved["good_steps"]
+    actual_status, _ = replay.step(indices)
+    assert actual_status == reference_status == "ok"
+    for key, value in restored.state_dict().items():
+        torch.testing.assert_close(value, reference[key], atol=2e-6, rtol=2e-5)
+    for expected, actual in zip(opt.state.values(), restored_opt.state.values()):
+        assert torch.equal(expected["step"], actual["step"])
+        torch.testing.assert_close(
+            expected["exp_avg"], actual["exp_avg"], atol=2e-6, rtol=2e-5
+        )
+
+
+@pytest.mark.parametrize("mode", ["eager_joint", "graph_joint", "epoch_score"])
+def test_cuda_cli_training_resume_and_counters(tmp_path, mode):
+    import joker_env.fast_ppo as production
+
+    root = Path(__file__).resolve().parents[2]
+    output = tmp_path / mode
+    extra = ["--aux-blind-coef", "0.1"] if mode != "epoch_score" else ["--epoch-graph"]
+    if mode != "eager_joint":
+        extra += ["--cuda-graph", "--double-buffer", "--zero-copy", "--pinned-rollout"]
+    else:
+        extra += ["--aux-diagnostics-interval", "2"]
+    command = [
+        sys.executable,
+        "-m",
+        "joker_env.fast_ppo",
+        "--backend",
+        "pyo3",
+        "--compact-obs",
+        "--entity-attention",
+        "--entity-mask",
+        "--entity-direct",
+        "--entity-cross",
+        "--entity-hand-pool",
+        "--pointer-head",
+        "--amp",
+        "--encoder-amp",
+        "--net-arch",
+        "32",
+        "--n-envs",
+        "8",
+        "--n-steps",
+        "8",
+        "--batch-size",
+        "32",
+        "--n-epochs",
+        "1",
+        "--seed",
+        "71",
+        "--target-kl",
+        "0",
+        "--no-tensorboard",
+        "--rayon-threads",
+        "2",
+        "--torch-threads",
+        "2",
+        "--auto-forced",
+        "--aux-score-coef",
+        "0.1",
+        "--aux-batch-size",
+        "16",
+        "--disable-action-types",
+        "0",
+        "1",
+        "2",
+        "--out",
+        str(output),
+        *extra,
+    ]
+    env = dict(
+        os.environ, PYTHONPATH=str(Path(production.__file__).resolve().parents[1])
+    )
+
+    def run(steps):
+        result = subprocess.run(
+            [*command, "--timesteps", str(steps)],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=100,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        return torch.load(
+            output / "ckpt_latest.pt", map_location="cpu", weights_only=False
+        )
+
+    before = run(256)
+    after = run(64)
+    first = before["training_state"]
+    final = after["training_state"]
+    assert after["num_timesteps"] == 320
+    assert (
+        final["counters"]["ppo_updates_completed"]
+        > first["counters"]["ppo_updates_completed"]
+        > 0
+    )
+    assert final["native_transitions"] >= 320
+    assert final["schedule_end_steps"] == first["schedule_end_steps"]
+    assert final["scaler"]
+    if mode != "eager_joint":
+        assert final["graph_scaler"]["scale"] > 0
+    else:
+        assert (
+            final["auxiliary"]["gradient_diagnostics_last"]["primary"]["status"] == "ok"
+        )
+    assert all(torch.isfinite(value).all() for value in after["model"].values())
+    assert any(
+        not torch.equal(value, before["model"][name])
+        for name, value in after["model"].items()
+    )

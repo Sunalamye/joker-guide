@@ -268,6 +268,31 @@ def test_evaluation_requires_full_ordered_panel_and_preserves_big_seeds(tmp_path
         runner.validate_eval_panel(p, protocol, endpoint)
 
 
+def test_evaluation_rejects_completion_order_instead_of_frozen_seed_order(tmp_path):
+    protocol = plan(tmp_path)
+    payload = eval_payload(protocol)
+    payload["episodes"].reverse()
+    p = tmp_path / "episodes.json"
+    p.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="ordered development"):
+        runner.validate_eval_panel(p, protocol, {"checkpoint_sha256": "e" * 64})
+
+
+def test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host(
+    tmp_path, monkeypatch
+):
+    real = runner.evaluation_protocol
+
+    def on_gpu(*args, **kwargs):
+        return {**real(*args, **kwargs), "device": "cuda", "gpu": "test GPU"}
+
+    monkeypatch.setattr(runner, "evaluation_protocol", on_gpu)
+    protocol = plan(tmp_path)
+    assert protocol["device_requested"] == "cpu"
+    assert protocol["evaluation_protocol"]["device"] == "cpu"
+    assert protocol["evaluation_protocol"]["gpu"] is None
+
+
 @pytest.mark.parametrize(
     "field,value,message",
     [
@@ -387,6 +412,27 @@ def test_endpoint_gate_requires_completed_finite_matching_training(tmp_path):
             runner.verify_endpoint(p, job, protocol)
 
 
+def test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced(
+    tmp_path, monkeypatch
+):
+    protocol = plan(tmp_path)
+    job = protocol["jobs"][0]
+    path = tmp_path / "checkpoint.pt"
+    torch.save(checkpoint(job, protocol), path)
+    original_hash = runner.digest(path.read_bytes())
+    original_load = torch.load
+
+    def replaced_after_load(*args, **kwargs):
+        value = original_load(*args, **kwargs)
+        path.write_bytes(b"concurrent replacement")
+        return value
+
+    monkeypatch.setattr(torch, "load", replaced_after_load)
+    endpoint = runner.verify_endpoint(path, job, protocol)
+    assert endpoint["checkpoint_sha256"] == original_hash
+    assert endpoint["checkpoint_sha256"] != runner.digest(path.read_bytes())
+
+
 def test_execution_rejects_dirty_source_and_existing_runs(tmp_path, monkeypatch):
     protocol = plan(tmp_path)
     protocol["manifest"]["production_dirty"] = True
@@ -398,18 +444,33 @@ def test_execution_rejects_dirty_source_and_existing_runs(tmp_path, monkeypatch)
         runner.execute_plan(protocol)
 
 
-def test_stale_plan_schema_is_rejected_before_training(tmp_path):
+def test_stale_plan_schema_is_rejected_before_training(tmp_path, monkeypatch):
     protocol = plan(tmp_path)
     protocol["schema_version"] = 1
     protocol.pop("evaluation_protocol")
+    protocol["protocol_id"] = runner.canonical_hash(
+        {key: value for key, value in protocol.items() if key != "protocol_id"}
+    )
+    monkeypatch.setattr(runner, "unchanged", lambda _: None)
+    monkeypatch.setattr(
+        runner,
+        "run_process",
+        lambda *a, **kw: pytest.fail("stale plan started a child"),
+    )
     with pytest.raises(ValueError, match="stale protocol schema"):
         runner.execute_plan(protocol)
     assert not (tmp_path / "run").exists()
 
 
-def test_mutated_plan_budget_cannot_keep_original_protocol_id(tmp_path):
+def test_mutated_plan_budget_cannot_keep_original_protocol_id(tmp_path, monkeypatch):
     protocol = plan(tmp_path)
     protocol["budget"]["steps_per_run"] += 64
+    monkeypatch.setattr(runner, "unchanged", lambda _: None)
+    monkeypatch.setattr(
+        runner,
+        "run_process",
+        lambda *a, **kw: pytest.fail("mutated plan started a child"),
+    )
     with pytest.raises(ValueError, match="plan integrity"):
         runner.execute_plan(protocol)
     assert not (tmp_path / "run").exists()
@@ -514,6 +575,18 @@ def test_source_drift_and_time_cap_stop_before_child_process(tmp_path, monkeypat
             time.monotonic() - 1,
         )
     assert not (tmp_path / "log").exists()
+
+
+def test_successful_evaluation_json_is_not_corrupted_by_stderr_warning(tmp_path):
+    output = tmp_path / "eval.json"
+    command = [
+        sys.executable,
+        "-c",
+        "import sys; print('{\"status\": \"passed\"}'); print('harmless runtime warning', file=sys.stderr)",
+    ]
+    runner.run_process(command, output, "cpu", time.monotonic() + 30)
+    assert json.loads(output.read_text()) == {"status": "passed"}
+    assert "harmless runtime warning" in output.with_suffix(".stderr.log").read_text()
 
 
 def test_cli_defaults_to_plan_without_starting_training(tmp_path):

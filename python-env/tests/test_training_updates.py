@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -174,10 +175,24 @@ def test_production_ppo_loss_updates_auxiliary_encoder_with_primary_zero(
 
 
 def train_process(out, extra=(), timesteps=64, expect_success=True):
+    source = Path(F.__file__).resolve()
+    child = """
+import hashlib, pathlib, sys
+from joker_env import fast_ppo
+expected_path, expected_sha, *arguments = sys.argv[1:]
+actual = pathlib.Path(fast_ppo.__file__).resolve()
+assert actual == pathlib.Path(expected_path).resolve(), (actual, expected_path)
+assert hashlib.sha256(actual.read_bytes()).hexdigest() == expected_sha
+print('Verified training source:', actual, expected_sha, flush=True)
+sys.argv = ['joker_env.fast_ppo', *arguments]
+fast_ppo.main()
+"""
     command = [
         sys.executable,
-        "-m",
-        "joker_env.fast_ppo",
+        "-c",
+        child,
+        str(source),
+        hashlib.sha256(source.read_bytes()).hexdigest(),
         "--backend",
         "pyo3",
         "--compact-obs",
@@ -208,7 +223,7 @@ def train_process(out, extra=(), timesteps=64, expect_success=True):
     ]
     env = dict(
         os.environ,
-        PYTHONPATH=str(ROOT / "python-env/src"),
+        PYTHONPATH=str(source.parents[1]),
         CUDA_VISIBLE_DEVICES="",
         OMP_NUM_THREADS="1",
         MKL_NUM_THREADS="1",
@@ -389,3 +404,32 @@ def test_epoch_ess_guard_is_reached_before_cuda_graph_construction(
     monkeypatch.setattr(TC, "source_manifest", lambda *args, **kwargs: {})
     with pytest.raises(SystemExit, match="--ess-stop"):
         original_train(captured[0])
+
+
+def parsed_options(monkeypatch, extra):
+    captured = []
+    with monkeypatch.context() as context:
+        context.setattr(
+            sys, "argv", ["fast_ppo", "--backend", "pyo3", "--no-tensorboard", *extra]
+        )
+        context.setattr(F, "train", captured.append)
+        F.main()
+    assert len(captured) == 1
+    return captured[0]
+
+
+@pytest.mark.parametrize("backend", ["grpc", "pyo3-pyreward"])
+def test_legacy_training_backend_requires_explicit_truncation_state(
+    monkeypatch, backend
+):
+    options = parsed_options(monkeypatch, ["--backend", backend])
+    with pytest.raises(ValueError, match="native pyo3 backend"):
+        F.validate_training_options(options)
+
+
+def test_legacy_hazard_objective_is_rejected_before_training(monkeypatch):
+    options = parsed_options(monkeypatch, ["--hazard-coef", "0.1"])
+    with pytest.raises(
+        ValueError, match="legacy --hazard-coef training path is disabled"
+    ):
+        F.validate_training_options(options)

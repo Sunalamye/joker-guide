@@ -15,8 +15,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import torch
+from joker_env import fast_ppo
 
-TRAINER = Path(__file__).resolve().parents[1] / "src/joker_env/fast_ppo.py"
+TRAINER = Path(fast_ppo.__file__).resolve()
 
 
 def _nested_function(source, name):

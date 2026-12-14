@@ -1,8 +1,11 @@
 # Engine 0.11：實作狀態、驗證範圍與實驗入口
 
-更新日期：2026-12-14（台灣時間）  
-候選分支：[feat/engine-011](https://github.com/Sunalamye/joker-guide/tree/feat/engine-011)  
-實作起點：`8be24a0fded4cabc5fb14d367fa44860bb7ec9f6`  
+更新日期：2026-12-14（台灣時間）
+
+候選分支：[feat/engine-011](https://github.com/Sunalamye/joker-guide/tree/feat/engine-011)
+
+實作起點：`8be24a0fded4cabc5fb14d367fa44860bb7ec9f6`
+
 規格：[0.11 調整路線與驗收規格](ENGINE_0.11_ROADMAP.zh-TW.md)
 
 **目前正式發布版仍為 0.10.0。0.11 已提供正確性修正、可選的執行／架構／輔助任務與驗證工具；新模型的訓練效益和正式推薦仍有獨立門檻。** 本頁不取代既有模型推薦，也不將短測試、模型可載入或 Mean Ante 上升寫成通關率改善。
@@ -15,7 +18,8 @@
 |---|---|
 | 已實作 | 已有可執行程式、參數與對應測試，不等於全部驗收門檻完成 |
 | CPU 已驗證 | 已執行對應 CPU／原生測試或工程 smoke；無法替代 CUDA、吞吐或策略能力證據 |
-| GPU 驗證中 | 正在 Tesla T4、PyTorch `2.14.1+cu130` 環境驗證；以保存的原始報告為準，尚未填入結果的項目不視為通過 |
+| 初始 GPU gate 已通過 | Tesla T4、PyTorch `2.14.1+cu130` 的初始 CUDA 測試已通過；這份證據綁定當次來源，不自動涵蓋後續修補 |
+| 最終 gate 待重驗 | 最終候選仍須重跑相關 CPU／CUDA 與異變測試，再保存完整來源及原始結果；初始結果不代替最終 gate |
 | 待訓練門檻 | 必須完成受控多 training-seed 對照、預先定義的能力／時間指標，必要時再經新 holdout |
 | 明確後置 | 本版尚未實作該研究方向，不影響已界定的正確性修正交付 |
 
@@ -27,17 +31,17 @@
 
 | ID／工作 | 目前狀態 | 實作、命令或證據 | 尚需通過的範圍 |
 |---|---|---|---|
-| **R00** 候選與 protocol 固定 | 工具已實作；舊 dry-run 已產生，追加 gate 修補中 | [training_contract.py](../python-env/src/joker_env/training_contract.py)、[實驗 runner](../scripts/run_v011_experiments.py)、[baseline manifest](../results/2026-12-14_v011/baseline_manifest.json)、[歷史 dry-run 計畫](../results/2026-12-14_v011/experiment_plan.json) | 在最終候選及目標硬體上重新凍結 source/native/reward 與 protocol；現有 dry-run 的來源已過期。完整矩陣沒有完成訓練 |
+| **R00** 候選與 protocol 固定 | schema／來源／評估 gate 已補強並通過 CPU 回歸；待最終 gate | [training_contract.py](../python-env/src/joker_env/training_contract.py)、[實驗 runner](../scripts/run_v011_experiments.py)、[baseline manifest](../results/2026-12-14_v011/baseline_manifest.json)、[歷史 dry-run 狀態](../results/2026-12-14_v011/experiment_plan.status.json) | 在最終候選及目標硬體上重新凍結 source/native/reward 與 protocol；現有 dry-run 的來源已過期。完整矩陣沒有完成訓練 |
 | **C01** done／GAE 邊界 | 已實作；CPU 回歸通過 | [fast_ppo.py](../python-env/src/joker_env/fast_ppo.py) 的雙緩衝 rollout；[test_rollout_done_boundaries.py](../python-env/tests/test_rollout_done_boundaries.py)，含一般／pinned 排程 | 相關 CUDA 路徑仍按 GPU gate 驗證；fixture 的錯誤旗標數不是遊戲敗率 |
-| **C02** terminated／truncated／win | 核心契約已實作；原生／CPU 已驗證 | [step.rs](../rust-engine/src/service/step.rs)、[training_events.rs](../rust-engine/py/src/training_events.rs)、[事件契約](TRAINING_EVENT_CONTRACT.md)、[原生驗證](../results/2026-12-14_v011/native_validation.json) | 包括 PBRS reward 在時間截斷下的後續檢查，須納入最後回歸；不可僅從 `done` 或 Ante 猜死亡 |
+| **C02** terminated／truncated／win | 核心契約與 PBRS 截斷 reward 修正已實作並通過回歸 | [step.rs](../rust-engine/src/service/step.rs)、[training_events.rs](../rust-engine/py/src/training_events.rs)、[原生 event tests](../rust-engine/py/src/event_tests.rs)、[Python 事件／PBRS 對拍](../python-env/tests/test_training_events.py)、[事件契約](TRAINING_EVENT_CONTRACT.md) | 最終來源與 wheel 重驗；`auto_forced` 的多原生步 reward／decision 折扣限制見 §3，不宣稱非零 PBRS 的策略不變性 |
 | **C03** 舊 hazard 語意／未支援組合 | 已採明確停用方案；CPU 已驗證 | `fast_ppo.validate_training_options` 拒絕非零 `--hazard-coef`；[joint 測試](../python-env/tests/test_joint_aux_training.py)、[checkpoint 測試](../python-env/tests/test_checkpoint_contract.py) | 沒有把舊 8-Ante hazard 改名為新 survival head；若要重啟，必須另定義 target／censor 契約 |
 | **D01** 批次事件輸出 | 已實作；原生／CPU 已驗證 | `BatchEnv.step_fast`／`step_fast_into(..., events_out=...)`、`EVENT_FIELDS`；[test_training_events.py](../python-env/tests/test_training_events.py)、[原生異變測試](NATIVE_MUTATION_TESTS.md) | 事件收集、傳輸與處理的完整 GPU 訓練成本仍須量測；事件只作標籤／紀錄，不加入 observation |
 | **D02** 跨 rollout 標籤 | 已實作；CPU／真實事件串流已驗證 | [aux_targets.py](../python-env/src/joker_env/aux_targets.py) 的 `BlindOutcomeBuffer`；[test_aux_targets.py](../python-env/tests/test_aux_targets.py)、[aux 異變報告](../results/2026-12-14_v011/aux_mutation_report.json) | 真正訓練時仍需審閱年齡、censor、容量丟棄與關卡分布；延後資料不回流 PPO objective |
 | **P01** 真實模型 profiling | 已實作；CPU 已驗證；GPU 驗證中 | [update_profile.py](../scripts/update_profile.py)、[使用說明](UPDATE_PROFILING.md)、[CPU 驗證](../results/2026-12-14_v011/profile_validation.json) | 真 GPU operator／kernel、暖機與 steady windows；固定 minibatch 計時不等於端到端 SPS |
-| **P02** Encoder AMP | 已實作；CPU 路徑／dtype 契約已驗證；GPU 驗證中 | `--amp --encoder-amp --amp-dtype fp16`；`ActorCritic.encode`、encoder positional dtype；[CUDA 測試](../python-env/tests/test_cuda_training.py) | 真 CUDA 數值、合法動作、完成更新、overflow skip、速度及能力回歸；不因 FP16 就假定某個 SDPA kernel 可用 |
-| **P03** 資料重排／compile | 已實作；CPU 等價／梯度回歸通過；GPU 驗證中 | `--entity-direct`；encoder 的 compact/full 直接組裝；[encoder 測試](../python-env/tests/test_entity_encoder.py)、[encoder 異變報告](../results/2026-12-14_v011/encoder_mutation_report.json)；profiler 的 compiled／graph 模式 | 真實 GPU 端到端成本；compile/capture 時間單列，不由 gather 次數直接推算加速倍率 |
-| **O01** 固定表徵探針 | activation probe 已實作；CPU 已驗證；較廣診斷部分待補 | [representation_probe.py](../scripts/representation_probe.py)、[probe 測試](../python-env/tests/test_representation_probe.py)、[工程 smoke](../results/2026-12-14_v011/representation_smoke.json) | checkpoint 複本上的適應能力、分項梯度／更新比例，以及正式訓練曲線上的比較；低 rank 本身不能確診可塑性喪失 |
-| **H00** joint auxiliary 整合 | 已實作；CPU 梯度／短訓練／resume 通過；GPU 驗證中 | [aux_training.py](../python-env/src/joker_env/aux_training.py)、eager／`GraphedUpdate`／score epoch graph；[joint 測試](../python-env/tests/test_joint_aux_training.py)、[CUDA 測試](../python-env/tests/test_cuda_training.py) | 加權梯度範數／cosine、joint 更新後政策變化與完整成本的低頻診斷；既有額外 optimizer 的 finite gate 亦須完成最終回歸 |
+| **P02** Encoder AMP | 已實作；CPU 契約與初始 GPU gate 通過；最終 gate 待重驗 | `--amp --encoder-amp --amp-dtype fp16`；`ActorCritic.encode`、encoder positional dtype；[CUDA 測試](../python-env/tests/test_cuda_training.py) | 最終候選數值／動作／完成更新／overflow gate，以及速度與能力回歸；不因 FP16 就假定某個 SDPA kernel 可用 |
+| **P03** 資料重排／compile | 已實作；CPU 等價／梯度與初始 compiled graph gate 通過；最終 gate 待重驗 | `--entity-direct`；encoder 的 compact/full 直接組裝；[encoder 測試](../python-env/tests/test_entity_encoder.py)、[encoder 異變報告](../results/2026-12-14_v011/encoder_mutation_report.json)；profiler 的 compiled／graph 模式 | 真實 GPU 端到端成本；compile/capture 時間單列，不由 gather 次數直接推算加速倍率 |
+| **O01** 固定表徵探針 | activation／梯度 probe 已實作；CPU oracle 已驗證；較廣診斷部分待補 | [representation_probe.py](../scripts/representation_probe.py)、[gradient_diagnostics.py](../python-env/src/joker_env/gradient_diagnostics.py)、[probe 測試](../python-env/tests/test_representation_probe.py)、[梯度 oracle 測試](../python-env/tests/test_gradient_diagnostics.py)、[工程 smoke](../results/2026-12-14_v011/representation_smoke.json) | checkpoint 複本上的適應能力、參數更新比例，以及正式訓練曲線上的比較；梯度診斷需實測校準，低 rank 本身不能確診可塑性喪失 |
+| **H00** joint auxiliary 整合 | CPU 梯度／短訓練／resume、額外 optimizer finite gate 與初始 joint GPU gate 通過；最終 gate 待重驗 | [aux_training.py](../python-env/src/joker_env/aux_training.py)、[joint 測試](../python-env/tests/test_joint_aux_training.py)、[optimizer 安全回歸](../python-env/tests/test_optimizer_safety.py)、[CUDA 測試](../python-env/tests/test_cuda_training.py)；`--aux-diagnostics-interval` 量測 unscaled weighted gradient ratio／cosine | 正式訓練中的權重校準、joint 更新後政策變化與診斷／總成本；新功能的有限數值通過不等同策略改善 |
 | **H01** 實際單手得分頭 | 已實作；標籤／梯度 CPU 已驗證；待訓練門檻 | `--aux-score-coef`；`score_targets`、`score_prediction`、masked Huber；[aux 測試](../python-env/tests/test_aux_targets.py) | `score` 對 `B1` 的多 seed 訓練；固定開發資料預測誤差、能力與時間效益。沒有全候選手牌的反事實標籤 |
 | **H02** 當前 Blind 通關頭 | 已實作；標籤／queue CPU 已驗證；待訓練門檻 | `--aux-blind-coef`；`BlindOutcomeBuffer`、當前 encoder 重算、masked BCE | `blind` 對 `B1` 的多 seed 訓練；凍結政策完整結果資料上的 Brier／校準與 censor 分析，才可宣稱當前策略的校準通關機率 |
 | **A01** presence／masked pooling | 已實作；CPU 已驗證；待訓練門檻 | `--entity-mask`；隱藏但存在、debuff、Shop／Pack 各型實體、空 query、masked mean 的回歸；[encoder 測試](../python-env/tests/test_entity_encoder.py) | `B2` 對 `B1`。此選項改變模型函數；dense mask 不保證減少算量 |
@@ -47,7 +51,7 @@
 | **H03** K=6 survival | **明確後置** | 路線圖 §7.4 | 先有 H01／H02 效益，再定義 skip、普通模式成功、Endless 與未觀察視界；本版沒有此新 head／旗標 |
 | **A05** 事件路由／蒸餾 | **明確後置** | 路線圖 §8 A05 | 需 profiler、teacher／student 訓練與 time-to-target 證據；現有 `--auto-forced` 不是此項研究的完成證明 |
 | **K01** checkpoint／匯出 | 已實作；CPU 契約與獨立程序匯出已驗證；GPU gate 未結案 | [training_contract.py](../python-env/src/joker_env/training_contract.py)、[export_policy.py](../scripts/export_policy.py)、[匯出說明](POLICY_EXPORT.md)、[checkpoint 測試](../python-env/tests/test_checkpoint_contract.py)、[匯出異變報告](../results/2026-12-14_v011/export_mutation_report.json) | 固定 minibatch 的 optimizer／scaler 恢復更新與受支援 CUDA 路徑，按最終驗收紀錄確認。推論匯出不可 `--resume` |
-| **V01** 固定條件對照 | runner／精確 CRN 已實作；評估 gate 修補中；完整矩陣待執行 | [run_v011_experiments.py](../scripts/run_v011_experiments.py)、[eval_compare.py](../scripts/eval_compare.py)、[protocol 測試](../python-env/tests/test_v011_experiments.py)、[CRN 測試](../python-env/tests/test_eval_protocol.py) | 補強評估 schema／protocol／checkpoint hash／bool／finite 欄位及 development-seed 範圍檢查；之後仍須各 training seed 的完整結果、配對不確定性與成本 |
+| **V01** 固定條件對照 | runner／精確 CRN 與追加評估 gate 已實作、CPU 回歸通過；異變／最終 gate 待完成 | [run_v011_experiments.py](../scripts/run_v011_experiments.py)、[eval_compare.py](../scripts/eval_compare.py)、[protocol 測試](../python-env/tests/test_v011_experiments.py)、[CRN 測試](../python-env/tests/test_eval_protocol.py) | 完整矩陣仍未執行；仍須各 training seed 的完整 endpoint、配對不確定性、失敗類型與成本 |
 | **V02** 新 holdout | **未執行；候選凍結後進行** | 本頁 §7；runner 的 `development_panel.role` | 事前固定候選、選擇／非劣性規則、真正不重疊的遊戲 seed 清單；開發面板不冒充 final holdout |
 | **L01** GH／HF 發布讀回 | 文件／候選交付準備中；正式 gate 待完成 | 本頁、[匯出說明](POLICY_EXPORT.md)、各來源與產物 manifest | 正式 GH 發布、HF 上傳後下載核 hash、乾淨程序載入；推薦模型另需 V01/V02。既有 0.10 發布與模型推薦保留 |
 
@@ -70,6 +74,7 @@
 | `--aux-batch-size` | `256` | 延後 Blind batch 固定大小，缺額使用 invalid padding |
 | `--aux-max-pending`／`--aux-max-ready` | 各 `32768` | 未解決／已解決資料的容量上限；丟棄有紀錄 |
 | `--aux-max-age` | `8` | 以原始樣本的 rollout 更新序號計算年齡，超過上限不再使用；不是遊戲步數，也不是單一 minibatch optimizer 次數 |
+| `--aux-diagnostics-interval` | `0` | 每 N 個 eager update attempts 量測主／輔助的 encoder 梯度範數、加權比值與 cosine；0 關閉。需有啟用的 auxiliary，不支援 `--cuda-graph` |
 
 ### 有效標籤與邊界
 
@@ -79,6 +84,14 @@ Blind queue 的 key 包含 run namespace、環境槽位、episode sequence 與 *
 
 延後舊樣本只加入 auxiliary loss。它不帶回舊 PPO advantage／old log-probability，不與新 on-policy rollout 混用。標籤 queue／原生事件細節見 [事件契約](TRAINING_EVENT_CONTRACT.md)。
 
+### `auto_forced`、decision 折扣與 PBRS 的限制
+
+時間截斷的 PBRS 修正已通過回歸：reward 計算使用截斷前的真實 post-action snapshot，並保持 `game_end=0`，避免把被外部上限覆寫成 End 的階段當作自然終局。真正終局與 time-limit bootstrap 仍分別處理。
+
+`--auto-forced` 會把一次政策決策中的多個原生轉移 reward 直接累加；PPO／GAE 的 `gamma` 仍按 **policy decision** 使用一次，並非按原生轉移次數套用 `gamma^k` 的 duration-aware 折扣。當 reward 的 `potential != 0` 時，即使把 `potential_gamma` 設得與 PPO `gamma` 一樣，也不能據此宣稱聚合後仍具有 PBRS policy invariance。截斷修正解決了錯讀 reward state 的問題，沒有改變這個折扣／聚合語意。
+
+常用的 [terminal_focus.json](../configs/reward/terminal_focus.json) 繼承 `potential=0`，因此不涉及上述**非零位勢項**的理論限制。不過 `auto_forced` 仍改變政策決策數與有效折扣時間尺度；受控比較必須固定此選項，或將它列為獨立消融，不能把所有影響都歸給 encoder。
+
 ### 會明確拒絕的組合
 
 - `--encoder-amp` 缺少 `--amp`。
@@ -86,6 +99,7 @@ Blind queue 的 key 包含 run namespace、環境槽位、episode sequence 與 *
 - 非零 `--hazard-coef`。它不會自動轉成新 Blind 任務。
 - 新 score／blind auxiliary 搭配 SIL、CEM、PPG、critic warmup、importance subsampling，或 `--start-mode` 不是 `fresh`。初版把這些學習介入分開驗證。
 - Blind auxiliary 搭配 `--epoch-graph`。延後 Blind batch 目前使用逐 minibatch 的 CUDA Graph；score 有獨立 epoch graph gate。
+- 非零 `--aux-diagnostics-interval` 搭配 `--cuda-graph`，或沒有啟用任何新 auxiliary；負 interval 亦會拒絕。
 - `--ppg-aux-epochs` 搭配 `--shared-trunk`。
 - `--resume` 與 `--init-weights` 同時使用；或 warm-start 指向已有 `ckpt_latest.pt` 的輸出目錄。
 
@@ -117,7 +131,7 @@ PYTHONPATH=python-env/src python scripts/run_v011_experiments.py \
 
 此命令**只寫出 `protocol_plan.json`**。預設 3 個 training seeds 為 `2026121451`、`2026121461`、`2026121471`；每組要求 5M 步，按 `128 × 128` rollout 對齊為 5,013,504 步。完整 21 組合計 105,283,584 步，低於 120M cap；整個執行另有 6 小時牆鐘上限。這些是預算，沒有承諾能在上限內跑完。
 
-要檢查已知舊面板的實際種子重疊，可追加 `--exclude-seeds /path/to/prior_per_episode.json`，可重複指定多個檔案。未提供檔案時，計畫會如實記錄尚未核對已知面板；新 base seed 的名字本身不是無重疊證明。[已保存的歷史 dry-run](../results/2026-12-14_v011/experiment_plan.json) 曾核對先前 3,000 局面板，但它綁定的來源已被後續 gate 修補取代，不能直接執行；最終修補提交後，正式 GPU 執行須重新產生。
+要檢查已知舊面板的實際種子重疊，可追加 `--exclude-seeds /path/to/prior_per_episode.json`，可重複指定多個檔案。未提供檔案時，計畫會如實記錄尚未核對已知面板；新 base seed 的名字本身不是無重疊證明。[已保存的歷史 dry-run](../results/2026-12-14_v011/experiment_plan.json) 曾核對先前 3,000 局面板，但它綁定的來源與 schema 已過期，不能直接執行；[stale 狀態檔](../results/2026-12-14_v011/experiment_plan.status.json) 記錄沒有建立 job／protocol／ledger。正式 GPU 執行須在最終來源凍結後重新產生 schema 2 計畫。
 
 ### 經檢視後明確執行
 
@@ -161,7 +175,9 @@ PYTHONPATH=python-env/src python -m pytest python-env/tests/ -q
 PYTHONPATH=python-env/src python -m pytest python-env/tests/test_cuda_training.py -q
 ```
 
-重新建置方式見 [INSTALL](../INSTALL.md)。PyO3 的原生 unit tests 需 `--no-default-features` 才能連結測試程式；正式 wheel 保留 extension-module 建置。GPU gate 包含 encoder AMP dtype／動作合法性、eager 與 graph 更新對照、joint graph／compiled graph、非有限更新跳過與 epoch score 路徑。預定輸出為 `results/2026-12-14_v011/cuda_suite.txt`、`cuda_suite.xml` 與 `gpu_validation.json`；在原始結果保存前，本頁保留「GPU 驗證中」。
+重新建置方式見 [INSTALL](../INSTALL.md)。PyO3 的原生 unit tests 需 `--no-default-features` 才能連結測試程式；正式 wheel 保留 extension-module 建置。GPU gate 包含 encoder AMP dtype／動作合法性、eager 與 graph 更新對照、joint graph／compiled graph、非有限更新跳過與 epoch score 路徑。
+
+初始候選已在 Tesla T4、PyTorch `2.14.1+cu130` **實測通過 6/6 個 CUDA gates**。其中 compiled graph 單項耗時 **293.42 秒，包含編譯**；這不是 steady update 時間或訓練吞吐。初始結果綁定當次來源；後續正確性與數值處理修補後，最終候選仍須重跑並完成報告讀回。預定原始輸出為 `results/2026-12-14_v011/cuda_suite.txt`、`cuda_suite.xml` 與 `gpu_validation.json`，最終版本／總數以驗收紀錄為準。
 
 異變測試會修改隔離副本的實際 production source。pristine baseline 必須先通過，指定測試必須真的執行且以 assertion 抓到故障；編譯／import 失敗、0 tests 或 timeout 不冒充 kill。Python 的 aux／encoder／Pointer／export 報告及原生報告位於[驗證目錄](../results/2026-12-14_v011/)，重現原生流程見 [NATIVE_MUTATION_TESTS](NATIVE_MUTATION_TESTS.md)。這些結果證明列出的故障可被偵測，不代表所有錯誤都已排除。
 
@@ -194,7 +210,29 @@ PYTHONPATH=python-env/src python scripts/representation_probe.py \
 
 Probe 在模型複本上執行，保存固定 bank／checkpoint hash 與選樣索引，不改原模型參數、梯度、train/eval mode 或 RNG。它將 learned entity／CTX／投影／policy／value 特徵與 raw keep／padding 分開；有效實體與空槽也分開。effective rank 定義為**中心化 activation 奇異值的正規化 entropy 指數**，不是 covariance 特徵值的另一種定義；dormancy 使用相對平均絕對活性。
 
-[目前工程 smoke](../results/2026-12-14_v011/representation_smoke.json) 使用 128-step debug checkpoint 與 1,024 個固定原生狀態，僅驗證工具可執行。尚未完成正式學習曲線的表徵比較、適應能力 probe、加權 auxiliary/main 梯度比與 cosine。現有 PPO minibatch approximate KL 也不直接等同額外 auxiliary 更新造成的完整政策位移。
+[目前工程 smoke](../results/2026-12-14_v011/representation_smoke.json) 使用 128-step debug checkpoint 與 1,024 個固定原生狀態，僅驗證工具可執行。尚未完成正式學習曲線的表徵比較與適應能力 probe。現有 PPO minibatch approximate KL 也不直接等同額外 auxiliary 更新造成的完整政策位移。
+
+### 主／輔助梯度診斷
+
+[gradient_diagnostics.py](../python-env/src/joker_env/gradient_diagnostics.py) 提供可在固定 batch 使用的 `diagnose_gradients`。呼叫端先以真實 actions、targets、valid masks 計算未經 AMP scaling 的 losses，再在真正 backward／gradient clip 前量測：
+
+```python
+from joker_env.gradient_diagnostics import diagnose_gradients
+
+report = diagnose_gradients(
+    model,
+    primary_loss,  # 已包含這次的 policy、value、entropy，各一次。
+    {"score": (score_loss, score_weight), "blind": (blind_loss, blind_weight)},
+)
+```
+
+這個 API 不執行 forward、不創造標籤。離線使用時，先在 checkpoint 複本和固定、標籤完整的 batch 上建立上述 losses；只有 observation 的 bank 不足以推定得分／通關 target。預設 scope 僅含可訓練的 `encoder.*` 參數，回傳確切名稱與元素數；若要改量共享 MLP，需明確傳入 `parameter_prefixes`，不能把不同 scope 的比值混在一起比較。
+
+量測回傳主 loss 的 L2 梯度範數、每個 auxiliary 的原始／加權範數、加權 auxiliary/main 比值、cosine 與負 cosine 標記；總 auxiliary 先把**加權梯度向量相加再取 norm**，保留彼此抵消的效果。使用 `autograd.grad(retain_graph=True, allow_unused=True)`，不累積到既有 `.grad`，也不改參數、module mode 或 Python／NumPy／Torch RNG；後續真正 backward 仍使用同一圖形。
+
+零 norm 有明確 status。主 norm 為零時比值不定義，任一 norm 為零時 cosine 不定義；這些值以 `null` 保存。非有限 loss／gradient／norm／ratio 也以 `null` 加原因回報，避免 NaN／Infinity 污染 JSON。CPU 使用解析梯度 oracle、向量抵消、side-effect 與 sparse embedding 回歸；實際異變證據見 [gradient_mutation_report.json](../results/2026-12-14_v011/gradient_mutation_report.json)。CUDA RNG 保持另有真正 CUDA 裝置才能執行的 gate。
+
+訓練器可設定 `--aux-diagnostics-interval 100` 做低頻抽樣，結果存於 `metrics.jsonl` 的 `auxiliary.gradient_diagnostics_last`。目前僅支援 eager 更新；此診斷會傳輸梯度至 CPU float64 並同步裝置，成本應併入量測。**工具已可用，但權重校準仍待實際訓練證據**；不把某個比值區間或 cosine 符號當作通用的安全／效益保證，也不自動更改 loss 權重或退火排程。
 
 ## 6. checkpoint、resume、warm-start 與純推論匯出
 
@@ -230,7 +268,9 @@ PYTHONPATH=python-env/src python scripts/export_policy.py \
 
 ## 7. development、holdout 與發布門檻
 
-Runner 的評估是 **development only**。預設每個完整 endpoint 評估 512 個固定遊戲 seed，所有 variants／training seeds 使用同一清單。實際 64 位 seed 保存為十進位字串；`eval_compare.py` 對重複 seed、缺少 seed、不同面板集合明確報錯，不靜默取交集。runner 會核對完整的 ordered panel；評估檔的 schema／protocol／checkpoint hash、嚴格 bool／finite 與 development-seed 範圍檢查正在補強，完成前不把它列為結案 gate。
+Runner 的評估是 **development only**。預設每個完整 endpoint 評估 512 個固定遊戲 seed，所有 variants／training seeds 使用同一清單。實際 64 位 seed 保存為十進位字串；`eval_compare.py` 對重複 seed、缺少 seed、不同面板集合明確報錯，不靜默取交集。
+
+schema 2 runner 已加入 protocol 完整性、development-seed 範圍、完整 ordered panel 與 panel hash、已驗證 endpoint 的 checkpoint hash、結果欄位的嚴格 bool／finite、stdout 摘要對逐局資料，以及最後一次評估後的 source drift 檢查；共享評估 protocol 也記錄 source／native build／device／seed。這些追加 gate 的 CPU 回歸已通過，實際異變與最終來源驗證另行收斂；不把這些工程檢查當成完整訓練矩陣已執行。
 
 先前反覆分析的 3,000／5,000 局都定位為開發／回歸資料。它們可用來查錯或設計課程，不能再充作未看過的最終 holdout。失敗分析需區分自然敗北、外部截斷、非法動作／程式錯誤；Boss 等類別同時報遭遇分母。單憑終局分數不足，不能證明原因是較早買錯 Joker 或存錢過多。舊軌跡也不能直接當成新 PPO rollout。
 

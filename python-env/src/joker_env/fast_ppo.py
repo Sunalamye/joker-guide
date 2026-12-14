@@ -1501,6 +1501,8 @@ def apply_eager_update(loss, optimizer, parameters, max_grad_norm, scaler=None):
 
 def validate_training_options(a):
     """Reject unsupported experiments before creating environments or optimizers."""
+    if a.seed is not None and not 0 <= a.seed < 2**64:
+        raise ValueError("--seed must be an integer in [0, 2**64)")
     if a.backend not in ("auto", "pyo3"):
         raise ValueError(
             "0.11 training requires the native pyo3 backend: legacy Python-reward / "
@@ -1620,7 +1622,7 @@ def train(a: argparse.Namespace) -> None:
         env_halves = [
             RustBatchEnv(
                 half,
-                seed=(a.seed * 2 + k) if a.seed is not None else None,
+                seed=((a.seed * 2 + k) % (2**64)) if a.seed is not None else None,
                 compact=a.compact_obs,
                 zero_copy=zc,
                 reward_config=reward_text,
@@ -1649,7 +1651,7 @@ def train(a: argparse.Namespace) -> None:
                     by_level=a.archive_by_level,
                     rho=a.plr_rho,
                     reuse=a.seed_reuse,
-                    seed=(a.seed or 0) * 2 + k + 1,
+                    seed=((a.seed or 0) * 2 + k + 1) % (2**64),
                 )
     else:
         env = make_env(

@@ -204,8 +204,10 @@ def diagnose_gradients(
     _validate_loss(primary_loss, "primary_loss")
     if not isinstance(auxiliary_losses, Mapping):
         raise TypeError("auxiliary_losses must map names to (loss, weight)")
-    if isinstance(parameter_prefixes, str) or not all(
-        isinstance(prefix, str) for prefix in parameter_prefixes
+    if (
+        not isinstance(parameter_prefixes, Sequence)
+        or isinstance(parameter_prefixes, str)
+        or not all(isinstance(prefix, str) for prefix in parameter_prefixes)
     ):
         raise TypeError("parameter_prefixes must be a sequence of strings")
     prefixes = tuple(parameter_prefixes)

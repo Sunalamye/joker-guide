@@ -16,6 +16,7 @@ Score/Blind/Mask/Cross/Pointer comparisons change one declared factor at a time.
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import hashlib
 import io
 import json
@@ -712,13 +713,23 @@ def run_process(command: list[str], log: Path, device: str, deadline: float) -> 
     env["PYTHONPATH"] = str(ROOT / "python-env/src")
     if device == "cpu":
         env["CUDA_VISIBLE_DEVICES"] = ""
-    with log.open("w", encoding="utf-8") as stream:
+    with ExitStack() as stack:
+        stream = stack.enter_context(log.open("w", encoding="utf-8"))
+        # The evaluator's stdout is parsed as JSON. Warnings on stderr are
+        # diagnostic output, not part of that structured result.
+        stderr = (
+            stack.enter_context(
+                log.with_suffix(".stderr.log").open("w", encoding="utf-8")
+            )
+            if log.suffix == ".json"
+            else subprocess.STDOUT
+        )
         process = subprocess.Popen(
             command,
             cwd=ROOT,
             env=env,
             stdout=stream,
-            stderr=subprocess.STDOUT,
+            stderr=stderr,
             start_new_session=os.name == "posix",
         )
         try:

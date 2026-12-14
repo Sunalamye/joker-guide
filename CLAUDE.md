@@ -1,6 +1,6 @@
-# Joker Guide — 開發參考（Engine 0.9.0）
+# Joker Guide — 開發參考（Engine 0.11.0 候選）
 
-目前 main 與已發布標籤 `v0.9.0` 的引擎版本為 **0.9.0**；版本以 [`rust-engine/src/lib.rs`](rust-engine/src/lib.rs) 的 `ENGINE_VERSION` 為準。Python／Cargo 套件的 `0.1.0` metadata 不是遊戲引擎版本。安裝見 [INSTALL.md](INSTALL.md)，模型與重現設定見 [0.9.0 發布說明](docs/RELEASE_0.9.0.zh-TW.md)，完整介面見 [技術參考](docs/REFERENCE.zh-TW.md)。
+目前工作分支 `feat/engine-011` 的引擎版本為 **0.11.0 候選**，主線正式發布仍為 **v0.10.0**；版本以 [`rust-engine/src/lib.rs`](rust-engine/src/lib.rs) 的 `ENGINE_VERSION` 為準。Python／Cargo 套件的 `0.1.0` metadata 不是遊戲引擎版本。安裝見 [INSTALL.md](INSTALL.md)，0.11 的實作、CLI、驗證與待完成門檻見 [ENGINE_0.11_STATUS.md](docs/ENGINE_0.11_STATUS.md)，正式模型與重現設定見 [0.10.0 發布說明](docs/RELEASE_0.10.0.zh-TW.md)。候選程式與工程 smoke 不代表已發布新的推薦模型。
 
 ## Quick Reference
 
@@ -8,16 +8,17 @@
 
 ```bash
 # 檢查 Python 擴充模組與目前原始碼的引擎版本
-python -c "import joker_core; from joker_env.obs_schema import ENGINE_VERSION; print(joker_core.ENGINE_VERSION, ENGINE_VERSION)"
+python -c "import joker_core; from joker_env.obs_schema import ENGINE_VERSION; print(joker_core.ENGINE_VERSION, ENGINE_VERSION, joker_core.EVENT_SCHEMA_VERSION)"
 
 # 高速訓練器的完整參數（PyO3 + Rust reward；CUDA 最佳化可依硬體選用）
 python -m joker_env.fast_ppo --help
 
-# 舊 gRPC + SB3 路徑的簡短訓練範例
-./train.sh 4 --timesteps 100000
+# 0.11 受控實驗計畫（預設只 dry-run；--execute 才執行）
+PYTHONPATH=python-env/src python scripts/run_v011_experiments.py --out runs/v011-screen
 
 # Rust / Python 測試
 cargo test --release --lib --manifest-path rust-engine/Cargo.toml
+cargo test --manifest-path rust-engine/py/Cargo.toml --no-default-features --lib event_tests
 PYTHONPATH=python-env/src pytest python-env/tests/
 
 # 重新生成觀測規格與 proto
@@ -27,13 +28,13 @@ PYTHON_BIN=python ./scripts/gen_proto.sh
 
 ## Architecture Overview
 
-遊戲規則在 Rust，策略與 PPO 更新在 Python。三個後端共用遊戲引擎，但獎勵的執行位置不同：
+遊戲規則在 Rust，策略與 PPO 更新在 Python。三個介面共用遊戲引擎，但獎勵執行位置與目前訓練支援不同。0.11 `fast_ppo` 的訓練入口要求 `pyo3`；`auto` 必須能解析至已安裝的 native extension，不再退回缺少明確 time-limit reward state 的 adapter：
 
 | 路徑 | 遊戲引擎 | RL 獎勵 | 訓練入口 |
 |---|---|---|---|
 | `pyo3`（高速路徑） | 同行程 `joker_core.BatchEnv`，rayon 平行環境、釋放 GIL | `rust-engine/src/reward.rs` | `fast_ppo.py`；可選 CUDA Graph、FP16、Inductor、雙緩衝與 zero-copy |
-| `pyo3-pyreward` | 同行程 `joker_core` | `python-env/src/joker_env/reward.py` | `fast_ppo.py`，供比較／診斷 |
-| `grpc`（原始路徑） | 獨立 `joker_env` 伺服器 | Python `reward.py`；gRPC `StepResponse.reward` 本身為 0 | `train_sb3.py`、`train.sh`，或 `fast_ppo --backend grpc` |
+| `pyo3-pyreward` | 同行程 `joker_core` | `python-env/src/joker_env/reward.py` | 保留差分／相容性工具；0.11 `fast_ppo` 拒絕此訓練後端 |
+| `grpc`（原始路徑） | 獨立 `joker_env` 伺服器 | Python `reward.py`；gRPC `StepResponse.reward` 本身為 0 | 歷史 `train_sb3.py`、`train.sh` 路徑；0.11 `fast_ppo` 拒絕此訓練後端 |
 
 Rust 與 Python 各有一份 `RewardCalculator`，對拍測試檢查兩者一致；共用設定是 [`configs/reward/`](configs/reward/)。不得把 gRPC 的 `reward = 0.0` 推廣為「所有 Rust 路徑都不算獎勵」。
 
@@ -79,6 +80,10 @@ Rust 與 Python 各有一份 `RewardCalculator`，對拍測試檢查兩者一致
 | [`rust-engine/src/service/info.rs`](rust-engine/src/service/info.rs) / [`proto/joker_guide.proto`](proto/joker_guide.proto) | `EnvInfo` 建構與通訊欄位 |
 | [`rust-engine/py/src/lib.rs`](rust-engine/py/src/lib.rs) | PyO3 批次環境、Rust reward、快照與 zero-copy 介面 |
 | [`python-env/src/joker_env/fast_ppo.py`](python-env/src/joker_env/fast_ppo.py) | PPO、網路、正規化、CUDA 路徑、checkpoint 載入與儲存 |
+| [`rust-engine/py/src/training_events.rs`](rust-engine/py/src/training_events.rs) | 0.11 原生 decision events、pre/post/reset 邊界與 Blind instance 身分 |
+| [`python-env/src/joker_env/aux_targets.py`](python-env/src/joker_env/aux_targets.py) / [`aux_training.py`](python-env/src/joker_env/aux_training.py) | 有效單手分數、延後 Blind 標籤與 joint auxiliary loss；舊資料不加入 PPO objective |
+| [`python-env/src/joker_env/training_contract.py`](python-env/src/joker_env/training_contract.py) | 架構指紋、來源／native hash、明確的 resume／warm-start 契約 |
+| [`python-env/src/joker_env/gradient_diagnostics.py`](python-env/src/joker_env/gradient_diagnostics.py) / [`scripts/representation_probe.py`](scripts/representation_probe.py) | 固定 scope 的梯度幾何與表徵診斷；不自動調權重或判定模型變強 |
 | [`python-env/src/joker_env/methods.py`](python-env/src/joker_env/methods.py) | 選用的價值頭、抽樣與輔助學習方法 |
 | [`python-env/src/joker_env/train_sb3.py`](python-env/src/joker_env/train_sb3.py) | 原始 SB3 MaskablePPO 路徑 |
 
@@ -88,7 +93,7 @@ Rust 與 Python 各有一份 `RewardCalculator`，對拍測試檢查兩者一致
 
 ### 設定來源
 
-獎勵邏輯以 [`reward.py`](python-env/src/joker_env/reward.py) 與 [`reward.rs`](rust-engine/src/reward.rs) 為準。`v10.1` 等獎勵設計版本與 Engine `0.9.0` 是不同版本序列；各通道範圍會受設定與狀態影響，不能把早期 shaping 表當作所有已發布模型的獎勵。
+獎勵邏輯以 [`reward.py`](python-env/src/joker_env/reward.py) 與 [`reward.rs`](rust-engine/src/reward.rs) 為準。`v10.1` 等獎勵設計版本與 Engine 版本是不同序列；各通道範圍會受設定與狀態影響，不能把早期 shaping 表當作所有已發布模型的獎勵。
 
 | 設定 | 內容與用途 |
 |---|---|
@@ -100,19 +105,21 @@ Rust 與 Python 各有一份 `RewardCalculator`，對拍測試檢查兩者一致
 | [`minimal.json`](configs/reward/minimal.json) | 只保留終局、Blind 過關與 Ante 進度；歷史消融設定 |
 | [`e4_cap2.json`](configs/reward/e4_cap2.json) | 改變勝利終局值，保留其餘預設 shaping |
 | [`shop_fix.json`](configs/reward/shop_fix.json) | 在預設 shaping 上啟用 0.6 加入的商店修正 |
-| [`pbrs.json`](configs/reward/pbrs.json) | 終局獎勵加上位勢差 `γΦ(s′) − Φ(s)`；`potential_gamma` 必須與訓練折扣對齊，終止／截斷處理也需一致，才可援用策略不變性條件 |
+| [`pbrs.json`](configs/reward/pbrs.json) | 終局獎勵加上位勢差 `γΦ(s′) − Φ(s)`；必須核對折扣、終止／截斷及多原生步聚合語意；目前 `auto_forced` 加非零 potential 不具已驗證的策略不變性 |
 
 `fast_ppo` 用 `--reward-config`；gRPC／SB3 路徑用 `JOKER_REWARD_CONFIG`。`RewardConfig.from_json` 拒絕未知欄位。Tag 價值、BuildTracker、Boss 難度、Joker 協同等預設 shaping 的具體係數應直接查兩份 reward 原始碼；它們不是遊戲規則，也不保證能提升勝率。
+
+0.11 的 time-limit reward 使用截斷前 post-action snapshot，避免把外部上限覆寫的 End stage 當成自然終局。`auto_forced` 仍直接累加多個原生 reward，PPO／GAE 則每個 policy decision 折扣一次，沒有採原生轉移次數的 `gamma^k`。因此 `potential != 0` 時不能只因 `potential_gamma == gamma` 就宣稱 PBRS policy invariance。常用 `terminal_focus.json` 繼承 `potential=0`，不涉及這個非零位勢項的理論限制；`auto_forced` 對決策數與有效折扣時間尺度的改動仍需固定或獨立消融。
 
 ### RewardNormalizer
 
 `fast_ppo.py::RewardNormalizer` 預設使用 Welford 追蹤**折扣回報**的變異數，再用該標準差縮放單步 reward，並裁切到預設範圍；它不把 reward 減去均值，也不保證輸出服從標準常態。`--reward-norm quantile` 是另一個選用尺度估計。`--value-mode` 的 `mse`、`huber`、`symlog`、`hlgauss`、`popart` 是價值頭選項，不等於自動關閉 reward normalization。
 
-## 強化學習介面（Engine 0.9.0）
+## 強化學習介面（Engine 0.11.0 候選）
 
 ### 觀測：完整 4,343 維／緊湊 608 維
 
-`rust-engine/src/game/obs_schema.rs` 是唯一版面來源，`scripts/gen_obs_schema.py` 產生 Python `obs_schema.py`。`obs_layout.py` 推導偏移與動作頭，`encoder.py::SchemaEncoder` 編碼欄位。Schema 有 163 個欄位定義，緊湊版有 605 個欄位值，補齊至 608 維；0.9 與 0.8 的觀測／動作版面相同。
+`rust-engine/src/game/obs_schema.rs` 是唯一版面來源，`scripts/gen_obs_schema.py` 產生 Python `obs_schema.py`。`obs_layout.py` 推導偏移與動作頭，`encoder.py::SchemaEncoder` 編碼欄位。Schema 有 163 個欄位定義，緊湊版有 605 個欄位值，補齊至 608 維；0.11 沿用既有觀測／動作版面，新增訓練事件不併入 observation。presence／pooling／Cross／Pointer 選項另有架構語意指紋，不能只以輸入或權重形狀判斷相容。
 
 | 組 | 形狀 | 內容 |
 |---|---|---|
@@ -167,11 +174,11 @@ Rust 與 Python 各有一份 `RewardCalculator`，對拍測試檢查兩者一致
 
 一般模式以完成 Ante 8 為通關目標；0.9 可用 `fast_ppo --backend pyo3 --endless` 或 `joker_core.BatchEnv(..., endless=True)` 訓練 Endless，評估入口為 [`scripts/eval_endless.py`](scripts/eval_endless.py)。目前 `make_env` 只在 `pyo3` 路徑傳遞 `endless`／`smart_tarot`，不要假定 `pyo3-pyreward`、gRPC 或 `core_env.BalatroEnv` 也有相同參數支援。
 
-`state.rs` 在 Endless 完成 Ante 38 Boss 後回報通關；已發布模型的最高實測到達 Ante 為 12，不能把引擎終止邊界當作實測成績。`step.rs` 的步數上限為一般模式 1,500、Endless 6,000。PyO3 `step_one` 的 truncation 分類目前仍以「已結束的敗局且步數 ≥ `MAX_STEPS`（1,500）」判斷；分析長局的 reward／bootstrap 時須核對此實作，不能只由 6,000 的引擎上限推定截斷語義。
+`state.rs` 在 Endless 完成 Ante 38 Boss 後回報通關；已發布模型的最高實測到達 Ante 為 12，不能把引擎終止邊界當作實測成績。`step.rs` 的步數上限為一般模式 1,500、Endless 6,000。0.11 以 `StepResult.truncated` 明確區分外部時間上限與自然終局；同一步自然死亡／獲勝不會只因步數達上限而被誤分類。時間截斷保留 live post-action snapshot 供 reward 與 value bootstrap，對外終局事件和 autoreset 後 observation 分別保存。細節見 [訓練事件契約](docs/TRAINING_EVENT_CONTRACT.md)。
 
 ### PPO 的程式預設與實驗設定
 
-下表是 `fast_ppo.py` CLI 的**程式預設**，不是已發布模型的重現配方。0.9 實驗需使用 [results/2026-12-14_v090_release.json](results/2026-12-14_v090_release.json) 與 [發布說明](docs/RELEASE_0.9.0.zh-TW.md) 中的參數，並保留 deck／stake／Endless／smart tarot／action restrictions 的設定。
+下表是 `fast_ppo.py` CLI 的**程式預設**，不是已發布模型的重現配方。正式 0.10 模型設定見 [發布說明](docs/RELEASE_0.10.0.zh-TW.md) 與 [原始紀錄](results/2026-12-14_v0100_release.json)；0.11 的 B0／B1／B2、score／blind 與對照 protocol 見 [狀態文件](docs/ENGINE_0.11_STATUS.md)。每個實驗保留 deck／stake／Endless／smart tarot／auto-forced／action restrictions 設定。
 
 | 參數 | fast_ppo 預設 |
 |---|---|
@@ -185,10 +192,14 @@ Rust 與 Python 各有一份 `RewardCalculator`，對拍測試檢查兩者一致
 | `shared_trunk`／`relevant_heads` | 關／關 |
 | `value_mode`／`reward_norm` | mse／welford |
 | `endless`／`smart_tarot` | 關／關；已發布 0.9 訓練使用 `pyo3` 並明確選用 |
+| `encoder_amp`／`entity_direct`／`entity_mask`／`entity_hand_pool`／`entity_cross`／`pointer_head` | 關；各自依賴與實驗語意見 0.11 狀態文件 |
+| `aux_score_coef`／`aux_blind_coef`／`aux_diagnostics_interval` | 0；舊 `hazard_coef` 非零訓練已停用 |
 
 原始 `train_sb3.py` 有獨立的預設與 `VecNormalize`；其 `gamma=0.95`、`gae_lambda=0.92` 不適用於上述 fast_ppo 預設。請查各自 `--help`，不要交叉套用。
 
-`--resume` 接續模型、optimizer、reward normalizer 與步數，並檢查版面相容性；`--init-weights` 只載入權重，建立新的 optimizer／normalizer。0.6／0.7 的 77 維輸出可經 `--init-weights` 的遷移分支擴成 0.8／0.9 的 78 維，但網路設定仍須匹配；它不是 `--resume`。0.8→0.9 的版面相同，但須檢查 checkpoint 指紋與網路設定，版面相容不代表遊戲行為或評估成績不變。若輸出目錄已有 `ckpt_latest.pt`，訓練器會優先接續該檔，因此新實驗應使用新的 `--out` 目錄。訓練環境依當次 CLI 建立；恢復 optimizer 不會自動還原所有環境旗標。
+0.11 完整 checkpoint 的 `--resume` 會核對架構與訓練／reward 語意，恢復 model、optimizer、reward normalizer、計數／排程與已保存的 RNG／AMP 等狀態。承諾的邊界是完整 PPO 更新；遊戲環境重開，pending／ready auxiliary queue 都丟棄並建立新 namespace，不宣稱原遊戲軌跡逐 bit 接續。`--init-weights` 是明確 whitelist 下的權重重用，建立新 optimizer／normalizer、step 0；歷史 77→78 動作輸出遷移仍是 warm-start，不是 resume。
+
+若輸出目錄已有 `ckpt_latest.pt`，一般訓練器會嘗試接續；受控實驗 runner 則拒絕既有 job 目錄。新實驗使用獨立 `--out`。`scripts/export_policy.py` 產生的 `.pt`／`.safetensors` 是純推論匯出，沒有完整訓練狀態；`inference_only` 明確不能 `--resume`。載入／重驗與完整契約見 [POLICY_EXPORT.md](docs/POLICY_EXPORT.md) 和 [0.11 狀態文件](docs/ENGINE_0.11_STATUS.md)。
 
 ## gRPC 協定
 

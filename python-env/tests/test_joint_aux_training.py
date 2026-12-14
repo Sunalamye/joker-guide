@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import subprocess
 import sys
@@ -137,10 +138,24 @@ def test_pointer_slot_mapping_and_untouched_action_types(monkeypatch):
 
 
 def _train(out, *, extra=(), timesteps=64):
+    source = Path(sys.modules[ActorCritic.__module__].__file__).resolve()
+    child = """
+import hashlib, pathlib, sys
+from joker_env import fast_ppo
+expected_path, expected_sha, *arguments = sys.argv[1:]
+actual = pathlib.Path(fast_ppo.__file__).resolve()
+assert actual == pathlib.Path(expected_path).resolve(), (actual, expected_path)
+assert hashlib.sha256(actual.read_bytes()).hexdigest() == expected_sha
+print('Verified training source:', actual, expected_sha, flush=True)
+sys.argv = ['joker_env.fast_ppo', *arguments]
+fast_ppo.main()
+"""
     command = [
         sys.executable,
-        "-m",
-        "joker_env.fast_ppo",
+        "-c",
+        child,
+        str(source),
+        hashlib.sha256(source.read_bytes()).hexdigest(),
         "--backend",
         "pyo3",
         "--compact-obs",
@@ -166,9 +181,7 @@ def _train(out, *, extra=(), timesteps=64):
         str(out),
         *extra,
     ]
-    env = dict(
-        os.environ, PYTHONPATH=str(ROOT / "python-env/src"), CUDA_VISIBLE_DEVICES=""
-    )
+    env = dict(os.environ, PYTHONPATH=str(source.parents[1]), CUDA_VISIBLE_DEVICES="")
     done = subprocess.run(
         command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=60
     )
@@ -197,6 +210,8 @@ def test_joint_train_checkpoint_resume_and_event_metrics(tmp_path):
         "0.1",
         "--aux-batch-size",
         "16",
+        "--aux-diagnostics-interval",
+        "2",
     ]
     first = _train(out, extra=extra, timesteps=128)
     assert first["checkpoint_format_version"] == 2
@@ -224,3 +239,7 @@ def test_joint_train_checkpoint_resume_and_event_metrics(tmp_path):
     ]
     assert rows[-1]["policy_decisions"] == 192
     assert rows[-1]["ppo_updates_skipped_nonfinite"] == 0
+    diagnostics = rows[-1]["auxiliary"]["gradient_diagnostics_last"]
+    assert diagnostics["primary"]["status"] == "ok"
+    assert diagnostics["primary"]["l2_norm"] > 0
+    assert set(diagnostics["auxiliary"]) == {"score", "blind"}

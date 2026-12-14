@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "source": "scripts/run_v011_experiments.py",
+  "script_env": "JOKER_EXPERIMENT_SCRIPT",
+  "mutants": [
+    {
+      "id": "RUN01",
+      "description": "Accept an unsupported per-episode payload schema",
+      "find": "or data[\"schema_version\"] != 2",
+      "replace": "or False",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+      ]
+    },
+    {
+      "id": "RUN02",
+      "description": "Treat JSON integer 1 as identical to boolean true in protocol comparison",
+      "find": "if canonical_hash(data.get(\"protocol\")) != canonical_hash(protocol):",
+      "replace": "if data.get(\"protocol\") != protocol:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_protocol_booleans_cannot_be_replaced_by_json_integers"
+      ]
+    },
+    {
+      "id": "RUN03",
+      "description": "Accept an evaluation from a different checkpoint",
+      "find": "if data.get(\"checkpoint_sha256\") != endpoint[\"checkpoint_sha256\"]:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+      ]
+    },
+    {
+      "id": "RUN04",
+      "description": "Ignore the actual and frozen seed-panel hashes",
+      "find": "if data.get(\"panel_sha256\") != panel_hash or panel_hash != panel[\"panel_sha256\"]:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+      ]
+    },
+    {
+      "id": "RUN05",
+      "description": "Accept string/integer truthiness as episode win",
+      "find": "if type(row.get(\"win\")) is not bool:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes"
+      ]
+    },
+    {
+      "id": "RUN06",
+      "description": "Accept malformed ante/return values",
+      "find": "if type(value) not in (int, float) or not math.isfinite(value):",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes"
+      ]
+    },
+    {
+      "id": "RUN07",
+      "description": "Execute an internally hashed legacy schema without the new gates",
+      "find": "if plan.get(\"schema_version\") != PLAN_SCHEMA_VERSION or not isinstance(\n        plan.get(\"evaluation_protocol\"), dict\n    ):",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_stale_plan_schema_is_rejected_before_training"
+      ]
+    },
+    {
+      "id": "RUN08",
+      "description": "Execute a modified budget with its stale protocol_id",
+      "find": "if plan.get(\"protocol_id\") != canonical_hash(\n        {key: value for key, value in plan.items() if key != \"protocol_id\"}\n    ):",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_mutated_plan_budget_cannot_keep_original_protocol_id"
+      ]
+    },
+    {
+      "id": "RUN09",
+      "description": "Miss source drift during the last evaluation",
+      "find": "            unchanged(plan)\n            payload = validate_eval_panel",
+      "replace": "            payload = validate_eval_panel",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_source_change_during_last_evaluation_is_not_marked_completed"
+      ]
+    },
+    {
+      "id": "RUN10",
+      "description": "Accept stdout metrics that disagree with the per-game outcomes",
+      "find": "or not math.isclose(actual, value, rel_tol=1e-12, abs_tol=1e-12)",
+      "replace": "or False",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes"
+      ]
+    },
+    {
+      "id": "RUN11",
+      "description": "Permit training seed outside the int63 contract",
+      "find": "type(seed) is not int or not 0 <= seed < 2**63 for seed in a.train_seeds",
+      "replace": "type(seed) is not int or not 0 <= seed < 2**64 for seed in a.train_seeds",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_training_seed_ranges_are_checked_before_any_training"
+      ]
+    },
+    {
+      "id": "RUN12",
+      "description": "Silently fold an invalid development seed into uint64",
+      "find": "if type(a.development_seed) is not int or not 0 <= a.development_seed < 2**64:",
+      "replace": "a.development_seed = int(a.development_seed) % (2**64)\n    if type(a.development_seed) is not int or not 0 <= a.development_seed < 2**64:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after"
+      ]
+    },
+    {
+      "id": "RUN13",
+      "description": "Accept completion-order rows instead of frozen assignment order",
+      "find": "if actual != panel[\"game_seeds\"]:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_evaluation_rejects_completion_order_instead_of_frozen_seed_order"
+      ]
+    },
+    {
+      "id": "RUN14",
+      "description": "Evaluate a partial training endpoint",
+      "find": "if checkpoint.get(\"num_timesteps\") != expected:",
+      "replace": "if False:",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_endpoint_gate_requires_completed_finite_matching_training"
+      ]
+    },
+    {
+      "id": "RUN15",
+      "description": "Bind endpoint hash to a later path replacement instead of loaded bytes",
+      "find": "\"checkpoint_sha256\": digest(checkpoint_bytes),",
+      "replace": "\"checkpoint_sha256\": digest(path.read_bytes()),",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced"
+      ]
+    },
+    {
+      "id": "RUN16",
+      "description": "Freeze CUDA protocol for children explicitly requested on CPU",
+      "find": "frozen_eval_protocol.update(device=\"cpu\", gpu=None)",
+      "replace": "pass",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host"
+      ]
+    },
+    {
+      "id": "RUN17",
+      "description": "Merge a harmless stderr warning into evaluator JSON stdout",
+      "find": "stderr=stderr,",
+      "replace": "stderr=subprocess.STDOUT,",
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_successful_evaluation_json_is_not_corrupted_by_stderr_warning"
+      ]
+    }
+  ]
+}

@@ -166,13 +166,14 @@ def test_float64_scaling_avoids_norm_overflow_and_unrepresentable_ratio_is_null(
 class RandomBackward(torch.autograd.Function):
     @staticmethod
     def forward(ctx, value):
+        ctx.device = value.device
         return value.clone()
 
     @staticmethod
     def backward(ctx, gradient):
         random.random()
         np.random.random()
-        torch.rand(3)
+        torch.rand(3, device=ctx.device)
         return gradient
 
 
@@ -221,6 +222,21 @@ def test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph():
     )
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires actual CUDA RNG")
+def test_cuda_backward_rng_is_restored_without_parameter_gradient_accumulation():
+    model = ToyModel().to("cuda")
+    features = RandomBackward.apply(model.encoder.weight.flatten())
+    loss = (features * features.new_tensor([3.0, 4.0])).sum()
+    before_cpu, before_cuda = rng_state(), torch.cuda.get_rng_state_all()
+    report = diagnose_gradients(model, loss, {"same": (loss, 0.1)})
+    assert report["primary"]["l2_norm"] == pytest.approx(5.0)
+    assert_rng_equal(before_cpu, rng_state())
+    assert all(
+        torch.equal(a, b) for a, b in zip(before_cuda, torch.cuda.get_rng_state_all())
+    )
+    assert all(p.grad is None for p in model.parameters())
+
+
 def test_unused_frozen_and_explicit_shared_parameter_scopes_are_reported():
     model = ToyModel()
     model.encoder.register_parameter("unused", nn.Parameter(torch.zeros(3)))
@@ -265,3 +281,5 @@ def test_vector_losses_and_implicit_string_scope_are_rejected():
         diagnose_gradients(model, scalar.reshape(1), {})
     with pytest.raises(TypeError, match="sequence of strings"):
         diagnose_gradients(model, scalar, {}, parameter_prefixes="encoder.")
+    with pytest.raises(TypeError, match="sequence of strings"):
+        diagnose_gradients(model, scalar, {}, parameter_prefixes=iter(["encoder."]))
