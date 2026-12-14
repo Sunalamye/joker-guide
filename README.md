@@ -30,7 +30,7 @@ The 0.8 and 0.9 results use different engine behavior, checkpoint histories and 
 
 **[Engine 0.9 release and reproduction guide](docs/RELEASE_0.9.0.md)** ([繁體中文](docs/RELEASE_0.9.0.zh-TW.md)) · [Standard-mode records](results/2026-12-14_v090_release.json) · [Endless records](results/2026-12-14_endless_v090.json) · [Mutation scope and outcomes](docs/MUTATION_TESTING.md)
 
-The [original 0.9 hero](docs/figures/progress_v090_hero.svg), [Endless chart](docs/figures/v090_endless_red_vs_plasma.png) and [Gold chart](docs/figures/v090_gold_stake_comparison.png) are archived release assets. Their four-stream, multiplier, checkpoint-combination and memorization captions are superseded by the corrected tables and limitations here.
+The [corrected 0.9 overview](docs/figures/progress_v090_hero_corrected.svg) summarizes the archived measurements with the checkpoint and mutation-scope qualifications above. The [original 0.9 hero](docs/figures/progress_v090_hero.svg), [Endless chart](docs/figures/v090_endless_red_vs_plasma.png) and [Gold chart](docs/figures/v090_gold_stake_comparison.png) are archived release assets. Their four-stream, multiplier, checkpoint-combination and memorization captions are superseded by the corrected tables and limitations here.
 
 ### Historical Engine 0.8 release summary
 

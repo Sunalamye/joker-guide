@@ -220,7 +220,7 @@ PYTHONPATH=python-env/src python scripts/eval_compare.py \
 
 權重、訓練 log、JSON 與圖表可從[固定 `v090_release/` 快照](https://huggingface.co/Soane/joker-guide-checkpoints/tree/b29cf66f246d995dae158726c34365e0677635ab/v090_release) 取得；[固定 SHA256SUMS](https://huggingface.co/Soane/joker-guide-checkpoints/blob/b29cf66f246d995dae158726c34365e0677635ab/SHA256SUMS) 提供檔案校驗資料。上方程式會驗證實際下載的五個 checkpoint；不能把下載範例當成已對整個 Hub 重新完成逐檔驗證。
 
-以下圖片保留作為歷史產物連結，不再直接作為本版數據總表：
+[勘誤後的 0.9 總覽圖](figures/progress_v090_hero_corrected.svg)以既有原始紀錄更新文字，分開標示局數、checkpoint 與異變測試結果；沒有重新量測。以下原始圖片保留作為歷史產物連結，不再直接作為本版數據總表：
 
 - [原 0.9 總覽圖](figures/progress_v090_hero.svg)：舊「雙新高」或將單組最高值混同 canonical 的敘述，改以上方種子分表及 3,438／5,000 為準。
 - [原 Endless 對比圖](figures/v090_endless_red_vs_plasma.png)：0.8 基準應為平均 Ante 8.649414、Ante ≥ 8 79.4921875%、Ante ≥ 10 53.41796875%、Ante ≥ 11 8.69140625%、P95 437,128.35；最高單手、平均 Ante 與後段到達率各自對應不同 checkpoint。

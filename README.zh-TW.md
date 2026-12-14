@@ -30,7 +30,7 @@
 
 **[引擎 0.9 發布與重現指南](docs/RELEASE_0.9.0.zh-TW.md)**（[English](docs/RELEASE_0.9.0.md)）· [一般模式紀錄](results/2026-12-14_v090_release.json) · [無盡模式紀錄](results/2026-12-14_endless_v090.json) · [異變測試範圍與結果](docs/MUTATION_TESTING.md)
 
-[原始 0.9 主視覺](docs/figures/progress_v090_hero.svg)、[無盡圖表](docs/figures/v090_endless_red_vs_plasma.png)與[金籌碼圖表](docs/figures/v090_gold_stake_comparison.png)保留為發布時的歷史資產。原圖中的四組均值、倍數、不同 checkpoint 混合成績與記憶判定文字，均以本頁勘誤後的數值及限制為準。
+[勘誤後的 0.9 總覽圖](docs/figures/progress_v090_hero_corrected.svg)依據上方已封存的數值，分開標示 checkpoint 與異變測試範圍。[原始 0.9 主視覺](docs/figures/progress_v090_hero.svg)、[無盡圖表](docs/figures/v090_endless_red_vs_plasma.png)與[金籌碼圖表](docs/figures/v090_gold_stake_comparison.png)保留為發布時的歷史資產。原圖中的四組均值、倍數、不同 checkpoint 混合成績與記憶判定文字，均以本頁勘誤後的數值及限制為準。
 
 ### 歷史引擎 0.8 發布摘要
 
