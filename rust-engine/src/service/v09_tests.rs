@@ -336,6 +336,18 @@ fn v09_optimize_joker_order_tiers_polychrome_and_blueprint() {
 
     optimize_joker_order(&mut s);
     let ids: Vec<JokerId> = s.jokers.iter().map(|j| j.id).collect();
+    assert_eq!(
+        ids,
+        vec![
+            JokerId::GreenJoker,
+            JokerId::JollyJoker,
+            JokerId::Blueprint,
+            JokerId::Baron,
+            JokerId::Joker,
+            JokerId::Ceremonial,
+        ]
+    );
+
     // 同時驗證 Brainstorm 與兩張 Blueprint 的相對排序（殺掉 optimize_joker_order 的 || / + 異變）
     let mut s2 = EnvState::new(606);
     s2.jokers = vec![
@@ -391,7 +403,7 @@ fn v09_smart_discard_protects_flush_draw_blue_seal_baron_stm_and_wild() {
         blue,               // 0: Blue Seal 保護
         Card::new(13, 1),   // 1: Baron K 保護
         Card::new(12, 2),   // 2: ShootTheMoon Q 保護
-        Card::new(1, 0),    // 3: 未 debuff Ace（keep=14，6 張雜牌中最高，應被保留）
+        Card::new(10, 0),   // 3: 未 debuff 10（keep=10，6 張無對子雜牌中最高，應被保留）
         Card::new(9, 3),    // 4: 雜牌
         Card::new(8, 1),    // 5: 雜牌
         Card::new(7, 2),    // 6: 雜牌
