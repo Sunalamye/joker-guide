@@ -809,9 +809,6 @@ pub fn smart_discard_best_mask(state: &EnvState) -> u32 {
         mask |= 1u32 << i;
         cnt += 1;
     }
-    if mask == 0 {
-        mask = 1u32 << scored[0].1;
-    }
     state.apply_forced_selection(mask)
 }
 

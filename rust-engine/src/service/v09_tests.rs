@@ -336,17 +336,85 @@ fn v09_optimize_joker_order_tiers_polychrome_and_blueprint() {
 
     optimize_joker_order(&mut s);
     let ids: Vec<JokerId> = s.jokers.iter().map(|j| j.id).collect();
+    // 同時驗證 Brainstorm 與兩張 Blueprint 的相對排序（殺掉 optimize_joker_order 的 || / + 異變）
+    let mut s2 = EnvState::new(606);
+    s2.jokers = vec![
+        JokerSlot::new(JokerId::Brainstorm),
+        JokerSlot::new(JokerId::Cavendish),
+        JokerSlot::new(JokerId::Blueprint),
+        JokerSlot::new(JokerId::Blueprint),
+        JokerSlot::new(JokerId::GreenJoker),
+    ];
+    optimize_joker_order(&mut s2);
+    let ids2: Vec<JokerId> = s2.jokers.iter().map(|j| j.id).collect();
     assert_eq!(
-        ids,
+        ids2,
         vec![
             JokerId::GreenJoker,
-            JokerId::JollyJoker,
             JokerId::Blueprint,
-            JokerId::Baron,
-            JokerId::Joker,
-            JokerId::Ceremonial
+            JokerId::Blueprint,
+            JokerId::Cavendish,
+            JokerId::Brainstorm,
         ]
     );
+}
+
+#[test]
+fn v09_smart_discard_protects_flush_draw_blue_seal_baron_stm_and_wild() {
+    // 1) 4 張同花聽牌 + 1 張 Wild + 2 張異花雜牌：必須保留 4 張黑桃與 Wild，只棄 2 張異花雜牌
+    let mut s = EnvState::new(607);
+    s.stage = Stage::Blind;
+    let mut wild = Card::new(2, 1);
+    wild.enhancement = Enhancement::Wild;
+    s.hand = vec![
+        Card::new(13, 0), // ♠
+        Card::new(11, 0), // ♠
+        Card::new(8, 0),  // ♠
+        Card::new(5, 0),  // ♠
+        wild,             // Wild（也受同花保護）
+        Card::new(4, 2),  // ♥ 雜牌
+        Card::new(3, 3),  // ♣ 雜牌
+    ];
+    let m = smart_discard_best_mask(&s);
+    assert_eq!(m, (1 << 5) | (1 << 6), "must keep 4-card flush draw + Wild and discard only 2 off-suit junk cards");
+
+    // 2) Blue Seal + Baron King + ShootTheMoon Queen 保護；6 張低雜牌中 debuffed Ace（keep=-26）必須比未 debuff Ace（keep=14）優先棄（上限 5 張）
+    let mut s2 = EnvState::new(608);
+    s2.stage = Stage::Blind;
+    s2.jokers.push(JokerSlot::new(JokerId::Baron));
+    s2.jokers.push(JokerSlot::new(JokerId::ShootTheMoon));
+    let mut blue = Card::new(2, 0);
+    blue.seal = Seal::Blue;
+    let mut debuffed_ace = Card::new(1, 2);
+    debuffed_ace.debuffed = true;
+    s2.hand = vec![
+        blue,               // 0: Blue Seal 保護
+        Card::new(13, 1),   // 1: Baron K 保護
+        Card::new(12, 2),   // 2: ShootTheMoon Q 保護
+        Card::new(1, 0),    // 3: 未 debuff Ace（keep=14，6 張雜牌中最高，應被保留）
+        Card::new(9, 3),    // 4: 雜牌
+        Card::new(8, 1),    // 5: 雜牌
+        Card::new(7, 2),    // 6: 雜牌
+        Card::new(6, 3),    // 7: 雜牌
+        debuffed_ace,       // 8: debuffed Ace（keep=-26，必在 5 張棄牌內）
+    ];
+    let m2 = smart_discard_best_mask(&s2);
+    assert_eq!(m2, (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8), "must protect Blue Seal/Baron K/STM Q + clean Ace and discard debuffed Ace + 4 low junk");
+
+    // 3) 全部都是高保留分牌（全對子）：把 forced 放在 index 1（且點數 6 > index 0 的 5），
+    //    有 keep -= 10 時 index 1 (206-10=196) < index 0 (205)，必棄 forced index 1（且只棄 1 張）
+    let mut s3 = EnvState::new(609);
+    s3.stage = Stage::Blind;
+    let mut forced_six = Card::new(6, 0);
+    forced_six.forced = true;
+    s3.hand = vec![
+        Card::new(5, 0),
+        forced_six,
+        Card::new(5, 1),
+        Card::new(6, 1),
+    ];
+    let m3 = smart_discard_best_mask(&s3);
+    assert_eq!(m3, 1 << 1, "when all cards are protected pairs, forced 6 (keep=196) must be discarded over unforced 5 (keep=205)");
 }
 
 #[test]
