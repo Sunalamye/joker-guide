@@ -1308,7 +1308,7 @@ def train(a: argparse.Namespace) -> None:
     aux_opt = (torch.optim.Adam(vf_params, lr=a.learning_rate, eps=1e-5) if a.ppg_aux_epochs > 0 and not a.shared_trunk
                else None)
     hazard_params = (
-        list(model.encoder.parameters()) + list(model.vf_net.parameters()) + list(model.hazard_head.parameters())
+        list(model.vf_net.parameters()) + list(model.hazard_head.parameters())
         if model.hazard_head is not None else []
     )
     hazard_opt = (
@@ -1414,7 +1414,8 @@ def train(a: argparse.Namespace) -> None:
                     sel = valid_rows[torch.randperm(valid_rows.numel(), device=dev)[: a.batch_size]]
                 else:
                     sel = valid_rows
-                f_h = model.encoder(f_obs_[sel])
+                with torch.no_grad():
+                    f_h = model.encoder(f_obs_[sel])  # 輔助頭只更新 vf_net + hazard_head，不擾動策略共用 encoder
                 h_v = model._hidden(model.vf_net, f_h, f_h.is_cuda)
                 logits_h = model.hazard_head(h_v.float())
                 tgt_h = passed[sel].float()
