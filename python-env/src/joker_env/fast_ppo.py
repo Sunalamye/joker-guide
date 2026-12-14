@@ -497,7 +497,7 @@ class GraphedUpdate:
         self.inv_scale.fill_(1.0 / self.scale_value)
         self.dynamic = bool(model.amp and getattr(a, "dynamic_loss_scale", False))
         self.good_steps = 0
-        self.params = [p for p in model.parameters() if p.requires_grad]
+        self.params = [p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("hazard_head.")]
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
         epoch_mode = isinstance(self, GraphedEpoch)
