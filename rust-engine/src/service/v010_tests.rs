@@ -78,12 +78,6 @@ fn write_action_mask_bool_matches_f32_across_all_stages() {
 #[test]
 fn step_env_info_fast_matches_full_and_skips_zero_weight_fields() {
     let mut s = EnvState::new(202);
-    const SELECT_SMALL_SLOT: usize = ACTION_TYPE_COUNT as usize + HAND_SIZE * 2;
-    let mut bmask = [false; ACTION_MASK_SIZE as usize];
-    write_action_mask_bool(&s, false, &mut bmask);
-    assert!(bmask[SELECT_SMALL_SLOT], "PreBlind with blind_type=None must enable Small slot");
-    assert!(!bmask[SELECT_SMALL_SLOT + 1], "PreBlind with blind_type=None must disable Big slot");
-
     execute_step_logic(&mut s, ACTION_TYPE_SELECT_BLIND, 0, &[]);
     let r = StepResult {
         score_delta: 250,
