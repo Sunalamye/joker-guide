@@ -150,7 +150,7 @@ def main() -> None:
     logs.mkdir(parents=True, exist_ok=True)
     tests = sorted(
         {
-            test.split("::")[0]
+            test
             for mutant in manifest["mutants"]
             for test in mutant["tests"]
         }
