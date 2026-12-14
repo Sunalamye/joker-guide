@@ -28,7 +28,12 @@
 ## 各引擎版本的成績
 
 - 訓練速度（引擎 0.3.1）：**Colab T4 上端到端每秒約 13 萬環境步**，約為同一台機器上 SB3 + gRPC 基準（每秒 731 步）的 178 倍。引擎 0.2 是 18.9 萬；0.3 變慢，是因為觀測與網路輸入寬了 2.5 倍，規則每步要做的事也更多（細節見下方）。
-- **目前最強的模型（引擎 0.7.0）**：`v070_s3_polish_200M`（SiLU 256×2，搭配 Boss 合法智慧 `PLAY_BEST`＋Amber Acorn 安全 Joker 自動排序、`terminal_focus.json` 與 `γ=0.995 → 0.997` Stage-2/3 精修）：JG-Eval v1 確定性評測達 **平均 ante 7.373、勝率 69.7%（95% CI 66.8–72.5%）、98.2% 到達 Ante 2、96.0% 到達 Ante 3**（4 組未見種子共 4,000 局均勝率 **68.19%**；隨機取樣 **65.3%**；[results/2026-12-13_v070_stage2_stage3.json](../results/2026-12-13_v070_stage2_stage3.json)、[RELEASE_0.7.0.zh-TW.md](RELEASE_0.7.0.zh-TW.md)）。同為**不改規則的引擎 0.6.0** 上，Stage-2 終局微調（`s2_terminal_fresh`，150M 步，Colab L4 約 9 分鐘）亦達 **勝率 37.2%、平均 ante 6.571**（[results/2026-12-13_stage2_v060.json](../results/2026-12-13_stage2_v060.json)）。
+- **最新引擎 0.9.0**（`v090_release/`，`--smart-tarot` + `--endless` + 核心 `cargo-mutants` 80/80 擊殺、425/425 Rust 測試）：
+  - 白籌碼（`v090_white_smart_tarot_200M` @150M）：**JG-Eval v1 單組新高 70.2%**（`seed=1000001`，平均 Ante 7.397）、**隨機策略新高 68.8%**（+1.8 pp）、5 種子 5,000 局均值 **68.76%**。
+  - 無盡模式：紅牌組（`v090_endless_red_250M`）首破 **Ante 12**、**20.4% 抵達 Ante ≥ 11**（0.8.0 的 2.5×）、**單手最高 14,889,985 分**（@100M，總分 1.30 億）；Plasma 牌組（`v090_endless_plasma_300M`）達 **80.9% Ante ≥ 8**、**65.2% Ante ≥ 9**、**Ante 12**（@250M，擊穿 2,880 萬分 Ante 11 Boss）。
+  - Gold Stake（最難難度）：Plasma（`v090_plasma_gold_terminal_100M`）5 種子均值 **0.86%**（平均 Ante **4.83**、Ante ≥ 2 **98.1%**）；紅牌組（`v090_gold_terminal_200M`）5 種子均值 **0.82%**（單組最高 **1.3%**、平均 Ante **4.45**），較 0.8.0 卡死基準提升 **8.2×–8.6×**（[results/2026-12-14_v090_release.json](../results/2026-12-14_v090_release.json)、[RELEASE_0.9.0.zh-TW.md](RELEASE_0.9.0.zh-TW.md)）。
+- **引擎 0.8.0**（`v080_release/`，剪枝加速 `PLAY_BEST` + `DISCARD_BEST`，272.3k FPS）：**4 種子 4,000 局確定性均值 69.65%**（`seed=7777777` 最高 **70.1%**、隨機 **67.0%**）；**40× 從零速成**（25M **20.5%**／50M **41.0%**／100M **47.9%**，僅 10 分鐘）；0 無盡訓練即達中位數 Ante 10／最高 Ante 11／單手 443 萬分（[results/2026-12-14_v080_release.json](../results/2026-12-14_v080_release.json)、[RELEASE_0.8.0.zh-TW.md](RELEASE_0.8.0.zh-TW.md)）。
+- **引擎 0.7.0**：`v070_s3_polish_200M`（SiLU 256×2，搭配 Boss 合法智慧 `PLAY_BEST`＋Amber Acorn 安全 Joker 自動排序、`terminal_focus.json` 與 `γ=0.995 → 0.997` Stage-2/3 精修）：JG-Eval v1 確定性評測達 **平均 ante 7.373、勝率 69.7%（95% CI 66.8–72.5%）、98.2% 到達 Ante 2、96.0% 到達 Ante 3**（4 組未見種子共 4,000 局均勝率 **68.19%**；隨機取樣 **65.3%**；[results/2026-12-13_v070_stage2_stage3.json](../results/2026-12-13_v070_stage2_stage3.json)、[RELEASE_0.7.0.zh-TW.md](RELEASE_0.7.0.zh-TW.md)）。同為**不改規則的引擎 0.6.0** 上，Stage-2 終局微調（`s2_terminal_fresh`，150M 步，Colab L4 約 9 分鐘）亦達 **勝率 37.2%、平均 ante 6.571**（[results/2026-12-13_stage2_v060.json](../results/2026-12-13_stage2_v060.json)）。
 
   ![引擎 0.6.0 十億步至引擎 0.7.0 冠軍 Boss 陣亡率對比](figures/boss_hazard_v070_champion.png)
 

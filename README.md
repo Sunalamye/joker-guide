@@ -9,21 +9,34 @@
 
 > **Unofficial fan project.** Not affiliated with or endorsed by LocalThunk or Playstack. Balatro is their game; this repository re-implements its rules for research and contains no game code or assets. Please buy the game.
 
-**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to **281k steps per second** on a Colab L4. All Engine 0.6.0, 0.7.0 & 0.8.0 checkpoints, single-file `safetensors` weights, screening/ablation runs, Endless Mode benchmarks, logs, and evaluations are published and SHA-256 verified on the Hub.
+**A fast, rule-audited reinforcement-learning base for Balatro.** The game's rules run in a Rust engine; PPO trains against it in-process at up to **281k steps per second** on a Colab L4. All Engine 0.6.0, 0.7.0, 0.8.0 & 0.9.0 checkpoints, single-file `safetensors` weights, Endless Mode & Gold Stake runs, screening/ablation runs, logs, and evaluations are published and SHA-256 verified on the Hub.
 
-![Joker Guide RL v0.8.0: 69.65% 4-Seed Mean · 47.9% in 100M From Scratch · 4.43M Endless Hand](docs/figures/progress_v080_hero.svg)
+![Joker Guide RL v0.9.0: 70.2% White Smart-Tarot · Endless Ante 12 / 14.89M Hand · Gold Stake 8.25× · 100% Core Mutation Audited](docs/figures/progress_v090_hero.svg)
 
-[Cross-engine progression (0.3.1 → 0.8.0)](docs/figures/progress_all_engines.png) · [40× From-Scratch Speedrun](docs/figures/v080_speedrun_vs_1B.png) · [Endless Mode (Ante 11 / 4.43M)](docs/figures/v080_endless_mode.png) · [Boss hazard reduction](docs/figures/boss_hazard_v070_champion.png)
+[Cross-engine progression (0.3.1 → 0.9.0)](docs/figures/progress_all_engines.png) · [Endless Mode Red vs Plasma (Ante 12 / 14.89M)](docs/figures/v090_endless_red_vs_plasma.png) · [Gold Stake Progression (8.25×)](docs/figures/v090_gold_stake_comparison.png) · [40× From-Scratch Speedrun](docs/figures/v080_speedrun_vs_1B.png) · [Boss hazard reduction](docs/figures/boss_hazard_v070_champion.png)
 
 | Best agent | Speed & Sample Efficiency | Fidelity | Reproducible |
 |---|---|---|---|
-| **69.65% 4-seed mean** (peak **70.1%**, stoch **67.0%**) on Engine 0.8.0; **Endless Mode median Ante 10 / max Ante 11 / 4.43M single hand** (0 Endless training!) | **40× faster from scratch**: **20.5%** in 25M steps (2.5 min) & **47.9%** in 100M (10 min); **272k FPS** end-to-end on L4 | **393** rules audited against 1.0.1o; all 150 jokers; **414/414** Rust tests | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), 4-seed 4,000-game unseen audit, [RESEARCH_LOG.md](docs/RESEARCH_LOG.md), **367** SHA-256 files on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
+| **70.2% JG-Eval v1 peak** (**68.8% stochastic**, 68.76% 5-seed mean) on Engine 0.9.0 `--smart-tarot` (**69.65%** 4-seed mean on 0.8.0); **Endless Mode Ante 12 / 14.89M single hand** (Red 20.4% Ante ≥ 11, Plasma 80.9% Ante ≥ 8); **Gold Stake 8.25×–8.6×** (0.86% Plasma / 0.82% Red 5-seed mean, peak 1.3%) | **40× faster from scratch**: **20.5%** in 25M steps (2.5 min) & **47.9%** in 100M (10 min); **258–272k FPS** end-to-end on L4 | **393** rules audited against 1.0.1o; all 150 jokers; **425/425** Rust tests; **`cargo-mutants` 80/80 core non-equivalent killed (100%)** | fixed protocol ([JG-Eval v1](docs/EVALUATION.md)), 5-seed 5,000-game unseen audits, [RESEARCH_LOG.md](docs/RESEARCH_LOG.md), **439** SHA-256 files on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints) |
 
 Try it: the **Open in Colab** badge builds the engine and trains on a Colab GPU; the [Hugging Face page](https://huggingface.co/Soane/joker-guide-checkpoints) loads the strongest agent in a few lines.
 
 A reinforcement-learning project for Balatro. The game runs in a Rust engine; training runs in Python. They connect in-process (the `joker_core` PyO3 extension, used by `fast_ppo.py`) or over gRPC (Stable-Baselines3); see [docs/REFERENCE.md](docs/REFERENCE.md#architecture).
 
 Rules are re-implemented from the game's 1.0.1o code and audited item by item; every training run, including failed ones, is recorded with its command, commit, hardware, hashes and a fixed evaluation (JG-Eval v1).
+
+## Engine 0.9.0 Release: Smart Consumables, Endless Mode Ante 12 (14.89M Hand), Gold Stake 8.25× & Mutation Audit
+
+- **Smart Consumable Auto-Targeting (`--smart-tarot`) & White Stake Peak (`v090_white_smart_tarot_200M`)**: unlocks all 18 hand-targeted Tarots & Spectrals in pure-macro mode (`Death` with legal hand swap, `Chariot`, `Justice`, `Hanged Man`, `Strength` Q→K, `Deja Vu`, `Cryptid`, `Aura`, etc.), reaching a **new all-time JG-Eval v1 peak of 70.2%** (`seed=1000001`, `mean_ante 7.40`), a **new all-time stochastic record of 68.8%** (+1.8 pp over 0.8.0), and **68.76%** across 5 disjoint seeds (5,000 unseen games).
+- **Endless Mode Breakthrough (`--endless`, Ante 38→39 `naneinf` clear & 6,000-step cap)**:
+  - **Red Deck (`v090_endless_red_250M`)**: **first Ante 12 clears**, **20.4% reach Ante ≥ 11** (2.5× Engine 0.8.0), **57.4% Ante ≥ 10**, **79.9% Ante ≥ 8** (@150M), and **14,889,985 single-hand score** (@100M, **3.4×** Engine 0.8.0; **130.5M total run score**; P95 single-hand **962,348**).
+  - **Plasma Deck (`v090_endless_plasma_300M`)**: **80.9% reach Ante ≥ 8**, **65.2% beat Ante 8** (monotonically climbing from 53.0%→65.2% under 2× Plasma blind scaling), **first Plasma Ante 12 clear** (@250M, beating the 28.8M Ante 11 Boss), and **5,026,564 max single-hand score**.
+- **Gold Stake (Hardest Difficulty) — Eliminated Stalling & 8.25×–8.6× Gain**:
+  - **Plasma Gold Stake (`v090_plasma_gold_terminal_100M`)**: **0.86% 5-seed 5,000-game mean** (43/5,000 wins, peak **1.0%**), **mean Ante 4.83**, **98.1% Ante ≥ 2**, **91.7% Ante ≥ 3** (**8.6×** Engine 0.8.0's 0.1% stalled baseline).
+  - **Red Gold Stake (`v090_gold_terminal_200M`)**: **0.82% 5-seed 5,000-game mean** (41/5,000 wins, peak **1.3%**), **mean Ante 4.45**, **93.4% Ante ≥ 2** (vs 0.10% for the from-scratch PPG ablation `v090_red_gold_scratch_200M`, proving White→Gold transfer drives an 8.25× boost).
+- **Full `cargo-mutants 27.1.0` Mutation Testing (`0.7.0–0.9.0`)**: **80/80 core engine non-equivalent mutants killed (100%)**, dead branch removed in `smart_discard_best_mask`, **425/425** Rust unit & property tests passing ([docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md)).
+
+**[Engine 0.9.0 Release, Endless Mode, Gold Stake & Mutation Guide](docs/RELEASE_0.9.0.md)** ([繁體中文](docs/RELEASE_0.9.0.zh-TW.md)) · [results/2026-12-14_v090_release.json](results/2026-12-14_v090_release.json) · [results/2026-12-14_endless_v090.json](results/2026-12-14_endless_v090.json)
 
 ## Engine 0.8.0 Release: 40× Faster From-Scratch, 69.65% 4-Seed Record & Endless Mode (Ante 11 / 4.43M Hand)
 
@@ -52,7 +65,7 @@ The recorded evaluation was 197/1,000 wins, Red Deck / White Stake, seed 0. See 
 ## Highlights
 
 - **Biggest single gain:** telling the agent which cards form the best hand (engine 0.4) took mean ante at 100M steps from 1.73 to 3.98 and first-blind deaths from 34% to under 2%.
-- **Which engine:** the strongest published policy uses engine 0.7.0 (**69.7% wins**, 68.19% 4-seed mean; `v070_stage2_stage3/v070_s3_polish_200M/model.safetensors`), built atop the 0.6.0 1B baseline (`v060_silu_2x256_1B/`) and 0.6.0 Stage-2 fine-tune (`v060_stage2/`). All checkpoints, single-file `safetensors` weights, logs, and diagnostics are SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints); the Hub root `config.json` keeps legacy 0.4.0 weights for backwards compatibility and sets `latest_policy` to **0.7.0**.
+- **Which engine:** Engine **0.9.0** (`v090_release/`) holds the all-time JG-Eval v1 peak (**70.2%** det / **68.8%** stoch), Endless Mode (**Ante 12 / 14.89M single hand** on Red, **80.9% Ante ≥ 8 / Ante 12** on Plasma), and Gold Stake (**0.86% Plasma / 0.82% Red** 5-seed mean, peak **1.3%**) records; Engine **0.8.0** (`v080_release/`) holds the highest 4-seed White Stake deterministic mean (**69.65%**, peak **70.1%**). All **439** files (checkpoints, single-file `safetensors` weights, logs, diagnostics, and figures) are SHA-256 verified on [Hugging Face](https://huggingface.co/Soane/joker-guide-checkpoints); the Hub root `config.json` keeps legacy 0.4.0 weights for backwards compatibility and sets `latest_policy` to **0.9.0**.
 
 ## What the engine 0.6 agent does
 
@@ -105,7 +118,7 @@ import joker_env  # registers JokerGuide/Balatro-v0
 
 env = gym.make("JokerGuide/Balatro-v0", deck="red", stake="white")  # optional: reward_config="configs/reward/minimal.json"
 obs, info = env.reset(seed=0)
-mask = info["action_mask"]           # 77 bools (engine 0.6): the 23 heads' masks concatenated; also env.action_masks()
+mask = info["action_mask"]           # 78 bools (engine 0.8–0.9): the 23 heads' masks concatenated; also env.action_masks()
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 ```
 
@@ -132,6 +145,7 @@ cd python-env && pip install -e . && cd ..
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | every experiment (including failures), findings, how to add a record |
 | [docs/BEHAVIOR_1B.md](docs/BEHAVIOR_1B.md) | historical engine 0.4 behavior report |
 | [docs/BEHAVIOR_V060_1B.md](docs/BEHAVIOR_V060_1B.md) | engine 0.6 behavior & boss-hazard analysis, with one won game ([繁體中文](docs/BEHAVIOR_V060_1B.zh-TW.md)) |
+| [docs/RELEASE_0.9.0.md](docs/RELEASE_0.9.0.md) | engine 0.9 release: smart consumables (`--smart-tarot`), 70.2% peak / 68.8% stoch, Endless Ante 12 (14.89M), Gold Stake 8.25× & mutation audit ([繁體中文](docs/RELEASE_0.9.0.zh-TW.md)) |
 | [docs/RELEASE_0.8.0.md](docs/RELEASE_0.8.0.md) | engine 0.8 release, 40× from-scratch speedrun, 69.65% 4-seed champion & Endless Mode ([繁體中文](docs/RELEASE_0.8.0.zh-TW.md)) |
 | [docs/RELEASE_0.7.0.md](docs/RELEASE_0.7.0.md) | engine 0.7 release, 69.7% champion reproduction, multi-seed audit & behavior analysis ([繁體中文](docs/RELEASE_0.7.0.zh-TW.md)) |
 | [docs/RELEASE_0.6.0.md](docs/RELEASE_0.6.0.md) | engine 0.6 release & reproduction guide, all 20 runs, archival status ([繁體中文](docs/RELEASE_0.6.0.zh-TW.md)) |
