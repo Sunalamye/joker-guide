@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "status": "cpu_verified_gpu_pending",
+  "source_sha256": {
+    "scripts/update_profile.py": "07781a3ed38ae3eda41ae20cec50b2d8f650be1cebd5b774a954238cc003ec53",
+    "python-env/tests/test_update_profile.py": "5540a0b2f3b79176b6ba601a279eeef28856f7175a63a03dc8d2facdb266af8e",
+    "docs/UPDATE_PROFILING.md": "b6144930a141827fd0207733f4fb6a993458ac35c21a651282b17433c9ebd7c8"
+  },
+  "tests": {
+    "command": "PYTHONPATH=python-env/src /workspace/scratch/8a228a64c3f1/jg-analysis-venv/bin/python -m pytest python-env/tests/test_update_profile.py -q",
+    "passed": 12,
+    "failed": 0
+  },
+  "cpu_smokes": {
+    "profile_cpu_smoke.json": {
+      "success": true,
+      "hardware": {
+        "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "device": "cpu",
+        "threads": 1,
+        "torch_version": "2.15.0+cpu",
+        "cuda_version": null,
+        "gpu": null,
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": true
+      },
+      "update_counts_including_warmup_and_profiler": {
+        "attempted": 6,
+        "completed": 6,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 6
+      },
+      "all_parameters_finite": true,
+      "optimizer_steps_match_completed": true,
+      "steady_windows": 5,
+      "sha256": "9e3183e3d1aaee59c10f6e0053eee7d090e97ece04a54d1d84fa6ef3ce4a0729"
+    },
+    "profile_cpu_entity_smoke.json": {
+      "success": true,
+      "hardware": {
+        "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "device": "cpu",
+        "threads": 1,
+        "torch_version": "2.15.0+cpu",
+        "cuda_version": null,
+        "gpu": null,
+        "matmul_allow_tf32": false,
+        "cudnn_allow_tf32": true
+      },
+      "update_counts_including_warmup_and_profiler": {
+        "attempted": 13,
+        "completed": 13,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 13
+      },
+      "all_parameters_finite": true,
+      "optimizer_steps_match_completed": true,
+      "steady_windows": 5,
+      "sha256": "118164b8bb3c430a0cb58c093790559d546c9a02908caba35df86b28b9a02ec0"
+    }
+  },
+  "limits": [
+    "CPU checks are correctness and smoke evidence, not a CUDA speed result.",
+    "Main PPO only; optional auxiliary heads are loaded but frozen.",
+    "Native rollout targets use raw rewards without reward normalization.",
+    "Fixed minibatch timing is not end-to-end training SPS."
+  ]
+}

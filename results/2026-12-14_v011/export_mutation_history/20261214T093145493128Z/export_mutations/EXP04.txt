@@ -1,0 +1,9 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags] ______
+python-env/tests/test_checkpoint_contract.py:164: in test_export_roundtrip_in_clean_process_and_fp32_contract
+    assert config["args"]["amp"] is False
+E   assert True is False
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]
+1 failed in 3.58s

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "status": "reviewable_dry_run_not_executed",
+  "plan_schema_version": 2,
+  "protocol_id": "f823827acd7c346eccd574a38f073354354f2cff80b437abf690b24d73cd5195",
+  "source_sha": "cd0f0c6ba35b37b925a36b18cd94917f0453b814",
+  "plan_sha256": "0b8cb77bd93f1cc276ad77aec8cde743c9b3fbaa1727197a8a823be2e52ff5c6",
+  "planned_jobs": 21,
+  "planned_training_steps": 105283584,
+  "known_development_games_excluded": 3000,
+  "development_games": 512,
+  "observed_overlap": 0,
+  "execution_artifacts_observed": {
+    "protocol_json": false,
+    "ledger_json": false,
+    "job_directories": 0
+  },
+  "limitations": [
+    "Plan is bound to the recorded source/native/hardware/output paths. Regenerate and review on the eventual training runtime before execution.",
+    "No screening job, endpoint evaluation or final holdout was executed."
+  ]
+}

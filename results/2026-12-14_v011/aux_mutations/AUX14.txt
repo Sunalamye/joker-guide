@@ -1,0 +1,29 @@
+Verified isolated production source: /tmp/jg-aux-mutant-3_uvnfiu/src/joker_env/aux_targets.py 2ea8da7ba535bc2bfc4a105d29cf961830714133563aacbd26523690abd07fda
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_repeated_ante_requires_distinct_blind_instance ______________
+
+    def test_repeated_ante_requires_distinct_blind_instance():
+        buf = buffer()
+        add(buf, event(pre_ante=3, pre_blind_instance=7), observations=[[7, 7]])
+        add(
+            buf,
+            event(
+                decision_index=1,
+                pre_ante=3,
+                pre_blind_instance=10,
+                blind_cleared=1,
+                cleared_blind_instance=10,
+            ),
+            observations=[[10, 10]],
+        )
+        batch = buf.sample(3, policy_version=0)
+>       assert batch["valid"].sum() == 1
+E       assert np.int64(2) == 1
+E        +  where np.int64(2) = <built-in method sum of numpy.ndarray object at 0x7f44c5404270>()
+E        +    where <built-in method sum of numpy.ndarray object at 0x7f44c5404270> = array([ True,  True, False]).sum
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:288: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_repeated_ante_requires_distinct_blind_instance
+1 failed in 0.16s

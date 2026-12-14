@@ -1,0 +1,33 @@
+Verified isolated production source: /tmp/jg-aux-mutant-8ljghyf3/src/joker_env/fast_ppo.py bd7b3031ba11d6f1226ae558af9d146d074287210e43078adadc7482c126382e
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_encoder_amp_and_graph_policy_preserve_legal_actions ___________
+
+    def test_encoder_amp_and_graph_policy_preserve_legal_actions():
+        model, args, bufs, _ = fixture(amp=True)
+        dtypes = []
+        handles = [
+            module.register_forward_hook(lambda _m, _i, out: dtypes.append(out.dtype))
+            for module in model.encoder.modules()
+            if isinstance(module, torch.nn.Linear)
+        ]
+        dist, value = model(bufs[0], bufs[1])
+        for handle in handles:
+            handle.remove()
+>       assert dtypes and torch.float16 in dtypes, "encoder projections never entered FP16"
+E       AssertionError: encoder projections never entered FP16
+E       assert ([torch.float32, torch.float32, torch.float32, torch.float32, torch.float32, torch.float32, ...] and torch.float16 in [torch.float32, torch.float32, torch.float32, torch.float32, torch.float32, torch.float32, ...])
+E        +  where torch.float16 = torch.float16
+
+/content/joker-guide-v011/python-env/tests/test_cuda_training.py:111: AssertionError
+=========================== short test summary info ============================
+FAILED ../../content/joker-guide-v011/python-env/tests/test_cuda_training.py::test_encoder_amp_and_graph_policy_preserve_legal_actions
+1 failed in 1.03s
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797241138.098408   22581 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797241140.484504   22581 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.

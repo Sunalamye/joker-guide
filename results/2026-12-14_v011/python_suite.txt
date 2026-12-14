@@ -1,0 +1,16 @@
+........................................................................ [ 21%]
+........................................................................ [ 42%]
+........................................................................ [ 63%]
+........................................................................ [ 84%]
+.....................................................                    [100%]
+=============================== warnings summary ===============================
+tests/test_core_env.py::test_env_checker_passes
+  /workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/gymnasium/utils/env_checker.py:372: UserWarning: [33mWARN: A Box observation space minimum value is -infinity. This is probably too low.[0m
+    logger.warn(
+
+tests/test_core_env.py::test_env_checker_passes
+  /workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/gymnasium/utils/env_checker.py:376: UserWarning: [33mWARN: A Box observation space maximum value is infinity. This is probably too high.[0m
+    logger.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+341 passed, 2 warnings in 183.61s (0:03:03)

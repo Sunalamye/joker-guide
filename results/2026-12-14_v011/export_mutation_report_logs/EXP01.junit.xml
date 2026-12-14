@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.081" timestamp="2026-12-14T17:32:08.877226+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused" time="0.014"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_checkpoint_contract.py:213: in test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused
+    with pytest.raises(ValueError, match="Non-finite model tensor: blind_head.weight"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase></testsuite></testsuites>

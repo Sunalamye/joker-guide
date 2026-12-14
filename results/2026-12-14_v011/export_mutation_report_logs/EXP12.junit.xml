@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.074" timestamp="2026-12-14T17:32:44.181614+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_fp32_verification_disables_ambient_autocast_and_restores_settings" time="0.007"><failure message="assert torch.bfloat16 == torch.float32&#10; +  where torch.bfloat16 = tensor([[3., 3., 3., 3.],\n        [3., 3., 3., 3.]], dtype=torch.bfloat16).dtype&#10; +  and   torch.float32 = torch.float32">python-env/tests/test_checkpoint_contract.py:335: in test_fp32_verification_disables_ambient_autocast_and_restores_settings
+    assert result.dtype == torch.float32
+E   assert torch.bfloat16 == torch.float32
+E    +  where torch.bfloat16 = tensor([[3., 3., 3., 3.],\n        [3., 3., 3., 3.]], dtype=torch.bfloat16).dtype
+E    +  and   torch.float32 = torch.float32</failure></testcase></testsuite></testsuites>

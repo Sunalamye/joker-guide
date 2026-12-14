@@ -1,0 +1,29 @@
+Verified isolated production source: /tmp/jg-aux-mutant-25ue65ui/src/joker_env/aux_targets.py 0f994f41fbbb8ab60e803b0b512083262f9f8d2d3d14f93f2f03b949b9aaa4bd
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_bounded_capacity_reports_drops_without_turning_them_into_failures ____
+
+    def test_bounded_capacity_reports_drops_without_turning_them_into_failures():
+        buf = buffer(max_pending=2, max_ready=1)
+        for index in range(3):
+            add(
+                buf,
+                event(
+                    decision_index=index,
+                    blind_cleared=int(index == 2),
+                    cleared_blind_instance=1 if index == 2 else -1,
+                ),
+                observations=[[index, index]],
+            )
+        batch = buf.sample(3, policy_version=0)
+        assert batch["valid"].sum() == 1 and batch["target"][0] == 1
+        assert batch["obs"][0, 0] == 2
+        stats = buf.stats()
+>       assert stats["counts"]["dropped_pending_capacity"] == 1
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'dropped_pending_capacity'
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:376: KeyError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_bounded_capacity_reports_drops_without_turning_them_into_failures
+1 failed in 0.35s

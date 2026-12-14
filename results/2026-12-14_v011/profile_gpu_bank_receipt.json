@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "asset_kind": "fixed_native_ppo_bank",
+  "saved_at_utc": "2026-12-14T09:47:12.311510+00:00",
+  "path": "profile_gpu_bank.npz",
+  "bytes": 483340,
+  "sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+  "source": {
+    "remote_path": "/content/v011-profile-bank.npz",
+    "profile_source_sha": "3c38b08694291c253837adb52b9ffa833a541a74",
+    "native_extension_hashes": {
+      "joker_core.abi3.so": "f54b9058b2fbd827f14b10b9f96876b17929d9f2683b086492744b53b6d1f5aa"
+    }
+  },
+  "readback": {
+    "method": "MCPHub execute_code base64 chunks decoded to original binary bytes; no NPZ serialization",
+    "chunk_size_bytes": 32768,
+    "chunk_count": 15,
+    "minimum_delay_between_reads_seconds": 20,
+    "remote_full_file_sha256_checked_on_every_read": true,
+    "chunk_offsets_contiguous": true,
+    "all_chunk_hashes_match": true,
+    "complete_file_hash_matches_expected": true,
+    "chunks": [
+      {
+        "index": 0,
+        "offset": 0,
+        "bytes": 32768,
+        "sha256": "b3c62882bdcc9839ba3c336dbe2fc74333655a97aaf70b7fde6fbf3c2405aa28",
+        "verified": true
+      },
+      {
+        "index": 1,
+        "offset": 32768,
+        "bytes": 32768,
+        "sha256": "cd5d4c785ed3028a2ab8ecdf2fe7bb4312a68945fa7cd54d04f06d8a556917c7",
+        "verified": true
+      },
+      {
+        "index": 2,
+        "offset": 65536,
+        "bytes": 32768,
+        "sha256": "0e671566973f91807524e26bdb8147a97d3634715959bb9d21a840f03dc18a41",
+        "verified": true
+      },
+      {
+        "index": 3,
+        "offset": 98304,
+        "bytes": 32768,
+        "sha256": "b5f0f91c5061e729f745cd2cc32071304bd28edf4100c3c64482dc9517b94ef3",
+        "verified": true
+      },
+      {
+        "index": 4,
+        "offset": 131072,
+        "bytes": 32768,
+        "sha256": "1200e63406b907944185393318f1437d921435c92175752ee9bd47dcf422d26a",
+        "verified": true
+      },
+      {
+        "index": 5,
+        "offset": 163840,
+        "bytes": 32768,
+        "sha256": "d2352cef398e1833d2f22a12fef15636a587fc747e0dd2e2c435c396ded652a6",
+        "verified": true
+      },
+      {
+        "index": 6,
+        "offset": 196608,
+        "bytes": 32768,
+        "sha256": "518799ac755ca1a1a8afd654ff70cc1eaced1e19d9cdbaf142f1bd95b0a556f8",
+        "verified": true
+      },
+      {
+        "index": 7,
+        "offset": 229376,
+        "bytes": 32768,
+        "sha256": "79e0a0d08469703ad0d28122b96c9ab0e629e2adeaa80c534772b24d668e2f0d",
+        "verified": true
+      },
+      {
+        "index": 8,
+        "offset": 262144,
+        "bytes": 32768,
+        "sha256": "ad4b8a9214fba85edf86283b5089bcd70530ff2999f355aa8219b93de9aeb93c",
+        "verified": true
+      },
+      {
+        "index": 9,
+        "offset": 294912,
+        "bytes": 32768,
+        "sha256": "67d6e0c3e8ef0cbee01aab5eb710a48f5dfa50aabb215f565c68e409d1ff05d8",
+        "verified": true
+      },
+      {
+        "index": 10,
+        "offset": 327680,
+        "bytes": 32768,
+        "sha256": "8d7964ba0fbc7229ac4b9b9e51d1134ad79f98dd51bf3a6683c8521f4ffda69f",
+        "verified": true
+      },
+      {
+        "index": 11,
+        "offset": 360448,
+        "bytes": 32768,
+        "sha256": "1601d778425f92775ca0d0ca5dfc5f72020ba10a7e039952436823b7b44d6c2a",
+        "verified": true
+      },
+      {
+        "index": 12,
+        "offset": 393216,
+        "bytes": 32768,
+        "sha256": "09156e88d82243a93681c92430d9632e6d5abb859a841e0c4f37700d607b6d99",
+        "verified": true
+      },
+      {
+        "index": 13,
+        "offset": 425984,
+        "bytes": 32768,
+        "sha256": "507319c00cb0026e869d04100170de62e29699607ba365233552eacdd9282828",
+        "verified": true
+      },
+      {
+        "index": 14,
+        "offset": 458752,
+        "bytes": 24588,
+        "sha256": "007cff175cc3e9c10017a68759ed948edbdae53c8baba38a8799e2e835e7bf30",
+        "verified": true
+      }
+    ]
+  },
+  "validation": {
+    "zip_crc_passed": true,
+    "numpy_allow_pickle": false,
+    "all_numeric_arrays_have_4096_rows": true,
+    "all_numeric_arrays_finite": true,
+    "metadata_exactly_matches": "profile_gpu_attention_fp32.json:data_provenance",
+    "arrays": {
+      "obs": {
+        "shape": [
+          4096,
+          608
+        ],
+        "dtype": "float32",
+        "uncompressed_bytes": 9961472,
+        "all_finite": true
+      },
+      "mask": {
+        "shape": [
+          4096,
+          78
+        ],
+        "dtype": "bool",
+        "uncompressed_bytes": 319488,
+        "all_finite": true
+      },
+      "act": {
+        "shape": [
+          4096,
+          23
+        ],
+        "dtype": "int64",
+        "uncompressed_bytes": 753664,
+        "all_finite": true
+      },
+      "logp": {
+        "shape": [
+          4096
+        ],
+        "dtype": "float32",
+        "uncompressed_bytes": 16384,
+        "all_finite": true
+      },
+      "val": {
+        "shape": [
+          4096
+        ],
+        "dtype": "float32",
+        "uncompressed_bytes": 16384,
+        "all_finite": true
+      },
+      "adv": {
+        "shape": [
+          4096
+        ],
+        "dtype": "float32",
+        "uncompressed_bytes": 16384,
+        "all_finite": true
+      },
+      "ret": {
+        "shape": [
+          4096
+        ],
+        "dtype": "float32",
+        "uncompressed_bytes": 16384,
+        "all_finite": true
+      },
+      "pre_stage": {
+        "shape": [
+          4096
+        ],
+        "dtype": "int64",
+        "uncompressed_bytes": 32768,
+        "all_finite": true
+      }
+    }
+  },
+  "scope": "Same native rollout data used by all seven fixed-minibatch GPU variants; not a new training run or evaluation holdout."
+}

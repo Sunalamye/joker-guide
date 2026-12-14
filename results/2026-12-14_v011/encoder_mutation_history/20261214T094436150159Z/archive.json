@@ -1,0 +1,7 @@
+{
+  "excluded_from_current_results": true,
+  "reason": "Superseded legacy text-log evidence. A new current-source run with checked-in run_aux_mutations.py supplies per-process imported source path and SHA assertions plus JUnit-derived failure counts. Historical runs must not be counted again.",
+  "files_sha256": {
+    "encoder_mutation_report.json": "a68e4fe09e19c814f93bea8e3103eeb26ca4ff3c92a20d0bd484e51f8e5c0e19"
+  }
+}

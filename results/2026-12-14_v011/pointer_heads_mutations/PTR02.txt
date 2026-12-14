@@ -1,0 +1,55 @@
+Verified isolated production source: /tmp/jg-aux-mutant-ecdblw_f/src/joker_env/fast_ppo.py 5255f79c11691c7730aceb4a6a0524f5d6af968e96e8cd8c0d5f054478b002d9
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_each_pointer_uses_context_and_preserves_engine_slot_order[sell] _____
+
+name = 'sell'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc7c7b5b140>
+
+    @pytest.mark.parametrize("name", POINTERS)
+    def test_each_pointer_uses_context_and_preserves_engine_slot_order(name, monkeypatch):
+        model = _model()
+        obs = _observations()
+        f, context, entities, presence = model.encoder.forward_entities(obs)
+        f = f.detach()
+        context = torch.zeros_like(context)
+        context[:, 0] = torch.tensor([1.0, 2.0])
+        context[:, 1] = torch.tensor([-1.0, 0.5])
+        entities = {group: torch.zeros_like(h) for group, h in entities.items()}
+        for i, group in enumerate(("hand", "joker", "shop", "consumable", "pack")):
+            count = entities[group].shape[1]
+            slots = torch.arange(count).float()
+            entities[group][:, :, 0] = 10 * (i + 1) + slots
+            entities[group][:, :, 1] = slots.square() / 4
+        # Distinct per-head queries reveal accidental use/sell_c query sharing.
+        for i, pointer_name in enumerate(POINTERS, 1):
+            with torch.no_grad():
+                query = model.pointer_queries[pointer_name]
+                query.weight.zero_()
+                query.bias.zero_()
+                query.weight[0, 0] = i / 8
+                query.weight[1, 1] = -i / 4
+                query.bias[0] = i / 2
+        monkeypatch.setattr(
+            model.encoder, "forward_entities", lambda _obs: (f, context, entities, presence)
+        )
+        logits, value = model._trunk(obs)
+        action, group, count = POINTERS[name]
+        column = PARAM_COLUMN[action]
+        i = list(POINTERS).index(name) + 1
+        q0 = context[:, 0] * (i / 8) + i / 2
+        q1 = context[:, 1] * (-i / 4)
+        expected = (
+            entities[group][:, :, 0] * q0[:, None] + entities[group][:, :, 1] * q1[:, None]
+        ) / math.sqrt(context.shape[-1])
+>       torch.testing.assert_close(logits[:, column, :count], expected, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 16 / 16 (100.0%)
+E       Greatest absolute difference: 4.981648921966553 at index (0, 7)
+E       Greatest relative difference: 1.0008386373519897 at index (0, 5)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_pointer_contract.py:115: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[sell]
+1 failed in 0.58s

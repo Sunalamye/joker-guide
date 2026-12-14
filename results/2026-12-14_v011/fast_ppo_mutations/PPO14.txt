@@ -1,0 +1,24 @@
+Verified isolated production source: /tmp/jg-aux-mutant-ockvf4f0/src/joker_env/fast_ppo.py 0548fda78ba3c0e3858d31c39b68f7e9c6e4ae50028c7b2dbbbaf228b190caaa
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_valid_eager_update_ignores_but_restores_graph_skip_flag _________
+
+    def test_valid_eager_update_ignores_but_restores_graph_skip_flag():
+        parameter = torch.nn.Parameter(torch.tensor(2.0))
+        optimizer = torch.optim.Adam([parameter], lr=0.1)
+        graph_skip = torch.tensor(1.0)
+        optimizer.found_inf = graph_skip
+        assert apply_eager_update(
+            parameter.square(),
+            optimizer,
+            [parameter],
+            0.5,
+            torch.amp.GradScaler("cuda", enabled=False),
+        )
+>       assert parameter < 2
+E       assert Parameter containing:\ntensor(2., requires_grad=True) < 2
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py:46: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_optimizer_safety.py::test_valid_eager_update_ignores_but_restores_graph_skip_flag
+1 failed in 1.40s

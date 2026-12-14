@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "status": "stale_dry_run_not_executed",
+  "plan": "results/2026-12-14_v011/experiment_plan.json",
+  "plan_sha256": "cc505205fc9a1822a1c5514719bc5b9aa414a14086d01653146526b626c49d9d",
+  "original_protocol_id": "b9b92fed92f0de28dbd111dac4e1c083f3531a847e580f4b6ff65a361ac2d2fc",
+  "original_plan_schema_version": 1,
+  "required_plan_schema_version": 2,
+  "training_steps_planned": 105283584,
+  "changed_at_utc": "2026-12-14T09:11:45.131316+00:00",
+  "reasons": [
+    "Production source has changed since this historical dry-run plan.",
+    "Runner schema 2 now freezes evaluation protocol and binds validated outcomes to endpoint and panel hashes.",
+    "Base-seed validation and final post-evaluation source checks were added."
+  ],
+  "execution_artifacts_observed": {
+    "protocol_json": false,
+    "ledger_json": false,
+    "job_directories": 0
+  },
+  "next_action": "After committing and freezing the final native/source build, create and review a new dry-run plan. No training was started by this status update."
+}

@@ -1,0 +1,22 @@
+{
+  "implementation_base_sha": "8be24a0fded4cabc5fb14d367fa44860bb7ec9f6",
+  "branch": "feat/engine-011",
+  "scope": "0.11 correctness, telemetry, opt-in execution/architecture/auxiliary, reproducible validation",
+  "done_regression": {
+    "unmodified_main": {
+      "normal": "failed 6 of 20 boundary flags",
+      "pinned": "failed 6 of 20 boundary flags"
+    },
+    "minimal_fix": {
+      "normal": "passed",
+      "pinned": "passed"
+    },
+    "note": "Controlled fixture flags, not a game failure rate"
+  },
+  "release_policy": {
+    "code": "correctness, compatibility, installation and relevant CPU/CUDA gates",
+    "recommended_model": "requires controlled training and new holdout; no replacement claimed"
+  },
+  "optional_defaults": "new auxiliary and representation changes disabled pending evidence",
+  "mutation_requirement": "User explicitly requires mutation testing and full test suites"
+}

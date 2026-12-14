@@ -1,0 +1,16 @@
+FF........                                                               [100%]
+=================================== FAILURES ===================================
+_____ test_panel_gate_rejects_invalid_episode_outcomes[win-false-boolean] ______
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_______ test_panel_gate_rejects_invalid_episode_outcomes[win-1-boolean] ________
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[win-false-boolean]
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[win-1-boolean]
+2 failed, 8 passed in 1.76s

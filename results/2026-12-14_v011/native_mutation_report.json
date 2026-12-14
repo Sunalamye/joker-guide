@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "catalog_sha256": "14b6b84f5ee4b16de0b422cd6e469fdf7632f2563df845f9734be373c2f4cda8",
+  "source_hashes": {
+    "rust-engine/py/src/lib.rs": "268200583944d80289ca075b811c099a440e534908a865c98aca2e7e6c90bc69",
+    "rust-engine/py/src/training_events.rs": "3d05b25bfdcf84ad537bb420d5f1e500cec9d857981f136d496aede167f77478",
+    "rust-engine/src/service/step.rs": "4fc7edd973b8ea81c859e738cd48ce79d0c9bed76e5b1fc86abbabf41a4b7ddf"
+  },
+  "baseline": {
+    "engine": {
+      "status": "passed",
+      "returncode": 0,
+      "selected_tests": 446,
+      "seconds": 59.15632516400001,
+      "log": "baseline_engine.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/Cargo.toml",
+        "--offline",
+        "--lib"
+      ]
+    },
+    "native": {
+      "status": "passed",
+      "returncode": 0,
+      "selected_tests": 8,
+      "seconds": 7.359784980999393,
+      "log": "baseline_native.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib"
+      ]
+    }
+  },
+  "mutants": [
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 2.201618306000455,
+      "log": "N01_time_limit_flag_missing.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/Cargo.toml",
+        "--offline",
+        "--lib",
+        "v011_explicit_step_limit_reason_respects_endless_budget"
+      ],
+      "id": "N01_time_limit_flag_missing"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 1.8108812049995322,
+      "log": "N02_endless_uses_normal_cap.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/Cargo.toml",
+        "--offline",
+        "--lib",
+        "v011_explicit_step_limit_reason_respects_endless_budget"
+      ],
+      "id": "N02_endless_uses_normal_cap"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 1.4979096220013162,
+      "log": "N03_natural_death_inferred_as_truncation.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "terminal_event_is_before_autoreset_and_has_explicit_reason"
+      ],
+      "id": "N03_natural_death_inferred_as_truncation"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 1.1274185900001612,
+      "log": "N04_forced_truncation_lost.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "clear_at_time_limit_retains_both_events"
+      ],
+      "id": "N04_forced_truncation_lost"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 0.9882809770006133,
+      "log": "N05_bootstrap_uses_end_state.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "terminal_event_is_before_autoreset_and_has_explicit_reason"
+      ],
+      "id": "N05_bootstrap_uses_end_state"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 1.172178281000015,
+      "log": "N06_forced_step_overwrites_clear.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "clear_is_preserved_across_forced_cash_out"
+      ],
+      "id": "N06_forced_step_overwrites_clear"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 0.5490254879987333,
+      "log": "N07_zero_score_not_valid.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "zero_score_is_a_valid_play_and_skip_is_not_clear"
+      ],
+      "id": "N07_zero_score_not_valid"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 1.1820147990001715,
+      "log": "N08_episode_sequence_reused.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "terminal_event_is_before_autoreset_and_has_explicit_reason"
+      ],
+      "id": "N08_episode_sequence_reused"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 0.8631569509998371,
+      "log": "N09_blind_instance_reused.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "repeated_ante_blind_has_a_new_instance"
+      ],
+      "id": "N09_blind_instance_reused"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 1.037585346999549,
+      "log": "N10_forced_blind_instance_not_advanced.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "forced_boss_entry_gets_a_unique_instance"
+      ],
+      "id": "N10_forced_blind_instance_not_advanced"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 0.7782400350006355,
+      "log": "N11_cleared_blind_wrong_identity.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "clear_is_preserved_across_forced_cash_out"
+      ],
+      "id": "N11_cleared_blind_wrong_identity"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 0.45705806000114535,
+      "log": "N12_reset_keeps_previous_blind_instance.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "events_do_not_change_trajectory_or_rng"
+      ],
+      "id": "N12_reset_keeps_previous_blind_instance"
+    },
+    {
+      "status": "killed",
+      "returncode": 101,
+      "selected_tests": 1,
+      "seconds": 0.9795028190001176,
+      "log": "N13_pbrs_uses_terminal_stage.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "--offline",
+        "--no-default-features",
+        "--lib",
+        "pbrs_time_limit_reward_uses_the_live_post_action_state"
+      ],
+      "id": "N13_pbrs_uses_terminal_stage"
+    }
+  ],
+  "work_directory": "/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations",
+  "source_directory": "/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-pbrs",
+  "target_cache": "/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/target",
+  "cache_invalidation": [
+    {
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "clean",
+        "--offline",
+        "--manifest-path",
+        "rust-engine/Cargo.toml",
+        "-p",
+        "joker_env"
+      ],
+      "returncode": 0,
+      "log": "clean_joker_env.txt"
+    },
+    {
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "clean",
+        "--offline",
+        "--manifest-path",
+        "rust-engine/py/Cargo.toml",
+        "-p",
+        "joker_core"
+      ],
+      "returncode": 0,
+      "log": "clean_joker_core.txt"
+    }
+  ],
+  "previous_attempt_archived": "native_mutation_history/20261214T090446662694Z",
+  "previous_attempts_counted_as_kills": false,
+  "original_sources_unchanged": true,
+  "isolated_sources_restored": true,
+  "summary": {
+    "killed": 13
+  }
+}

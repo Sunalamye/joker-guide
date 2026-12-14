@@ -1,0 +1,23 @@
+Verified isolated production source: /tmp/jg-aux-mutant-hfk73gka/src/joker_env/encoder.py 5f211246c8f105a2d73a7f259f136bda6a8a20e6ecd2124c884ca562c0e5e1c4
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_pool_uses_present_count_and_returned_tokens_match_original_slots _____
+
+    def test_pool_uses_present_count_and_returned_tokens_match_original_slots():
+        enc = SchemaEncoder(compact=True, entity_attention=True, entity_mask=True)
+        x = _observations()
+        features, _, entities, presence = enc.forward_entities(x)
+        for group in enc.set_groups:
+            slots = enc.ent_out[group](entities[group]) * presence[group].unsqueeze(-1)
+            lo, hi = enc.feature_slices[f"{group}.slots"]
+>           torch.testing.assert_close(features[:, lo:hi], slots.flatten(1))
+E           AssertionError: Tensor-likes are not close!
+E           
+E           Mismatched elements: 64 / 576 (11.1%)
+E           Greatest absolute difference: 0.7627829313278198 at index (1, 47) (up to 1e-05 allowed)
+E           Greatest relative difference: 66.09971618652344 at index (1, 6) (up to 1.3e-06 allowed)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:255: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_pool_uses_present_count_and_returned_tokens_match_original_slots
+1 failed in 0.64s

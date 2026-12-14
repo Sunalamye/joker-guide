@@ -1,0 +1,15 @@
+Verified isolated script: /tmp/jg-script-mutant-j2b8goyt/scripts/run_v011_experiments.py 63d39361ae69ca1612c121f0213d164d6dae8ba7eb615ae4095b49da83ac866f
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_stale_plan_schema_is_rejected_before_training ______________
+python-env/tests/test_v011_experiments.py:461: in test_stale_plan_schema_is_rejected_before_training
+    runner.execute_plan(protocol)
+scripts/run_v011_experiments.py:804: in execute_plan
+    run_process(
+python-env/tests/test_v011_experiments.py:458: in <lambda>
+    lambda *a, **kw: pytest.fail("stale plan started a child"),
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: stale plan started a child
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_stale_plan_schema_is_rejected_before_training
+1 failed in 0.09s

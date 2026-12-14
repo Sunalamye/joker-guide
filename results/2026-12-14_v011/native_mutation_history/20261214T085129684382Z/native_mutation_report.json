@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "catalog_sha256": "6cd89a3125126917a98280ad6b37e3850bfcfbf4f034023ad2ea8bc6fd43007a",
+  "source_hashes": {
+    "rust-engine/py/src/lib.rs": "c01dc4ac3ac4b56796d14cf913593dca5db100d25d60800f56af3d4d283c8670",
+    "rust-engine/py/src/training_events.rs": "3d05b25bfdcf84ad537bb420d5f1e500cec9d857981f136d496aede167f77478",
+    "rust-engine/src/service/step.rs": "4fc7edd973b8ea81c859e738cd48ce79d0c9bed76e5b1fc86abbabf41a4b7ddf"
+  },
+  "baseline": {
+    "engine": {
+      "status": "test_failed",
+      "returncode": 101,
+      "selected_tests": 446,
+      "seconds": 135.69729572699907,
+      "log": "baseline_engine.txt",
+      "command": [
+        "/home/agent/.cargo/bin/cargo",
+        "test",
+        "--manifest-path",
+        "rust-engine/Cargo.toml",
+        "--offline",
+        "--lib"
+      ]
+    }
+  },
+  "mutants": [],
+  "work_directory": "/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations"
+}

@@ -1,0 +1,95 @@
+Verified isolated production source: /tmp/jg-aux-mutant-pmmy_34w/src/joker_env/aux_targets.py 75557cfada3095dd80d0b1e877bf4e96c0d32aab9459a406a26081c56bb4c982
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+________ test_final_ante_and_endless_do_not_infer_outcome_from_ante[8] _________
+
+ante = 8
+
+    @pytest.mark.parametrize("ante", [8, 12, 38])
+    def test_final_ante_and_endless_do_not_infer_outcome_from_ante(ante):
+        buf = buffer()
+        rows = np.stack(
+            [
+                event(
+                    pre_ante=ante,
+                    blind_cleared=1,
+                    cleared_blind_instance=1,
+                    terminated=1,
+                    win=1,
+                    next_episode_sequence=1,
+                ),
+                event(pre_ante=ante, terminated=1, next_episode_sequence=1),
+            ]
+        )
+        add(buf, rows)
+        batch = buf.sample(3, policy_version=0)
+>       assert batch["valid"].tolist() == [True, True, False]
+E       assert [True, False, False] == [True, True, False]
+E         
+E         At index 1 diff: False != True
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:243: AssertionError
+________ test_final_ante_and_endless_do_not_infer_outcome_from_ante[12] ________
+
+ante = 12
+
+    @pytest.mark.parametrize("ante", [8, 12, 38])
+    def test_final_ante_and_endless_do_not_infer_outcome_from_ante(ante):
+        buf = buffer()
+        rows = np.stack(
+            [
+                event(
+                    pre_ante=ante,
+                    blind_cleared=1,
+                    cleared_blind_instance=1,
+                    terminated=1,
+                    win=1,
+                    next_episode_sequence=1,
+                ),
+                event(pre_ante=ante, terminated=1, next_episode_sequence=1),
+            ]
+        )
+        add(buf, rows)
+        batch = buf.sample(3, policy_version=0)
+>       assert batch["valid"].tolist() == [True, True, False]
+E       assert [True, False, False] == [True, True, False]
+E         
+E         At index 1 diff: False != True
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:243: AssertionError
+________ test_final_ante_and_endless_do_not_infer_outcome_from_ante[38] ________
+
+ante = 38
+
+    @pytest.mark.parametrize("ante", [8, 12, 38])
+    def test_final_ante_and_endless_do_not_infer_outcome_from_ante(ante):
+        buf = buffer()
+        rows = np.stack(
+            [
+                event(
+                    pre_ante=ante,
+                    blind_cleared=1,
+                    cleared_blind_instance=1,
+                    terminated=1,
+                    win=1,
+                    next_episode_sequence=1,
+                ),
+                event(pre_ante=ante, terminated=1, next_episode_sequence=1),
+            ]
+        )
+        add(buf, rows)
+        batch = buf.sample(3, policy_version=0)
+>       assert batch["valid"].tolist() == [True, True, False]
+E       assert [True, False, False] == [True, True, False]
+E         
+E         At index 1 diff: False != True
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:243: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_final_ante_and_endless_do_not_infer_outcome_from_ante[8]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_final_ante_and_endless_do_not_infer_outcome_from_ante[12]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_final_ante_and_endless_do_not_infer_outcome_from_ante[38]
+3 failed in 0.16s

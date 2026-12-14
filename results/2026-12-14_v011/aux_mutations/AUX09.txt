@@ -1,0 +1,22 @@
+Verified isolated production source: /tmp/jg-aux-mutant-yck4ckd1/src/joker_env/aux_targets.py 1d8f92b7c61bba3f691f927525f4374d5a2f5d5067dc6075f51c8fffb25b2376
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_losses_normalize_by_valid_rows_and_reject_accidental_broadcast ______
+
+    def test_losses_normalize_by_valid_rows_and_reject_accidental_broadcast():
+        p = torch.tensor([0.0, 7.0, 0.0])
+        y = torch.tensor([1.0, 0.0, 1.0])
+        mask = torch.tensor([True, False, True])
+>       torch.testing.assert_close(
+            masked_bce_loss(p, y, mask), torch.log(torch.tensor(2.0))
+        )
+E       AssertionError: Scalars are not close!
+E       
+E       Expected 0.6931471824645996 but got 0.4620981216430664.
+E       Absolute difference: 0.2310490608215332 (up to 1e-05 allowed)
+E       Relative difference: 0.3333333333333333 (up to 1.3e-06 allowed)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:153: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_losses_normalize_by_valid_rows_and_reject_accidental_broadcast
+1 failed in 0.69s

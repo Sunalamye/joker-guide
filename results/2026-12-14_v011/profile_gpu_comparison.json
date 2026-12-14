@@ -1,0 +1,907 @@
+{
+  "schema_version": 1,
+  "scope": "fixed_minibatch_compute",
+  "source_sha": "3c38b08694291c253837adb52b9ffa833a541a74",
+  "native_extension_hashes": {
+    "joker_core.abi3.so": "f54b9058b2fbd827f14b10b9f96876b17929d9f2683b086492744b53b6d1f5aa"
+  },
+  "bank": {
+    "path": "/content/v011-profile-bank.npz",
+    "bytes": 483340,
+    "sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+    "saved_path": "profile_gpu_bank.npz",
+    "readback_receipt": "profile_gpu_bank_receipt.json",
+    "exact_remote_sha256_match": true
+  },
+  "hardware": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "device": "cuda",
+    "threads": 2,
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "gpu": "Tesla T4",
+    "matmul_allow_tf32": false,
+    "cudnn_allow_tf32": true
+  },
+  "fixed_configuration": {
+    "device": "cuda",
+    "threads": 2,
+    "seed": 42,
+    "n_envs": 128,
+    "n_steps": 32,
+    "batch_size": 4096,
+    "windows": 5,
+    "iterations": 10,
+    "warmup": 10,
+    "profile_steps": 3,
+    "forward_only": false,
+    "net_arch": [
+      512,
+      512,
+      256
+    ],
+    "activation": "tanh",
+    "align_dims": 64,
+    "compact_obs": true,
+    "shared_trunk": false,
+    "embed_small": false,
+    "deep_sets": false,
+    "entity_hand_pool": false,
+    "entity_cross": false,
+    "pointer_head": false,
+    "relevant_heads": true,
+    "auto_forced": false,
+    "smart_tarot": false,
+    "endless": false,
+    "amp_dtype": "fp16",
+    "deck": "red",
+    "stake": "white",
+    "reward_config": "configs/reward/terminal_focus.json",
+    "disable_action_types": [
+      0,
+      1,
+      2
+    ],
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "clip_range_vf": 0.2,
+    "vf_coef": 0.5,
+    "ent_coef": 0.03,
+    "max_grad_norm": 0.5,
+    "target_kl": 0.0
+  },
+  "initialization": {
+    "checkpoint": null,
+    "torch_seed": 42,
+    "same_seed_not_identical_architecture_for_mlp_reference": true
+  },
+  "bank_provenance": {
+    "kind": "native_rollout",
+    "rows": 4096,
+    "policy_decisions": 4096,
+    "native_transitions": 4096,
+    "stage_counts": {
+      "0": 803,
+      "1": 2273,
+      "2": 247,
+      "3": 773
+    },
+    "terminated": 112,
+    "truncated": 0,
+    "reward_normalization": "none",
+    "generated_by": "attention_fp32"
+  },
+  "execution_order": [
+    "attention_fp32",
+    "attention_mlp_amp",
+    "attention_encoder_amp",
+    "attention_b1",
+    "attention_b2",
+    "mlp_amp_reference",
+    "attention_b1_graph"
+  ],
+  "rows": [
+    {
+      "variant": "attention_fp32",
+      "configuration_flags": {
+        "entity_attention": true,
+        "amp": false,
+        "encoder_amp": false,
+        "entity_direct": false,
+        "entity_mask": false,
+        "mode": "eager"
+      },
+      "encoder_median_ms": 30.259959700015315,
+      "policy_value_median_ms": 35.53203100000246,
+      "ppo_update_median_ms": 111.70346769999924,
+      "ppo_update_window_mean_p95_ms": 111.98474926000927,
+      "ppo_update_window_means_ms": [
+        111.56705630000943,
+        111.89509910000197,
+        111.70346769999924,
+        111.63842959999783,
+        112.00716180001109
+      ],
+      "update_setup_seconds": 1.6079844379996757,
+      "update_warmup_seconds": 1.4349329579999903,
+      "peak_allocated_vram_bytes": 1212766208,
+      "peak_allocated_vram_mib": 1156.583984375,
+      "update_counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "steady_completed_updates": 50,
+      "sdpa_calls": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 779.3909999999487,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 192.67600000008315,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 188.99000000004162,
+          "self_device_us": 20940.810999999972
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 239.5659999998752,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 306.1029999999446,
+          "self_device_us": 69737.85800000002
+        }
+      ],
+      "sdpa_cuda_kernels": [
+        {
+          "name": "fmha_cutlassF_f32_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<float, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 20940.810999999972
+        },
+        {
+          "name": "fmha_cutlassB_f32_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, float, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 69737.85800000002
+        }
+      ],
+      "raw_report": "profile_gpu_attention_fp32.json",
+      "raw_report_sha256": "90447abc7ff98f343fc31d1b5da939a967ae7dbf5a5661369068d2600b539e55"
+    },
+    {
+      "variant": "attention_mlp_amp",
+      "configuration_flags": {
+        "entity_attention": true,
+        "amp": true,
+        "encoder_amp": false,
+        "entity_direct": false,
+        "entity_mask": false,
+        "mode": "eager"
+      },
+      "encoder_median_ms": 31.036552200021106,
+      "policy_value_median_ms": 33.03046180003548,
+      "ppo_update_median_ms": 105.57336400001986,
+      "ppo_update_window_mean_p95_ms": 106.67420832000062,
+      "ppo_update_window_means_ms": [
+        104.84394400000383,
+        104.14172519999738,
+        105.57336400001986,
+        106.7073697000069,
+        106.54156279997551
+      ],
+      "update_setup_seconds": 1.6265391900001305,
+      "update_warmup_seconds": 1.5003632640000433,
+      "peak_allocated_vram_bytes": 1212440064,
+      "peak_allocated_vram_mib": 1156.27294921875,
+      "update_counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "steady_completed_updates": 50,
+      "sdpa_calls": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float32",
+          "k_dtype": "torch.float32",
+          "v_dtype": "torch.float32",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 138.62600000000748,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 155.90500000004977,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 169.5870000000068,
+          "self_device_us": 21216.29299999999
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 213.42300000003888,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 345.23499999970954,
+          "self_device_us": 69893.29600000003
+        }
+      ],
+      "sdpa_cuda_kernels": [
+        {
+          "name": "fmha_cutlassF_f32_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<float, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 21216.29299999999
+        },
+        {
+          "name": "fmha_cutlassB_f32_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, float, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 69893.29600000003
+        }
+      ],
+      "raw_report": "profile_gpu_attention_mlp_amp.json",
+      "raw_report_sha256": "e32c2bd46d2b888a2def66e38ce9bc6d08ff33d44737d9db6df1eb4677a30b30"
+    },
+    {
+      "variant": "attention_encoder_amp",
+      "configuration_flags": {
+        "entity_attention": true,
+        "amp": true,
+        "encoder_amp": true,
+        "entity_direct": false,
+        "entity_mask": false,
+        "mode": "eager"
+      },
+      "encoder_median_ms": 18.45805980001387,
+      "policy_value_median_ms": 20.0676833000216,
+      "ppo_update_median_ms": 67.78658680000262,
+      "ppo_update_window_mean_p95_ms": 68.14457268001206,
+      "ppo_update_window_means_ms": [
+        67.62524900000244,
+        68.053031799991,
+        67.78658680000262,
+        67.71406660000139,
+        68.16745790001733
+      ],
+      "update_setup_seconds": 2.214370417000282,
+      "update_warmup_seconds": 1.1971005420000438,
+      "peak_allocated_vram_bytes": 846392320,
+      "peak_allocated_vram_mib": 807.1826171875,
+      "update_counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "steady_completed_updates": 50,
+      "sdpa_calls": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 111.00800000000345,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 117.68200000002253,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 125.62299999994502,
+          "self_device_us": 7290.912000000018
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 133.40299999999843,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 163.47999999992317,
+          "self_device_us": 19742.91800000002
+        }
+      ],
+      "sdpa_cuda_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 7290.912000000018
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 19742.91800000002
+        }
+      ],
+      "raw_report": "profile_gpu_attention_encoder_amp.json",
+      "raw_report_sha256": "5a0d58a4e40275ddd79121a86828738d76cd225f28222aa95acead31bca3b5dd"
+    },
+    {
+      "variant": "attention_b1",
+      "configuration_flags": {
+        "entity_attention": true,
+        "amp": true,
+        "encoder_amp": true,
+        "entity_direct": true,
+        "entity_mask": false,
+        "mode": "eager"
+      },
+      "encoder_median_ms": 18.90972400001374,
+      "policy_value_median_ms": 20.565132499996253,
+      "ppo_update_median_ms": 57.13398509997205,
+      "ppo_update_window_mean_p95_ms": 57.999765699996715,
+      "ppo_update_window_means_ms": [
+        58.18679779999911,
+        57.05918109997583,
+        56.97895339999377,
+        57.251637299987124,
+        57.13398509997205
+      ],
+      "update_setup_seconds": 2.1169734529999005,
+      "update_warmup_seconds": 1.1556216849999146,
+      "peak_allocated_vram_bytes": 848138240,
+      "peak_allocated_vram_mib": 808.84765625,
+      "update_counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "steady_completed_updates": 50,
+      "sdpa_calls": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 112.62999999998465,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 114.35999999999513,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 123.5039999999135,
+          "self_device_us": 7233.020000000008
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 123.07500000001164,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 168.41500000012456,
+          "self_device_us": 19607.198999999993
+        }
+      ],
+      "sdpa_cuda_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 7233.020000000008
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 19607.198999999993
+        }
+      ],
+      "raw_report": "profile_gpu_attention_b1.json",
+      "raw_report_sha256": "4d4b4465eed657808eddd3c7f9f68e88fb864b96721096825d59867fdd4fd816"
+    },
+    {
+      "variant": "attention_b2",
+      "configuration_flags": {
+        "entity_attention": true,
+        "amp": true,
+        "encoder_amp": true,
+        "entity_direct": true,
+        "entity_mask": true,
+        "mode": "eager"
+      },
+      "encoder_median_ms": 20.41731819999768,
+      "policy_value_median_ms": 22.37503729998025,
+      "ppo_update_median_ms": 61.4926781000122,
+      "ppo_update_window_mean_p95_ms": 63.142343419995086,
+      "ppo_update_window_means_ms": [
+        60.23274570002286,
+        63.38055579999491,
+        61.4926781000122,
+        60.94063099999403,
+        62.189493899995796
+      ],
+      "update_setup_seconds": 1.625629957000001,
+      "update_warmup_seconds": 0.9509276730000238,
+      "peak_allocated_vram_bytes": 845754368,
+      "peak_allocated_vram_mib": 806.57421875,
+      "update_counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "steady_completed_updates": 50,
+      "sdpa_calls": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": "torch.bool"
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": "torch.bool"
+        }
+      ],
+      "sdpa_operators": [
+        {
+          "name": "aten::scaled_dot_product_attention",
+          "calls": 6,
+          "self_cpu_us": 316.0689999999631,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention",
+          "calls": 6,
+          "self_cpu_us": 233.36900000008973,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_forward",
+          "calls": 6,
+          "self_cpu_us": 202.20199999997567,
+          "self_device_us": 8691.315999999955
+        },
+        {
+          "name": "aten::_scaled_dot_product_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 208.30399999998917,
+          "self_device_us": 0.0
+        },
+        {
+          "name": "aten::_efficient_attention_backward",
+          "calls": 6,
+          "self_cpu_us": 281.1920000000391,
+          "self_device_us": 20754.613999999958
+        }
+      ],
+      "sdpa_cuda_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 8691.315999999955
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 20754.613999999958
+        }
+      ],
+      "raw_report": "profile_gpu_attention_b2.json",
+      "raw_report_sha256": "05e2a8096ea0994a1fc9fd2b27579225108f40505996b5bebbb2cbe1e0591bdd"
+    },
+    {
+      "variant": "mlp_amp_reference",
+      "configuration_flags": {
+        "entity_attention": false,
+        "amp": true,
+        "encoder_amp": false,
+        "entity_direct": false,
+        "entity_mask": false,
+        "mode": "eager"
+      },
+      "encoder_median_ms": 1.7595525000160706,
+      "policy_value_median_ms": 3.3715137999934086,
+      "ppo_update_median_ms": 11.654540500012445,
+      "ppo_update_window_mean_p95_ms": 12.440325240013408,
+      "ppo_update_window_means_ms": [
+        12.587947500014707,
+        11.849836200008212,
+        11.654540500012445,
+        10.803122400011489,
+        10.678551199998765
+      ],
+      "update_setup_seconds": 1.6727577880001263,
+      "update_warmup_seconds": 0.5917580059999636,
+      "peak_allocated_vram_bytes": 172595712,
+      "peak_allocated_vram_mib": 164.60009765625,
+      "update_counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "steady_completed_updates": 50,
+      "sdpa_calls": [],
+      "sdpa_operators": [],
+      "sdpa_cuda_kernels": [],
+      "raw_report": "profile_gpu_mlp_amp_reference.json",
+      "raw_report_sha256": "bc054c8331bc04cda8a2608578e593d47785c60958b82868c8ec0a2fbff808b3"
+    },
+    {
+      "variant": "attention_b1_graph",
+      "configuration_flags": {
+        "entity_attention": true,
+        "amp": true,
+        "encoder_amp": true,
+        "entity_direct": true,
+        "entity_mask": false,
+        "mode": "graph"
+      },
+      "encoder_median_ms": 19.26082260001749,
+      "policy_value_median_ms": 21.02948329998071,
+      "ppo_update_median_ms": 56.71866779998709,
+      "ppo_update_window_mean_p95_ms": 56.86649581997699,
+      "ppo_update_window_means_ms": [
+        56.49903860003178,
+        56.50261030000365,
+        56.71866779998709,
+        56.739555900003324,
+        56.898230799970406
+      ],
+      "update_setup_seconds": 2.2304844529999173,
+      "update_warmup_seconds": 0.5744732799998928,
+      "peak_allocated_vram_bytes": 855293952,
+      "peak_allocated_vram_mib": 815.671875,
+      "update_counts": {
+        "attempted": 63,
+        "completed": 63,
+        "skipped_nonfinite": 0,
+        "skipped_kl": 0,
+        "optimizer_step_calls": 63
+      },
+      "steady_completed_updates": 50,
+      "sdpa_calls": [
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        },
+        {
+          "q_shape": [
+            4096,
+            4,
+            34,
+            16
+          ],
+          "q_dtype": "torch.float16",
+          "k_dtype": "torch.float16",
+          "v_dtype": "torch.float16",
+          "mask_dtype": null
+        }
+      ],
+      "sdpa_operators": [],
+      "sdpa_cuda_kernels": [
+        {
+          "name": "fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params)",
+          "calls": 6,
+          "device_us": 8062.356000000004
+        },
+        {
+          "name": "fmha_cutlassB_f16_aligned_64x64_k32_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, false, false, 64, 64, 32, false>::Params)",
+          "calls": 6,
+          "device_us": 22821.504
+        }
+      ],
+      "raw_report": "profile_gpu_attention_b1_graph.json",
+      "raw_report_sha256": "09786f458af6826469a1f262243ab58d8a7a99fedb8a9de59f3d19f280604740"
+    }
+  ],
+  "comparisons": [
+    {
+      "control": "attention_fp32",
+      "candidate": "attention_b1",
+      "interpretation": "execution bundle versus FP32",
+      "control_over_candidate_time": 1.9551142372537547,
+      "candidate_time_change_percent": -48.852093604277215,
+      "scope": "fixed_minibatch_compute"
+    },
+    {
+      "control": "attention_mlp_amp",
+      "candidate": "attention_encoder_amp",
+      "interpretation": "encoder AMP added to legacy MLP AMP",
+      "control_over_candidate_time": 1.5574373778621315,
+      "candidate_time_change_percent": -35.79196093439832,
+      "scope": "fixed_minibatch_compute"
+    },
+    {
+      "control": "attention_encoder_amp",
+      "candidate": "attention_b1",
+      "interpretation": "direct assembly added to encoder AMP",
+      "control_over_candidate_time": 1.1864494780364232,
+      "candidate_time_change_percent": -15.714910873828158,
+      "scope": "fixed_minibatch_compute"
+    },
+    {
+      "control": "attention_mlp_amp",
+      "candidate": "attention_b1",
+      "interpretation": "execution bundle versus legacy MLP AMP",
+      "control_over_candidate_time": 1.8478207640389417,
+      "candidate_time_change_percent": -45.882197047390385,
+      "scope": "fixed_minibatch_compute"
+    },
+    {
+      "control": "attention_b1",
+      "candidate": "attention_b2",
+      "interpretation": "presence mask changes model semantics",
+      "control_over_candidate_time": 0.9291185042721487,
+      "candidate_time_change_percent": 7.628897218377784,
+      "scope": "fixed_minibatch_compute"
+    },
+    {
+      "control": "attention_b1",
+      "candidate": "attention_b1_graph",
+      "interpretation": "CUDA Graph update versus eager update",
+      "control_over_candidate_time": 1.0073224092894695,
+      "candidate_time_change_percent": -0.7269181368291577,
+      "scope": "fixed_minibatch_compute"
+    }
+  ],
+  "readback": {
+    "method": "raw JSON text via MCPHub; compact transport restored using Python pretty printer; exact remote SHA-256 verified",
+    "raw_reports": [
+      {
+        "variant": "attention_fp32",
+        "path": "profile_gpu_attention_fp32.json",
+        "bytes": 70692,
+        "sha256": "90447abc7ff98f343fc31d1b5da939a967ae7dbf5a5661369068d2600b539e55",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "variant": "attention_mlp_amp",
+        "path": "profile_gpu_attention_mlp_amp.json",
+        "bytes": 71528,
+        "sha256": "e32c2bd46d2b888a2def66e38ce9bc6d08ff33d44737d9db6df1eb4677a30b30",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "variant": "attention_encoder_amp",
+        "path": "profile_gpu_attention_encoder_amp.json",
+        "bytes": 72735,
+        "sha256": "5a0d58a4e40275ddd79121a86828738d76cd225f28222aa95acead31bca3b5dd",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "variant": "attention_b1",
+        "path": "profile_gpu_attention_b1.json",
+        "bytes": 73139,
+        "sha256": "4d4b4465eed657808eddd3c7f9f68e88fb864b96721096825d59867fdd4fd816",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "variant": "attention_b2",
+        "path": "profile_gpu_attention_b2.json",
+        "bytes": 73258,
+        "sha256": "05e2a8096ea0994a1fc9fd2b27579225108f40505996b5bebbb2cbe1e0591bdd",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "variant": "mlp_amp_reference",
+        "path": "profile_gpu_mlp_amp_reference.json",
+        "bytes": 71555,
+        "sha256": "bc054c8331bc04cda8a2608578e593d47785c60958b82868c8ec0a2fbff808b3",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "variant": "attention_b1_graph",
+        "path": "profile_gpu_attention_b1_graph.json",
+        "bytes": 72207,
+        "sha256": "09786f458af6826469a1f262243ab58d8a7a99fedb8a9de59f3d19f280604740",
+        "exact_remote_sha256_match": true
+      }
+    ],
+    "stderr_logs": [
+      {
+        "path": "profile_gpu_attention_fp32.stderr.txt",
+        "sha256": "67178007ea40d6a8c0c11261ab38ffaad23ca890b9cc2f19e1200122d122e420",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "path": "profile_gpu_attention_mlp_amp.stderr.txt",
+        "sha256": "88b50c134fa7811084be36818ec35b61f178ad729ae8fc67f77d1de0d19f7642",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "path": "profile_gpu_attention_encoder_amp.stderr.txt",
+        "sha256": "0792cefe0caf5b0be1583e573c3962aa150560250a086836f6270c87cada4b73",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "path": "profile_gpu_attention_b1.stderr.txt",
+        "sha256": "d9146dbffd910991a1fddeb7e2f2753ea7167d569c5cf1da9bb6cacc7552e409",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "path": "profile_gpu_attention_b2.stderr.txt",
+        "sha256": "fe7ca9b82a82b6cf1ab69d432c836d477201f3336e82d2f093425fc06350cc1c",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "path": "profile_gpu_mlp_amp_reference.stderr.txt",
+        "sha256": "8b5b0f4315560f13697c2b6fc1e8a5ca8b5dfd2c09669853219213cdbfd20c7f",
+        "exact_remote_sha256_match": true
+      },
+      {
+        "path": "profile_gpu_attention_b1_graph.stderr.txt",
+        "sha256": "aa8ebd18c948a20132637886ddc71830331591e37bacceafc2ec1ef6a03ca3d6",
+        "exact_remote_sha256_match": true
+      }
+    ],
+    "stdout_identical_to_raw_json_report": true
+  },
+  "limitations": [
+    "Each reported timing is fixed-minibatch computation, not end-to-end training SPS or policy strength.",
+    "P95 is the 95th percentile of five window mean latencies (ten completed updates each), not individual invocation P95.",
+    "Sequential variants, one random initialization seed, one fixed native bank and one T4; no interleaved repetitions or statistical uncertainty estimate.",
+    "The MLP reference changes architecture and is not a policy-quality control or evidence of speed at matched strength.",
+    "All forward and dtype probes are eager, including the graph variant; graph applies only to the PPO update.",
+    "No auxiliary heads, reward normalization, rollout overlap, complete training pipeline, or time-to-target is benchmarked.",
+    "All 50 steady updates per variant and all 63 total attempts completed with no nonfinite or KL skips.",
+    "Peak VRAM means torch.cuda.max_memory_allocated after reset at the forward/update benchmark boundary, not reserved memory or total nvidia-smi usage.",
+    "The B2 boolean mask changes semantics but keeps 34 dense attention tokens; it does not physically remove padding work.",
+    "Actual FP32 and FP16 attention used CUTLASS memory-efficient SDPA in this stack; no FlashAttention kernel was observed.",
+    "Graph CPU SDPA operator list is empty during replay; actual CUDA attention kernels remain present.",
+    "The original binary bank is preserved as profile_gpu_bank.npz; profile_gpu_bank_receipt.json records exact remote SHA-256 and lossless readback checks."
+  ]
+}

@@ -1,0 +1,24 @@
+Verified isolated production source: /tmp/jg-aux-mutant-xyeqbokd/src/joker_env/aux_targets.py d5f721257b4c15909cca294dcb3a03586b8fc0d308109513aa93311e093afb16
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_pending_and_ready_age_use_generation_version _______________
+
+    def test_pending_and_ready_age_use_generation_version():
+        buf = buffer(max_age=1)
+        add(buf, event(), observations=[[1, 1]], policy_version=0)
+        add(
+            buf,
+            event(decision_index=1, blind_cleared=1, cleared_blind_instance=1),
+            observations=[[2, 2]],
+            policy_version=2,
+        )
+        batch = buf.sample(4, policy_version=2)
+>       assert batch["valid"].sum() == 1 and batch["obs"][0, 0] == 2
+E       assert (np.int64(2) == 1)
+E        +  where np.int64(2) = <built-in method sum of numpy.ndarray object at 0x7f00f9b70270>()
+E        +    where <built-in method sum of numpy.ndarray object at 0x7f00f9b70270> = array([ True,  True, False, False]).sum
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:332: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_pending_and_ready_age_use_generation_version
+1 failed in 0.17s

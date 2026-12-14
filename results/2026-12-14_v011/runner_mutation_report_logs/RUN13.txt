@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-pw64x88a/scripts/run_v011_experiments.py acb13f3223b42d133cc0d933fa82245736a1c291d59ec628bb9ff285a71b1bee
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_evaluation_rejects_completion_order_instead_of_frozen_seed_order _____
+python-env/tests/test_v011_experiments.py:277: in test_evaluation_rejects_completion_order_instead_of_frozen_seed_order
+    with pytest.raises(ValueError, match="ordered development"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_evaluation_rejects_completion_order_instead_of_frozen_seed_order
+1 failed in 0.09s

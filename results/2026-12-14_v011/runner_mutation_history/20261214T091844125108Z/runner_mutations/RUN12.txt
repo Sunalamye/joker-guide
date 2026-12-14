@@ -1,0 +1,40 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+_____ test_development_seed_range_is_checked_before_training_not_after[-1] _____
+python-env/tests/test_v011_experiments.py:221: in test_development_seed_range_is_checked_before_training_not_after
+    with pytest.raises(ValueError, match="development seed.*uint64"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_ test_development_seed_range_is_checked_before_training_not_after[18446744073709551616] _
+python-env/tests/test_v011_experiments.py:221: in test_development_seed_range_is_checked_before_training_not_after
+    with pytest.raises(ValueError, match="development seed.*uint64"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_ test_development_seed_range_is_checked_before_training_not_after[18446744073709551617] _
+python-env/tests/test_v011_experiments.py:221: in test_development_seed_range_is_checked_before_training_not_after
+    with pytest.raises(ValueError, match="development seed.*uint64"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+____ test_development_seed_range_is_checked_before_training_not_after[7.0] _____
+python-env/tests/test_v011_experiments.py:221: in test_development_seed_range_is_checked_before_training_not_after
+    with pytest.raises(ValueError, match="development seed.*uint64"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+____ test_development_seed_range_is_checked_before_training_not_after[True] ____
+python-env/tests/test_v011_experiments.py:221: in test_development_seed_range_is_checked_before_training_not_after
+    with pytest.raises(ValueError, match="development seed.*uint64"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_____ test_development_seed_range_is_checked_before_training_not_after[7] ______
+python-env/tests/test_v011_experiments.py:221: in test_development_seed_range_is_checked_before_training_not_after
+    with pytest.raises(ValueError, match="development seed.*uint64"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[-1]
+FAILED python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[18446744073709551616]
+FAILED python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[18446744073709551617]
+FAILED python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[7.0]
+FAILED python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[True]
+FAILED python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[7]
+6 failed in 1.88s

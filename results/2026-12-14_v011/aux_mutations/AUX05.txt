@@ -1,0 +1,37 @@
+Verified isolated production source: /tmp/jg-aux-mutant-wcb4eoya/src/joker_env/aux_targets.py 20ef9ad4d010b63d3383bea9e80be00f50fec9a515bf588302e5bc2d1594f24a
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_score_saturation_and_multiple_plays_are_not_single_hand_targets _____
+
+    def test_score_saturation_and_multiple_plays_are_not_single_hand_targets():
+        rows = np.stack(
+            [
+                event(score_valid=1, play_count=1, score_delta=np.iinfo(np.int64).max),
+                event(
+                    score_valid=1,
+                    play_count=1,
+                    score_delta=np.iinfo(np.int64).max,
+                    score_saturated=1,
+                ),
+                event(score_valid=1, play_count=2, score_delta=100),
+            ]
+        )
+        target, valid = score_targets(rows, FIELDS)
+        assert valid.tolist() == [True, False, False]
+>       assert np.isfinite(target).all() and target[0] > 40
+E       AssertionError: assert (np.False_)
+E        +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7f0dafc03990>()
+E        +    where <built-in method all of numpy.ndarray object at 0x7f0dafc03990> = array([False,  True,  True]).all
+E        +      where array([False,  True,  True]) = <ufunc 'isfinite'>(array([inf,  0.,  0.], dtype=float32))
+E        +        where <ufunc 'isfinite'> = np.isfinite
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:125: AssertionError
+=============================== warnings summary ===============================
+tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets
+  /tmp/jg-aux-mutant-wcb4eoya/src/joker_env/aux_targets.py:65: RuntimeWarning: overflow encountered in cast
+    score = c["score_delta"].astype(np.float16)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets
+1 failed, 1 warning in 0.19s

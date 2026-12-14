@@ -1,0 +1,45 @@
+{
+  "files": [
+    {
+      "path": "cuda_mutation_completion.json",
+      "bytes": 453,
+      "sha256": "fffd974125ed063b5663d30d50e1a43ea9a1a7530281767d3532d45159f44551"
+    },
+    {
+      "path": "cuda_mutation_report.json",
+      "bytes": 2654,
+      "sha256": "6bff25fdff5f03c51784560e974e27dfb1e8296517bcc903532ebef2b7f0a595"
+    },
+    {
+      "path": "cuda_mutation_worker.txt",
+      "bytes": 276,
+      "sha256": "80837ef86989ca5ba9f76a46bbf278ae613734ca22621a9841bd9a264dd04c15"
+    },
+    {
+      "path": "cuda_training_mutations/CUDA01_encoder_amp_disabled.txt",
+      "bytes": 2576,
+      "sha256": "a0c74669719e07eee45ecdcdbc86ebd17b1761d253277f19f89b9667e42048df"
+    },
+    {
+      "path": "cuda_training_mutations/CUDA02_nonfinite_graph_accepted.txt",
+      "bytes": 2256,
+      "sha256": "17a1053e59008bcf97ad61dcbc6b081bc1892a2a57751604e2e1896e5c549142"
+    },
+    {
+      "path": "cuda_training_mutations/CUDA03_epoch_skips_finite_gate.txt",
+      "bytes": 2731,
+      "sha256": "e47249487a28e183650dddb60e0bcc39c5430113b80440a0ded1fc34ca210c4c"
+    },
+    {
+      "path": "cuda_training_mutations/CUDA04_nan_summary.txt",
+      "bytes": 3256,
+      "sha256": "77d9ff3c47d36e4897c6270ae0a6f0a991a452447d3271b7a1976ac233ad558e"
+    },
+    {
+      "path": "cuda_training_mutations/baseline.txt",
+      "bytes": 1218,
+      "sha256": "dace3ce030ddc87d3d47036a69c46d416f588aae17a29e1eb79b19981e9fc19a"
+    }
+  ],
+  "remote_local_hashes_match": true
+}

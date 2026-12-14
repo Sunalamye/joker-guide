@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-12-14T09:50:22.696249+00:00",
+  "project": "Sunalamye/joker-guide",
+  "engine_version": "0.11.0 candidate",
+  "branch": "feat/engine-011",
+  "implementation_base_sha": "8be24a0fded4cabc5fb14d367fa44860bb7ec9f6",
+  "source_freeze": {
+    "github_commit": "cd0f0c6ba35b37b925a36b18cd94917f0453b814",
+    "equivalent_local_commit": "b55737224dff4299ca66e888c8c37a8fa7eaa888",
+    "tree": "2672c5cbf8f7133c356d755828af513030f1e59e",
+    "gpu_runtime_source_commit": "3c38b08694291c253837adb52b9ffa833a541a74",
+    "gpu_mutation_source_commit": "94dd1b343993e7e2854f8dec6623a22339b44031",
+    "scope_note": "CUDA/profiler runtime production files are unchanged at final source freeze; subsequent source commits add mutation catalogs/harness/tests. Documentation and evidence commits do not change tested source.",
+    "full_cpu_source_file_count": 170,
+    "full_cpu_source_sha256": "53dcc297a3ca7cdb594af31f1355fe3b5b98de39809a0007b432e7898beb82ad",
+    "source_manifest_file": "python_suite_complete.json",
+    "gpu_source_hashes_file": "gpu_validation.json"
+  },
+  "engineering_gate_passed": true,
+  "python": {
+    "passed": 583,
+    "failed": 0,
+    "errors": 0,
+    "skipped_cpu_only_cuda_cases": 11,
+    "junit_seconds": 133.489,
+    "report": "python_suite_complete.json"
+  },
+  "cuda": {
+    "passed": 27,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "covers_all_11_cpu_cuda_skips": true,
+    "repeated_cpu_diagnostics": 16,
+    "pytest_stdout_seconds": 233.47,
+    "report": "gpu_validation.json"
+  },
+  "rust": {
+    "passed": 450,
+    "failed": 0,
+    "ignored": 9,
+    "default_targets": true,
+    "report": "rust_full_suite.json"
+  },
+  "mutation": {
+    "groups": 9,
+    "declared": 110,
+    "killed": 110,
+    "survived": 0,
+    "unique_source_mutations": 110,
+    "strict_source_provenance_verified": true,
+    "historical_reports_counted": 0,
+    "report": "mutation_summary.json"
+  },
+  "profiling": {
+    "scope": "fixed_minibatch_compute_only",
+    "variants": 7,
+    "completed_optimizer_updates": 441,
+    "nonfinite_or_kl_skips": 0,
+    "bank_file": "profile_gpu_bank.npz",
+    "bank_sha256": "1733681547867d875e5caf31b9a0b0bec022d5bf2fae20d545954254b1fdb60f",
+    "comparisons": [
+      {
+        "control": "attention_fp32",
+        "candidate": "attention_b1",
+        "interpretation": "execution bundle versus FP32",
+        "control_over_candidate_time": 1.9551142372537547,
+        "candidate_time_change_percent": -48.852093604277215,
+        "scope": "fixed_minibatch_compute"
+      },
+      {
+        "control": "attention_mlp_amp",
+        "candidate": "attention_encoder_amp",
+        "interpretation": "encoder AMP added to legacy MLP AMP",
+        "control_over_candidate_time": 1.5574373778621315,
+        "candidate_time_change_percent": -35.79196093439832,
+        "scope": "fixed_minibatch_compute"
+      },
+      {
+        "control": "attention_encoder_amp",
+        "candidate": "attention_b1",
+        "interpretation": "direct assembly added to encoder AMP",
+        "control_over_candidate_time": 1.1864494780364232,
+        "candidate_time_change_percent": -15.714910873828158,
+        "scope": "fixed_minibatch_compute"
+      },
+      {
+        "control": "attention_mlp_amp",
+        "candidate": "attention_b1",
+        "interpretation": "execution bundle versus legacy MLP AMP",
+        "control_over_candidate_time": 1.8478207640389417,
+        "candidate_time_change_percent": -45.882197047390385,
+        "scope": "fixed_minibatch_compute"
+      },
+      {
+        "control": "attention_b1",
+        "candidate": "attention_b2",
+        "interpretation": "presence mask changes model semantics",
+        "control_over_candidate_time": 0.9291185042721487,
+        "candidate_time_change_percent": 7.628897218377784,
+        "scope": "fixed_minibatch_compute"
+      },
+      {
+        "control": "attention_b1",
+        "candidate": "attention_b1_graph",
+        "interpretation": "CUDA Graph update versus eager update",
+        "control_over_candidate_time": 1.0073224092894695,
+        "candidate_time_change_percent": -0.7269181368291577,
+        "scope": "fixed_minibatch_compute"
+      }
+    ],
+    "report": "profile_gpu_comparison.json"
+  },
+  "experiment_plan": {
+    "status": "dry_run_not_executed",
+    "schema_version": 2,
+    "jobs": 21,
+    "training_steps_planned": 105283584,
+    "development_games": 512,
+    "known_prior_games_checked": 3000,
+    "overlap": 0,
+    "final_holdout_executed": false,
+    "report": "experiment_plan_final.status.json"
+  },
+  "release": {
+    "github_code_candidate": true,
+    "formal_v011_tag_published": false,
+    "main_merged": false,
+    "hf_recommended_model_replaced": false,
+    "training_screening_executed": false,
+    "new_win_rate_claimed": false,
+    "end_to_end_100x_claimed": false
+  },
+  "runtime_cleanup_report": "runtime_cleanup.json",
+  "limitations": [
+    "Default Rust suite has 6 ignored manual diagnostics and 3 ignored doc examples; these are not passes.",
+    "GPU gates target T4 FP16 with PyTorch 2.14.1+cu130, not every hardware/software combination.",
+    "Short CLI training and fixed-minibatch profiling establish engineering behavior, not multi-seed sample efficiency or win rate.",
+    "Inference export cannot resume training; training resume restarts environments and drops auxiliary queues.",
+    "auto_forced aggregation is decision-discounted, not duration-aware gamma^k; nonzero PBRS policy invariance is not established.",
+    "K=6 horizon auxiliary and event routing/distillation are deferred per roadmap."
+  ]
+}

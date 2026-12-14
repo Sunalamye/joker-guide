@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_child_verification_failure_does_not_publish _______________
+python-env/tests/test_checkpoint_contract.py:300: in test_child_verification_failure_does_not_publish
+    with pytest.raises(RuntimeError, match="Independent export verification failed"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE RuntimeError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_child_verification_failure_does_not_publish
+1 failed in 1.71s

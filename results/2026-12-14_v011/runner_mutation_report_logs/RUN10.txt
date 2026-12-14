@@ -1,0 +1,23 @@
+Verified isolated script: /tmp/jg-script-mutant-ytffi5g0/scripts/run_v011_experiments.py 630456e45c0eb7b8be2459c9edfc515cd33cd713598727db9c92727abb9ddb8c
+..FF.F                                                                   [100%]
+=================================== FAILURES ===================================
+_ test_summary_cannot_disagree_with_validated_per_game_outcomes[win_rate-1.0] __
+python-env/tests/test_v011_experiments.py:380: in test_summary_cannot_disagree_with_validated_per_game_outcomes
+    with pytest.raises(ValueError, match="summary"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_ test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_ante-8.0] _
+python-env/tests/test_v011_experiments.py:380: in test_summary_cannot_disagree_with_validated_per_game_outcomes
+    with pytest.raises(ValueError, match="summary"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_ test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_len-10.0] _
+python-env/tests/test_v011_experiments.py:380: in test_summary_cannot_disagree_with_validated_per_game_outcomes
+    with pytest.raises(ValueError, match="summary"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes[win_rate-1.0]
+FAILED python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_ante-8.0]
+FAILED python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_len-10.0]
+3 failed, 3 passed in 0.15s

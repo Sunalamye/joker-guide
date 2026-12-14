@@ -1,0 +1,61 @@
+Verified isolated production source: /tmp/jg-aux-mutant-g7reg1d6/src/joker_env/encoder.py 8aad6b56b9d480750f6412c0a575f0d9996ffa0f928883d269922e5597d780cf
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____________ test_cross_queries_do_not_become_inventory_keys[False] ____________
+
+hand_pool = False
+
+    @pytest.mark.parametrize("hand_pool", [False, True])
+    def test_cross_queries_do_not_become_inventory_keys(hand_pool):
+        torch.manual_seed(3)
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_cross=True,
+            entity_hand_pool=hand_pool,
+        )
+        x = _observations()[1:2]
+        changed = x.clone()
+        _set(changed, 0, "shop0.joker", 87)
+        _, context, entities, _ = enc.forward_entities(x)
+        _, next_context, next_entities, _ = enc.forward_entities(changed)
+>       torch.testing.assert_close(context, next_context, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 64 / 64 (100.0%)
+E       Greatest absolute difference: 0.8361773490905762 at index (0, 56)
+E       Greatest relative difference: 2.896616220474243 at index (0, 28)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:282: AssertionError
+____________ test_cross_queries_do_not_become_inventory_keys[True] _____________
+
+hand_pool = True
+
+    @pytest.mark.parametrize("hand_pool", [False, True])
+    def test_cross_queries_do_not_become_inventory_keys(hand_pool):
+        torch.manual_seed(3)
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_cross=True,
+            entity_hand_pool=hand_pool,
+        )
+        x = _observations()[1:2]
+        changed = x.clone()
+        _set(changed, 0, "shop0.joker", 87)
+        _, context, entities, _ = enc.forward_entities(x)
+        _, next_context, next_entities, _ = enc.forward_entities(changed)
+>       torch.testing.assert_close(context, next_context, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 64 / 64 (100.0%)
+E       Greatest absolute difference: 0.9630151987075806 at index (0, 56)
+E       Greatest relative difference: 2.6186883449554443 at index (0, 5)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:282: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_cross_queries_do_not_become_inventory_keys[False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_cross_queries_do_not_become_inventory_keys[True]
+2 failed in 0.72s

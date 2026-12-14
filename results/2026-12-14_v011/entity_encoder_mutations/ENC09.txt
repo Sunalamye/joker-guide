@@ -1,0 +1,765 @@
+Verified isolated production source: /tmp/jg-aux-mutant-zpchsq2n/src/joker_env/encoder.py 3cecddaace10f5d137a1aa7f7bcef15391bbda20c847891bdd22ebb66128b1ed
+FFFFFFFFFF                                                               [100%]
+=================================== FAILURES ===================================
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-False] _
+
+compact = False, masked = False, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-33.3762, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-True] _
+
+compact = True, masked = False, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-33.3762, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-False] _
+
+compact = False, masked = True, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-2.7163, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-True] _
+
+compact = True, masked = True, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-2.7163, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-False] _
+
+compact = False, masked = True, pooled = True, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-2.9602, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-True] _
+
+compact = True, masked = True, pooled = True, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-2.9602, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-False] _
+
+compact = False, masked = True, pooled = False, cross = True, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-1.0554, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-True] _
+
+compact = True, masked = True, pooled = False, cross = True, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(-1.0554, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0094],
+        [ 0.0391,  0.0078, -0.0325,  ...,  0.0374, -0.0500, -0.0115]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-False] _
+
+compact = False, masked = True, pooled = True, cross = True, small = True
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(0.1589, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0316],
+        [ 0.0382,  0.0424, -0.0487,  ..., -0.0196, -0.0444, -0.0129]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-True] _
+
+compact = True, masked = True, pooled = True, cross = True, small = True
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+        torch.testing.assert_close(y, z, rtol=0, atol=0)
+        weight = torch.linspace(-0.8, 0.3, y.numel()).reshape_as(y)
+        yp = tuple(flat.parameters())
+        zp = tuple(direct.parameters())
+        yg = torch.autograd.grad((y * weight).sum(), (x, *yp))
+>       zg = torch.autograd.grad((z * weight).sum(), (x, *zp))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:372: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/__init__.py:594: in grad
+    result = _engine_run_backward(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t_outputs = (tensor(0.1589, grad_fn=<SumBackward0>),)
+args = ((tensor(1.),), False, False, (tensor([[0.0000, 0.0000, 0.0000,  ..., 0.0000, 0.0000, 0.0000],
+        [0.2500, 0.0000....0316],
+        [ 0.0382,  0.0424, -0.0487,  ..., -0.0196, -0.0444, -0.0129]],
+       requires_grad=True), ...), False)
+kwargs = {'accumulate_grad': False}
+
+    def _engine_run_backward(
+        t_outputs: Sequence[torch.Tensor | GradientEdge],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[torch.Tensor, ...]:
+        attach_logging_hooks = log.getEffectiveLevel() <= logging.DEBUG
+        if attach_logging_hooks:
+            unregister_hooks = _register_logging_hooks_on_whole_graph(t_outputs)
+    
+        # Need to save the context so compiler config will be visible in device threads
+        torch._C._stash_obj_in_tls("context", contextvars.copy_context())
+    
+        try:
+>           return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+                t_outputs, *args, **kwargs
+            )  # Calls into the C++ engine to run the backward pass
+E           RuntimeError: The differentiated Tensor at index 0 appears to not have been used in the graph. Set allow_unused=True if this is the desired behavior.
+
+/workspace/scratch/8a228a64c3f1/jg-analysis-venv/lib/python3.12/site-packages/torch/autograd/graph.py:1113: RuntimeError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-True]
+10 failed in 1.46s

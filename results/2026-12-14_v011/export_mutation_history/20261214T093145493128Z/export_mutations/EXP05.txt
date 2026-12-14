@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_conflicting_shared_trunk_tensors_are_rejected ______________
+python-env/tests/test_checkpoint_contract.py:223: in test_conflicting_shared_trunk_tensors_are_rejected
+    with pytest.raises(ValueError, match="Conflicting shared tensors"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_conflicting_shared_trunk_tensors_are_rejected
+1 failed in 1.42s

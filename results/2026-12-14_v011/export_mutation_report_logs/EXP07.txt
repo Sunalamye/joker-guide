@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-v8lznnw9/scripts/export_policy.py 246c9e6e48bf6e6831276d4fb5f94d0b3f0db39e808885e668fd5c0b284e5e07
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_child_verification_failure_does_not_publish _______________
+python-env/tests/test_checkpoint_contract.py:300: in test_child_verification_failure_does_not_publish
+    with pytest.raises(RuntimeError, match="Independent export verification failed"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE RuntimeError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_child_verification_failure_does_not_publish
+1 failed in 0.09s

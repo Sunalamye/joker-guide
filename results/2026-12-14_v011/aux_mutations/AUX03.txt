@@ -1,0 +1,29 @@
+Verified isolated production source: /tmp/jg-aux-mutant-5x357ado/src/joker_env/aux_targets.py 2c6787e115accc3527c71e15c812f333a9234eb4b0e450036c0b63ec32b114fc
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_score_saturation_and_multiple_plays_are_not_single_hand_targets _____
+
+    def test_score_saturation_and_multiple_plays_are_not_single_hand_targets():
+        rows = np.stack(
+            [
+                event(score_valid=1, play_count=1, score_delta=np.iinfo(np.int64).max),
+                event(
+                    score_valid=1,
+                    play_count=1,
+                    score_delta=np.iinfo(np.int64).max,
+                    score_saturated=1,
+                ),
+                event(score_valid=1, play_count=2, score_delta=100),
+            ]
+        )
+        target, valid = score_targets(rows, FIELDS)
+>       assert valid.tolist() == [True, False, False]
+E       assert [True, True, False] == [True, False, False]
+E         
+E         At index 1 diff: True != False
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:124: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_score_saturation_and_multiple_plays_are_not_single_hand_targets
+1 failed in 0.13s

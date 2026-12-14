@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-19ez638a/scripts/export_policy.py c428b94b25b5d9aac302d752e314fc1f260642ee2d8cb5fdcc8ce1151ef8c269
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_export_hash_validation_detects_modified_payload _____________
+python-env/tests/test_checkpoint_contract.py:353: in test_export_hash_validation_detects_modified_payload
+    with pytest.raises(ValueError, match="Export hash mismatch: verification.json"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_export_hash_validation_detects_modified_payload
+1 failed in 1.82s

@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused ____
+python-env/tests/test_checkpoint_contract.py:213: in test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused
+    with pytest.raises(ValueError, match="Non-finite model tensor: blind_head.weight"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_nonfinite_auxiliary_weights_are_rejected_even_if_inference_unused
+1 failed in 1.63s

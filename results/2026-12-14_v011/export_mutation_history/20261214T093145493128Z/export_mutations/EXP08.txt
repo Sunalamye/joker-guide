@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_verifier_must_be_a_separate_process ___________________
+python-env/tests/test_checkpoint_contract.py:316: in test_verifier_must_be_a_separate_process
+    with pytest.raises(RuntimeError, match="successful separate process"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE RuntimeError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_verifier_must_be_a_separate_process
+1 failed in 1.66s

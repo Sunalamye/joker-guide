@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-eivucq0h/scripts/export_policy.py 554328bfe3ac35e01f221db9944e90a9664839dbe90669c32f22703aa2f141ab
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_verifier_must_be_a_separate_process ___________________
+python-env/tests/test_checkpoint_contract.py:316: in test_verifier_must_be_a_separate_process
+    with pytest.raises(RuntimeError, match="successful separate process"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE RuntimeError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_verifier_must_be_a_separate_process
+1 failed in 0.09s

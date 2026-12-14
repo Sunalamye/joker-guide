@@ -1,0 +1,24 @@
+
+running 1 test
+test event_tests::forced_boss_entry_gets_a_unique_instance ... FAILED
+
+failures:
+
+---- event_tests::forced_boss_entry_gets_a_unique_instance stdout ----
+
+thread 'event_tests::forced_boss_entry_gets_a_unique_instance' (4310) panicked at src/event_tests.rs:221:5:
+assertion `left == right` failed
+  left: 3
+ right: 4
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    event_tests::forced_boss_entry_gets_a_unique_instance
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+   Compiling joker_core v0.1.0 (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-fixtures-clean/rust-engine/py)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.02s
+     Running unittests src/lib.rs (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/target/debug/build/joker_core/a556e047ac6ad3c9/out/joker_core-a556e047ac6ad3c9)
+error: test failed, to rerun pass `--lib`

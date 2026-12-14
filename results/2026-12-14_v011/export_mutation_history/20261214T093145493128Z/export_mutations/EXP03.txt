@@ -1,0 +1,22 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags] ______
+python-env/tests/test_checkpoint_contract.py:155: in test_export_roundtrip_in_clean_process_and_fp32_contract
+    result = export.export_policy(checkpoint, target, bank, batch_size=2)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/jg-export-mutations-dtshtu0_/EXP03/export_policy.py:535: in export_policy
+    save_file(
+../jg-analysis-venv/lib/python3.12/site-packages/safetensors/torch.py:324: in save_file
+    _flatten_as_ptr(tensors, keep_references_alive), filename, metadata=metadata
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../jg-analysis-venv/lib/python3.12/site-packages/safetensors/torch.py:569: in _flatten_as_ptr
+    _evaluate_tensors_for_save(tensors)
+../jg-analysis-venv/lib/python3.12/site-packages/safetensors/torch.py:557: in _evaluate_tensors_for_save
+    raise RuntimeError(
+E   RuntimeError: 
+E               Some tensors share memory, this will lead to duplicate memory on disk and potential differences when loading them again: [{'pi_net.0.weight', 'vf_net.0.weight'}, {'pi_net.0.bias', 'vf_net.0.bias'}, {'pi_net.2.weight', 'vf_net.2.weight'}, {'pi_net.2.bias', 'vf_net.2.bias'}].
+E               A potential way to correctly save your model is to use `save_model`.
+E               More information at https://huggingface.co/docs/safetensors/torch_shared_tensors
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_export_roundtrip_in_clean_process_and_fp32_contract[all-flags]
+1 failed in 1.49s

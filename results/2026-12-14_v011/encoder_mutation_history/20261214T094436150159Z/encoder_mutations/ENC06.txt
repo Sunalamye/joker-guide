@@ -1,0 +1,40 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+__ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False] ___
+python-env/tests/test_entity_encoder.py:226: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E   assert (tensor(False))
+E    +  where tensor(False) = <built-in method all of Tensor object at 0x7f38faa9b070>()
+E    +    where <built-in method all of Tensor object at 0x7f38faa9b070> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E    +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3919a05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E    +        where <built-in method isfinite of type object at 0x7f3919a05f40> = torch.isfinite
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False] ___
+python-env/tests/test_entity_encoder.py:226: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E   assert (tensor(False))
+E    +  where tensor(False) = <built-in method all of Tensor object at 0x7f38faa99310>()
+E    +    where <built-in method all of Tensor object at 0x7f38faa99310> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E    +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3919a05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E    +        where <built-in method isfinite of type object at 0x7f3919a05f40> = torch.isfinite
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True] ___
+python-env/tests/test_entity_encoder.py:226: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E   assert (tensor(False))
+E    +  where tensor(False) = <built-in method all of Tensor object at 0x7f38faa3a210>()
+E    +    where <built-in method all of Tensor object at 0x7f38faa3a210> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E    +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3919a05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E    +        where <built-in method isfinite of type object at 0x7f3919a05f40> = torch.isfinite
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True] ____
+python-env/tests/test_entity_encoder.py:226: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E   assert (tensor(False))
+E    +  where tensor(False) = <built-in method all of Tensor object at 0x7f38faa39770>()
+E    +    where <built-in method all of Tensor object at 0x7f38faa39770> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E    +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3919a05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E    +        where <built-in method isfinite of type object at 0x7f3919a05f40> = torch.isfinite
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True]
+4 failed in 1.58s

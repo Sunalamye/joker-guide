@@ -1,0 +1,42 @@
+Verified isolated production source: /tmp/jg-aux-mutant-ef539hjk/src/joker_env/gradient_diagnostics.py c9becdbf54edf326e679f93db1fb954e21a9bfebe0114969f09c48c7968e8aa8
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___ test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph ___
+
+    def test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph():
+        model = ToyModel()
+        model.train()
+        model.encoder.eval()
+        model.encoder.weight.grad = torch.full_like(model.encoder.weight, 7.0)
+        model.head.weight.grad = None
+        values = {name: p.detach().clone() for name, p in model.named_parameters()}
+        original_grad = model.encoder.weight.grad
+        modes = [module.training for module in model.modules()]
+        features = RandomBackward.apply(model.encoder.weight.flatten())
+        primary = (features * torch.tensor([3.0, 4.0])).sum()
+        auxiliary = (features * torch.tensor([-1.0, 2.0])).sum()
+        random.seed(32)
+        np.random.seed(32)
+        torch.manual_seed(32)
+        before_rng = rng_state()
+        one = diagnose_gradients(model, primary, {"a": (auxiliary, 0.5)})
+>       assert_rng_equal(before_rng, rng_state())
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py:209: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+left = ((3, (2147483648, 2981664610, 82649134, 1807122176, 302157071, 755388178, ...), None), ('MT19937', array([        32, ...47664, 2413174221, 2048298010], dtype=uint32), 624, 0, 0.0), tensor([32,  0,  0,  ...,  0,  0,  0], dtype=torch.uint8))
+right = ((3, (4232586899, 493691694, 1877243067, 2388587268, 2764115675, 2635239351, ...), None), ('MT19937', array([357097925...4066884, 2019305637, 3049100189], dtype=uint32), 4, 0, 0.0), tensor([32,  0,  0,  ...,  0,  0,  0], dtype=torch.uint8))
+
+    def assert_rng_equal(left, right):
+>       assert left[0] == right[0]
+E       AssertionError: assert (3, (21474836...8, ...), None) == (3, (42325868...1, ...), None)
+E         
+E         At index 1 diff: (2147483648, 2981664610, 82649134, 1807122176, 302157071, 755388178, 2623462981, 851257013, 216974233, 1073938670, 323755660, 2384483883, 1744767122, 3695390407, 52014645, 459371615, 3906083420, 609507109, 610977697, 567019764, 2613493387, 916367194, 1292648220, 4281430835, 603958090, 1085002086, 1076867180, 801231231, 3803349301, 2028653073, 1458283220, 1919772958, 2834427473, 145396400, 3423484661, 652682164, 18482579, 482317922, 500545892, 4262442629, 259966470, 1065747013, 4129843740, 117008655, 3356700754, 405228818, 2146344620, 904962943, 23352409...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py:185: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py::test_probe_preserves_grad_objects_parameters_modes_rng_and_retains_graph
+1 failed in 0.13s

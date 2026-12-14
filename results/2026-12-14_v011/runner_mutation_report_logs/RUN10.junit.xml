@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="6" time="0.155" timestamp="2026-12-14T17:32:17.543904+08:00" hostname="f844e313ace7"><testcase classname="tests.test_v011_experiments" name="test_summary_cannot_disagree_with_validated_per_game_outcomes[episodes-1]" time="0.011" /><testcase classname="tests.test_v011_experiments" name="test_summary_cannot_disagree_with_validated_per_game_outcomes[exact_crn-False]" time="0.008" /><testcase classname="tests.test_v011_experiments" name="test_summary_cannot_disagree_with_validated_per_game_outcomes[win_rate-1.0]" time="0.008"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:380: in test_summary_cannot_disagree_with_validated_per_game_outcomes
+    with pytest.raises(ValueError, match="summary"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_ante-8.0]" time="0.007"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:380: in test_summary_cannot_disagree_with_validated_per_game_outcomes
+    with pytest.raises(ValueError, match="summary"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase><testcase classname="tests.test_v011_experiments" name="test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_return-nan]" time="0.008" /><testcase classname="tests.test_v011_experiments" name="test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_len-10.0]" time="0.007"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:380: in test_summary_cannot_disagree_with_validated_per_game_outcomes
+    with pytest.raises(ValueError, match="summary"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase></testsuite></testsuites>

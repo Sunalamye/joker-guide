@@ -1,0 +1,11 @@
+Verified isolated script: /tmp/jg-script-mutant-3nnooebq/scripts/run_v011_experiments.py ab65560e563336627f11329a4bffe597a3e785ba62ab08ea3cc033c1c8ff004b
+....F....                                                                [100%]
+=================================== FAILURES ===================================
+_ test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata[panel_sha256-0000000000000000000000000000000000000000000000000000000000000000-panel hash] _
+python-env/tests/test_v011_experiments.py:320: in test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata[panel_sha256-0000000000000000000000000000000000000000000000000000000000000000-panel hash]
+1 failed, 8 passed in 0.16s

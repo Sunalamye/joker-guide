@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "source": "python-env/src/joker_env/fast_ppo.py",
+  "source_sha256": "20f5dd7946ffb0ffd8a6197bd68931d0efe7a93bff3bc3fb5c76f1cd20aa41d4",
+  "test_sha256": "2e87c451576b76d5d1f261bbe1c3bcf223e37e9fbcd0a7bb66346193f3b2b30b",
+  "catalog_sha256": "2b9277feebf642acfbf88f079e17424980ac79671355e7c4fb5959f00e4d90a5",
+  "scope": "targeted actual production mutants in isolated full package copies",
+  "mutants": [
+    {
+      "id": "PTR02",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.745,
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[sell]"
+      ],
+      "log": "results/2026-12-14_v011/pointer_mutations/PTR02.txt"
+    },
+    {
+      "id": "PTR03",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 4.007,
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[pick]"
+      ],
+      "log": "results/2026-12-14_v011/pointer_mutations/PTR03.txt"
+    },
+    {
+      "id": "PTR04",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 4.23,
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[use]"
+      ],
+      "log": "results/2026-12-14_v011/pointer_mutations/PTR04.txt"
+    },
+    {
+      "id": "PTR05",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 4.65,
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_each_pointer_uses_context_and_preserves_engine_slot_order[sell_c]"
+      ],
+      "log": "results/2026-12-14_v011/pointer_mutations/PTR05.txt"
+    },
+    {
+      "id": "PTR06",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.194,
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]"
+      ],
+      "log": "results/2026-12-14_v011/pointer_mutations/PTR06.txt"
+    },
+    {
+      "id": "PTR07",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.257,
+      "tests": [
+        "python-env/tests/test_pointer_contract.py::test_pointer_likelihood_keeps_context_and_slot_gradient_branches[pick]"
+      ],
+      "log": "results/2026-12-14_v011/pointer_mutations/PTR07.txt"
+    }
+  ],
+  "baseline": {
+    "id": "baseline",
+    "status": "passed",
+    "exit_code": 0,
+    "seconds": 4.547,
+    "tests": [
+      "/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_pointer_contract.py"
+    ],
+    "log": "results/2026-12-14_v011/pointer_mutations/baseline.txt"
+  },
+  "source_unchanged": true,
+  "mutations_applied_only_to_isolated_copies": true,
+  "counts": {
+    "killed": 6,
+    "survived": 0,
+    "execution_error": 0,
+    "timeout": 0
+  }
+}

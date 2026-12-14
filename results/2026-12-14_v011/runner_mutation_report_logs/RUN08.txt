@@ -1,0 +1,15 @@
+Verified isolated script: /tmp/jg-script-mutant-re140wpn/scripts/run_v011_experiments.py 5380ed122ee2470871fab9809d745a0420cd4b07304f7c0123672ccfae18aaa3
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_mutated_plan_budget_cannot_keep_original_protocol_id ___________
+python-env/tests/test_v011_experiments.py:475: in test_mutated_plan_budget_cannot_keep_original_protocol_id
+    runner.execute_plan(protocol)
+scripts/run_v011_experiments.py:804: in execute_plan
+    run_process(
+python-env/tests/test_v011_experiments.py:472: in <lambda>
+    lambda *a, **kw: pytest.fail("mutated plan started a child"),
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: mutated plan started a child
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_mutated_plan_budget_cannot_keep_original_protocol_id
+1 failed in 0.13s

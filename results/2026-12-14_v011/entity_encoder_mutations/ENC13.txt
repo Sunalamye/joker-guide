@@ -1,0 +1,61 @@
+Verified isolated production source: /tmp/jg-aux-mutant-si2707a3/src/joker_env/encoder.py 2c67f9e4e705945d6fb117ca5dc76b2c85277095dab1d0b66e5c28cd7c02409c
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_cross_memory_keeps_context_and_inventory_in_original_order[False] ____
+
+hand_pool = False
+
+    @pytest.mark.parametrize("hand_pool", [False, True])
+    def test_cross_memory_keeps_context_and_inventory_in_original_order(hand_pool):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_cross=True,
+            entity_hand_pool=hand_pool,
+        )
+        # Schema order: CTX, hand, joker, shop, consumable, pack.
+        expected = (
+            list(range(10)) + list(range(14, 18))
+            if hand_pool
+            else list(range(21)) + list(range(25, 29))
+        )
+>       assert enc.attn_context_idx.tolist() == expected
+E       assert [1, 2, 3, 4, 5, 6, ...] == [0, 1, 2, 3, 4, 5, ...]
+E         
+E         At index 0 diff: 1 != 0
+E         Right contains one more item: 28
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:309: AssertionError
+____ test_cross_memory_keeps_context_and_inventory_in_original_order[True] _____
+
+hand_pool = True
+
+    @pytest.mark.parametrize("hand_pool", [False, True])
+    def test_cross_memory_keeps_context_and_inventory_in_original_order(hand_pool):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_cross=True,
+            entity_hand_pool=hand_pool,
+        )
+        # Schema order: CTX, hand, joker, shop, consumable, pack.
+        expected = (
+            list(range(10)) + list(range(14, 18))
+            if hand_pool
+            else list(range(21)) + list(range(25, 29))
+        )
+>       assert enc.attn_context_idx.tolist() == expected
+E       assert [1, 2, 3, 4, 5, 6, ...] == [0, 1, 2, 3, 4, 5, ...]
+E         
+E         At index 0 diff: 1 != 0
+E         Right contains one more item: 17
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:309: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_cross_memory_keeps_context_and_inventory_in_original_order[False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_cross_memory_keeps_context_and_inventory_in_original_order[True]
+2 failed in 0.14s

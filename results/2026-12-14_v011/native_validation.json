@@ -1,0 +1,86 @@
+{
+  "engine_version": "0.11.0",
+  "full_engine_suite": {
+    "passed": 440,
+    "failed": 0,
+    "ignored": 6,
+    "command": "cargo test --manifest-path rust-engine/Cargo.toml --offline --lib",
+    "note": "Fresh isolated baseline after final explicit truncation, bootstrap snapshot, and PBRS live reward-state fixes.",
+    "log": "native_mutations/baseline_engine.txt"
+  },
+  "targeted_engine_suite": {
+    "passed": 3,
+    "failed": 0,
+    "command": "cargo test --manifest-path rust-engine/Cargo.toml --offline --lib v011_tests"
+  },
+  "native_event_suite": {
+    "passed": 8,
+    "failed": 0,
+    "command": "cargo test --manifest-path rust-engine/py/Cargo.toml --offline --no-default-features --lib event_tests",
+    "log": "native_mutations/baseline_native.txt"
+  },
+  "python_interface_suite": {
+    "passed": 11,
+    "failed": 0,
+    "command": "PYTHONPATH=python-env/src python -m pytest python-env/tests/test_training_events.py -q"
+  },
+  "build": {
+    "tool": "maturin build --release --offline --manifest-path rust-engine/py/Cargo.toml",
+    "wheel": "joker_core-0.1.0-cp310-abi3-manylinux_2_34_x86_64.whl",
+    "sha256": "7ace3b35b6be3ab9580d222503ac77d8fe931fcc10d4267321500d6f231f284d",
+    "log": "pbrs_wheel_build.txt"
+  },
+  "sources_sha256": {
+    "rust-engine/py/src/lib.rs": "268200583944d80289ca075b811c099a440e534908a865c98aca2e7e6c90bc69",
+    "rust-engine/py/src/training_events.rs": "3d05b25bfdcf84ad537bb420d5f1e500cec9d857981f136d496aede167f77478",
+    "rust-engine/py/src/event_tests.rs": "91d728cf75a855497ecaafdf66623b440391b81f0a341d2028ae8a35b5bde3ce",
+    "rust-engine/py/Cargo.toml": "239af669f3969f0e1df4f67585e7aa5a3ad32eb5f7f89971b22069e1eebcf66c",
+    "rust-engine/src/service/step.rs": "4fc7edd973b8ea81c859e738cd48ce79d0c9bed76e5b1fc86abbabf41a4b7ddf",
+    "rust-engine/src/service/v011_tests.rs": "3470935b7e9054c065b1e43cf9e0c339eee5a27909be0ccfced0efaccc811be1",
+    "python-env/tests/test_training_events.py": "b2dee7fe5b4159752baf223ffad94f9cf459a56781d3e59bf7d7088ee9c51068"
+  },
+  "mutation_status": {
+    "defined": 13,
+    "killed": 13,
+    "survived": 0,
+    "unscored": 0,
+    "report": "native_mutation_report.json",
+    "report_sha256": "a7a2a87ea2e0a446b75b5f994d414dbb5291d9674ac9923efbd9e3c8f39080c5",
+    "original_sources_unchanged": true,
+    "isolated_sources_restored": true,
+    "note": "All mutants selected one actual Rust test and failed an assertion after successful compilation. Earlier fixture/path-cache baseline failures are archived and excluded."
+  },
+  "mutation_runner_suite": {
+    "passed": 8,
+    "failed": 0,
+    "command": "PYTHONPATH=python-env/src python -m pytest python-env/tests/test_native_mutation_runner.py -q"
+  },
+  "python_reward_parity_suite": {
+    "passed": 24,
+    "failed": 0,
+    "command": "PYTHONPATH=python-env/src python -m pytest python-env/tests/test_training_events.py python-env/tests/test_reward_rust_parity.py -q",
+    "combined_passed": 35,
+    "log": "pbrs_python_after.txt"
+  },
+  "pbrs_regression": {
+    "before_native": "pbrs_regression_before.txt",
+    "before_python": "pbrs_python_before.txt",
+    "after_native": "pbrs_native_after.txt",
+    "after_python": "pbrs_python_after.txt",
+    "same_seed": 7,
+    "hand_score": 108,
+    "normal_episode_step": 1499,
+    "time_limit_episode_step": 1500,
+    "before_rewards": [
+      0.3564000129699707,
+      0.0
+    ],
+    "after_rewards": [
+      0.3564000129699707,
+      0.3564000129699707
+    ],
+    "external_post_stage": 4,
+    "bootstrap_stage": 1,
+    "native_and_python_reward_parity": true
+  }
+}

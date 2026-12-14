@@ -1,0 +1,22 @@
+
+running 1 test
+test service::v011_tests::v011_explicit_step_limit_reason_respects_endless_budget ... FAILED
+
+failures:
+
+---- service::v011_tests::v011_explicit_step_limit_reason_respects_endless_budget stdout ----
+
+thread 'service::v011_tests::v011_explicit_step_limit_reason_respects_endless_budget' (2392) panicked at src/service/v011_tests.rs:30:5:
+assertion failed: !r.done && !r.truncated
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    service::v011_tests::v011_explicit_step_limit_reason_respects_endless_budget
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 445 filtered out; finished in 0.00s
+
+   Compiling joker_env v0.1.0 (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-fixtures-clean/rust-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.74s
+     Running unittests src/lib.rs (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/target/debug/build/joker_env/b38050c9a6ffc87d/out/joker_env-b38050c9a6ffc87d)
+error: test failed, to rerun pass `--lib`

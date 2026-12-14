@@ -1,0 +1,18 @@
+Verified isolated production source: /tmp/jg-aux-mutant-k21e86ao/src/joker_env/fast_ppo.py 8ab71e5de292cca1fe857a66b532f34dbaaa15e416c3a0aed1245f620744669b
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_legacy_hazard_objective_is_rejected_before_training ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc49d783980>
+
+    def test_legacy_hazard_objective_is_rejected_before_training(monkeypatch):
+        options = parsed_options(monkeypatch, ["--hazard-coef", "0.1"])
+>       with pytest.raises(
+            ValueError, match="legacy --hazard-coef training path is disabled"
+        ):
+E       Failed: DID NOT RAISE ValueError
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py:432: Failed
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_training_updates.py::test_legacy_hazard_objective_is_rejected_before_training
+1 failed in 0.16s

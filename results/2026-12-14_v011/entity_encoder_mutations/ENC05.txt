@@ -1,0 +1,32 @@
+Verified isolated production source: /tmp/jg-aux-mutant-fqga2_wy/src/joker_env/encoder.py 357ebb5195c056970215859424bc90744403d3e682a8577116f566e151d11676
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_pool_uses_present_count_and_returned_tokens_match_original_slots _____
+
+    def test_pool_uses_present_count_and_returned_tokens_match_original_slots():
+        enc = SchemaEncoder(compact=True, entity_attention=True, entity_mask=True)
+        x = _observations()
+        features, _, entities, presence = enc.forward_entities(x)
+        for group in enc.set_groups:
+            slots = enc.ent_out[group](entities[group]) * presence[group].unsqueeze(-1)
+            lo, hi = enc.feature_slices[f"{group}.slots"]
+            torch.testing.assert_close(features[:, lo:hi], slots.flatten(1))
+            lo, hi = enc.feature_slices[f"{group}.pool"]
+            for row in range(x.shape[0]):
+                indices = presence[group][row].nonzero().flatten()
+                want = (
+                    slots[row].index_select(0, indices).mean(0)
+                    if len(indices)
+                    else torch.zeros(slots.shape[-1])
+                )
+>               torch.testing.assert_close(features[row, lo:hi], want)
+E               AssertionError: Tensor-likes are not close!
+E               
+E               Mismatched elements: 16 / 16 (100.0%)
+E               Greatest absolute difference: 0.42475974559783936 at index (5,) (up to 1e-05 allowed)
+E               Greatest relative difference: 0.75 at index (0,) (up to 1.3e-06 allowed)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:264: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_pool_uses_present_count_and_returned_tokens_match_original_slots
+1 failed in 0.76s

@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_evaluation_rejects_completion_order_instead_of_frozen_seed_order _____
+python-env/tests/test_v011_experiments.py:277: in test_evaluation_rejects_completion_order_instead_of_frozen_seed_order
+    with pytest.raises(ValueError, match="ordered development"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_evaluation_rejects_completion_order_instead_of_frozen_seed_order
+1 failed in 1.85s

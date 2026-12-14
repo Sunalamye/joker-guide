@@ -1,0 +1,133 @@
+Verified isolated production source: /tmp/jg-aux-mutant-ixruh4xl/src/joker_env/encoder.py 85834302153d1c8cea4cc13ae49c6021f34545a55f7fd9725920dffff9182ef4
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+__ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False] ___
+
+hand_pool = False, cross = False
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+        assert torch.isfinite(features).all() and torch.isfinite(context).all()
+        for group in enc.set_groups:
+            assert not presence[group].any()
+>           assert torch.count_nonzero(entities[group]) == 0
+E           assert tensor(1536) == 0
+E            +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7f2e2a805f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E            +    where <built-in method count_nonzero of type object at 0x7f2e2a805f40> = torch.count_nonzero
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:229: AssertionError
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False] ___
+
+hand_pool = True, cross = False
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+        assert torch.isfinite(features).all() and torch.isfinite(context).all()
+        for group in enc.set_groups:
+            assert not presence[group].any()
+>           assert torch.count_nonzero(entities[group]) == 0
+E           assert tensor(1536) == 0
+E            +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7f2e2a805f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E            +    where <built-in method count_nonzero of type object at 0x7f2e2a805f40> = torch.count_nonzero
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:229: AssertionError
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True] ___
+
+hand_pool = False, cross = True
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+        assert torch.isfinite(features).all() and torch.isfinite(context).all()
+        for group in enc.set_groups:
+            assert not presence[group].any()
+>           assert torch.count_nonzero(entities[group]) == 0
+E           assert tensor(1536) == 0
+E            +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7f2e2a805f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E            +    where <built-in method count_nonzero of type object at 0x7f2e2a805f40> = torch.count_nonzero
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:229: AssertionError
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True] ____
+
+hand_pool = True, cross = True
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+        assert torch.isfinite(features).all() and torch.isfinite(context).all()
+        for group in enc.set_groups:
+            assert not presence[group].any()
+>           assert torch.count_nonzero(entities[group]) == 0
+E           assert tensor(1536) == 0
+E            +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7f2e2a805f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E            +    where <built-in method count_nonzero of type object at 0x7f2e2a805f40> = torch.count_nonzero
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:229: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True]
+4 failed in 0.18s

@@ -1,0 +1,47 @@
+Verified isolated script: /tmp/jg-script-mutant-n1asxnws/scripts/run_v011_experiments.py f4f019d7bcaf5209f43e1ed89a77bdd2c4d6e9b390ee884b69f248ecc351277e
+..FFFFFF..                                                               [100%]
+=================================== FAILURES ===================================
+___ test_panel_gate_rejects_invalid_episode_outcomes[ante-nan-ante.*finite] ____
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'ante.*finite'
+E     Actual message: 'Out of range float values are not JSON compliant: nan'
+___ test_panel_gate_rejects_invalid_episode_outcomes[ante-inf-ante.*finite] ____
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'ante.*finite'
+E     Actual message: 'Out of range float values are not JSON compliant: inf'
+_ test_panel_gate_rejects_invalid_episode_outcomes[ante-not-a-number-ante.*finite] _
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+___ test_panel_gate_rejects_invalid_episode_outcomes[ante-True-ante.*finite] ___
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+____ test_panel_gate_rejects_invalid_episode_outcomes[ret-nan-ret.*finite] _____
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'ret.*finite'
+E     Actual message: 'Out of range float values are not JSON compliant: nan'
+____ test_panel_gate_rejects_invalid_episode_outcomes[ret-zero-ret.*finite] ____
+python-env/tests/test_v011_experiments.py:357: in test_panel_gate_rejects_invalid_episode_outcomes
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-nan-ante.*finite]
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-inf-ante.*finite]
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-not-a-number-ante.*finite]
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-True-ante.*finite]
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ret-nan-ret.*finite]
+FAILED python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ret-zero-ret.*finite]
+6 failed, 4 passed in 0.20s

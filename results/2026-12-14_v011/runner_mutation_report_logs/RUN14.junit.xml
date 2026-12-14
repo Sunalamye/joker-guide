@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.119" timestamp="2026-12-14T17:32:27.453078+08:00" hostname="f844e313ace7"><testcase classname="tests.test_v011_experiments" name="test_endpoint_gate_requires_completed_finite_matching_training" time="0.012"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:411: in test_endpoint_gate_requires_completed_finite_matching_training
+    with pytest.raises(ValueError, match=message):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_same_shaped_architecture_flag_cannot_be_silently_ignored _________
+python-env/tests/test_checkpoint_contract.py:252: in test_same_shaped_architecture_flag_cannot_be_silently_ignored
+    with pytest.raises(ValueError, match="ignored entity_cross"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_same_shaped_architecture_flag_cannot_be_silently_ignored
+1 failed in 1.62s

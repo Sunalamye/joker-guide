@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "source": "scripts/run_v011_experiments.py",
+  "source_sha256": "b5f6a1c4101f1873291ed6b312a92d068e69054ce0d72c720bf8fa0e448cbb81",
+  "test_sha256": "66aa434a302d9e25ffbf6de0db3a22be4d41e28b50dd5ca7a26703a9e4abc5a2",
+  "catalog_sha256": "db4723bee0f27e855ecb9e831f991facfc61b5e36015725d9cd3d140839b3490",
+  "scope": "isolated runner/relevant-script/package/config copies; mocked children, no experiment training",
+  "mutants": [
+    {
+      "id": "RUN01",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.584,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN01.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata[schema_version-999-schema_version]"
+      ]
+    },
+    {
+      "id": "RUN02",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.414,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_protocol_booleans_cannot_be_replaced_by_json_integers"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN02.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_protocol_booleans_cannot_be_replaced_by_json_integers"
+      ]
+    },
+    {
+      "id": "RUN03",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.688,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN03.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata[checkpoint_sha256-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-checkpoint hash]"
+      ]
+    },
+    {
+      "id": "RUN04",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.442,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN04.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_wrong_protocol_or_checkpoint_metadata[panel_sha256-0000000000000000000000000000000000000000000000000000000000000000-panel hash]"
+      ]
+    },
+    {
+      "id": "RUN05",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.83,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN05.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[win-false-boolean]",
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[win-1-boolean]"
+      ]
+    },
+    {
+      "id": "RUN06",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.047,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN06.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-nan-ante.*finite]",
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-inf-ante.*finite]",
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-not-a-number-ante.*finite]",
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ante-True-ante.*finite]",
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ret-nan-ret.*finite]",
+        "python-env/tests/test_v011_experiments.py::test_panel_gate_rejects_invalid_episode_outcomes[ret-zero-ret.*finite]"
+      ]
+    },
+    {
+      "id": "RUN07",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.219,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_stale_plan_schema_is_rejected_before_training"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN07.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_stale_plan_schema_is_rejected_before_training"
+      ]
+    },
+    {
+      "id": "RUN08",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 3.018,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_mutated_plan_budget_cannot_keep_original_protocol_id"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN08.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_mutated_plan_budget_cannot_keep_original_protocol_id"
+      ]
+    },
+    {
+      "id": "RUN09",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.666,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_source_change_during_last_evaluation_is_not_marked_completed"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN09.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_source_change_during_last_evaluation_is_not_marked_completed"
+      ]
+    },
+    {
+      "id": "RUN10",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.864,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN10.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes[win_rate-1.0]",
+        "python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_ante-8.0]",
+        "python-env/tests/test_v011_experiments.py::test_summary_cannot_disagree_with_validated_per_game_outcomes[mean_len-10.0]"
+      ]
+    },
+    {
+      "id": "RUN11",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.642,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_training_seed_ranges_are_checked_before_any_training"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN11.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_training_seed_ranges_are_checked_before_any_training[9223372036854775808]"
+      ]
+    },
+    {
+      "id": "RUN12",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.901,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN12.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[-1]",
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[18446744073709551616]",
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[18446744073709551617]",
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[7.0]",
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[True]",
+        "python-env/tests/test_v011_experiments.py::test_development_seed_range_is_checked_before_training_not_after[7]"
+      ]
+    },
+    {
+      "id": "RUN13",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.951,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_evaluation_rejects_completion_order_instead_of_frozen_seed_order"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN13.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_evaluation_rejects_completion_order_instead_of_frozen_seed_order"
+      ]
+    },
+    {
+      "id": "RUN14",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.528,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_endpoint_gate_requires_completed_finite_matching_training"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN14.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_endpoint_gate_requires_completed_finite_matching_training"
+      ]
+    },
+    {
+      "id": "RUN15",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.443,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN15.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced"
+      ]
+    },
+    {
+      "id": "RUN16",
+      "status": "killed",
+      "exit_code": 1,
+      "seconds": 2.305,
+      "tests": [
+        "python-env/tests/test_v011_experiments.py::test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host"
+      ],
+      "log": "results/2026-12-14_v011/runner_mutations/RUN16.txt",
+      "failed_nodes": [
+        "python-env/tests/test_v011_experiments.py::test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host"
+      ]
+    }
+  ],
+  "evaluation_source_sha256": "eedb97fa0ecdcc091640d88b7533aec1a7705ae2c5cc4253000fbd5c9ba96b76",
+  "baseline": {
+    "id": "baseline",
+    "status": "passed",
+    "exit_code": 0,
+    "seconds": 5.636,
+    "tests": [
+      "/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_v011_experiments.py"
+    ],
+    "log": "results/2026-12-14_v011/runner_mutations/baseline.txt",
+    "failed_nodes": []
+  },
+  "source_unchanged": true,
+  "counts": {
+    "killed": 16,
+    "survived": 0,
+    "execution_error": 0,
+    "timeout": 0
+  }
+}

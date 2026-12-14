@@ -1,0 +1,94 @@
+FFFFFFFFFF                                                               [100%]
+=================================== FAILURES ===================================
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-False] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 1266 / 3072 (41.2%)
+E   Greatest absolute difference: 1.365736961364746 at index (2, 684)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-True] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 1266 / 3072 (41.2%)
+E   Greatest absolute difference: 1.365736961364746 at index (2, 684)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-False] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 1.9704769849777222 at index (1, 395)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-True] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 1.9704769849777222 at index (1, 395)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-False] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 2.2126030921936035 at index (1, 395)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-True] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 2.2126030921936035 at index (1, 395)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-False] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 2.0764055252075195 at index (2, 386)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-True] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 2.0764055252075195 at index (2, 386)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-False] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 2.2023510932922363 at index (2, 395)
+E   Greatest relative difference: inf at index (1, 0)
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-True] _
+python-env/tests/test_entity_encoder.py:367: in test_direct_inputs_match_flat_forward_and_repeated_id_gradients
+    torch.testing.assert_close(y, z, rtol=0, atol=0)
+E   AssertionError: Tensor-likes are not equal!
+E   
+E   Mismatched elements: 562 / 3072 (18.3%)
+E   Greatest absolute difference: 2.2023510932922363 at index (2, 395)
+E   Greatest relative difference: inf at index (1, 0)
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-False]
+FAILED python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-True]
+10 failed in 2.67s

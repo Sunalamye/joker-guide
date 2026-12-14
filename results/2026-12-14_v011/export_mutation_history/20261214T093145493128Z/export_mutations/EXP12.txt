@@ -1,0 +1,11 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_fp32_verification_disables_ambient_autocast_and_restores_settings ____
+python-env/tests/test_checkpoint_contract.py:335: in test_fp32_verification_disables_ambient_autocast_and_restores_settings
+    assert result.dtype == torch.float32
+E   assert torch.bfloat16 == torch.float32
+E    +  where torch.bfloat16 = tensor([[3., 3., 3., 3.],\n        [3., 3., 3., 3.]], dtype=torch.bfloat16).dtype
+E    +  and   torch.float32 = torch.float32
+=========================== short test summary info ============================
+FAILED python-env/tests/test_checkpoint_contract.py::test_fp32_verification_disables_ambient_autocast_and_restores_settings
+1 failed in 1.79s

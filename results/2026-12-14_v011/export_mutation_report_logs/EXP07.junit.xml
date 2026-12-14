@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.094" timestamp="2026-12-14T17:32:28.577105+08:00" hostname="f844e313ace7"><testcase classname="tests.test_checkpoint_contract" name="test_child_verification_failure_does_not_publish" time="0.027"><failure message="Failed: DID NOT RAISE RuntimeError">python-env/tests/test_checkpoint_contract.py:300: in test_child_verification_failure_does_not_publish
+    with pytest.raises(RuntimeError, match="Independent export verification failed"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE RuntimeError</failure></testcase></testsuite></testsuites>

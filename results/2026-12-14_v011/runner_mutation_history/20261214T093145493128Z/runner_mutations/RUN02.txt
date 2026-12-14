@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_protocol_booleans_cannot_be_replaced_by_json_integers __________
+python-env/tests/test_v011_experiments.py:331: in test_protocol_booleans_cannot_be_replaced_by_json_integers
+    with pytest.raises(ValueError, match="protocol differs"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_v011_experiments.py::test_protocol_booleans_cannot_be_replaced_by_json_integers
+1 failed in 1.43s

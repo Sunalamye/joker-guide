@@ -1,0 +1,23 @@
+
+running 1 test
+test event_tests::terminal_event_is_before_autoreset_and_has_explicit_reason ... FAILED
+
+failures:
+
+---- event_tests::terminal_event_is_before_autoreset_and_has_explicit_reason stdout ----
+
+thread 'event_tests::terminal_event_is_before_autoreset_and_has_explicit_reason' (2304) panicked at src/event_tests.rs:132:5:
+assertion failed: out.truncated
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    event_tests::terminal_event_is_before_autoreset_and_has_explicit_reason
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+   Compiling joker_env v0.1.0 (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-pbrs/rust-engine)
+   Compiling joker_core v0.1.0 (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/source-pbrs/rust-engine/py)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.46s
+     Running unittests src/lib.rs (/workspace/scratch/8a228a64c3f1/jg-v011-native-mutations/target/debug/build/joker_core/2d269fa3ad91b98c/out/joker_core-2d269fa3ad91b98c)
+error: test failed, to rerun pass `--lib`

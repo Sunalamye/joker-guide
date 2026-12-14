@@ -1,0 +1,7 @@
+{
+  "reason": "Superseded by checked-in run_script_mutations.py harness with copied tests, verified isolated source, passing pristine baseline and JUnit failure-only verdicts. Historical cases are not counted again.",
+  "artifacts": [
+    "export_mutation_report.json",
+    "export_mutations"
+  ]
+}

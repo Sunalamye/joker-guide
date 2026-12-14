@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "report": "results/2026-12-14_v011/encoder_mutation_report.json",
+  "report_sha256": "0cdf266edc4a88f8a61cb16d7787a8ca4eeba1707e30a2340bcfc3206bac11d2",
+  "harness": "scripts/run_aux_mutations.py",
+  "harness_sha256": "2c1f36965ceb2ae5741e03ae75395222051dfb832634b785eeec107ff3ceeae5",
+  "manifest_sha256": "af60e2c57dbaa7827847a958bb976cd3aada9ea70e603e5407d7fb34bdec34e2",
+  "source_sha256": "e9a51eea1858353b410be219a29a49a78031cb8b8cdce7db0805605521f787cf",
+  "production_source_unchanged": true,
+  "historical_results_excluded": "results/2026-12-14_v011/encoder_mutation_history/20261214T094436150159Z",
+  "evidence_note": "Every subprocess asserts the imported module file path and read-back source SHA before pytest. Failure counts are parsed from actual subprocess JUnit by the checked-in harness; standalone JUnit XML files are temporary and are not retained by this generic harness. This receipt records and hashes the preserved import/assertion logs and the JUnit-derived report counts.",
+  "cases": [
+    {
+      "id": "baseline",
+      "isolated_source_path": "/tmp/jg-aux-mutant-tzkd5768/src/joker_env/encoder.py",
+      "source_sha256": "e9a51eea1858353b410be219a29a49a78031cb8b8cdce7db0805605521f787cf",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/baseline.txt",
+      "log_sha256": "f5bd5de12c269a49a745c3568777796b6c7133acba279efe63afa2c2ac7f5fe4",
+      "junit_counts": {
+        "tests": 35,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 0
+    },
+    {
+      "id": "ENC01",
+      "isolated_source_path": "/tmp/jg-aux-mutant-o9zfj1hn/src/joker_env/encoder.py",
+      "source_sha256": "41ea376c4049845c40ac0c96c3d6d0412aca7a064156c795b80b37357e71faa9",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC01.txt",
+      "log_sha256": "f0d234a58005106fb40bec7087b5240b89734e87996625ecadb7e1e266e2fe1f",
+      "junit_counts": {
+        "tests": 1,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC02",
+      "isolated_source_path": "/tmp/jg-aux-mutant-v8melxya/src/joker_env/encoder.py",
+      "source_sha256": "553dc6b87203f80fb143c1157a83554a001e067505a36450a2567c548c8a8baf",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC02.txt",
+      "log_sha256": "1c2676ecaf97d3461667d4855248724f36d0c78449b23a3466b3ff0c3ea34c4e",
+      "junit_counts": {
+        "tests": 4,
+        "failures": 4,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC03",
+      "isolated_source_path": "/tmp/jg-aux-mutant-ixruh4xl/src/joker_env/encoder.py",
+      "source_sha256": "85834302153d1c8cea4cc13ae49c6021f34545a55f7fd9725920dffff9182ef4",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC03.txt",
+      "log_sha256": "c8a2f9baca4df060d973b91de2cc83d08f255aff7c75659e0e04b975aba5b89b",
+      "junit_counts": {
+        "tests": 4,
+        "failures": 4,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC04",
+      "isolated_source_path": "/tmp/jg-aux-mutant-j1hny6kn/src/joker_env/encoder.py",
+      "source_sha256": "f429a858a968f7f40985c83fbddc749e7629aef68ea1fe57a89f0667c8844f6c",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC04.txt",
+      "log_sha256": "981cc08b9d918586ca3e8e3f39783c9f987c9201e46a0428100103f18754a14a",
+      "junit_counts": {
+        "tests": 4,
+        "failures": 4,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC05",
+      "isolated_source_path": "/tmp/jg-aux-mutant-fqga2_wy/src/joker_env/encoder.py",
+      "source_sha256": "357ebb5195c056970215859424bc90744403d3e682a8577116f566e151d11676",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC05.txt",
+      "log_sha256": "203d5d44e72200fb0db11b618c10d5fed2ad261f94bcf80f54605092a04831f3",
+      "junit_counts": {
+        "tests": 1,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC06",
+      "isolated_source_path": "/tmp/jg-aux-mutant-aen6ktjk/src/joker_env/encoder.py",
+      "source_sha256": "fdabf16394ff0b8ec914c552b92c49f7bd032d5cb71a40ee6c9cc714442095fd",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC06.txt",
+      "log_sha256": "cf754812fd979809f45cddbbd3f1c4c3a569605e4d46cf256034af1eef0eea6d",
+      "junit_counts": {
+        "tests": 4,
+        "failures": 4,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC07",
+      "isolated_source_path": "/tmp/jg-aux-mutant-hfk73gka/src/joker_env/encoder.py",
+      "source_sha256": "5f211246c8f105a2d73a7f259f136bda6a8a20e6ecd2124c884ca562c0e5e1c4",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC07.txt",
+      "log_sha256": "2c9d0593cfde363b635ad15c923eb3dc17a0298653ba744d0b6e2ad16d289848",
+      "junit_counts": {
+        "tests": 1,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC08",
+      "isolated_source_path": "/tmp/jg-aux-mutant-nz8xk0mj/src/joker_env/encoder.py",
+      "source_sha256": "beb6886ea68087a99d4c67534765fadaffd623e8a25d3294cd3bf69415b7946a",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC08.txt",
+      "log_sha256": "b26041deaea6beae49dfcfa9a9f9ebbc572379ebfcfe876873f8ffc2d60c41cf",
+      "junit_counts": {
+        "tests": 1,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC09",
+      "isolated_source_path": "/tmp/jg-aux-mutant-zpchsq2n/src/joker_env/encoder.py",
+      "source_sha256": "3cecddaace10f5d137a1aa7f7bcef15391bbda20c847891bdd22ebb66128b1ed",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC09.txt",
+      "log_sha256": "061103afdf29a03eb6a3ce677c8f97cbf779da189bf000097f8b6a59e6c8e263",
+      "junit_counts": {
+        "tests": 10,
+        "failures": 10,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC10",
+      "isolated_source_path": "/tmp/jg-aux-mutant-6epdx9ne/src/joker_env/encoder.py",
+      "source_sha256": "ff3773e21d36a8cdce7d49c8f4e897769ccd41a8d6a3d45206c81e090e09e897",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC10.txt",
+      "log_sha256": "9d10841a39aaf575965e0fa1e0f3f10f44c73fca6eb2848cd6ae1432eb91a7c4",
+      "junit_counts": {
+        "tests": 10,
+        "failures": 10,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC11",
+      "isolated_source_path": "/tmp/jg-aux-mutant-xoyrojao/src/joker_env/encoder.py",
+      "source_sha256": "633bc991566716ed135c9302887a20fb571602346969cd48c3399bfc5bb1b606",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC11.txt",
+      "log_sha256": "f1f6fb541a5e7356fced96cbbfe38c6a3aa31fd95c879f3bf85f4c08960dfa95",
+      "junit_counts": {
+        "tests": 1,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC12",
+      "isolated_source_path": "/tmp/jg-aux-mutant-g7reg1d6/src/joker_env/encoder.py",
+      "source_sha256": "8aad6b56b9d480750f6412c0a575f0d9996ffa0f928883d269922e5597d780cf",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC12.txt",
+      "log_sha256": "d7fec3a9bd783796fd4b462bf0761977f370b3d82acf294c352cce0ae55168b1",
+      "junit_counts": {
+        "tests": 2,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC13",
+      "isolated_source_path": "/tmp/jg-aux-mutant-si2707a3/src/joker_env/encoder.py",
+      "source_sha256": "2c67f9e4e705945d6fb117ca5dc76b2c85277095dab1d0b66e5c28cd7c02409c",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC13.txt",
+      "log_sha256": "2b8777929c0a9e5606677ddffb917b8c4694d20a863ea4ce9ad36b95920c32ed",
+      "junit_counts": {
+        "tests": 2,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC14",
+      "isolated_source_path": "/tmp/jg-aux-mutant-2ji1h8fe/src/joker_env/encoder.py",
+      "source_sha256": "a011621bf90254f1fd030f6d7271ca0a3ab5502a09f15801aad8926de6aca6cf",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC14.txt",
+      "log_sha256": "6f1b3899990911f2806a449d23b52549758fc8f99fdc95ab4330621d5f7e9506",
+      "junit_counts": {
+        "tests": 2,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    },
+    {
+      "id": "ENC15",
+      "isolated_source_path": "/tmp/jg-aux-mutant-u3w5z72t/src/joker_env/encoder.py",
+      "source_sha256": "f732d69df8df21257f3c8578cfa1f944a986272dd0e7f8be5f6620a1672b2fa8",
+      "import_path_and_sha_assertion_passed": true,
+      "log": "results/2026-12-14_v011/entity_encoder_mutations/ENC15.txt",
+      "log_sha256": "50ed5a5c8f4bb3c6c97d54507c0f89161a1a31ac20ba26bd53bba3d08095bfa1",
+      "junit_counts": {
+        "tests": 7,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      },
+      "exit_code": 1
+    }
+  ]
+}

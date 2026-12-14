@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-12-14T09:38:55.790023+00:00",
+  "source": "python-env/src/joker_env/fast_ppo.py",
+  "source_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+  "manifest_sha256": "18c8250234b2b1d576c9a6f8d49b81ca641a7b19c50b939ab85244d358684b95",
+  "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+  "baseline": {
+    "status": "passed",
+    "source_sha256": "7386437a6b8669fd0d2a0480dfc4ce7ba08886dd18a5ae20fcc4d084bd3923f0",
+    "exit_code": 0,
+    "seconds": 15.11830564400043,
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "isolation": "fresh full Python package copy per case; imported source path and hash asserted",
+  "kill_rule": "pristine baseline passes; mutant compiles/imports; pytest reports >=1 failure and zero errors",
+  "mutants": [
+    {
+      "id": "CUDA01_encoder_amp_disabled",
+      "description": "Encoder silently stays FP32 while AMP is requested",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "bd7b3031ba11d6f1226ae558af9d146d074287210e43078adadc7482c126382e",
+      "exit_code": 1,
+      "seconds": 12.085239537000234,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "id": "CUDA02_nonfinite_graph_accepted",
+      "description": "Graph update reports nonfinite gradients as valid and advances Adam",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "b25754a56dbb3a7c08eff738731c1fc847aac1a4697696cf6bb1234476dade89",
+      "exit_code": 1,
+      "seconds": 14.50048547300048,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "id": "CUDA03_epoch_skips_finite_gate",
+      "description": "Epoch graph omits nonfinite flag from fused Adam found_inf",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "0fd1eb02d73b45851099da69e4648a81c31b948e9155b1e45d8ee3ff54254fe5",
+      "exit_code": 1,
+      "seconds": 14.80684970099992,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "id": "CUDA04_nan_summary",
+      "description": "Masked-out NaN losses poison epoch statistics through NaN times zero",
+      "tests": 1,
+      "verdict": "killed",
+      "status": "test_failure",
+      "source_sha256": "575c3863057201840501c79bff8b5d55cb21c3068ff805e84a0c6383197a9dcf",
+      "exit_code": 1,
+      "seconds": 15.05335207600001,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "production_source_unchanged": true,
+  "killed": 4,
+  "declared": 4,
+  "passed": true
+}

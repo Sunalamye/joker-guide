@@ -1,0 +1,32 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+__ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False] ___
+python-env/tests/test_entity_encoder.py:229: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(entities[group]) == 0
+E   assert tensor(1536) == 0
+E    +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7ff7a5a05f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7ff7a5a05f40> = torch.count_nonzero
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False] ___
+python-env/tests/test_entity_encoder.py:229: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(entities[group]) == 0
+E   assert tensor(1536) == 0
+E    +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7ff7a5a05f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7ff7a5a05f40> = torch.count_nonzero
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True] ___
+python-env/tests/test_entity_encoder.py:229: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(entities[group]) == 0
+E   assert tensor(1536) == 0
+E    +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7ff7a5a05f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7ff7a5a05f40> = torch.count_nonzero
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True] ____
+python-env/tests/test_entity_encoder.py:229: in test_empty_slots_zero_after_layernorm_projection_and_pooling
+    assert torch.count_nonzero(entities[group]) == 0
+E   assert tensor(1536) == 0
+E    +  where tensor(1536) = <built-in method count_nonzero of type object at 0x7ff7a5a05f40>(tensor([[[5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., ... 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.],\n         [5., 5., 5.,  ..., 5., 5., 5.]]], grad_fn=<SliceBackward0>))
+E    +    where <built-in method count_nonzero of type object at 0x7ff7a5a05f40> = torch.count_nonzero
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True]
+FAILED python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True]
+4 failed in 1.54s

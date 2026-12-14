@@ -1,0 +1,445 @@
+Verified isolated production source: /tmp/jg-aux-mutant-6epdx9ne/src/joker_env/encoder.py ff3773e21d36a8cdce7d49c8f4e897769ccd41a8d6a3d45206c81e090e09e897
+FFFFFFFFFF                                                               [100%]
+=================================== FAILURES ===================================
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-False] _
+
+compact = False, masked = False, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 1266 / 3072 (41.2%)
+E       Greatest absolute difference: 1.365736961364746 at index (2, 684)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-True] _
+
+compact = True, masked = False, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 1266 / 3072 (41.2%)
+E       Greatest absolute difference: 1.365736961364746 at index (2, 684)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-False] _
+
+compact = False, masked = True, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 1.9704769849777222 at index (1, 395)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-True] _
+
+compact = True, masked = True, pooled = False, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 1.9704769849777222 at index (1, 395)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-False] _
+
+compact = False, masked = True, pooled = True, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 2.2126030921936035 at index (1, 395)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-True] _
+
+compact = True, masked = True, pooled = True, cross = False, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 2.2126030921936035 at index (1, 395)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-False] _
+
+compact = False, masked = True, pooled = False, cross = True, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 2.0764055252075195 at index (2, 386)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-True] _
+
+compact = True, masked = True, pooled = False, cross = True, small = False
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 2.0764055252075195 at index (2, 386)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-False] _
+
+compact = False, masked = True, pooled = True, cross = True, small = True
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 2.2023510932922363 at index (2, 395)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+_ test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-True] _
+
+compact = True, masked = True, pooled = True, cross = True, small = True
+
+    @pytest.mark.parametrize("compact", [False, True])
+    @pytest.mark.parametrize(
+        "masked,pooled,cross,small",
+        [
+            (False, False, False, False),
+            (True, False, False, False),
+            (True, True, False, False),
+            (True, False, True, False),
+            (True, True, True, True),
+        ],
+    )
+    def test_direct_inputs_match_flat_forward_and_repeated_id_gradients(
+        compact, masked, pooled, cross, small
+    ):
+        torch.manual_seed(29)
+        kw = dict(
+            compact=compact,
+            entity_attention=True,
+            entity_mask=masked,
+            entity_hand_pool=pooled,
+            entity_cross=cross,
+            align=64,
+            embed_dims=EMBED_DIMS_SMALL if small else None,
+        )
+        flat, direct = SchemaEncoder(**kw), SchemaEncoder(**kw, entity_direct=True)
+        direct.load_state_dict(flat.state_dict(), strict=True)
+        x = _observations()
+        if not compact:
+            x = _full(x)
+        x.requires_grad_(True)
+        y, z = flat(x), direct(x)
+>       torch.testing.assert_close(y, z, rtol=0, atol=0)
+E       AssertionError: Tensor-likes are not equal!
+E       
+E       Mismatched elements: 562 / 3072 (18.3%)
+E       Greatest absolute difference: 2.2023510932922363 at index (2, 395)
+E       Greatest relative difference: inf at index (1, 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:367: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[False-False-False-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-False-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-False-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-False-True-False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_direct_inputs_match_flat_forward_and_repeated_id_gradients[True-True-True-True-True]
+10 failed in 0.96s

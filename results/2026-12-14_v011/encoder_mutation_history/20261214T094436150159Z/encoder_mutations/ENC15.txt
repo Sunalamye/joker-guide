@@ -1,0 +1,16 @@
+....FF.                                                                  [100%]
+=================================== FAILURES ===================================
+____________ test_invalid_architecture_combinations_fail_fast[kw4] _____________
+python-env/tests/test_entity_encoder.py:464: in test_invalid_architecture_combinations_fail_fast
+    with pytest.raises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+____________ test_invalid_architecture_combinations_fail_fast[kw5] _____________
+python-env/tests/test_entity_encoder.py:464: in test_invalid_architecture_combinations_fail_fast
+    with pytest.raises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_invalid_architecture_combinations_fail_fast[kw4]
+FAILED python-env/tests/test_entity_encoder.py::test_invalid_architecture_combinations_fail_fast[kw5]
+2 failed, 5 passed in 1.54s

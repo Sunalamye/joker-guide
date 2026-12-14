@@ -1,0 +1,54 @@
+Verified isolated production source: /tmp/jg-aux-mutant-voxzxdhs/src/joker_env/aux_targets.py 9e4b2887103f559f2d4c590429591c42a9cebeab1d0edcf1bc6b4616bbce7ad4
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_double_buffer_halves_are_independent_and_inputs_are_copied ________
+
+    def test_double_buffer_halves_are_independent_and_inputs_are_copied():
+        buf = buffer()
+        obs = np.array([[10.0, 11.0]], dtype=np.float32)
+        actions = np.array([[17, 4]], dtype=np.int64)
+        e = event()[None]
+        buf.observe(obs, actions, e, FIELDS, policy_version=0, env_offset=0)
+        obs[:] = 99
+        actions[:] = 99
+        add(buf, event(), observations=[[20, 21]], env_offset=1)
+        add(
+            buf,
+            event(decision_index=1, blind_cleared=1, cleared_blind_instance=1),
+            observations=[[12, 13]],
+            env_offset=0,
+        )
+        add(
+            buf,
+            event(decision_index=1, terminated=1, next_episode_sequence=1),
+            observations=[[22, 23]],
+            env_offset=1,
+        )
+        batch = buf.sample(4, policy_version=0)
+>       np.testing.assert_array_equal(
+            batch["obs"], [[10, 11], [12, 13], [20, 21], [22, 23]]
+        )
+E       AssertionError: 
+E       Arrays are not equal
+E       
+E       Mismatched elements: 4 / 8 (50%)
+E       Mismatch at indices:
+E        [1, 0]: 20.0 (ACTUAL), 12 (DESIRED)
+E        [1, 1]: 21.0 (ACTUAL), 13 (DESIRED)
+E        [2, 0]: 12.0 (ACTUAL), 20 (DESIRED)
+E        [2, 1]: 13.0 (ACTUAL), 21 (DESIRED)
+E       Max absolute difference among violations: 8.
+E       Max relative difference among violations: 0.66666667
+E        ACTUAL: array([[10., 11.],
+E              [20., 21.],
+E              [12., 13.],
+E              [22., 23.]], dtype=float32)
+E        DESIRED: array([[10, 11],
+E              [12, 13],
+E              [20, 21],
+E              [22, 23]])
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:315: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_double_buffer_halves_are_independent_and_inputs_are_copied
+1 failed in 0.19s

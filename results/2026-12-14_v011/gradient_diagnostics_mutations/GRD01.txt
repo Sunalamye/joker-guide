@@ -1,0 +1,29 @@
+Verified isolated production source: /tmp/jg-aux-mutant-notkdy2x/src/joker_env/gradient_diagnostics.py 7fb4176ea33044c0fb0211ee660de75abc60dc99bb49897a2419e4d8f918be7e
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_weighted_gradient_geometry_matches_analytic_vector_oracle ________
+
+    def test_weighted_gradient_geometry_matches_analytic_vector_oracle():
+        model = ToyModel()
+        primary = linear_loss(model, [3, 4])
+        aligned = linear_loss(model, [6, 8]) + model.head.weight.sum() * 1000
+        orthogonal = linear_loss(model, [-4, 3])
+        report = diagnose_gradients(
+            model, primary, {"aligned": (aligned, 0.25), "orthogonal": (orthogonal, 2.0)}
+        )
+        assert report["parameter_scope"]["names"] == ["encoder.weight"]
+        assert report["primary"]["loss"] == 0.0
+        assert report["primary"]["l2_norm"] == pytest.approx(5.0)
+        aligned = report["auxiliary"]["aligned"]
+        assert aligned["unweighted"]["l2_norm"] == pytest.approx(10.0)
+>       assert aligned["weighted"]["l2_norm"] == pytest.approx(2.5)
+E       assert 10.0 == 2.5 ± 2.5e-06
+E         
+E         comparison failed
+E         Obtained: 10.0
+E         Expected: 2.5 ± 2.5e-06
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py:48: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_gradient_diagnostics.py::test_weighted_gradient_geometry_matches_analytic_vector_oracle
+1 failed in 0.12s

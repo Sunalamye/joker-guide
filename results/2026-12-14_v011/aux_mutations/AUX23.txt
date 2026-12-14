@@ -1,0 +1,20 @@
+Verified isolated production source: /tmp/jg-aux-mutant-20nouhzp/src/joker_env/aux_targets.py 27e4cb635966cdf9498ab9e11f65dd0331a4fb86d8c763cf2bf0cb5ba4d1bb0c
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_restart_censors_unfinished_but_can_keep_resolved_aux_data ________
+
+    def test_restart_censors_unfinished_but_can_keep_resolved_aux_data():
+        buf = buffer()
+        add(
+            buf,
+            np.stack([event(), event(blind_cleared=1, cleared_blind_instance=1)]),
+            observations=[[10, 10], [20, 20]],
+        )
+        buf.reset_namespace("after-restart")
+>       assert buf.stats()["pending"] == 0 and buf.stats()["ready"] == 1
+E       assert (1 == 0)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:389: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_restart_censors_unfinished_but_can_keep_resolved_aux_data
+1 failed in 0.18s

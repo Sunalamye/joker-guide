@@ -1,0 +1,25 @@
+Verified isolated production source: /tmp/jg-aux-mutant-y04ixtms/src/joker_env/aux_targets.py e4beabb220792948858014731e586f3603d83c7d5151fe30769527dcf4bff223
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_score_zero_play_and_macro_are_valid_without_reward_proxy _________
+
+    def test_score_zero_play_and_macro_are_valid_without_reward_proxy():
+        rows = np.stack(
+            [
+                event(action_type=1, score_valid=1, play_count=1, score_delta=0),
+                event(action_type=17, score_valid=1, play_count=1, score_delta=12345),
+                event(action_type=2, score_valid=1, play_count=1, score_delta=100),
+                event(action_type=17, score_valid=0, play_count=1, score_delta=999),
+            ]
+        )
+        target, valid = score_targets(rows, FIELDS)
+>       assert valid.tolist() == [True, True, False, False]
+E       assert [True, False, False, False] == [True, True, False, False]
+E         
+E         At index 1 diff: False != True
+E         Use -v to get more diff
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py:99: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_aux_targets.py::test_score_zero_play_and_macro_are_valid_without_reward_proxy
+1 failed in 0.13s

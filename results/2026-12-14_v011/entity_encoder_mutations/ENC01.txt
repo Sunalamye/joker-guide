@@ -1,0 +1,32 @@
+Verified isolated production source: /tmp/jg-aux-mutant-o9zfj1hn/src/joker_env/encoder.py 41ea376c4049845c40ac0c96c3d6d0412aca7a064156c795b80b37357e71faa9
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_sdpa_key_mask_matches_attention_to_valid_slots_only ___________
+
+    def test_sdpa_key_mask_matches_attention_to_valid_slots_only():
+        torch.manual_seed(41)
+        layer = _EntityAttnLayer()
+        x = torch.randn(2, 6, 64)
+        valid = torch.tensor(
+            [
+                [True, False, True, False, False, True],
+                [True, True, False, False, False, False],
+            ]
+        )
+        actual = layer(x, valid)
+        for row in range(x.shape[0]):
+            indices = valid[row].nonzero().flatten()
+            expected = layer(x[row : row + 1].index_select(1, indices))
+>           torch.testing.assert_close(
+                actual[row : row + 1].index_select(1, indices), expected
+            )
+E           AssertionError: Tensor-likes are not close!
+E           
+E           Mismatched elements: 192 / 192 (100.0%)
+E           Greatest absolute difference: 0.7590008974075317 at index (0, 2, 25) (up to 1e-05 allowed)
+E           Greatest relative difference: 205.09619140625 at index (0, 2, 59) (up to 1.3e-06 allowed)
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:203: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_sdpa_key_mask_matches_attention_to_valid_slots_only
+1 failed in 0.63s

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.086" timestamp="2026-12-14T17:32:29.979990+08:00" hostname="f844e313ace7"><testcase classname="tests.test_v011_experiments" name="test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced" time="0.015"><failure message="AssertionError: assert 'c1f62ee8bed4...3cd700d54d147' == '6a27b8eec7c4...b00d06202b2b8'&#10;  &#10;  - 6a27b8eec7c4c4df84857cabf8478ab7d8aa6d1f7a4b1ef6a83b00d06202b2b8&#10;  + c1f62ee8bed41dcea3eb9f9cf202a731cbcf420a7ab49ddc6c83cd700d54d147">python-env/tests/test_v011_experiments.py:432: in test_endpoint_hash_is_bound_to_loaded_bytes_even_if_path_is_replaced
+    assert endpoint["checkpoint_sha256"] == original_hash
+E   AssertionError: assert 'c1f62ee8bed4...3cd700d54d147' == '6a27b8eec7c4...b00d06202b2b8'
+E     
+E     - 6a27b8eec7c4c4df84857cabf8478ab7d8aa6d1f7a4b1ef6a83b00d06202b2b8
+E     + c1f62ee8bed41dcea3eb9f9cf202a731cbcf420a7ab49ddc6c83cd700d54d147</failure></testcase></testsuite></testsuites>

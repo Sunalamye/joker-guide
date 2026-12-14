@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.089" timestamp="2026-12-14T17:32:24.996772+08:00" hostname="f844e313ace7"><testcase classname="tests.test_v011_experiments" name="test_evaluation_rejects_completion_order_instead_of_frozen_seed_order" time="0.014"><failure message="Failed: DID NOT RAISE ValueError">python-env/tests/test_v011_experiments.py:277: in test_evaluation_rejects_completion_order_instead_of_frozen_seed_order
+    with pytest.raises(ValueError, match="ordered development"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError</failure></testcase></testsuite></testsuites>

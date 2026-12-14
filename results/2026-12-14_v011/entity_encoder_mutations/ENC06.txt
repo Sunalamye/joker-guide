@@ -1,0 +1,129 @@
+Verified isolated production source: /tmp/jg-aux-mutant-aen6ktjk/src/joker_env/encoder.py fdabf16394ff0b8ec914c552b92c49f7bd032d5cb71a40ee6c9cc714442095fd
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+__ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False] ___
+
+hand_pool = False, cross = False
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+>       assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E       assert (tensor(False))
+E        +  where tensor(False) = <built-in method all of Tensor object at 0x7f351712dc70>()
+E        +    where <built-in method all of Tensor object at 0x7f351712dc70> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E        +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3530c05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E        +        where <built-in method isfinite of type object at 0x7f3530c05f40> = torch.isfinite
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:226: AssertionError
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False] ___
+
+hand_pool = True, cross = False
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+>       assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E       assert (tensor(False))
+E        +  where tensor(False) = <built-in method all of Tensor object at 0x7f35170ed7c0>()
+E        +    where <built-in method all of Tensor object at 0x7f35170ed7c0> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E        +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3530c05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E        +        where <built-in method isfinite of type object at 0x7f3530c05f40> = torch.isfinite
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:226: AssertionError
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True] ___
+
+hand_pool = False, cross = True
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+>       assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E       assert (tensor(False))
+E        +  where tensor(False) = <built-in method all of Tensor object at 0x7f35170b9220>()
+E        +    where <built-in method all of Tensor object at 0x7f35170b9220> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E        +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3530c05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E        +        where <built-in method isfinite of type object at 0x7f3530c05f40> = torch.isfinite
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:226: AssertionError
+___ test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True] ____
+
+hand_pool = True, cross = True
+
+    @pytest.mark.parametrize(
+        "hand_pool,cross", [(False, False), (True, False), (False, True), (True, True)]
+    )
+    def test_empty_slots_zero_after_layernorm_projection_and_pooling(hand_pool, cross):
+        enc = SchemaEncoder(
+            compact=True,
+            entity_attention=True,
+            entity_mask=True,
+            entity_hand_pool=hand_pool,
+            entity_cross=cross,
+        )
+        with torch.no_grad():
+            enc.attn_ln.bias.fill_(5)
+            for head in enc.ent_out.values():
+                head[0].bias.fill_(7)
+        features, context, entities, presence = enc.forward_entities(
+            torch.zeros(2, COMPACT_SIZE)
+        )
+>       assert torch.isfinite(features).all() and torch.isfinite(context).all()
+E       assert (tensor(False))
+E        +  where tensor(False) = <built-in method all of Tensor object at 0x7f351712df90>()
+E        +    where <built-in method all of Tensor object at 0x7f351712df90> = tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]).all
+E        +      where tensor([[ True,  True,  True,  ..., False, False, False],\n        [ True,  True,  True,  ..., False, False, False]]) = <built-in method isfinite of type object at 0x7f3530c05f40>(tensor([[0., 0., 0.,  ..., nan, nan, nan],\n        [0., 0., 0.,  ..., nan, nan, nan]], grad_fn=<CatBackward0>))
+E        +        where <built-in method isfinite of type object at 0x7f3530c05f40> = torch.isfinite
+
+/workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py:226: AssertionError
+=========================== short test summary info ============================
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-False]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[False-True]
+FAILED ../../workspace/scratch/8a228a64c3f1/joker-guide-v011/python-env/tests/test_entity_encoder.py::test_empty_slots_zero_after_layernorm_projection_and_pooling[True-True]
+4 failed in 0.18s

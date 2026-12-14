@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.094" timestamp="2026-12-14T17:32:32.313788+08:00" hostname="f844e313ace7"><testcase classname="tests.test_v011_experiments" name="test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host" time="0.010"><failure message="AssertionError: assert 'cuda' == 'cpu'&#10;  &#10;  - cpu&#10;  + cuda">python-env/tests/test_v011_experiments.py:292: in test_cpu_plan_protocol_matches_cuda_hidden_children_on_gpu_host
+    assert protocol["evaluation_protocol"]["device"] == "cpu"
+E   AssertionError: assert 'cuda' == 'cpu'
+E     
+E     - cpu
+E     + cuda</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,3 @@
+Verified isolated production source: /tmp/jg-aux-mutant-tzkd5768/src/joker_env/encoder.py e9a51eea1858353b410be219a29a49a78031cb8b8cdce7db0805605521f787cf
+...................................                                      [100%]
+35 passed in 1.34s

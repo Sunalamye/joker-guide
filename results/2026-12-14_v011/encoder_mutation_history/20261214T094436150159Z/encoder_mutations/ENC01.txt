@@ -1,0 +1,13 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_sdpa_key_mask_matches_attention_to_valid_slots_only ___________
+python-env/tests/test_entity_encoder.py:203: in test_sdpa_key_mask_matches_attention_to_valid_slots_only
+    torch.testing.assert_close(
+E   AssertionError: Tensor-likes are not close!
+E   
+E   Mismatched elements: 192 / 192 (100.0%)
+E   Greatest absolute difference: 0.7590008974075317 at index (0, 2, 25) (up to 1e-05 allowed)
+E   Greatest relative difference: 205.09619140625 at index (0, 2, 59) (up to 1.3e-06 allowed)
+=========================== short test summary info ============================
+FAILED python-env/tests/test_entity_encoder.py::test_sdpa_key_mask_matches_attention_to_valid_slots_only
+1 failed in 2.15s
