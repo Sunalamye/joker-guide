@@ -256,10 +256,12 @@ fn v09_endless_ante_38_clear_and_step_cap() {
 
 #[test]
 fn v09_play_best_baron_steel_king_plays_low_high_card_and_plasma_prefers_chips() {
-    // 1) Baron + 兩張 Steel King：出單張低牌 2 留住兩張 Steel King 必須大勝把兩張 K 打出去
+    // 1) Baron + Mime + 兩張 Steel King：每張 Steel King 觸發 4 次 ×1.5 (5.06×)，兩張共 ×25.6；
+    //    出單張低牌 2 留住兩張 Steel King（~179 分）必須大勝把兩張 K 打出去（60 分）！
     let mut s = EnvState::new(601);
     s.stage = Stage::Blind;
     s.jokers.push(JokerSlot::new(JokerId::Baron));
+    s.jokers.push(JokerSlot::new(JokerId::Mime));
     let mut sk1 = Card::new(13, 0);
     sk1.enhancement = Enhancement::Steel;
     let mut sk2 = Card::new(13, 1);
