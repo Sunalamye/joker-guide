@@ -1,8 +1,10 @@
-# Engine 0.6.0 Release & Reproduction Guide
+# Historical Engine 0.6.0 Release & Reproduction Guide
 
 [繁體中文](RELEASE_0.6.0.zh-TW.md) · [README](../README.md) · [Behavior Report](BEHAVIOR_V060_1B.md) · [Research Log](RESEARCH_LOG.md)
 
-Engine 0.6.0 ([PR #48](https://github.com/Sunalamye/joker-guide/pull/48)) is merged into `main` at `44afc2db947e86861e979d3d0714a3bf5259768b`. The two 1B-step training runs used PR #48 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907` on Colab L4 (subsequent commits before merge were docs, result records, and recovery scripts; CI passed on PR head `fe4b1e7fb7ad068b8b33d32888ba63a1e51d08dc`).
+**Historical release.** See **[Engine 0.8.0](RELEASE_0.8.0.md)** for the 0.8 GitHub release. This page preserves the 0.6 models, actual 1,000-game evaluations, and version-specific instructions; its 77-entry action mask should not be substituted for 0.8's 78 entries.
+
+Engine 0.6.0 ([PR #48](https://github.com/Sunalamye/joker-guide/pull/48)) was merged into `main` at `44afc2db947e86861e979d3d0714a3bf5259768b`. The two 1B-step training runs used PR #48 checkout `687f4976e334a84903ba15accb86bf2dbcdb8907` on Colab L4 (subsequent commits before merge were docs, result records, and recovery scripts; CI passed on PR head `fe4b1e7fb7ad068b8b33d32888ba63a1e51d08dc`).
 
 ---
 
@@ -24,9 +26,9 @@ Game rules are unchanged from 0.5.0; observation and action spaces changed, so 0
 
 ## 2. Best Recorded Runs (1B Steps)
 
-Both 1B-step runs were trained on one Colab L4 (Red Deck / White Stake, seed 0, default reward, 2,048 envs, batch 4,096) and evaluated every 100M steps with JG-Eval v1 (1,000 games, seed `20261211`, stochastic sampling).
+Both 1B-step runs were trained on one Colab L4 (Red Deck / White Stake, training seed 0, default reward, 2,048 envs, batch 4,096). Recorded evaluations contain **1,000 actual games** each. The [published 2×256 model metadata](https://huggingface.co/Soane/joker-guide-checkpoints/blob/5336360fb26573343978084466a6daa59595b00b/v060_silu_2x256_1B/config.json) distinguishes training `seed=0` from evaluation `seed=20261211`; the reported evaluation uses stochastic actions.
 
-| Setting | `v060_silu_2x256_1B` (Recommended) | `v060_silu_1B` |
+| Setting | `v060_silu_2x256_1B` (best recorded 0.6 1B run) | `v060_silu_1B` |
 |---|---|---|
 | Engine | 0.6.0 (`687f4976`) | 0.6.0 (`687f4976`) |
 | Network | **SiLU, 256 × 2** (1,079,001 params) | SiLU, 256 × 3 |
@@ -68,9 +70,10 @@ Both 1B-step runs were trained on one Colab L4 (Red Deck / White Stake, seed 0, 
 Requires Python 3.10+, PyTorch, and a Rust toolchain (`rustup`).
 
 ```bash
-git clone https://github.com/Sunalamye/joker-guide.git
-cd joker-guide
-# main already contains Engine 0.6.0 (merged at 44afc2db947e86861e979d3d0714a3bf5259768b)
+git clone https://github.com/Sunalamye/joker-guide.git joker-guide-v060
+cd joker-guide-v060
+git checkout --detach 7aeea12baa3c324697cc5e292ab093638aeed146
+# Pinned v0.6.0 release; current main is a newer engine.
 pip install -e ./python-env
 pip install maturin huggingface_hub safetensors
 (cd rust-engine/py && maturin build --release -o /tmp/jg060-wheels)
@@ -84,7 +87,7 @@ python -c "import joker_core; print(joker_core.ENGINE_VERSION)"
 # expected: 0.6.0
 ```
 
-### 3.2 Load the Strongest Inference Policy (Safetensors, No Pickle)
+### 3.2 Load the Historical 0.6 Inference Policy (Safetensors)
 
 The single-file `safetensors` weights (`v060_silu_2x256_1B/model.safetensors`, SHA-256 `7309d8850da3db59fb9e6367c11aa9f6d24fb142013b0261db02430d17b983d2`) are published directly on [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints). No pickle is loaded for inference:
 
@@ -93,7 +96,10 @@ from huggingface_hub import hf_hub_download
 from safetensors.torch import load_file
 from joker_env.fast_ppo import ActorCritic
 
-weights = hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/model.safetensors")
+weights = hf_hub_download(
+    "Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/model.safetensors",
+    revision="5336360fb26573343978084466a6daa59595b00b",
+)
 model = ActorCritic.from_checkpoint_args(
     {"net_arch": [256, 256], "activation": "silu", "shared_trunk": False},
     compact=True,
@@ -105,41 +111,41 @@ model.eval()
 
 *(The sharded fragment recovery script `python scripts/recover_v060_policy.py --output v060.safetensors` also remains available under `recovery/v060_silu_2x256_1B/`.)*
 
-*Note: the Hub root `config.json` still defaults to the legacy 0.4.0 checkpoint for backwards compatibility and includes a `latest_policy` pointer to 0.6.0.*
+*The Hub root weights are legacy 0.4 assets. `latest_policy` is a metadata pointer that can advance to newer releases and is not a fixed selector for 0.6. To load this historical model, use the explicit `v060_silu_2x256_1B/` path and pinned revision shown above.*
 
 ### 3.3 Download the Full Checkpoint & Reproduce JG-Eval v1
 
 To run `eval_compare.py`, `behavior_report.py`, `diagnose_losses.py`, or resume training with optimizer state, download the `.pt` checkpoint directly from the Hub and verify its SHA-256 against `SHA256SUMS` before loading the PyTorch pickle:
 
 ```bash
-CKPT=$(python -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/ckpt_1000013824.pt"))')
-sha256sum "$CKPT"
+JG060_CKPT=$(python -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/ckpt_1000013824.pt", revision="5336360fb26573343978084466a6daa59595b00b"))')
+sha256sum "$JG060_CKPT"
 # expected: 79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed
 
 # Reproduce JG-Eval v1 (1,000 games, Red Deck / White Stake, seed 20261211)
 PYTHONPATH=python-env/src python scripts/eval_compare.py \
-  --fast "$CKPT" --episodes 1000 --deck red --stake white --seed 20261211
+  --fast "$JG060_CKPT" --episodes 1000 --n-envs 100 --deck red --stake white --seed 20261211
 ```
 
-*Note: stochastic action sampling on CPU vs GPU uses different RNG implementations even with the same seed, so CPU evaluation draws a slightly different 1,000-game sample within the Wilson 95% CI (17.35–22.28%).*
+*Stochastic action sampling and floating-point computation can differ across devices and software versions despite using the same seed. The Wilson interval describes uncertainty in the estimated win probability for the recorded evaluation; it is not a prediction interval or a guarantee that another CPU/GPU run will fall inside 17.35–22.28%. Record the device, software, policy mode, and actual game count for each run.*
 
 ### 3.4 Reproduce Behavior & Boss-Hazard Diagnostics
 
 ```bash
 # Behavior statistics + first recorded win report
 PYTHONPATH=python-env/src python scripts/behavior_report.py \
-  ckpt_1000013824.pt --episodes 1000 --deck red --stake white --seed 20261211 \
+  "$JG060_CKPT" --episodes 1000 --deck red --stake white --seed 20261211 \
   --out /tmp/behavior_v060.json --story-out /tmp/behavior_win.md
 
 # Blind-by-blind and per-boss mortality diagnostics
 PYTHONPATH=python-env/src python scripts/diagnose_losses.py \
-  ckpt_1000013824.pt --episodes 1000 --deck red --stake white --seed 20261211 \
+  "$JG060_CKPT" --episodes 1000 --deck red --stake white --seed 20261211 \
   --out /tmp/hazard_v060.json
 ```
 
 ### 3.5 Reproduce Training From Scratch
 
-**Best 1B policy (`v060_silu_2x256_1B`, ~62 min on one Colab L4):**
+**Best recorded 0.6 1B policy (`v060_silu_2x256_1B`, ~62 min in the recorded Colab L4 run):**
 
 ```bash
 PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
@@ -172,7 +178,7 @@ PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
   --double-buffer --compact-obs --zero-copy \
   --seed 0 --timesteps 100000000 --save-interval 25000000
 
-# Sparse reward rescued by Ante>=4 archive restarts (4.58 / 4.64 across 2 seeds)
+# Sparse reward with Ante>=4 archive restarts (recorded 4.58 / 4.64 across 2 seeds)
 PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
   --backend pyo3 --deck red --stake white \
   --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 \
@@ -184,7 +190,7 @@ PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
   --seed 0 --timesteps 100000000 --save-interval 25000000
 ```
 
-To continue training from the recovered 1B checkpoint, pass `--resume ckpt_1000013824.pt`.
+To continue from the downloaded 1B checkpoint, pass `--resume "$JG060_CKPT"`. Use a separate unused `--out` directory for each new experiment; the trainer otherwise resumes an existing `ckpt_latest.pt` automatically.
 
 ---
 
@@ -219,18 +225,18 @@ Full structured data: [results/2026-12-13_v060_100M.json](../results/2026-12-13_
 
 ### Key Takeaways from Screening
 
-1. **Architecture dominates over RL tricks:** smaller/shallower networks (`256×2`, `128×2`), `SiLU`, and `Deep Sets` give the largest gains. At 100M steps (~7–15 min), `silu_net2x256` (5.13 / 7.9%) and `ds_silu_net2x256` (5.25 / 7.9%) already surpass the old 1B-step 0.4.0 model (5.01 / 5.8%).
-2. **Sparse reward works with Go-Explore archive restarts:** `minimal` reward alone failed on 0.4.0 (1.05 mean ante, 0% wins), but restarting 30% of episodes from Ante ≥ 4 snapshots (`v060_minimal_arch30`) lifts it to **4.58 / 2.9%** (seed 0) and **4.64 / 4.5%** (seed 1) — matching the full shaped-reward baseline without hand-crafted intermediate rewards.
-3. **PBRS fails here:** potential-based shaping alone scores 1.38 (0% wins) and stays weak even with archive restarts (3.21 / 0.6%).
-4. **Data reuse hurts PPO:** adding Self-Imitation Learning (`--sil-coef 0.1`) lowers mean ante both alone (`4.49 → 4.20`) and with archive restarts (`4.32 → 4.02`), consistent with the 0.5.0 screening finding.
-5. **Provenance note:** L4 runs used PR #48 commit `687f4976e334a84903ba15accb86bf2dbcdb8907`; T4 runs used `cc776b91e0d0f9b47dbfcb425337e1660a4a3dcc`. Most configs are 1 seed (~±0.1 ante, ±1.2–1.7% win-rate sampling noise).
+1. **Promising settings in this screening:** smaller networks, SiLU, and Deep Sets produced some of the better recorded outcomes. At 100M steps, `silu_net2x256` scored 5.13 mean Ante / 7.9% wins and `ds_silu_net2x256` scored 5.25 / 7.9%. The older 0.4 1B result was 5.01 / 5.8%; comparing them also changes engine features and action space, so this does not isolate architecture or establish a general ranking of methods.
+2. **Sparse reward with archive restarts warrants further study:** the older 0.4 `minimal` run recorded 1.05 mean Ante / 0% wins, whereas 0.6 archive restarts from Ante≥4 (`p=0.3`) recorded **4.58 / 2.9%** (training seed 0) and **4.64 / 4.5%** (seed 1). Engine version, observations, macro actions, and reset distribution differ. These two runs support testing late-state exposure, but do not establish that exposure is the sole cause or that sparse rewards are generally sufficient.
+3. **The tested PBRS configurations performed poorly:** `v060_pbrs` recorded 1.38 mean Ante / 0% wins and `v060_pbrs_arch30` recorded 3.21 / 0.6%. This is a result for these potentials and finite training budgets, not a general failure of potential-based reward shaping.
+4. **The tested SIL setting underperformed:** with `--sil-coef 0.1`, mean Ante was lower in these comparisons (`4.49 → 4.20` and `4.32 → 4.02` with archive restarts). This does not establish that all data reuse harms PPO.
+5. **Provenance and uncertainty:** L4 runs used `687f4976e334a84903ba15accb86bf2dbcdb8907`; T4 runs used `cc776b91e0d0f9b47dbfcb425337e1660a4a3dcc`. Most configurations have one training seed. Evaluation confidence intervals quantify sampling uncertainty for a fixed policy; they do not estimate variation across independent training runs.
 
 ---
 
 ## 5. Publication Status & Limits
 
-- **GitHub release tag:** `main` is on `ENGINE_VERSION = "0.6.0"`. A GitHub Release tag (`v0.6.0`) can be created manually by the repository owner via **Actions → Release → Run workflow** (`.github/workflows/release.yml`, input `tag: v0.6.0`, `target: main`).
-- **Hugging Face Hub status:** **Complete and SHA-256 verified** on [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints) (all 214 entries recorded in `SHA256SUMS`):
+- **Historical GitHub release:** [v0.6.0](https://github.com/Sunalamye/joker-guide/releases/tag/v0.6.0) exists at `7aeea12baa3c324697cc5e292ab093638aeed146`. The [v0.8.0 GitHub release](RELEASE_0.8.0.md) has separate loading instructions; current `main` should not be used as an implicit 0.6 version pin.
+- **Historical Hugging Face archive:** the 0.6 release audit recorded **214 checksum entries** on [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints). This is the release-time manifest count, not the current repository-wide file count. The archived assets include:
   - `v060_silu_2x256_1B/`: single-file `model.safetensors` + all 10 checkpoints (100M–1B) + `config.json`
   - `v060_silu_1B/`: single-file `model.safetensors` + all 10 checkpoints (100M–1B)
   - `screening_v060/`: all 18 100M screening checkpoints (`v060_base` through `v060_ds_silu_net2x256`)

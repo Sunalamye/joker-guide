@@ -2,7 +2,9 @@ cff-version: 1.2.0
 message: >-
   If you use this engine, its evaluation protocol (JG-Eval v1) or the results in
   results/ and docs/RESEARCH_LOG.md, please cite it as below and give the engine
-  version: results are only comparable within one engine release (major.minor).
+  version, source commit, checkpoint, evaluation seed and mode, actual episode count,
+  and training configuration. An engine version alone does not establish a matched
+  comparison or a causal effect.
 title: "Joker Guide: a fast, audited Balatro simulator and RL training base"
 type: software
 authors:

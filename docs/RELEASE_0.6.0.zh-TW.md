@@ -1,8 +1,10 @@
-# 引擎 0.6.0 發布與重現指南
+# 歷史版本 0.6.0 發布與重現指南
 
 [English](RELEASE_0.6.0.md) · [README](../README.zh-TW.md) · [AI 行為分析報告](BEHAVIOR_V060_1B.zh-TW.md) · [研究日誌](RESEARCH_LOG.md)
 
-引擎 0.6.0（[PR #48](https://github.com/Sunalamye/joker-guide/pull/48)）已合併進 `main`（合併 commit `44afc2db947e86861e979d3d0714a3bf5259768b`）。兩組 10 億步（1B）訓練於 Colab L4 上使用 PR #48 的 `687f4976e334a84903ba15accb86bf2dbcdb8907` 執行，後續合併前的 commit 僅包含文件、結果紀錄與還原腳本，PR head `fe4b1e7fb7ad068b8b33d32888ba63a1e51d08dc` 已通過全部 CI 測試。
+**歷史版本文件。** 0.8 的 GitHub 發布說明請見 **[引擎 0.8.0](RELEASE_0.8.0.zh-TW.md)**。本頁保留 0.6 模型、實際 1,000 局的評估與固定版本操作方式；此版 77 個遮罩值不能與 0.8 的 78 個混用。
+
+引擎 0.6.0（[PR #48](https://github.com/Sunalamye/joker-guide/pull/48)）當時合併進 `main`（合併 commit `44afc2db947e86861e979d3d0714a3bf5259768b`）。兩組 10 億步（1B）訓練於 Colab L4 上使用 PR #48 的 `687f4976e334a84903ba15accb86bf2dbcdb8907` 執行，後續合併前的 commit 僅包含文件、結果紀錄與還原腳本，PR head `fe4b1e7fb7ad068b8b33d32888ba63a1e51d08dc` 已通過全部 CI 測試。
 
 ---
 
@@ -24,9 +26,9 @@
 
 ## 2. 兩組 10 億步（1B）訓練成果
 
-兩組 1B 訓練皆於單張 Colab L4 執行（Red Deck／White Stake、seed 0、預設獎勵、2,048 環境、batch 4,096），每 1 億步以 JG-Eval v1（1,000 局、seed `20261211`、隨機抽樣動作）正式評估。
+兩組 1B 訓練皆於單張 Colab L4 執行（Red Deck／White Stake、訓練 seed 0、預設獎勵、2,048 環境、batch 4,096），記錄中的評估每次實際為 **1,000 局**。[已發布的 2×256 模型 metadata](https://huggingface.co/Soane/joker-guide-checkpoints/blob/5336360fb26573343978084466a6daa59595b00b/v060_silu_2x256_1B/config.json)明確區分訓練 `seed=0` 與評估 `seed=20261211`；回報的評估使用隨機策略。
 
-| 項目 | `v060_silu_2x256_1B`（推薦） | `v060_silu_1B` |
+| 項目 | `v060_silu_2x256_1B`（0.6 已記錄最佳 1B 實驗） | `v060_silu_1B` |
 |---|---|---|
 | 引擎版本 | 0.6.0（`687f4976`） | 0.6.0（`687f4976`） |
 | 網路架構 | **SiLU，256 × 2**（1,079,001 參數） | SiLU，256 × 3（三層） |
@@ -68,9 +70,10 @@
 需要 Python 3.10+、PyTorch 與 Rust 工具鏈（`rustup`）。
 
 ```bash
-git clone https://github.com/Sunalamye/joker-guide.git
-cd joker-guide
-# main 已包含引擎 0.6.0（合併於 44afc2db947e86861e979d3d0714a3bf5259768b）
+git clone https://github.com/Sunalamye/joker-guide.git joker-guide-v060
+cd joker-guide-v060
+git checkout --detach 7aeea12baa3c324697cc5e292ab093638aeed146
+# 固定 v0.6.0 發布版本；現行 main 已是較新引擎。
 pip install -e ./python-env
 pip install maturin huggingface_hub safetensors
 (cd rust-engine/py && maturin build --release -o /tmp/jg060-wheels)
@@ -84,7 +87,7 @@ python -c "import joker_core; print(joker_core.ENGINE_VERSION)"
 # 預期輸出：0.6.0
 ```
 
-### 3.2 載入最強推論權重（Safetensors，不載入 Pickle）
+### 3.2 載入歷史 0.6 推論權重（Safetensors）
 
 單一 `safetensors` 推論權重檔（`v060_silu_2x256_1B/model.safetensors`，SHA-256 `7309d8850da3db59fb9e6367c11aa9f6d24fb142013b0261db02430d17b983d2`）已直接上傳至 [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints)，推論過程完全不載入 pickle：
 
@@ -93,7 +96,10 @@ from huggingface_hub import hf_hub_download
 from safetensors.torch import load_file
 from joker_env.fast_ppo import ActorCritic
 
-weights = hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/model.safetensors")
+weights = hf_hub_download(
+    "Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/model.safetensors",
+    revision="5336360fb26573343978084466a6daa59595b00b",
+)
 model = ActorCritic.from_checkpoint_args(
     {"net_arch": [256, 256], "activation": "silu", "shared_trunk": False},
     compact=True,
@@ -105,41 +111,41 @@ model.eval()
 
 *（分片驗證還原腳本 `python scripts/recover_v060_policy.py --output v060.safetensors` 亦保留於 `recovery/v060_silu_2x256_1B/`。）*
 
-*說明：Hub 根目錄的 `config.json` 為了舊版載入相容性仍指向 0.4.0 權重，並已新增 `latest_policy` 欄位指向 0.6.0。*
+*Hub 根目錄權重是保留的 0.4 歷史資產。`latest_policy` 是會隨新版本前進的 metadata 指標，不是固定選取 0.6 的方式。載入本頁歷史模型時，請使用上方明確的 `v060_silu_2x256_1B/` 路徑與固定 revision。*
 
 ### 3.3 下載完整 Checkpoint 並重現 JG-Eval v1 評估
 
 若要執行 `eval_compare.py`、`behavior_report.py`、`diagnose_losses.py` 或從 1B 接著續訓（含 optimizer 狀態），可直接從 Hub 下載 `.pt` 檔並對照 `SHA256SUMS` 驗證雜湊後載入：
 
 ```bash
-CKPT=$(python -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/ckpt_1000013824.pt"))')
-sha256sum "$CKPT"
+JG060_CKPT=$(python -c 'from huggingface_hub import hf_hub_download; print(hf_hub_download("Soane/joker-guide-checkpoints", "v060_silu_2x256_1B/ckpt_1000013824.pt", revision="5336360fb26573343978084466a6daa59595b00b"))')
+sha256sum "$JG060_CKPT"
 # 預期雜湊：79793fa96ab1c74d26804e0a1d02a8e9db362ae7c57b9d6661c097f5991158ed
 
 # 重現 JG-Eval v1（1,000 局、紅牌組／白籌碼、seed 20261211）
 PYTHONPATH=python-env/src python scripts/eval_compare.py \
-  --fast "$CKPT" --episodes 1000 --deck red --stake white --seed 20261211
+  --fast "$JG060_CKPT" --episodes 1000 --n-envs 100 --deck red --stake white --seed 20261211
 ```
 
-*注意：隨機抽樣動作在 CPU 與 GPU 上使用的亂數實作不同，即使相同 seed 也會抽到略有差異的 1,000 局結果，預期落在 Wilson 95% 信賴區間（17.35–22.28%）內。*
+*即使使用相同種子，隨機動作抽樣與浮點運算仍可能隨裝置及軟體版本改變。Wilson 區間描述已記錄評估對勝率估計的不確定性，不是預測區間，也不保證另一個 CPU／GPU 實驗會落在 17.35–22.28% 內。每次結果應記錄裝置、軟體、策略模式與實際局數。*
 
 ### 3.4 重現 AI 行為分析與 Boss 陣亡率診斷
 
 ```bash
 # 行為統計與第一場勝利逐 Ante 戰報
 PYTHONPATH=python-env/src python scripts/behavior_report.py \
-  ckpt_1000013824.pt --episodes 1000 --deck red --stake white --seed 20261211 \
+  "$JG060_CKPT" --episodes 1000 --deck red --stake white --seed 20261211 \
   --out /tmp/behavior_v060.json --story-out /tmp/behavior_win.md
 
 # 逐關與逐 Boss 陣亡率診斷
 PYTHONPATH=python-env/src python scripts/diagnose_losses.py \
-  ckpt_1000013824.pt --episodes 1000 --deck red --stake white --seed 20261211 \
+  "$JG060_CKPT" --episodes 1000 --deck red --stake white --seed 20261211 \
   --out /tmp/hazard_v060.json
 ```
 
 ### 3.5 從頭重現訓練
 
-**最強 10 億步模型（`v060_silu_2x256_1B`，單張 Colab L4 約 62 分鐘）：**
+**0.6 已記錄最佳 10 億步模型（`v060_silu_2x256_1B`，該次 Colab L4 實驗約 62 分鐘）：**
 
 ```bash
 PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
@@ -184,7 +190,7 @@ PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
   --seed 0 --timesteps 100000000 --save-interval 25000000
 ```
 
-若要從 1B checkpoint 繼續訓練，加上 `--resume ckpt_1000013824.pt`。
+若要從下載的 1B checkpoint 繼續訓練，加上 `--resume "$JG060_CKPT"`。每個新實驗請使用不同且尚未有 checkpoint 的 `--out` 目錄，否則訓練器會自動從既有 `ckpt_latest.pt` 接續。
 
 ---
 
@@ -219,18 +225,18 @@ PYTHONPATH=python-env/src python -m joker_env.fast_ppo \
 
 ### 篩選重點結論
 
-1. **網路架構改動遠勝各種強化學習技巧：** 淺層小網路（`256×2`、`128×2`）、`SiLU` 與 `Deep Sets` 帶來最大幅度的提升。只訓練 1 億步（約 7–15 分鐘），`silu_net2x256`（5.13／7.9%）與 `ds_silu_net2x256`（5.25／7.9%）就已超越舊版 0.4.0 跑 10 億步的模型（5.01／5.8%）。
-2. **純稀疏獎勵配上高 Ante 快照重開就能學起來：** 在 0.4.0 上純稀疏獎勵（`minimal`）完全學不動（平均 ante 1.05、勝率 0%），但加入 30% 機率從 Ante ≥ 4 存檔重開後，兩個 seed 穩定達到 **4.58／2.9%** 與 **4.64／4.5%**，追平完整手寫獎勵基準，證明問題在於後期局面曝光不足而非稀疏獎勵本身。
-3. **PBRS 在此環境下失敗：** 僅用位勢獎勵塑形只有 1.38（勝率 0%），即使配上快照重開也只到 3.21（勝率 0.6%）。
-4. **重複榨乾舊樣本在 PPO 上有害：** 加入自我模仿（`--sil-coef 0.1`）不論單用（`4.49 → 4.20`）或搭配快照重開（`4.32 → 4.02`）皆變差，與 0.5.0 篩選結論一致。
-5. **來源與誤差說明：** L4 實驗使用 PR #48 commit `687f4976e334a84903ba15accb86bf2dbcdb8907`，T4 使用 `cc776b91e0d0f9b47dbfcb425337e1660a4a3dcc`；多數組別為單一 seed（平均 ante 波動約 ±0.1，1,000 局勝率誤差約 ±1.2–1.7%）。
+1. **本次篩選中值得追蹤的設定：** 小型網路、SiLU 與 Deep Sets 出現在較好的結果中。100M 步的 `silu_net2x256` 為平均 Ante 5.13／勝率 7.9%，`ds_silu_net2x256` 為 5.25／7.9%。舊版 0.4 的 1B 結果為 5.01／5.8%，但比較時也改變了引擎特徵與動作空間，不能單獨歸因於網路架構或建立普遍的方法排名。
+2. **稀疏獎勵搭配快照重開值得進一步驗證：** 舊版 0.4 的 `minimal` 紀錄為平均 Ante 1.05／勝率 0%；0.6 以 `p=0.3` 從 Ante≥4 快照重開，則得到 **4.58／2.9%**（訓練 seed 0）與 **4.64／4.5%**（seed 1）。引擎、觀測、巨集動作與重開分佈均有差異。這兩次實驗支持繼續測試後期局面曝光，但不能證明曝光不足是唯一原因，也不能證明稀疏獎勵普遍足夠。
+3. **本次測試的 PBRS 設定表現較差：** `v060_pbrs` 為平均 Ante 1.38／勝率 0%，`v060_pbrs_arch30` 為 3.21／0.6%。這是特定位勢函數與有限訓練預算的結果，不代表位勢獎勵塑形普遍失效。
+4. **本次 SIL 設定未帶來改善：** `--sil-coef 0.1` 的比較中，平均 Ante 較低（`4.49 → 4.20`；搭配快照重開為 `4.32 → 4.02`）。這不代表所有資料重用都會傷害 PPO。
+5. **來源與不確定性：** L4 使用 `687f4976e334a84903ba15accb86bf2dbcdb8907`；T4 使用 `cc776b91e0d0f9b47dbfcb425337e1660a4a3dcc`。多數設定只有一次訓練。評估信賴區間衡量固定策略的抽樣不確定性，不能估計獨立訓練之間的變異。
 
 ---
 
 ## 5. 發布狀態與限制
 
-- **GitHub Release 標籤：** `main` 的 `ENGINE_VERSION` 已為 `"0.6.0"`。倉庫擁有者可在 GitHub **Actions → Release → Run workflow**（`.github/workflows/release.yml`，填入 `tag: v0.6.0`、`target: main`）手動建立正式 `v0.6.0` Release。
-- **Hugging Face 封存狀態：** **已完整上傳並通過 SHA-256 驗證**，公開於 [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints)（共 214 筆雜湊全部列於 `SHA256SUMS`）：
+- **歷史 GitHub Release：** [v0.6.0](https://github.com/Sunalamye/joker-guide/releases/tag/v0.6.0) 已發布，對應 `7aeea12baa3c324697cc5e292ab093638aeed146`。[v0.8.0 GitHub 發布說明](RELEASE_0.8.0.zh-TW.md)另有對應載入方式；不能將現行 `main` 當作隱含固定的 0.6 版本。
+- **歷史 Hugging Face 封存：** 0.6 發布稽核記錄了 [Soane/joker-guide-checkpoints](https://huggingface.co/Soane/joker-guide-checkpoints) 的 **214 筆校驗碼**；這是當時清單筆數，不是目前整個倉庫的檔案數。封存資產包括：
   - `v060_silu_2x256_1B/`：單檔 `model.safetensors`＋100M–1B 全部 10 個 checkpoint＋`config.json`
   - `v060_silu_1B/`：單檔 `model.safetensors`＋100M–1B 全部 10 個 checkpoint
   - `screening_v060/`：全部 18 組 100M 篩選模型的 checkpoint

@@ -5,7 +5,7 @@
   "git_commit": "4ab4487 (exp/engine-07)",
   "hardware": "Colab L4 (jg-stage2-l4)",
   "common": "fast_ppo --backend pyo3 --deck red --stake white --n-envs 2048 --n-steps 16 --n-epochs 3 --batch-size 4096 --net-arch 256 256 --activation silu --cuda-graph --amp --compile-update --compile-policy --double-buffer --compact-obs --zero-copy --seed 0 --save-interval 50000000",
-  "eval": "JG-Eval v1 (1,000 games, Red Deck / White Stake, seed 20261211, deterministic) at every 50M checkpoint. Champion (v070_s3_polish_200M/ckpt_100007936.pt, 69.7%) additionally verified across 3 unseen 1,000-game seeds (42: 68.2%, 999999: 67.9%, 7777777: 67.0%; 4-seed 4,000-game mean 68.19%) and stochastic JG-Eval (65.3%). Archived on Hugging Face under Soane/joker-guide-checkpoints :: v070_stage2_stage3/.",
+  "eval": "Published Engine 0.7.0 simulator evaluation: Red Deck / White Stake, deterministic policy, seed 20261211, 1,024 actual games per checkpoint evaluation. Champion v070_s3_polish_200M/ckpt_100007936.pt records 714/1,024 = 69.7265625% on that stream. Across evaluation seeds 20261211, 42, 999999 and 7777777 it records 2,793/4,096 = 68.1884765625%; separate stochastic evaluation records 669/1,024 = 65.33203125%. These are evaluation streams for one training seed. Archived on Hugging Face under Soane/joker-guide-checkpoints :: v070_stage2_stage3/.",
   "configs": {
     "v070_s2_g995_400M": "Stage-2 on Engine 0.7.0: terminal_focus.json, gamma=0.995, LR=5e-5, ent 0.02->0.008, 80-iter critic warmup, init from v060 s2_terminal_fresh 150M",
     "v070_s2_g990_200M": "Controlled gamma=0.99 ablation on Engine 0.7.0: terminal_focus.json, gamma=0.99, LR=5e-5, ent 0.02->0.008, 40-iter critic warmup, init from v060 s2_terminal_fresh 150M",
