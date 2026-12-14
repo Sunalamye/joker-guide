@@ -583,8 +583,8 @@ class GraphedUpdate:
             return "early", out
         if getattr(self.a, "ess_stop", 0.0) > 0 and out[5] < self.a.ess_stop:  # Kish ESS 太低就停（取代 / 搭配 KL）
             return "early", out
-        if out[6] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生）
-            self.scale_value = max(1.0, self.scale_value / 2) if not self.dynamic else self.scale_value / 2
+        if out[6] < 0.5:  # 梯度非有限：跳過這步並降低 loss scale（僅 FP16 會發生；夾在 [1, 2^24] 防 1/scale 溢位）
+            self.scale_value = max(1.0, self.scale_value * 0.5)
             self.inv_scale.fill_(1.0 / self.scale_value)
             self.good_steps = 0
             return "skip", out
@@ -592,7 +592,7 @@ class GraphedUpdate:
         if self.dynamic:
             self.good_steps += 1
             if self.good_steps >= 2000:
-                self.scale_value *= 2.0
+                self.scale_value = min(2.0 ** 24, self.scale_value * 2.0)
                 self.inv_scale.fill_(1.0 / self.scale_value)
                 self.good_steps = 0
         return "ok", out
